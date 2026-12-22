@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"github.com/subgentic/coral/internal/board"
 	"log/slog"
 	"net/http"
@@ -181,6 +182,15 @@ func isWriteIn(label string) bool {
 	return optionAction(label) == "text" || strings.HasPrefix(lower, "write-in") || strings.HasPrefix(lower, "write in")
 }
 
+// numberCol is the column (in runes) of the number of an option line, after its marker; -1 for a line that is not one.
+func numberCol(line string) int {
+	m := promptOptionRe.FindStringSubmatchIndex(line)
+	if m == nil {
+		return -1
+	}
+	return utf8.RuneCountInString(line[:m[4]])
+}
+
 func indentOf(s string) int {
 	return len(s) - len(strings.TrimLeft(s, " "))
 }
@@ -319,10 +329,13 @@ func parsePromptScreenRaw(capture string) (promptScreen, bool) {
 		sawContinuation = true
 		break
 	}
+	// Where the last option's number is drawn: every option of one menu has its number in that column, whatever the dialog's own margin. Claude Code 2.1.355 draws its plan approval two columns further in, so its unselected
+	// options sit at an indent of five, where only an option's description used to be: they were dropped, one option was left and the menu was not a menu (no buttons, "The prompt is no longer open", task #28638).
+	endCol := numberCol(lines[end])
 	for i := end; i >= 0; i-- {
 		line := lines[i]
 		// Option 1 is the menu's first: a numbered line above it ("1. first" in a Codex command's own text, #7194) is what the dialog shows, not another option.
-		if m := promptOptionRe.FindStringSubmatch(line); m != nil && indentOf(line) < 5 && (len(opts) == 0 || opts[0].N > 1) {
+		if m := promptOptionRe.FindStringSubmatch(line); m != nil && (indentOf(line) < 5 || numberCol(line) == endCol) && (len(opts) == 0 || opts[0].N > 1) {
 			n, _ := strconv.Atoi(m[2])
 			label, checked, boxed := m[3], false, false
 			if b := optionBoxRe.FindStringSubmatch(label); b != nil {
@@ -965,20 +978,94 @@ func parseAgentScreen(agentType, text string) (promptScreen, bool) {
 	return s, ok
 }
 
-// menuStillDrawn says whether text still shows the menu `before`: at least two of its option labels (or all, for a short
-// menu) are on the screen. A screen that does not parse as a prompt is not a prompt that went while this holds (#58).
+// menuStillDrawn says whether text still shows the menu `before`: at least two of its option labels are on the screen.
+// A screen that does not parse as a prompt is not a prompt that went while this holds (#58).
+//
+// For a numbered menu the labels are looked for where a menu is: on numbered option lines ending within menuTailLines of the
+// bottom, the window parsePromptScreenRaw itself reads a menu from. They used to be looked for as substrings of the whole
+// capture (80 lines of history and the screen), so the agent's own message that named the options, the "User answered" line, or
+// a short label inside another word ("no" in "now") kept an answered dialog "still open" for the whole wait (task #28638).
+// An unnumbered menu has no line shape to go by and keeps the whole-text search.
 func menuStillDrawn(text string, before promptScreen) bool {
 	if len(before.Options) < 2 {
 		return false
 	}
-	on := normalizeLabel(text)
-	found := 0
+	if before.Unnumbered {
+		on := normalizeLabel(text)
+		found := 0
+		for _, o := range before.Options {
+			if l := normalizeLabel(o.Label); l != "" && strings.Contains(on, l) {
+				found++
+			}
+		}
+		return found >= 2
+	}
+	lines := strings.Split(strings.ReplaceAll(text, "\r", ""), "\n")
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	end := -1
+	for i := len(lines) - 1; i >= 0 && i >= len(lines)-menuTailLines; i-- {
+		if promptOptionRe.MatchString(lines[i]) {
+			end = i
+			break
+		}
+	}
+	if end < 0 {
+		return false
+	}
+	want := map[string]bool{}
 	for _, o := range before.Options {
-		if l := normalizeLabel(o.Label); l != "" && strings.Contains(on, l) {
+		if l := normalizeLabel(o.Label); l != "" {
+			want[l] = true
+		}
+	}
+	found := 0
+	for i := end; i >= 0 && i > end-menuBlockLines && len(want) > 0; i-- {
+		m := promptOptionRe.FindStringSubmatch(lines[i])
+		if m == nil {
+			continue
+		}
+		label := m[3]
+		if b := optionBoxRe.FindStringSubmatch(label); b != nil {
+			label = b[2]
+		}
+		if l := normalizeLabel(clitext.CleanName(label)); want[l] {
+			delete(want, l) // each label counts once
 			found++
 		}
 	}
 	return found >= 2
+}
+
+// menuTailLines: a menu's last option is within this many lines of the bottom (parsePromptScreenRaw's own window). menuBlockLines: how far above that option the rest of its options are looked for (nine options, their descriptions and wrapped lines).
+const (
+	menuTailLines  = 6
+	menuBlockLines = 60
+)
+
+// sameLabels: the two screens list the same options in the same order.
+func sameLabels(a, b promptScreen) bool {
+	if len(a.Options) != len(b.Options) {
+		return false
+	}
+	for i := range a.Options {
+		if normalizeLabel(a.Options[i].Label) != normalizeLabel(b.Options[i].Label) {
+			return false
+		}
+	}
+	return true
+}
+
+// anotherAsk says whether now, a prompt that parses, is another ask than before and not before redrawn: its options differ, or (Claude only) its question does.
+// A multi-question dialog's next question shares "Type something." and "Chat about this" with the one answered, so menuStillDrawn alone kept every answer but the last "still open" (task #28638).
+// The same options under a changed header stay the same menu for every agent whose digit may only move the selection (Security's N2 on #58: Codex gets an Enter on that reading); Claude's digit answers, no Enter
+// follows it, and its dialog's question does not change by itself (its one timer line is made steady before the parse).
+func anotherAsk(agentType string, before, now promptScreen) bool {
+	if !sameLabels(before, now) {
+		return true
+	}
+	return agentType == at.Claude && before.Question != now.Question
 }
 
 // normalizeLabel is a label in lower case, its white space squeezed, without a selection marker (›, >, ❯, ▶) left at
@@ -1019,6 +1106,14 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "n (1-9) and label are required")
 		return
 	}
+	// Every refusal is one log line with its code (task #28638: only a sent answer was logged, so a report of "it sent me to the terminal" could not be matched to its cause). Never the question, a label or typed text.
+	rec := &answerReply{ResponseWriter: w}
+	w = rec
+	defer func() {
+		if rec.status >= 400 {
+			slog.Info("answer-prompt refused", "session", name, "agent_type", body.AgentType, "session_id", body.SessionID, "n", body.N, "submit", body.Submit, "status", rec.status, "code", rec.code)
+		}
+	}()
 	// An answer always names its exact target, as for Send: a bare name would reach
 	// whatever pane matches it and could answer another agent's prompt (#3211).
 	target, status, message := h.validateExactLiveTarget(r.Context(), name, body.AgentType, body.SessionID, false)
@@ -1201,6 +1296,30 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "answered": opt.Label, "at": at})
 }
 
+// answerReply notes the status and the error code of AnswerPrompt's reply, for its refusal log line.
+type answerReply struct {
+	http.ResponseWriter
+	status int
+	code   string
+}
+
+func (a *answerReply) WriteHeader(status int) {
+	a.status = status
+	a.ResponseWriter.WriteHeader(status)
+}
+
+func (a *answerReply) Write(b []byte) (int, error) {
+	if a.status >= 400 && a.code == "" {
+		var v struct {
+			Code string `json:"code"`
+		}
+		if json.Unmarshal(b, &v) == nil && len(v.Code) <= 40 {
+			a.code = v.Code
+		}
+	}
+	return a.ResponseWriter.Write(b)
+}
+
 // answeredNoteFor is how long a prompt's answer is kept for another screen to say "Answered X from another device".
 const answeredNoteFor = 2 * time.Minute
 
@@ -1342,6 +1461,7 @@ func (h *SessionsHandler) confirmAnswer(ctx context.Context, name, agentType, se
 	mayConfirm := agentType == at.Codex && action == "select"
 	deadline := time.Now().Add(promptClearTimeout)
 	var heldSince time.Time
+	nextAsk := "" // the ask id of another prompt seen on the last read
 	for {
 		now, ok, text, err := h.readPromptScreenText(ctx, name, agentType, sessionID)
 		drawn := menuStillDrawn(text, before)
@@ -1349,6 +1469,15 @@ func (h *SessionsHandler) confirmAnswer(ctx context.Context, name, agentType, se
 		// either. A menu still drawn whose question or context text changed (a count in a header) is not yet gone.
 		if err == nil && !drawn && (!ok || !samePrompt(before, now)) {
 			return true, nil
+		}
+		// Another ask is open where the answered one was (the next question of a dialog, the review step): gone too, once two reads in a row show that same ask, so a frame caught mid-redraw is never taken for it (task #28638).
+		if err == nil && ok && anotherAsk(agentType, before, now) {
+			if nextAsk != "" && nextAsk == now.AskID {
+				return true, nil
+			}
+			nextAsk = now.AskID
+		} else {
+			nextAsk = ""
 		}
 		// The retry Enter goes only to the same prompt, whatever the early return above does (Security's N1). Two
 		// consecutive prompts with the same question and options cannot be told apart: one such Enter could reach the

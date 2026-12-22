@@ -1,0 +1,17 @@
+⏺ You picked Fries and Garlic bread for sides, and Iced tea for the drink. I'm
+  not doing anything else until you say what's next.
+✻ Churned for 2s · done 10:16 AM
+❯ Use AskUserQuestion (multiSelect false, header "Num") asking for a number;
+  options: "Low", "High", "Mid". Wait.
+────────────────────────────────────────────────────────────────────────────────
+  Ask · Num
+  Which number level do you want?
+  ❯ 1. Low
+       A small number
+    2. Mid
+       A medium number
+    3. High
+       A large number
+    4. Type something else
+  ↑/↓ to navigate · enter to select · esc to cancel
+──────────────────────────────────────────────────────── add-readme-test-notes ─

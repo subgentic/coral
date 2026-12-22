@@ -1,0 +1,18 @@
+✻ Crunched for 2s · done 10:12 AM
+❯ Use the AskUserQuestion tool right now with ONE question, multiSelect true,
+  header "Pets", asking which pets I want; invent 4 short pet names as options
+  with one-line descriptions. Do nothing else until I answer.
+────────────────────────────────────────────────────────────────────────────────
+  Ask · Pets
+  Which pets do you want?
+  ❯ 1. [✔] Mochi
+           A fluffy white rabbit
+    2. [ ] Pickles
+           A curious orange tabby cat
+    3. [ ] Biscuit
+           A friendly beagle puppy
+    4. [✔] Ziggy
+           A chatty green parakeet
+    5. [ ] Type something else
+       Submit
+  ↑/↓ to navigate · space to toggle · esc to cancel
