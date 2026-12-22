@@ -57,6 +57,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile });
             await ev(`import(${MOD}+'state.js').then(m => window.__render.renderLiveSessions(m.state.liveSessions)).then(() => true)`);
             await until(`!!${row('m-auto')}`, `${name}: rows drawn`);
+            if (!(await ev(`!!${row('m-auto')}`))) console.log('DIAG', name, await ev(`JSON.stringify([document.querySelector('#live-sessions-list')?.innerHTML.slice(0, 700), [...document.querySelectorAll('.session-group-item')].map(e => e.dataset.sessionId)])`));
             check(`${name}: line 1 has no AUTO box`, await ev(`!${row('m-auto')}.querySelector('.auto-accept-chip') && !/AUTO/.test(${row('m-auto')}.querySelector('.session-name-row').textContent)`));
             check(`${name}: auto on a 45 minute limit reads "auto 45m"`, (await meta('m-auto')) === 'auto 45m', JSON.stringify(await meta('m-auto')));
             check(`${name}: a row that needs you says "Needs you"`, (await meta('m-need')) === 'Needs you', JSON.stringify(await meta('m-need')));
