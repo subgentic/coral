@@ -293,7 +293,7 @@ func TestAnAgentsLaunchWithNoBoardGoesOntoItsOwnTeamWhereTheGrantIsOn(t *testing
 	require.Equal(t, http.StatusForbidden, code, out)
 	assert.Equal(t, "orchestrator_access_off", out["code"])
 	// the grant on: the launch is on the team, logged, and under the cap
-	code, _ = r.operatorGrant("Orchestrator", map[string]any{"max_live": 2, "max_per_hour": 50})
+	code, _ = r.operatorGrant("Dev2", map[string]any{"max_live": 2, "max_per_hour": 50})
 	require.Equal(t, http.StatusOK, code)
 	code, out = launch(nil)
 	require.Equal(t, http.StatusOK, code, out)
@@ -329,7 +329,7 @@ func TestEverySpellingOfSomewhereElseIsHeldToTheCallersTeam(t *testing.T) {
 	r := newOrchRig(t)
 	ctx := context.Background()
 	r.usualBoard() // Dev2 is live besides the seat
-	code, _ := r.operatorGrant("Orchestrator", map[string]any{"max_live": 3, "max_per_hour": 50})
+	code, _ := r.operatorGrant("Dev2", map[string]any{"max_live": 3, "max_per_hour": 50})
 	require.Equal(t, http.StatusOK, code)
 	launch := func(extra map[string]any) (int, map[string]any) {
 		body := map[string]any{"working_dir": r.work, "agent_type": "claude", "display_name": nextHelperName()}
@@ -378,7 +378,7 @@ func TestEverySpellingOfSomewhereElseIsHeldToTheCallersTeam(t *testing.T) {
 		assert.NotContains(t, fmt.Sprint(e["note"]), "session ", "the launch row's session note is not shown: %v", e)
 	}
 	// a team launch: raise the cap to leave room for one, two members go to the caller's board: one starts, one is refused with the cap named
-	code, _ = r.operatorGrant("Orchestrator", map[string]any{"max_live": 4, "max_per_hour": 50})
+	code, _ = r.operatorGrant("Dev2", map[string]any{"max_live": 4, "max_per_hour": 50})
 	require.Equal(t, http.StatusOK, code)
 	b, _ := json.Marshal(map[string]any{"board_name": "newteam", "board_id": orchBoard, "working_dir": r.work, "agent_type": "claude", "agents": []map[string]any{{"name": "M1", "prompt": "work"}, {"name": "M2", "prompt": "work"}}})
 	code, out = r.do("POST", "/api/sessions/launch-team", string(b), nil, r.tok["Dev2"])

@@ -28,6 +28,9 @@ func (g *resRig) queuesGet(hdr map[string]string, path string) (int, string) {
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
+	if hdr == nil { // this computer's own request is the Operator's, as the server's middleware makes it
+		req = withActor(req, Actor{Kind: ActorOperator, Name: "Operator"})
+	}
 	rec := httptest.NewRecorder()
 	g.r.ServeHTTP(rec, req)
 	return rec.Code, rec.Body.String()

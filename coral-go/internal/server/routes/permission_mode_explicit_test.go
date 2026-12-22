@@ -73,6 +73,7 @@ func TestEveryClaudeLaunchThatMeansAskCarriesAnExplicitDefaultMode(t *testing.T)
 	assert.Equal(t, http.StatusForbidden, hrec.Code, hrec.Body.String())
 	assert.Contains(t, hrec.Body.String(), "hub_auto_accept_disabled")
 	assert.Equal(t, nBefore, len(term.sentCommands()), "nothing started")
+	ownTeam(t, ss, h.bs, parent, "ask-solo") // an agent starts agents only as its team's seat
 	launch(asAgent)
 	mustAsk("an agent-launched agent")
 	team("agent", asAgent)
