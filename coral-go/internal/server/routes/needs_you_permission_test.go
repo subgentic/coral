@@ -291,13 +291,14 @@ func postAsDashboard(target, contentType string, body io.Reader) (*http.Response
 	return http.DefaultClient.Do(req)
 }
 
-// Orchestrator's MUST on #21256: "from: needs_you" is checked only for an item the hooks marked permission. A press on a screen-only dialog goes the #19864 way: the person may press any choice the menu
-// shows, a non-person (the Hub) is still refused at a screen with a Yes.
-func TestAPressOnAScreenOnlyDialogGoesThe19864Way(t *testing.T) {
+// A press from Needs you on a dialog the hooks have not marked (yet): where the screen itself reads as an approval, the one-time check holds from the first read (task #28638: for a second or two after an
+// agy approval opened, "always allow" went through from Needs you, before the row's waiting flag came). It replaces #21256's "only for an item the hooks marked permission". A non-person (the Hub) is refused as before.
+func TestAPressOnAScreenOnlyApprovalIsHeldToAOneTimeChoice(t *testing.T) {
 	caller := callerDashCookie
 	p := newHarness(t, &caller, false)
-	screen, ok := parsePromptScreenFor("codex", codexExecScreen(t))
+	screen, ok := parseAgentScreen("codex", codexExecScreen(t))
 	require.True(t, ok)
+	require.Equal(t, promptKindApproval, screen.Kind, "the screen alone says it is an approval")
 	lasting := screen.Options[1].Label
 
 	caller = callerHub
@@ -308,8 +309,12 @@ func TestAPressOnAScreenOnlyDialogGoesThe19864Way(t *testing.T) {
 
 	caller = callerDashCookie
 	code, why = p.press(t, 2, lasting, "needs_you")
-	assert.NotEqual(t, "lasting_choice", why, "no one-time check on a screen-only dialog")
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Equal(t, "lasting_choice", why, "the lasting grant is refused from Needs you before any hook marks the wait")
+	assert.Empty(t, p.keys(), "nothing is typed")
+
+	code, why = p.press(t, 2, lasting, "")
+	assert.Equal(t, "answer_sent_prompt_open", why, "from the agent's own card the person may still take the lasting choice: the digit was typed; the mock screen never clears, so the answer reads as still open")
 	assert.NotEqual(t, http.StatusForbidden, code)
-	assert.Equal(t, "answer_sent_prompt_open", why, "the person's press went through every check and the digit was typed; the mock screen never clears, so the answer reads as still open")
 	assert.NotEmpty(t, p.keys(), "the digit is typed")
 }
