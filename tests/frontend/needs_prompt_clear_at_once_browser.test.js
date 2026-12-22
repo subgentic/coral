@@ -12,7 +12,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const T = '#group-table-view', BADGE = `(document.getElementById('nav-tab-hub-inbox-badge')?.textContent || '')`;
     const row = `[...document.querySelectorAll('${T} .nl-row, ${T} tr')].find(r => r.querySelector('.inbox-answer'))`;
     const choices = `document.querySelectorAll('${T} .inbox-answer:not(:disabled)').length`;
-    const settled = async what => waitFor(`(() => { const b = document.querySelector('${T} .inbox-answer:not(:disabled)'); if (!b) return false; if (window.__seen !== b) { window.__seen = b; window.__seenAt = performance.now(); return false; } return performance.now() - window.__seenAt > 300; })()`, what, 10000);
+    const settled = async what => waitFor(`(() => { const b = document.querySelector('${T} .inbox-answer:not(:disabled)'); if (!b) return false; if (window.__seen !== b) { window.__seen = b; window.__seenAt = performance.now(); return false; } return performance.now() - window.__seenAt > 600; })()`, what, 10000); // past the 400 ms a permission's first choice is armed after it is drawn (inbox_answer.js armYes)
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -25,7 +25,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                     return window.__mode === 'ok' ? json({ ok: true }) : window.__mode === 'changed' ? json({ code: 'ask_changed', error: 'the question changed' }, 409) : json({ error: 'down' }, 500); }
                 if (m === 'GET' && /\\/api\\/sessions\\/live\\/[^/]+\\/chat\\?/.test(url)) return json({ messages: [], total: 0, prompt_options: { question: 'Pick a color:', ask_id: 'ask-1', multi: false, options: [{ n: 1, label: 'Red', action: 'select' }, { n: 2, label: 'Blue', action: 'select' }] } });
                 return real(u, o); };
-            const entry = window.__m.entry.bind(window.__m); window.__m.entry = a => ({ ...entry(a), board_job_title: 'QA Engineer', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to know: Pick a color', waiting_since: '2026-12-22T08:00:00Z' });
+            const entry = window.__m.entry.bind(window.__m); window.__m.entry = a => ({ ...entry(a), board_job_title: 'QA Engineer', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to know: Pick a color' });
             window.__m.add('qa', 'A', 4, { sleeping: false, board_project: 'team-a', session_id: 'qa-id' }); true`);
         await waitFor(`(window.__qaState && window.__qaState.liveSessions || []).length === 1`, 'the agent', 8000);
         await ev(`window.__qaState.liveSessions = window.__qaState.liveSessions.map(s => ({ ...s, ...window.__m.entry(window.__m.agents[s.session_id]) })); import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.updateInboxTab()); true`);
@@ -37,7 +37,8 @@ const { coralReady, framesJs } = require('./helpers/wait');
 
         // refused (500): the row, its choices and the badge stay, and the toast says what to do
         await ev(`document.querySelector('${T} .inbox-answer').click(); true`);
-        await waitFor(`window.__answers.length === 1 && [...document.querySelectorAll('.toast')].some(t => /Could not send the answer/.test(t.textContent))`, 'the failure toast', 8000);
+        const said = () => ev(`JSON.stringify({ answers: window.__answers.length, toasts: [...document.querySelectorAll('.toast')].map(t => t.textContent.trim().slice(0, 80)), cell: (document.querySelector('${T} .inbox-answer')?.closest('td, .nl-row') || {}).textContent?.slice(0, 160) })`);
+        try { await waitFor(`window.__answers.length === 1 && [...document.querySelectorAll('.toast')].some(t => /Could not send the answer/.test(t.textContent))`, 'the failure toast', 8000); } catch (e) { throw new Error(e.message + ' ' + await said()); }
         await waitFor(`${choices} === 2`, 'the choices are back after a refusal', 8000);
         check(await ev(`!!(${row})`) && await ev(BADGE) === '1', `500: the row and the badge stay (${await ev(BADGE)})`);
 
