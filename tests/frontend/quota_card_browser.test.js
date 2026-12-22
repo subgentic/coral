@@ -110,7 +110,7 @@ const doc = (over = {}) => ({
         await until(`window.__quotaMock.posts === 1 && document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow') === '12'`, 'the refreshed figures');
         check('one press is one POST /api/quota/refresh and draws its answer', await ev(`window.__quotaMock.posts`) === 1 && await ev(`document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow')`) === '12');
         check('a press of the Usage card refreshes it too (and only once)', await ev(`(document.querySelector('#cost-quota [data-quota-refresh]').click(), true)`) && await until(`window.__quotaMock.posts === 2`, 'the second POST'));
-        await ev(`new Promise(r => setTimeout(r, 400))`);
+        await ev(`new Promise(r => setTimeout(r, 400))`); // sleep-ok: a negative check, that no further request is made in a short while
         check('no read repeated: a redraw asks nothing', await ev(`window.__quotaMock.posts`) === 2 && (await ev(`window.__quotaMock.gets`)) === gets0);
 
         // ── Hidden: none listed, 403, 404 ──────────────────────────────────
@@ -138,7 +138,7 @@ const doc = (over = {}) => ({
             check(`Inbox card at ${w}px: inside the screen, buttons 44px`, !c.over && c.right <= c.vw && c.small === 0, JSON.stringify(c));
             if (process.env.QUOTA_SHOTS) {
                 const s = await Page.captureScreenshot({ format: 'png' }); require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/quota_inbox_${w}.png`, Buffer.from(s.data, 'base64'));
-                await ev(`switchNavTab('tokens'); true`); await ev(`new Promise(r => setTimeout(r, 600))`);
+                await ev(`switchNavTab('tokens'); true`); await ev(`new Promise(r => setTimeout(r, 600))`); // sleep-ok: a screenshot's settle, only with QUOTA_SHOTS
                 const u = await Page.captureScreenshot({ format: 'png' }); require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/quota_usage_${w}.png`, Buffer.from(u.data, 'base64'));
             }
         }

@@ -93,7 +93,7 @@ function providerBlock(p, full) {
         }
     } else if (!plain.length) for (const w of sorted(grouped)) box.append(limitRow(w, `${w.group} · ${LIMITS[w.window] || w.window}`));
     if (full) {
-        const b = el('button', 'btn quota-btn', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1'; if (busy) b.textContent = 'Refreshing…';
+        const b = el('button', 'btn quota-refresh', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1'; if (busy) b.textContent = 'Refreshing…';
         box.append(b);
     }
     return box;
@@ -111,7 +111,7 @@ function paint() {
         const head = el('div', 'quota-qh'), title = el(full ? 'h2' : 'span', 'quota-t', full ? 'Plan limits' : 'Quota');
         title.id = id; head.append(title);
         if (!full) {
-            const b = el('button', 'btn btn-quiet quota-btn', busy ? 'Refreshing…' : 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', 'Refresh quota'); b.dataset.quotaRefresh = '1';
+            const b = el('button', 'btn btn-quiet quota-refresh', busy ? 'Refreshing…' : 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', 'Refresh quota'); b.dataset.quotaRefresh = '1';
             if (busy) b.disabled = true;
             head.append(b);
         }
