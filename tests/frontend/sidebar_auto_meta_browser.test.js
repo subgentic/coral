@@ -80,7 +80,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         }
         if (process.env.AUTOMETA_SHOTS && process.env.AUTOMETA_MOCK_B64) { // review evidence only: Option A's column of the approved mock, clipped at the sidebar's and the phone's width, both themes, to AUTOMETA_SHOTS/mock-<width>-<theme>.png
             await Emulation.setDeviceMetricsOverride({ width: 700, height: 900, deviceScaleFactor: 1, mobile: false });
-            await Page.setDocumentContent({ frameId: (await Page.getFrameTree()).frameTree.frame.id, html: Buffer.from(process.env.AUTOMETA_MOCK_B64, 'base64').toString('utf8') });
+            await Page.setDocumentContent({ frameId: (await Page.getFrameTree()).frameTree.frame.id, html: require('node:zlib').gunzipSync(Buffer.from(process.env.AUTOMETA_MOCK_B64, 'base64')).toString('utf8') });
             for (const theme of ['dark', 'light']) {
                 await ev(`(() => { document.querySelector('[name=th][value=${theme}]').click(); document.querySelector('.ctl').style.position = 'static'; return true; })()`);
                 for (const [id, name] of [['g280', 'sidebar'], ['g390', 'phone']]) {
