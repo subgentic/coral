@@ -1133,7 +1133,7 @@ func TestBoardCreateTask_CircularDependencyRejected(t *testing.T) {
 
 	// Try to make A blocked by B (circular)
 	resp2 := patchJSON(t, base+"/tasks/1", map[string]any{
-		"blocked_by": []int{2},
+		"subscriber_id": "Orchestrator", "blocked_by": []int{2},
 	})
 	defer resp2.Body.Close()
 	assert.Equal(t, http.StatusBadRequest, resp2.StatusCode)
@@ -1265,7 +1265,7 @@ func TestBoardUpdateTask_BlockedByViaPatcH(t *testing.T) {
 
 	// PATCH B to be blocked by A
 	resp := patchJSON(t, base+"/tasks/2", map[string]any{
-		"blocked_by": []int{1},
+		"subscriber_id": "Orchestrator", "blocked_by": []int{1},
 	})
 	defer resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)

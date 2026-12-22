@@ -514,7 +514,7 @@ func TestAnAgentsLaunchIsLoggedAndHeldToTheCapsWhenTheSwitchIsOn(t *testing.T) {
 	require.Len(t, log, 0)
 
 	// the switch on, a cap of one launch or wake an hour: the first passes, the next is refused with the cap named and nothing started
-	code, _ = r.operatorGrant("Orchestrator", map[string]any{"max_per_hour": 1, "max_live": 50})
+	code, _ = r.operatorGrant("Dev2", map[string]any{"max_per_hour": 1, "max_live": 50}) // Dev2 is the seat: only the seat starts agents
 	require.Equal(t, http.StatusOK, code)
 	before, _ := r.ss.CountActiveLiveSessions(ctx)
 	code, out = launch("Dev2", orchBoard)

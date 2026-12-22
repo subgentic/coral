@@ -265,6 +265,7 @@ func TestAnOrchestratorsLaunchStartsAskFirstWhereAnotherAgentIsRefused(t *testin
 		require.NoError(t, rig.ss.RegisterLiveSession(ctx, &store.LiveSession{SessionID: s.id, AgentType: "claude", AgentName: s.name, WorkingDir: rig.workdir}))
 		_, err := bs.Subscribe(ctx, "launch-board", s.name, s.title, "claude-"+s.id, nil, "mentions")
 		require.NoError(t, err)
+		ownTeam(t, rig.ss, bs, s.id, "seat-"+s.name) // an agent starts agents only as the seat of a team whose Orchestrator access is on
 	}
 	as := func(id string) func(*http.Request) *http.Request {
 		return func(r *http.Request) *http.Request {
