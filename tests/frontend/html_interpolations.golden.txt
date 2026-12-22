@@ -435,7 +435,6 @@
 1	session_rows.js	_why ? `<button class="menu-item overflow-menu-item" data-on-click="agent-sleep" data-name="${escapeAttr(s.nam
 1	session_rows.js	agentNameColor(s) ? ` style="--agent-name-color:${agentNameColor(s)}"` : ''
 1	session_rows.js	attentionClass
-1	session_rows.js	autoAcceptChip(s)
 1	session_rows.js	autoAcceptMenuItem(s)
 1	session_rows.js	clickHandler
 1	session_rows.js	cls
@@ -448,9 +447,11 @@
 1	session_rows.js	markClass
 1	session_rows.js	nameTail ? `<span class="session-label-tags">${reminderTag}${typeTag}${dirChip}</span>` : `${reminderTag}${typ
 1	session_rows.js	phoneCards()?.cardHtml(s, identity, groupName) || ''
+1	session_rows.js	parts.join('<span class="session-meta-sep" aria-hidden="true">·</span>')
 1	session_rows.js	piHooksChip(s)
 1	session_rows.js	reminderTag
 1	session_rows.js	rowLinesHtml(s)
+1	session_rows.js	rowMetaHtml(s, markWord)
 1	session_rows.js	s.agent_type === 'terminal' ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-auto-sle
 1	session_rows.js	s.agent_type === 'terminal' ? '' : `<button class="menu-item overflow-menu-item" data-on-click="agent-sleep" d
 1	session_rows.js	sleepingClass
