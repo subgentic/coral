@@ -316,7 +316,7 @@ export function _renderSessionItem(s, groupName, isCompact, collapsed, teamDefau
             ${stateInfo.key === 'usage_limit' ? `<div class="usage-limit-line">${stale ? '' : waitingBadge}<span class="usage-limit-detail">${escapeHtml(loadedModule('./usage_limit.js')?.usageLimitDetail(s) || '')}</span></div>` : ''}
             <span class="session-status-line">${escapeHtml(stateInfo.short || stateInfo.label)}</span>
             ${rowLinesHtml(s)}
-            ${rowMetaHtml(s, markWord)}
+            ${rowMetaHtml(s, markWord, stateInfo)}
         </div>
         <div class="session-tooltip"></div>
     </li>`;
@@ -418,9 +418,10 @@ function modelWithLevel(s) {
     return level ? `${name} · ${level.name}` : name;
 }
 /** The quiet meta line under the task line (task #28592, Option A): amber "Needs you" and muted "auto" / "auto 45m", joined by a dot; no line at all when there is nothing to say. */
-function rowMetaHtml(s, markWord) {
+function rowMetaHtml(s, markWord, stateInfo) {
     const parts = [];
-    if (markWord === 'Needs you' && !s.sleeping) parts.push('<span class="session-meta-need">Needs you</span>');
+    // A row whose status line already says Needs input (and its kind) does not say it twice.
+    if (markWord === 'Needs you' && !s.sleeping && !/^Needs input/.test(stateInfo.short || stateInfo.label)) parts.push('<span class="session-meta-need">Needs you</span>');
     const auto = autoAcceptMeta(s);
     if (auto) parts.push(auto);
     return parts.length ? `<div class="session-meta-line">${parts.join('<span class="session-meta-sep" aria-hidden="true">·</span>')}</div>` : '';
