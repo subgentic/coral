@@ -105,7 +105,10 @@ func TestEachBudgetIsMeteredOverItsOwnPeriodAndScope(t *testing.T) {
 
 	g.since = nil // the PUT's answer read the meters too
 	code, q := g.do("token:Orchestrator", "GET", "/api/spend-queues/Daily%20budgets", nil)
-	require.Equal(t, 200, code, "agents may read: %v", q)
+	require.Equal(t, 403, code, "an Orchestrator may not read a queue whose budgets reach beyond its own team: %v", q)
+	assert.Equal(t, "own_team_only", q["code"])
+	code, q = g.do("operator", "GET", "/api/spend-queues/Daily%20budgets", nil)
+	require.Equal(t, 200, code, "the Operator reads every budget: %v", q)
 	all := budgetMeter(t, q, "Everything")
 	assert.EqualValues(t, 6200000, all["used"], "everything today: 1.0M + 1.9M + 3.3M, not Monday's, not Gemini's")
 	assert.EqualValues(t, 77, all["share"])
