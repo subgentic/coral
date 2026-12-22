@@ -14,6 +14,7 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/live"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
+	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 // Coral Live from the Hub, slice 4 (v2.2.0, #28291): the paired owner starts and runs a one-agent link through the Hub. Create, views, preview, go live, resume and renew go through the relay only while
@@ -124,9 +125,10 @@ func (lh *LiveHandler) recordAfter(r *http.Request, who hubCall, call, item stri
 	}
 }
 
-// hubAnswer is what a call through the Hub gets back: the link, its state and its end. No views, agents, viewers, address or Hub link.
+// hubAnswer is what a call through the Hub gets back: the link (its id here and its opaque Hub link id), its state and its end. No views, agents, viewers or address.
 type hubAnswer struct {
 	ID           string     `json:"id"`
+	HubLink      string     `json:"hub_link,omitempty"` // the opaque id the Hub knows the link by (a canonical v4 UUID): never the Hub's address, a token or a viewer
 	State        live.State `json:"state"`
 	PausedReason string     `json:"paused_reason,omitempty"`
 	Audience     string     `json:"audience"`
@@ -134,7 +136,7 @@ type hubAnswer struct {
 }
 
 func answerOf(l live.Link) hubAnswer {
-	a := hubAnswer{ID: l.ID, State: l.State, PausedReason: l.PausedReason, Audience: audienceWord(l.Views.Audience)}
+	a := hubAnswer{ID: l.ID, HubLink: l.HubLink, State: l.State, PausedReason: l.PausedReason, Audience: audienceWord(l.Views.Audience)}
 	if !l.ExpiresAt.IsZero() {
 		a.ExpiresAt = l.ExpiresAt.Unix()
 	}
@@ -156,8 +158,19 @@ func (lh *LiveHandler) answer(w http.ResponseWriter, r *http.Request, m *live.Ma
 
 // createFromHub: POST /api/live/links through the Hub {team, agent_key}. It makes a link for ONE agent on a new Hub link, through the Hub link the call came through (the stamp), marked as started from the Hub by the
 // stamped account. The body has no hub_link and no via: a field that is not in it is refused.
+//
+// The target is exact (live_target/1): the one active agent of that team whose key is the agent_key as sent, never a display name, another case, a trimmed key or another team's agent. None is 400 bad_agent, two are
+// 409 target_ambiguous. The link is bound to that agent's instance, and a preview, go live or resume after the agent was replaced is 409 target_stale.
+//
+// Idempotency-Key (optional, once): a canonical lower-case v4 UUID, or 400 bad_idempotency_key. It is sent on to the Hub unchanged as the create's request key, on every try. A repeat of a create this computer made a link
+// for answers that link (any state) and asks the Hub for nothing; the same key for another team or agent is 409 idempotency_conflict. The key is kept with the link in the store, so a repeat after the Hub's replay window or a
+// restart still makes no second link. Without a key the create is as before: this computer makes its own request key.
 func (lh *LiveHandler) createFromHub(w http.ResponseWriter, r *http.Request) {
 	m, who, ok := lh.guardCall(w, r, callGuard{widen: true}, "")
+	if !ok {
+		return
+	}
+	idem, ok := idempotencyKeyOf(w, r)
 	if !ok {
 		return
 	}
@@ -170,7 +183,7 @@ func (lh *LiveHandler) createFromHub(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if subs, err := lh.bs.ListAllSubscribers(r.Context(), body.Team); err != nil || len(subs) == 0 {
-		liveErr(w, http.StatusBadRequest, "bad_views")
+		liveErr(w, http.StatusBadRequest, "bad_agent") // no such team (or no agent in it): there is no target
 		return
 	}
 	if who.via == "" || !lh.linkActive(who.via) {
@@ -184,7 +197,7 @@ func (lh *LiveHandler) createFromHub(w http.ResponseWriter, r *http.Request) {
 	if !lh.recordFirst(w, r, who, "create", body.AgentKey) {
 		return
 	}
-	l, err := m.CreateScopedNewFromHub(r.Context(), body.Team, who.label, who.via, body.AgentKey, func(ctx context.Context, request string) (string, error) {
+	l, err := m.CreateScopedNewFromHub(r.Context(), body.Team, who.label, who.via, body.AgentKey, idem, func(ctx context.Context, request string) (string, error) {
 		ctx, cancel := context.WithTimeout(ctx, hubTimeout)
 		defer cancel()
 		return lh.linkCreator.CreateLink(ctx, who.via, body.Team, request)
@@ -193,7 +206,20 @@ func (lh *LiveHandler) createFromHub(w http.ResponseWriter, r *http.Request) {
 		createFail(w, err)
 		return
 	}
-	routekit.WriteJSON(w, http.StatusOK, map[string]string{"id": l.ID})
+	routekit.WriteJSON(w, http.StatusOK, map[string]string{"id": l.ID, "hub_link": l.HubLink})
+}
+
+// idempotencyKeyOf reads the Hub's Idempotency-Key: "" when there is none; a key given more than once, or one that is not a canonical lower-case v4 UUID, is answered 400 bad_idempotency_key.
+func idempotencyKeyOf(w http.ResponseWriter, r *http.Request) (string, bool) {
+	keys := r.Header.Values(tunnel.IdempotencyKeyHeader)
+	if len(keys) == 0 {
+		return "", true
+	}
+	if len(keys) != 1 || !live.ValidHubID(keys[0]) {
+		liveErr(w, http.StatusBadRequest, "bad_idempotency_key")
+		return "", false
+	}
+	return keys[0], true
 }
 
 // RenewLink: POST /api/live/links/{id}/renew {"add":seconds}: move the end of a live link later (never past 30 days from now). Through the Hub it is the paired owner's, with the switch on, on a link started from

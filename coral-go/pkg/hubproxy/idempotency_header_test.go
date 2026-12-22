@@ -28,6 +28,9 @@ func TestAllowlistHeadersIdempotencyKey(t *testing.T) {
 		{http.MethodPost, "/api/sessions/live/team/b-1/wake", false},
 		{http.MethodPost, "/api/sessions/live/x/send", false},
 		{http.MethodPost, "/api/board/team/messages", false},
+		{http.MethodPost, "/api/live/links", true}, // Coral Live's create from the Hub (#28594)
+		{http.MethodGet, "/api/live/links", false},
+		{http.MethodPost, "/api/live/links/L1/stop", false},
 	} {
 		h := http.Header{"idempotency-key": {"0123456789abcdef-a"}, "Idempotency-Key": {"0123456789abcdef-b"}, "x-coral-hub-user": {"hub-user-1234abcd"}, "Accept": {"application/json"}, "Cookie": {"x=y"}}
 		allowlistHeaders(h, c.method, c.path)

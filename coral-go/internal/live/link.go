@@ -63,14 +63,17 @@ var (
 	ErrNotRead         = errors.New("not_read")
 	ErrBadViews        = errors.New("bad_views")
 	ErrNotAllowed      = errors.New("not_allowed")
-	ErrBadVia          = errors.New("bad_via")       // the Hub link to push through is not one of this computer's active links
-	ErrViaDown         = errors.New("via_down")      // that Hub link is paused, being removed or gone
-	ErrPublicExpiry    = errors.New("public_expiry") // a public link needs an expiry of 1 hour to 30 days
-	ErrPublicDelay     = errors.New("public_delay")  // a public link's delay is 30 to 90 seconds
-	ErrPublicOff       = errors.New("public_off")    // "Allow public links" is off
-	ErrPublicWait      = errors.New("public_wait")   // the 15 minutes after a Hub switch-on are not over
-	ErrAlreadyLive     = errors.New("already_live")  // another link of the same agent and audience is live
-	ErrBadAgent        = errors.New("bad_agent")     // the agent key of a one-agent link is not an agent of that team that can be shown (unknown, archived, or no key)
+	ErrBadVia          = errors.New("bad_via")              // the Hub link to push through is not one of this computer's active links
+	ErrViaDown         = errors.New("via_down")             // that Hub link is paused, being removed or gone
+	ErrPublicExpiry    = errors.New("public_expiry")        // a public link needs an expiry of 1 hour to 30 days
+	ErrPublicDelay     = errors.New("public_delay")         // a public link's delay is 30 to 90 seconds
+	ErrPublicOff       = errors.New("public_off")           // "Allow public links" is off
+	ErrAlreadyLive     = errors.New("already_live")         // another link of the same agent and audience is live
+	ErrTargetAmbiguous = errors.New("target_ambiguous")     // more than one agent of the team has that exact key: nothing is guessed
+	ErrTargetStale     = errors.New("target_stale")         // the agent a Hub-started link was made for is no longer that instance (restarted, replaced, archived or gone)
+	ErrIdemConflict    = errors.New("idempotency_conflict") // the Hub's Idempotency-Key was already used for another team or agent
+	ErrBadIdemKey      = errors.New("bad_idempotency_key")  // the Idempotency-Key is not a canonical lower-case v4 UUID
+	ErrBadAgent        = errors.New("bad_agent")            // the agent key of a one-agent link is not an agent of that team that can be shown (unknown, archived, or no key)
 )
 
 // Audiences, and the limits of a public link (v2.2.0).
@@ -179,6 +182,13 @@ type Link struct {
 	HubMade bool `json:"hub_made,omitempty"`
 	// StartedBy is the label of the Hub account that started the link from the Hub (v2.2.0), "" for a link started here. It is untrusted text (closed charset, 40 characters): shown with textContent, never typed to an agent.
 	StartedBy string `json:"started_by,omitempty"`
+	// TargetGen is the instance of the agent a Hub-started link was made for (the agent's Generation when it was made: its session and its start), and TargetBound says there is one to hold it to ("" can be a real
+	// value: an agent with no session). Preview, go live and resume refuse the link with ErrTargetStale once the agent is another instance (live_target/1).
+	TargetGen   string `json:"target_gen,omitempty"`
+	TargetBound bool   `json:"target_bound,omitempty"`
+	// IdemKey is the Hub's Idempotency-Key of the create that made this link (a canonical v4 UUID, also the request key sent to the Hub). It is kept with the link, in the store, so a retry of that create after the
+	// Hub's replay window or a restart finds the link and never makes a second one, whatever state the link is in.
+	IdemKey string `json:"idem_key,omitempty"`
 }
 
 // Clock is this computer's wall clock; tests set it.
@@ -261,6 +271,8 @@ type Manager struct {
 
 	pmu     sync.Mutex // guards pending: the request keys of creates whose outcome is not known, in memory only (task #26273)
 	pending map[string]pendingCreate
+	// idemBusy holds the Hub Idempotency-Keys whose create is in flight (pmu guards it): a second create with the same key waits for the first, then finds its link.
+	idemBusy map[string]chan struct{}
 }
 
 var hubLinkRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
@@ -354,7 +366,7 @@ func (m *Manager) Create(hubLink, team, by, via string) (Link, error) {
 	if m.cfg.OneAgentOnly {
 		return Link{}, ErrNotAllowed // a team link is shut: only CreateScoped
 	}
-	return m.create(hubLink, team, by, via, "", false, "")
+	return m.create(hubLink, team, by, via, "", false, "", "", false, "")
 }
 
 // CreateScoped makes a draft scoped to ONE agent (task #23720). The agent must be one of the team's that can be shown now; the draft's chat is off and stays off.
@@ -362,10 +374,10 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
 		return Link{}, ErrBadAgent
 	}
-	if err := m.checkAgent(ctx, team, agentKey); err != nil {
+	if _, err := m.resolveAgent(ctx, team, agentKey); err != nil {
 		return Link{}, err
 	}
-	return m.create(hubLink, team, by, via, agentKey, false, "")
+	return m.create(hubLink, team, by, via, agentKey, false, "", "", false, "")
 }
 
 // CreateScopedNew makes a draft scoped to ONE agent with a Hub link the Hub makes (task #26273): everything is checked first (so the Hub makes nothing for a draft that would be refused), then mint asks the Hub to make
@@ -373,45 +385,108 @@ func (m *Manager) CreateScoped(ctx context.Context, hubLink, team, by, via, agen
 // (via, team, agent): it is sent on the create call and nowhere else, reused only for the repeat of a create whose outcome is not known (a lost reply: ErrCreateUncertain), and dropped on any answer, a refusal or 15
 // minutes. A new click after an answer gets a new key.
 func (m *Manager) CreateScopedNew(ctx context.Context, team, by, via, agentKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
-	return m.createScopedNew(ctx, team, by, via, agentKey, "", mint)
+	return m.createScopedNew(ctx, team, by, via, agentKey, "", "", mint)
 }
 
 // CreateScopedNewFromHub is CreateScopedNew for a link the paired owner starts from the Hub (v2.2.0): the link is marked StartedBy label (the Hub account's cleaned label, never empty) from the start, so the
 // switch that covers it and a later restart can find it. via is the Hub link the call came through (the connector's own stamp), never a value the caller sent.
-func (m *Manager) CreateScopedNewFromHub(ctx context.Context, team, label, via, agentKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
+//
+// The link is bound to the exact agent instance it was made for (TargetGen), and idemKey, when not empty, is the Hub's Idempotency-Key: a canonical v4 UUID that is sent on to the Hub unchanged as the request key,
+// every time. A call with a key this computer already made a link for (any state, kept in the store) returns that link and asks the Hub for nothing; the same key for another team or agent is ErrIdemConflict.
+func (m *Manager) CreateScopedNewFromHub(ctx context.Context, team, label, via, agentKey, idemKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
 	if strings.TrimSpace(label) == "" {
 		return Link{}, ErrNotAllowed
 	}
-	return m.createScopedNew(ctx, team, "Hub", via, agentKey, label, mint)
+	if idemKey != "" && !hubIDRE.MatchString(idemKey) {
+		return Link{}, ErrBadIdemKey
+	}
+	return m.createScopedNew(ctx, team, "Hub", via, agentKey, label, idemKey, mint)
 }
 
-func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, startedBy string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
+func (m *Manager) createScopedNew(ctx context.Context, team, by, via, agentKey, startedBy, idemKey string, mint func(ctx context.Context, request string) (string, error)) (Link, error) {
 	if strings.TrimSpace(agentKey) == "" || strings.TrimSpace(team) == "" {
 		return Link{}, ErrBadAgent
 	}
-	if err := m.checkAgent(ctx, team, agentKey); err != nil {
+	if idemKey != "" {
+		existing, release, err := m.claimIdem(ctx, idemKey, team, agentKey)
+		if err != nil || existing != nil {
+			if err != nil {
+				return Link{}, err
+			}
+			return *existing, nil
+		}
+		defer release()
+	}
+	row, err := m.resolveAgent(ctx, team, agentKey)
+	if err != nil {
 		return Link{}, err
 	}
 	if m.cfg.LinkActive == nil || !m.cfg.LinkActive(via) {
 		return Link{}, ErrBadVia
 	}
 	scope := via + "\x00" + team + "\x00" + agentKey
-	key := m.requestKey(scope)
+	key := idemKey // the Hub's own key goes on unchanged, on the first call and on every retry
 	if key == "" {
-		return Link{}, ErrBadHubLink
+		if key = m.requestKey(scope); key == "" {
+			return Link{}, ErrBadHubLink
+		}
 	}
 	id, err := mint(ctx, key)
 	if err != nil {
-		if !errors.Is(err, ErrCreateUncertain) {
+		if idemKey == "" && !errors.Is(err, ErrCreateUncertain) {
 			m.dropRequestKey(scope)
 		}
 		return Link{}, err
 	}
-	m.dropRequestKey(scope)
+	if idemKey == "" {
+		m.dropRequestKey(scope)
+	}
 	if !hubIDRE.MatchString(id) { // the Hub's id must be a canonical v4 UUID; nothing is confirmed for any other
 		return Link{}, ErrHubDown
 	}
-	return m.create(id, team, by, via, agentKey, true, startedBy)
+	return m.create(id, team, by, via, agentKey, true, startedBy, idemKey, startedBy != "", row.Generation)
+}
+
+// claimIdem is the front of a create that carries the Hub's Idempotency-Key. It returns the link already made for the key (the retry's answer: nothing is asked of the Hub), ErrIdemConflict when the key made a link
+// for another team or agent, or, when the key is new, a release that the caller defers: while it is held another create with the same key waits, so two at once make one link. The key is looked for in every link,
+// stopped ones too, and links are kept in the store: a retry after the Hub's replay window, a restart, an expiry or a stop finds the link and never makes a second.
+func (m *Manager) claimIdem(ctx context.Context, key, team, agentKey string) (*Link, func(), error) {
+	for {
+		m.mu.Lock()
+		for _, l := range m.links {
+			if l.IdemKey == key {
+				cp := *l
+				m.mu.Unlock()
+				if cp.Team != team || cp.Views.AgentKey != agentKey {
+					return nil, nil, ErrIdemConflict
+				}
+				return &cp, nil, nil
+			}
+		}
+		m.mu.Unlock()
+		m.pmu.Lock()
+		wait, busy := m.idemBusy[key]
+		if !busy {
+			if m.idemBusy == nil {
+				m.idemBusy = map[string]chan struct{}{}
+			}
+			done := make(chan struct{})
+			m.idemBusy[key] = done
+			m.pmu.Unlock()
+			return nil, func() {
+				m.pmu.Lock()
+				delete(m.idemBusy, key)
+				m.pmu.Unlock()
+				close(done)
+			}, nil
+		}
+		m.pmu.Unlock()
+		select {
+		case <-wait:
+		case <-ctx.Done():
+			return nil, nil, ctx.Err()
+		}
+	}
 }
 
 // createKeyTTL is how long a request key is kept: the Hub's replay window.
@@ -458,21 +533,55 @@ func (m *Manager) dropRequestKey(scope string) {
 	m.pmu.Unlock()
 }
 
-// checkAgent says whether key names a team agent that can be shown: it has a key, and is not archived or gone.
-func (m *Manager) checkAgent(ctx context.Context, team, key string) error {
+// resolveAgent finds the agent a one-agent link is for: the one active agent of the team whose key is EXACTLY key (no trimming, no case folding, no match on a display name, no other team). None is ErrBadAgent; more than one is
+// ErrTargetAmbiguous: nothing is guessed. The row carries the instance (Generation) a Hub-started link is then held to.
+func (m *Manager) resolveAgent(ctx context.Context, team, key string) (AgentRow, error) {
 	rows, err := m.cfg.Source(team).Agents(ctx)
 	if err != nil {
-		return err
+		return AgentRow{}, err
 	}
+	var found AgentRow
+	n := 0
 	for _, r := range rows {
 		if r.Key != "" && r.Key == key && !r.Archived {
-			return nil
+			found = r
+			n++
 		}
 	}
-	return ErrBadAgent
+	switch {
+	case n == 0:
+		return AgentRow{}, ErrBadAgent
+	case n > 1:
+		return AgentRow{}, ErrTargetAmbiguous
+	}
+	return found, nil
 }
 
-func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, startedBy string) (Link, error) {
+// targetStale holds a Hub-started link to the instance it was made for: the agent must still be there, active, the one agent with that key, and the same instance (session and start). A link not bound to one is not held.
+func targetStale(l *Link, rows []AgentRow) error {
+	if !l.TargetBound {
+		return nil
+	}
+	n := 0
+	gen := ""
+	for _, r := range rows {
+		if r.Key != "" && r.Key == l.Views.AgentKey && !r.Archived {
+			n++
+			gen = r.Generation
+		}
+	}
+	switch {
+	case n == 0:
+		return ErrTargetStale
+	case n > 1:
+		return ErrTargetAmbiguous
+	case gen != l.TargetGen:
+		return ErrTargetStale
+	}
+	return nil
+}
+
+func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, startedBy, idemKey string, bound bool, targetGen string) (Link, error) {
 	hubLink = strings.ToLower(strings.TrimSpace(hubLink))
 	if !hubLinkRE.MatchString(hubLink) {
 		return Link{}, ErrBadHubLink
@@ -492,7 +601,7 @@ func (m *Manager) create(hubLink, team, by, via, agentKey string, made bool, sta
 		}
 	}
 	now := m.cfg.Clock.Now()
-	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made, StartedBy: startedBy,
+	l := &Link{ID: m.cfg.NewID(), HubLink: hubLink, Team: team, CreatedBy: by, State: StateDraft, CreatedAt: now, Computer: m.cfg.Computer, Via: via, HubMade: made, StartedBy: startedBy, IdemKey: idemKey, TargetBound: bound, TargetGen: targetGen,
 		Views: Views{AgentKey: agentKey, PeriodDays: defaultPeriod(agentKey), ExpiresIn: "none", DelayS: 30, Audience: AudienceNamed}}
 	m.links[l.ID] = l
 	m.order = append(m.order, l.ID)
@@ -546,7 +655,7 @@ func (m *Manager) SetViews(ctx context.Context, id string, v Views) (Link, error
 		if v.ChatKey != "" {
 			return Link{}, ErrBadViews // a one-agent link has no chat
 		}
-		if err := m.checkAgent(ctx, l.Team, v.AgentKey); err != nil {
+		if _, err := m.resolveAgent(ctx, l.Team, v.AgentKey); err != nil {
 			return Link{}, err
 		}
 	}
@@ -649,6 +758,9 @@ func (m *Manager) Preview(ctx context.Context, id string) (Preview, error) {
 	if err != nil {
 		return Preview{}, err
 	}
+	if err := targetStale(&cp, rows); err != nil {
+		return Preview{}, err
+	}
 	keys, err := keysFor(rows, cp.Views.AgentKey)
 	if err != nil {
 		return Preview{}, err
@@ -737,6 +849,9 @@ func (m *Manager) GoLive(ctx context.Context, id, hash string, read bool) (Link,
 	}
 	rows, err := m.cfg.Source(l.Team).Agents(ctx)
 	if err != nil {
+		return Link{}, err
+	}
+	if err := targetStale(l, rows); err != nil { // read again under the lock: the agent may have been replaced since the preview
 		return Link{}, err
 	}
 	keys, err := keysFor(rows, l.Views.AgentKey)
@@ -832,6 +947,9 @@ func (m *Manager) Resume(ctx context.Context, id, hash string) (Link, error) {
 	if err != nil {
 		return Link{}, err
 	}
+	if err := targetStale(l, rows); err != nil { // read again under the lock: the agent may have been replaced since the preview
+		return Link{}, err
+	}
 	keys, err := keysFor(rows, l.Views.AgentKey)
 	if err != nil {
 		return Link{}, err
@@ -848,14 +966,10 @@ func (m *Manager) switches() Switches {
 	return m.cfg.Switches()
 }
 
-// publicOK is the rule of a public link at every step that shows it: "Allow public links" is on, and the 15 minutes after a Hub switch-on are over. A named link is always fine. The caller holds mu.
+// publicOK is the rule of a public link at every step that shows it: "Allow public links" is on. (The 15-minute wait after a Hub switch-on is gone: Hub #365813.) A named link is always fine. The caller holds mu.
 func (m *Manager) publicOK() error {
-	sw := m.switches()
-	if !sw.Public {
+	if !m.switches().Public {
 		return ErrPublicOff
-	}
-	if sw.PublicWaiting(m.cfg.Clock.Now()) {
-		return ErrPublicWait
 	}
 	return nil
 }
@@ -1066,7 +1180,7 @@ func (m *Manager) CanPush(id, hubLink string) error {
 		return ErrBadHubLink
 	}
 	if l.Public() {
-		if err := m.publicOK(); err != nil { // every public push: the switch is on and the wait after a Hub switch-on is over
+		if err := m.publicOK(); err != nil { // every public push: the switch is on
 			return err
 		}
 	}

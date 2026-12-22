@@ -46,6 +46,10 @@ func TestScrubForwardsTheIdempotencyKeyOnlyOnTheSixStartingRoutes(t *testing.T) 
 		{http.MethodPost, "/api/sessions/live/a/b/resume", false},
 		{http.MethodPost, "/api/tasks/run/1", false},
 		{http.MethodPost, "/api/board/team/messages", false}, // a board write keeps the hub user, not the key
+		{http.MethodPost, "/api/live/links", true},           // Coral Live's create from the Hub (#28594): the key goes on to Coral, which keeps its own record
+		{http.MethodGet, "/api/live/links", false},
+		{http.MethodPost, "/api/live/links/L1/stop", false},
+		{http.MethodPost, "/api/live/links/", false},
 	} {
 		out := scrub(in, tc.method, tc.path)
 		if tc.kept {

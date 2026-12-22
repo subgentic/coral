@@ -106,7 +106,7 @@ func TestAHubCreateMakesAOneAgentLinkOnTheStampedHubLinkAndMarksIt(t *testing.T)
 
 	code, out := g.do(t, "POST", "/api/live/links", "", createBody, pairedOwner) // the same agent has a link now, but a draft is not live: a second draft is allowed
 	require.Equal(t, http.StatusOK, code, "%v", out)
-	assert.Equal(t, map[string]any{"id": out["id"]}, out, "the answer is the id and nothing else")
+	assert.Equal(t, map[string]any{"id": out["id"], "hub_link": out["hub_link"]}, out, "the answer is the id and the opaque Hub link, nothing else")
 }
 
 func TestTheHubLinkOfACreateIsTheStampedOneNeverTheBody(t *testing.T) {
@@ -288,22 +288,18 @@ func TestAHubCallOnALinkMadeHereOnlyNarrowsIt(t *testing.T) {
 	assert.Equal(t, http.StatusOK, code, "the Hub's owner can always stop a link")
 }
 
-func TestPublicNeedsItsSwitchAtTheDraftTheGoLiveAndTheWait(t *testing.T) {
+func TestPublicNeedsItsSwitchAtTheDraftAndTheGoLiveAndNeverWaits(t *testing.T) {
 	g := newHubRig(t)
 	id := g.made(t)
 	public := `{"agent_key":"Backend Dev","audience":"public","expires_in_s":86400,"delay_s":30}`
 	code, out := g.do(t, "PUT", "/views", id, public, pairedOwner)
 	assert.Equal(t, http.StatusForbidden, code, "%v", out)
 	assert.Equal(t, "public_off", out["error"], "a public draft cannot be made from the Hub while the switch is off")
-	// the person turns the public switch on at the Hub: the first public link waits 15 minutes
+	// the person turns the public switch on at the Hub: no wait (#365813), even with the old build's stored switch-on time
 	g.on(t, settings.LivePublic)
 	require.NoError(t, g.st.SetSetting(context.Background(), settings.LivePublicHubOnAt, g.clock.t.UTC().Format(time.RFC3339Nano)))
 	code, out = g.do(t, "PUT", "/views", id, public, pairedOwner)
 	require.Equal(t, http.StatusOK, code, "%v", out)
-	code, out = g.goLive(t, id)
-	assert.Equal(t, http.StatusConflict, code, "%v", out)
-	assert.Equal(t, "public_wait", out["error"])
-	g.clock.t = g.clock.t.Add(live.PublicWait + time.Second)
 	code, out = g.goLive(t, id)
 	require.Equal(t, http.StatusOK, code, "%v", out)
 	assert.Equal(t, "public", out["audience"])

@@ -389,6 +389,9 @@ type createBody struct {
 // hubIDRE is what a link id the Hub made must look like: a lower-case canonical version 4 UUID.
 var hubIDRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
+// ValidHubID reports whether s is a canonical lower-case version 4 UUID: what a Hub link id and a create's request key look like.
+func ValidHubID(s string) bool { return hubIDRE.MatchString(s) }
+
 // parseCreatedLink reads the Hub's create answer: exactly {"link":"<id>"} and nothing else.
 func parseCreatedLink(raw []byte) (string, bool) {
 	var r struct {

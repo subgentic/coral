@@ -272,8 +272,14 @@ func liveFail(w http.ResponseWriter, err error) {
 		liveErr(w, http.StatusBadRequest, "public_delay")
 	case errors.Is(err, live.ErrPublicOff):
 		liveErr(w, http.StatusForbidden, "public_off")
-	case errors.Is(err, live.ErrPublicWait):
-		liveErr(w, http.StatusConflict, "public_wait")
+	case errors.Is(err, live.ErrTargetAmbiguous):
+		liveErr(w, http.StatusConflict, "target_ambiguous")
+	case errors.Is(err, live.ErrTargetStale):
+		liveErr(w, http.StatusConflict, "target_stale")
+	case errors.Is(err, live.ErrIdemConflict):
+		liveErr(w, http.StatusConflict, "idempotency_conflict")
+	case errors.Is(err, live.ErrBadIdemKey):
+		liveErr(w, http.StatusBadRequest, "bad_idempotency_key")
 	case errors.Is(err, live.ErrAlreadyLive):
 		liveErr(w, http.StatusConflict, "already_live")
 	case errors.Is(err, live.ErrHubDown):

@@ -116,7 +116,7 @@ func TestTheTwoSwitchesAreOffUntilAPersonTurnsThemOn(t *testing.T) {
 	rig := newSwitchRig(t)
 	code, body, hdr := rig.call("GET", "", livePerson)
 	require.Equal(t, http.StatusOK, code, body)
-	assert.JSONEq(t, `{"allow_live_from_hub":false,"allow_public":false,"public_wait_until":0}`, body)
+	assert.JSONEq(t, `{"allow_live_from_hub":false,"allow_public":false}`, body)
 	assert.Equal(t, "no-store", hdr.Get("Cache-Control"))
 	for _, k := range []string{settings.LiveFromHub, settings.LivePublic} {
 		sp, ok := settings.Lookup(k)
@@ -132,7 +132,7 @@ func TestAPersonAtTheComputerTurnsASwitchOnAndOffAndItIsRecorded(t *testing.T) {
 	rig := newSwitchRig(t)
 	code, body, _ := rig.call("PUT", `{"allow_public":true}`, livePerson)
 	require.Equal(t, http.StatusOK, code, body)
-	assert.JSONEq(t, `{"allow_live_from_hub":false,"allow_public":true,"public_via":"here","public_wait_until":0}`, body, "turned on here: no wait")
+	assert.JSONEq(t, `{"allow_live_from_hub":false,"allow_public":true,"public_via":"here"}`, body)
 	require.Len(t, rig.rows, 1)
 	assert.Equal(t, "local", rig.rows[0].Actor)
 	assert.Equal(t, "local", rig.rows[0].Source)
@@ -142,7 +142,7 @@ func TestAPersonAtTheComputerTurnsASwitchOnAndOffAndItIsRecorded(t *testing.T) {
 
 	code, body, _ = rig.call("PUT", `{"allow_public":false,"allow_live_from_hub":true}`, livePerson)
 	require.Equal(t, http.StatusOK, code, body)
-	assert.JSONEq(t, `{"allow_live_from_hub":true,"allow_public":false,"live_from_hub_via":"here","public_via":"here","public_wait_until":0}`, body)
+	assert.JSONEq(t, `{"allow_live_from_hub":true,"allow_public":false,"live_from_hub_via":"here","public_via":"here"}`, body)
 	assert.Equal(t, []string{"live_switch|setting|allow_public", "live_switch|setting|allow_live_from_hub", "live_switch|setting|allow_public"}, rig.acts, "two switches changed, two more rows, in a fixed order")
 	assert.Equal(t, "on to off, here", rig.rows[2].Note)
 }
@@ -155,17 +155,14 @@ func TestASwitchSetToWhatItIsChangesAndRecordsNothing(t *testing.T) {
 	assert.Empty(t, rig.st.m, "nothing was written")
 }
 
-func TestTheOwnerThroughTheHubCanTurnASwitchOnAndItWaitsFifteenMinutesBeforeAPublicLink(t *testing.T) {
+func TestTheOwnerThroughTheHubCanTurnASwitchOnAndNothingWaits(t *testing.T) {
 	rig := newSwitchRig(t)
 	code, body, _ := rig.call("PUT", `{"allow_public":true}`, asOwner)
 	require.Equal(t, http.StatusOK, code, body)
-	want := rig.clock.t.Add(15 * time.Minute)
 	assert.Contains(t, body, `"public_via":"hub"`)
 	assert.Contains(t, body, `"public_by":"`+phoneOwner+`"`)
-	assert.Contains(t, body, `"public_wait_until":`+itoa(want.Unix()))
-	sw := rig.state(t)
-	assert.True(t, sw.PublicWaiting(rig.clock.t.Add(14*time.Minute)), "still waiting at 14 minutes")
-	assert.False(t, sw.PublicWaiting(want), "free at 15 minutes")
+	assert.NotContains(t, body, "public_wait_until", "the 15-minute wait is gone (Hub #365813)")
+	assert.Empty(t, rig.st.m[settings.LivePublicHubOnAt], "and no switch-on time is kept")
 
 	require.Len(t, rig.rows, 1)
 	assert.True(t, strings.HasPrefix(rig.rows[0].Actor, "hub:"), rig.rows[0].Actor)
@@ -183,41 +180,19 @@ func TestTheOwnerThroughTheHubCanTurnASwitchOnAndItWaitsFifteenMinutesBeforeAPub
 	}
 }
 
-func TestTheWaitIsKeptByTheComputerAcrossARestartAndAClockSetBackNeverShortensIt(t *testing.T) {
+func TestAStoredSwitchOnTimeOfAnEarlierBuildWaitsForNothingAndIsNotRewritten(t *testing.T) {
 	rig := newSwitchRig(t)
-	code, body, _ := rig.call("PUT", `{"allow_public":true}`, asOwner)
-	require.Equal(t, http.StatusOK, code, body)
-	// a restart: a new handler over the same settings
-	lh2 := openLiveHandler(newLiveBoard(t))
-	rig.wire(lh2)
-	rig.lh = lh2
-	sw, err := lh2.Switches(context.Background())
+	rig.st.m[settings.LivePublic] = "True"
+	rig.st.m[settings.LivePublicHubOnAt] = rig.clock.t.Format(time.RFC3339Nano) // a switch-on a moment ago
+	_, body, _ := rig.call("GET", "", livePerson)
+	assert.NotContains(t, body, "public_wait_until")
+	sw, err := rig.lh.Switches(context.Background())
 	require.NoError(t, err)
-	assert.True(t, sw.PublicWaiting(rig.clock.t.Add(5*time.Minute)), "the stored time survives a restart")
-	// the clock set back: before the switch-on, the wait is longer, never shorter
-	assert.True(t, sw.PublicWaiting(rig.clock.t.Add(-time.Hour)))
-	assert.Equal(t, rig.clock.t.Add(15*time.Minute), sw.PublicWaitUntil())
-	// a stored time nobody can read is a wait that is not over
+	assert.True(t, sw.Public)
 	rig.st.m[settings.LivePublicHubOnAt] = "not a time"
-	sw, _ = lh2.Switches(context.Background())
-	assert.True(t, sw.PublicWaiting(rig.clock.t.Add(24*time.Hour)))
-}
-
-func TestEveryHubSwitchOnStartsTheWaitAgainAndAPersonHereEndsIt(t *testing.T) {
-	rig := newSwitchRig(t)
-	rig.call("PUT", `{"allow_public":true}`, asOwner)
-	rig.clock.t = rig.clock.t.Add(10 * time.Minute)
-	rig.call("PUT", `{"allow_public":false}`, asOwner)
-	assert.False(t, rig.state(t).PublicWaiting(rig.clock.t), "off ends the wait")
-	rig.clock.t = rig.clock.t.Add(time.Minute)
-	rig.call("PUT", `{"allow_public":true}`, asOwner)
-	again := rig.state(t)
-	assert.Equal(t, rig.clock.t.Add(15*time.Minute), again.PublicWaitUntil(), "off then on starts it again")
-	rig.call("PUT", `{"allow_public":true}`, asOwner)
-	assert.Equal(t, again.PublicWaitUntil(), rig.state(t).PublicWaitUntil(), "turning on what is on restarts nothing")
-	rig.call("PUT", `{"allow_public":false}`, livePerson)
-	rig.call("PUT", `{"allow_public":true}`, livePerson)
-	assert.False(t, rig.state(t).PublicWaiting(rig.clock.t), "a person turning it on here: no wait")
+	sw, err = rig.lh.Switches(context.Background())
+	require.NoError(t, err)
+	assert.True(t, sw.Public, "a garbled old value is read as nothing")
 }
 
 func TestAHubTurnOffShowsNoOffLinkAndAChangeStartsNoLink(t *testing.T) {
@@ -337,7 +312,6 @@ func TestAHubSwitchOnIsRefusedWhenItsRowCannotBeWritten(t *testing.T) {
 	sw, err := rig.lh.Switches(context.Background())
 	require.NoError(t, err)
 	assert.False(t, sw.Public, "no record, no change")
-	assert.True(t, sw.PublicHubOnAt.IsZero(), "and no wait started")
 	assert.Empty(t, rig.notices, "and no notice for a change that did not happen")
 
 	// a person here, or a Hub change to off, is still made when the row fails (it is logged)

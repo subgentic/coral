@@ -86,9 +86,19 @@ const IdempotencyKeyHeader = "Idempotency-Key"
 // inside it must not make a second goal or task.
 var idempotentRoute = regexp.MustCompile(`^/api/(sessions/(launch|launch-team)|sessions/live/[^/]+/(resume|wake)|tasks/run|artifacts/[0-9a-f]{64}/comments|board/[^/]+/(goals|tasks))$`)
 
-// ForwardsIdempotencyKey reports whether Idempotency-Key is forwarded for a request: a POST to one of those eight routes, and nothing else. The hub (pkg/hubproxy) and the connector apply
-// the same rule.
+// liveCreatePath is Coral Live's create from the Hub (POST /api/live/links, #28594). It takes the Hub's Idempotency-Key (a canonical v4 UUID, sent on to the Hub as the create's request key) and keeps its own
+// record of it, in the link: so the header is forwarded to it, and the in-memory record above (idempotentRoute) is NOT used for it.
+const liveCreatePath = "/api/live/links"
+
+// ForwardsIdempotencyKey reports whether Idempotency-Key is forwarded for a request: a POST to one of those eight routes or to Coral Live's create, and nothing else. The hub (pkg/hubproxy) and the connector
+// apply the same rule.
 func ForwardsIdempotencyKey(method, decodedPath string) bool {
+	return method == http.MethodPost && (idempotentRoute.MatchString(decodedPath) || decodedPath == liveCreatePath)
+}
+
+// DeduplicatesIdempotencyKey reports whether Coral's in-memory record (routes.Idempotency) answers a repeat of the request: the eight routes of idempotentRoute. Coral Live's create is forwarded the key but keeps
+// the record itself, with the link it made.
+func DeduplicatesIdempotencyKey(method, decodedPath string) bool {
 	return method == http.MethodPost && idempotentRoute.MatchString(decodedPath)
 }
 

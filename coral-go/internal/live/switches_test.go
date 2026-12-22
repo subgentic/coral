@@ -12,18 +12,14 @@ import (
 
 // Live from the Hub, slice 2 (#28289): the switches and the stop a switch turned off makes.
 
-func TestSwitchesAreOffAndAHubSwitchOnWaitsFifteenMinutesByTheStoredTimeAlone(t *testing.T) {
-	assert.Equal(t, Switches{}, ReadSwitches(nil), "nothing stored: both off, no wait")
+func TestSwitchesAreOffAndAStoredHubSwitchOnTimeWaitsForNothing(t *testing.T) {
+	assert.Equal(t, Switches{}, ReadSwitches(nil), "nothing stored: both off")
 	on := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
-	s := ReadSwitches(map[string]string{settings.LivePublic: "True", settings.LivePublicHubOnAt: on.Format(time.RFC3339Nano), settings.LivePublicSrc: "hub:alice"})
-	assert.True(t, s.Public)
-	assert.Equal(t, on.Add(PublicWait), s.PublicWaitUntil())
-	assert.True(t, s.PublicWaiting(on.Add(PublicWait-time.Second)))
-	assert.False(t, s.PublicWaiting(on.Add(PublicWait)))
-	assert.True(t, s.PublicWaiting(on.Add(-48*time.Hour)), "a clock set back far before the switch-on does not end the wait")
-	assert.False(t, ReadSwitches(map[string]string{settings.LivePublic: "True"}).PublicWaiting(on), "turned on here: no wait")
-	bad := ReadSwitches(map[string]string{settings.LivePublicHubOnAt: "soon"})
-	assert.True(t, bad.PublicWaiting(on.Add(1000*time.Hour)), "a time that cannot be read is a wait that is not over")
+	// a build before #28594 stored the time of a Hub switch-on, good or garbled: it is read as nothing
+	for _, stored := range []string{on.Format(time.RFC3339Nano), "soon"} {
+		s := ReadSwitches(map[string]string{settings.LivePublic: "True", settings.LivePublicHubOnAt: stored, settings.LivePublicSrc: "hub:alice"})
+		assert.Equal(t, Switches{Public: true, PublicSrc: "hub:alice"}, s, "no wait, whatever was stored: %q", stored)
+	}
 }
 
 func TestStopWhereStopsTheLinksThatMatchAndOnlyThose(t *testing.T) {

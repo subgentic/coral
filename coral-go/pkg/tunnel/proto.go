@@ -108,6 +108,11 @@ const CapCrossTeamAllowlist = "cross_team_allowlist/1"
 // request.
 const CapCrossTeamLinks = "cross_team_links/1"
 
+// CapLiveTarget is "live_target/1" (#28594): Coral Live's create from the Hub binds the link to the exact agent it was asked for (the team and the agent key, nothing guessed) and holds it to that instance: a go live
+// or resume of a link whose agent was replaced is refused target_stale, and an ambiguous key is refused target_ambiguous. It also takes the Hub's Idempotency-Key (a canonical v4 UUID) on POST /api/live/links and
+// answers hub_link next to id. A Hub offers the create only to a Coral that says so.
+const CapLiveTarget = "live_target/1"
+
 // capabilityShape is a well-formed capability string: a lower-case name, a slash and a whole version.
 var capabilityShape = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}/[0-9]{1,4}$`)
 

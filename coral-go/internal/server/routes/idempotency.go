@@ -75,7 +75,7 @@ func NewIdempotency() *Idempotency {
 func (i *Idempotency) Middleware(next http.Handler) http.Handler {
 	wrapped := i.Wrap(next.ServeHTTP)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !tunnel.ForwardsIdempotencyKey(r.Method, r.URL.Path) {
+		if !tunnel.DeduplicatesIdempotencyKey(r.Method, r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}

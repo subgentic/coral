@@ -74,8 +74,6 @@ type switchesView struct {
 	LiveFromHubBy    string `json:"live_from_hub_by,omitempty"`  // the Hub account's label, when via is "hub"
 	PublicVia        string `json:"public_via,omitempty"`
 	PublicBy         string `json:"public_by,omitempty"`
-	// PublicWaitUntil is when a public link may first go live, in unix seconds: 15 minutes after the Hub turned the public switch on. 0 when there is no wait.
-	PublicWaitUntil int64 `json:"public_wait_until"`
 	// HubNotice is the last switch the Hub turned off while it is still off: which, by whom (untrusted text), when, and how many links were stopped. The page shows it until it is dismissed.
 	HubNotice *hubNotice `json:"hub_notice,omitempty"`
 }
@@ -92,11 +90,6 @@ func viewOfSwitches(s live.Switches) switchesView {
 	v.LiveFromHubVia, v.LiveFromHubBy = splitSrc(s.FromHubSrc)
 	v.PublicVia, v.PublicBy = splitSrc(s.PublicSrc)
 	v.HubNotice = parseHubNotice(s)
-	if s.Public {
-		if u := s.PublicWaitUntil(); !u.IsZero() {
-			v.PublicWaitUntil = u.Unix()
-		}
-	}
 	return v
 }
 
@@ -345,15 +338,6 @@ func (lh *LiveHandler) changeSwitch(ctx context.Context, who settingsCaller, key
 	}
 	if err := lh.settingsStore.SetSetting(ctx, srcKey, src); err != nil {
 		return err
-	}
-	if key == settings.LivePublic { // only a Hub switch-on starts the wait; a person turning it on here, or any off, clears it
-		at := ""
-		if want && who.hub {
-			at = lh.now().UTC().Format(time.RFC3339Nano)
-		}
-		if err := lh.settingsStore.SetSetting(ctx, settings.LivePublicHubOnAt, at); err != nil {
-			return err
-		}
 	}
 	if !hubOn {
 		if err := lh.recordSwitch(ctx, who, key, old, want); err != nil {

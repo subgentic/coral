@@ -111,29 +111,21 @@ func TestANamedLinkKeepsItsOwnRulesAndTheOldLabelsStillWork(t *testing.T) {
 	assert.Equal(t, live.ExpiresAt, time.Unix(1700000000, 0).Add(7*24*time.Hour))
 }
 
-func TestAPublicLinkGoesLiveOnlyWithTheSwitchOnAndTheWaitOver(t *testing.T) {
-	m, sw, clk := audMgr(t)
+func TestAPublicLinkGoesLiveOnlyWithTheSwitchOn(t *testing.T) {
+	m, sw, _ := audMgr(t)
 	id := scoped(t, m, 1, "backend", pubViews(3600, 30))
 	_, err := goNow(t, m, id)
 	require.ErrorIs(t, err, ErrPublicOff, "the switch is off")
-	sw.Public, sw.PublicHubOnAt = true, clk.t
-	_, err = goNow(t, m, id)
-	require.ErrorIs(t, err, ErrPublicWait, "a Hub switch-on waits 15 minutes")
-	clk.add(PublicWait - time.Second)
-	_, err = goNow(t, m, id)
-	require.ErrorIs(t, err, ErrPublicWait)
-	clk.add(time.Second)
+	sw.Public = true
 	l, err := goNow(t, m, id)
-	require.NoError(t, err)
+	require.NoError(t, err, "no wait after the switch is on, whoever turned it on (Hub #365813)")
 	assert.Equal(t, AudiencePublic, l.Approved.Audience)
 	require.NoError(t, m.CanPush(l.ID, hubN(1)))
 
-	// every public push asks again: the switch turned off, or a newer Hub switch-on, stops the frames
+	// every public push asks again: the switch turned off stops the frames
 	sw.Public = false
 	require.ErrorIs(t, m.CanPush(l.ID, hubN(1)), ErrPublicOff)
-	sw.Public, sw.PublicHubOnAt = true, clk.t
-	require.ErrorIs(t, m.CanPush(l.ID, hubN(1)), ErrPublicWait)
-	clk.add(PublicWait)
+	sw.Public = true
 	require.NoError(t, m.CanPush(l.ID, hubN(1)))
 }
 
