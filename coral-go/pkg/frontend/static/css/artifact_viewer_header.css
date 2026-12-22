@@ -17,7 +17,7 @@
 .artifact-viewer-scriptson[hidden] { display: none; }
 .artifact-viewer-source { flex: none; margin: 0; padding: 8px 16px; color: var(--text-secondary); font-size: var(--fs-sm); line-height: var(--lh-body); overflow-wrap: anywhere; }
 .artifact-viewer-source[hidden] { display: none; }
-.artifact-viewer-header { position: relative; } /* the version list hangs from the header row, so it is as wide as the dialog allows and never past its edge (#12223 review) */
+.artifact-viewer-header { position: relative; flex-shrink: 0; } /* the version list hangs from the header row, so it is as wide as the dialog allows and never past its edge (#12223 review); never squeezed by a long file under it, which laid its controls over the version row (task #28627) */
 .artifact-viewer-chips .av-pop { left: 0; right: auto; max-width: 100%; }
 @media (max-width: 768px) {
     .artifact-viewer-menu { min-width: min(13rem, calc(100% - 16px)); max-width: calc(100% - 16px); right: 8px; } /* the full-width phone dialog keeps 8 px beside the menu (task #23425) */
