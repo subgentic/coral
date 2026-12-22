@@ -281,7 +281,7 @@ func setupArrowMulti(t *testing.T, agentType string) (answer func(map[string]any
 }
 
 func TestAnswerPrompt_MultiSelectArrowAgentsToggleAndSubmit(t *testing.T) {
-	for _, agentType := range []string{"agy", "antigravity", "gemini"} {
+	for _, agentType := range []string{"gemini"} { // agy and antigravity: Space toggles and Enter submits, in prompt_answer_agy_multi_28649_test.go
 		t.Run(agentType, func(t *testing.T) {
 			answer, term, a := setupArrowMulti(t, agentType)
 			// option 3 from the first: two Downs, one Enter, no digit; the box flips and the reply is the screen as it is now

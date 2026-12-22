@@ -1,0 +1,14 @@
+? Pick release cadence
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 2/3: Pick CI targets
+
+  1. [x] Linux amd64
+> 2. [x] macOS arm64
+  3. [ ] Windows x64
+  4. Write-in...
+
+  ↑/↓ Navigate · ← Back · → Next · space Toggle · enter Submit · esc Skip
+esc to cancel                                    		auto · Gemini Neon · high · ⚑ 1 needs you · alt+[ agents

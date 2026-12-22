@@ -1,0 +1,15 @@
+? Select cache layers
+
+Question
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+Question 1/1: Select cache layers
+
+> 1. [x] In-process LRU map
+  2. [ ] Redis cluster
+  3. [ ] CDN edge cache
+  4. [ ] SQLite read-through
+  5. Write-in...
+
+  ↑/↓ Navigate · space Toggle · enter Submit · esc Skip
+esc to cancel                                          		auto · Gemini Neon · high · ⚑ 1 needs you · alt+[ agents

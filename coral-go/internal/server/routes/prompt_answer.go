@@ -1255,6 +1255,12 @@ func (h *SessionsHandler) lastAnswerOf(sessionID string) any {
 // navigatesByArrows: agent CLIs whose menus ignore a digit and take only the arrow keys and Enter, even when
 // their options are numbered ("↑/↓ Navigate · enter Select"): Antigravity, which "gemini" launches too
 // (#4577, verified on agy 1.4.2: a digit leaves the selection where it was).
+// togglesBySpace: agy's multi-select boxes are flipped with Space and the question is submitted with Enter, which has no Submit row
+// (agy 1.6.2, task #28643). Gemini's keep the Enter toggle until a screen of its own is captured.
+func togglesBySpace(agentType string) bool {
+	return agentType == at.Agy || agentType == at.Antigravity
+}
+
 func navigatesByArrows(agentType string) bool {
 	switch agentType {
 	case at.Agy, at.Antigravity, at.Gemini:
@@ -1386,12 +1392,20 @@ func (h *SessionsHandler) toggleMulti(w http.ResponseWriter, r *http.Request, na
 				"The selection didn't move to that option. Answer it in the terminal.")
 			return
 		}
-		es, _ := h.terminal.(ptymanager.EnterSender)
-		if err := es.SendEnter(r.Context(), name, agentType, sessionID); err != nil {
-			writeTerminalError(w, err)
-			return
+		if togglesBySpace(agentType) {
+			// agy 1.6.2's footer reads "space Toggle · enter Submit": Space flips the box, and an Enter here would submit the question with nothing ticked (Antigravity Tester, task #28643)
+			if err := h.terminal.SendRawInput(r.Context(), terminalinput.Unclassified, name, []string{"Space"}, agentType, sessionID); err != nil {
+				writeTerminalError(w, err)
+				return
+			}
+		} else {
+			es, _ := h.terminal.(ptymanager.EnterSender)
+			if err := es.SendEnter(r.Context(), name, agentType, sessionID); err != nil {
+				writeTerminalError(w, err)
+				return
+			}
 		}
-		before = moved // the box is judged from the screen it was on when the Enter went
+		before = moved // the box is judged from the screen it was on when the key went
 	} else if err := h.terminal.SendRawInput(r.Context(), terminalinput.Unclassified, name, []string{strconv.Itoa(n)}, agentType, sessionID); err != nil {
 		writeTerminalError(w, err)
 		return
@@ -1420,6 +1434,10 @@ const maxMultiDowns = 12
 // to the row under the last box, and Enter is sent only once the screen shows that row selected. The prompt
 // must go (the next question, or the review step) for the answer to be ok.
 func (h *SessionsHandler) submitMulti(w http.ResponseWriter, r *http.Request, name, agentType, sessionID string, before promptScreen, shown bool) {
+	if shown && before.Multi && before.Submit == nil && togglesBySpace(agentType) {
+		h.submitMultiByEnter(w, r, name, agentType, sessionID, before)
+		return
+	}
 	if !shown || !before.Multi || before.Submit == nil {
 		errConflict(w, "There is no Submit row on the terminal now. Check the terminal.")
 		return
@@ -1486,6 +1504,58 @@ func (h *SessionsHandler) submitMulti(w http.ResponseWriter, r *http.Request, na
 	h.retrySkippedBoardNudge(r.Context(), sessionID, naming.SessionName(agentType, sessionID), "request_resolved")
 	h.forgetDialog(sessionID)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "answered": before.Submit.Label})
+}
+
+// submitMultiByEnter submits an agy multi-select question, which has no Submit row: Enter on a box row submits it (the next question
+// opens, or the dialog goes). Enter on its Write-in row would open a field instead, so the selection is first moved up to the first box.
+func (h *SessionsHandler) submitMultiByEnter(w http.ResponseWriter, r *http.Request, name, agentType, sessionID string, before promptScreen) {
+	es, isEnter := h.terminal.(ptymanager.EnterSender)
+	if _, isArrow := h.terminal.(ptymanager.ArrowSender); !isArrow || !isEnter {
+		errConflict(w, "Submit it in the terminal.")
+		return
+	}
+	on := 0
+	for i, o := range before.Options {
+		if o.Selected {
+			on = i + 1
+		}
+	}
+	if on < 1 {
+		errConflict(w, "The selection is not on a box. Submit it in the terminal.")
+		return
+	}
+	if on > before.boxes {
+		moved, ok, err := h.moveSelection(r.Context(), name, agentType, sessionID, before, 1)
+		if err != nil {
+			writeTerminalError(w, err)
+			return
+		}
+		if !ok {
+			writeError(w, http.StatusConflict, "prompt_still_open", "The selection didn't move off Write-in. Submit it in the terminal.")
+			return
+		}
+		before = moved
+	}
+	h.hints.forget(sessionID)
+	if err := es.SendEnter(r.Context(), name, agentType, sessionID); err != nil {
+		writeTerminalError(w, err)
+		return
+	}
+	h.forgetPromptReads(sessionID, name, agentType)
+	cleared, err := h.confirmAnswer(r.Context(), name, agentType, sessionID, before, 0, "arrows")
+	if err != nil {
+		writeTerminalError(w, err)
+		return
+	}
+	if !cleared {
+		writeError(w, http.StatusConflict, "answer_sent_prompt_open",
+			"Submit was sent, but the agent's prompt is still open. Check the terminal.")
+		return
+	}
+	h.refreshAfterConfirmedAnswer(r.Context(), agentType, sessionID)
+	h.retrySkippedBoardNudge(r.Context(), sessionID, naming.SessionName(agentType, sessionID), "request_resolved")
+	h.forgetDialog(sessionID)
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "answered": "Submit"})
 }
 
 // waitPromptScreen reads the prompt screen until done accepts it, for at most promptClearTimeout. ok is false when it
