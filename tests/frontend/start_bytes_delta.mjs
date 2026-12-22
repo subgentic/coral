@@ -111,7 +111,8 @@ export const ACCEPTED_START_CSS = 106343;
 // Task #28192 (a sent picture keeps its thumbnail): Orchestrator approved +59 gz start JS over the accepted figure (2026-12-20); main actual 401746 -> 401829 (go1.26.11), start CSS unchanged.
 // Task #28382 (terminal reattaches after a restart onto another model): Orchestrator approved +100 gz start JS (2026-12-21); main 401829 -> 401929 (go1.26.11), start CSS unchanged.
 // Task #28448 (Inbox same-tab route races): Orchestrator approved +212 gz start JS (2026-12-22); main 401929 -> 402140 (go1.26.11), start CSS unchanged.
-export const ACCEPTED_START_APP = 402140;
+// Tasks #28567, #28568, #28570, #28605, #28607, #28638 (v2.1.57 UI picks): Orchestrator approved +296 gz start JS (2026-12-22); main 402140 -> 402436 (go1.26.11), start CSS 105576 -> 105551.
+export const ACCEPTED_START_APP = 402436;
 
 export function compare(base, head, acceptedCss = 0, acceptedApp = 0) {
     const grew = head.app > Math.max(base.app, acceptedApp) || head.css > Math.max(base.css, acceptedCss);
