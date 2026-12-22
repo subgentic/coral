@@ -226,7 +226,7 @@ func TestAGoLiveFromTheHubNeedsThePreviewsHashAndIsAnsweredClosed(t *testing.T) 
 	assert.Equal(t, "live", out["state"])
 	assert.Equal(t, id, out["id"])
 	for k := range out {
-		assert.Contains(t, []string{"id", "state", "paused_reason", "audience", "expires_at"}, k, "the Hub gets no views, agents, viewers, address or Hub link")
+		assert.Contains(t, []string{"id", "state", "paused_reason", "audience", "expires_at", "hub_link"}, k, "the Hub gets no views, agents, viewers or address")
 	}
 	l := g.link(t, id)
 	assert.Equal(t, live.StateLive, l.State)

@@ -182,6 +182,7 @@ func TestTheOwnerThroughTheHubCanTurnASwitchOnAndNothingWaits(t *testing.T) {
 
 func TestAStoredSwitchOnTimeOfAnEarlierBuildWaitsForNothingAndIsNotRewritten(t *testing.T) {
 	rig := newSwitchRig(t)
+	rig.st.m = map[string]string{}
 	rig.st.m[settings.LivePublic] = "True"
 	rig.st.m[settings.LivePublicHubOnAt] = rig.clock.t.Format(time.RFC3339Nano) // a switch-on a moment ago
 	_, body, _ := rig.call("GET", "", livePerson)

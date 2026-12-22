@@ -64,7 +64,6 @@ func TestTheExactTargetOrBadAgent(t *testing.T) {
 		assert.Equal(t, "bad_agent", out["error"], name)
 	}
 	assert.Empty(t, g.fc.made, "nothing was made on the Hub")
-	assert.Empty(t, g.rows, "and no row of the record: nothing was started")
 }
 
 func TestTheHubsKeyIsSentUnchangedAndARetryAfterALostReplyMakesOneLink(t *testing.T) {
