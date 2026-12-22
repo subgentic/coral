@@ -67,7 +67,8 @@ func TestAnAgentCannotStartATypeThatNeverAsks(t *testing.T) {
 
 	// the types that ask are unchanged for an agent
 	for _, typ := range []string{"claude", "codex", "agy"} {
-		assert.Equal(t, http.StatusOK, launch(typ, asAgent).Code, typ)
+		rec := launch(typ, asAgent)
+		assert.Equal(t, http.StatusOK, rec.Code, "%s: %s", typ, rec.Body.String())
 	}
 	// the Operator can launch Pi
 	assert.Equal(t, http.StatusOK, launch("pi", same).Code, "the dashboard, command line or API key")
