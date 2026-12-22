@@ -16,6 +16,7 @@ import (
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/clitext"
+	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/limitwaits"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
@@ -426,6 +427,9 @@ func (h *SpendQueuesHandler) Show(w http.ResponseWriter, r *http.Request) {
 func (h *SpendQueuesHandler) canRead(r *http.Request) (allowed bool, team string) {
 	actor := routekit.CallerActor(r)
 	if actor.IsOperator() {
+		return true, ""
+	}
+	if cloud.Tunneled(r) && routekit.HubOwnerRequest(r).Owner { // the Hub owner reads as the Operator does, as for the deploys queues
 		return true, ""
 	}
 	if actor.Kind == routekit.ActorToken && actor.Session != "" && h.B != nil {
