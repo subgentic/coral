@@ -1,0 +1,39 @@
+  list and do not use any tool or ask any question: 1. Blue 2. Green 3.
+  Red. Put each numbered entry on its own line.
+
+
+• 1. Blue
+  2. Green
+  3. Red
+
+  Worked for 2s • 10:29 AM
+
+
+› Read-only QA. Ask this question using the same interactive tool as
+  before: Which marker? Options: Left, Right, and 3: quoted "marker".
+  Keep the turn open while waiting for my answer, as in the first test.
+  Do not run shell commands or edit files.
+
+
+• I’ll open the question and wait for your selection.
+
+? Which marker?
+
+  • Left
+  • Right
+  • 3: quoted "marker"
+
+• Working (20s • esc to interrupt)
+
+• Queued follow-up inputs
+
+
+  Which marker?
+
+    1. Left
+  › 2. Right
+    3. 3: quoted "marker"
+    4. Other
+
+  enter submit   ⌃] skip   ⇧→ main prompt
+

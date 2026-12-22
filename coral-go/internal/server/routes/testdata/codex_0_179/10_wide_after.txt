@@ -1,0 +1,40 @@
+  even though the command is benign. Do not write files, use the network, or change sandbox settings.
+
+
+▸ Worked for 13s • 10:32 AM
+
+✔ You approved codex to run printf coral-approval-once this time
+
+• Approved and executed successfully. Output was coral-approval-once.
+
+
+› Read-only test. Ask one interactive question and wait with the turn open: Which sample code? Options K-12, N/7, and a
+  long label with spaces and symbols that wraps in narrower terminals. Do not run shell or write files.
+
+
+• I’ll open the question and wait for your selection.
+
+? Which sample code?
+
+  • K-12
+
+  • N/7
+
+  • Sample code Q-42 / B & C + 7 (extended edition) — a long label with spaces and symbols that wraps in narrower
+    terminals
+
+
+↪ Re: Which sample code?
+
+  K-12
+
+
+• K-12
+
+  Worked for 27s • 10:33 AM
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  GPT-6.3-Astra low · ~/Coral/packing-codex2 · Select a sample label
+  ← for agents · ? for shortcuts                                                              ⚠ 2 warnings · f2 to view

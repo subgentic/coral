@@ -1,0 +1,40 @@
+  even though the command is benign. Do not write files, use the network, or change sandbox settings.
+
+
+▸ Worked for 13s • 10:32 AM
+
+✔ You approved codex to run printf coral-approval-once this time
+
+• Approved and executed successfully. Output was coral-approval-once.
+
+
+› Read-only test. Ask one interactive question and wait with the turn open: Which sample code? Options K-12, N/7, and a
+  long label with spaces and symbols that wraps in narrower terminals. Do not run shell or write files.
+
+
+• I’ll open the question and wait for your selection.
+
+? Which sample code?
+
+  • K-12
+
+  • N/7
+
+  • Sample code Q-42 / B & C + 7 (extended edition) — a long label with spaces and symbols that wraps in narrower
+    terminals
+
+• Working (21s • esc to interrupt)
+
+• Queued follow-up inputs
+
+
+  Which sample code?
+
+  › 1. K-12
+    2. N/7
+    3. Sample code Q-42 / B & C + 7 (extended edition) — a long label with spaces and symbols that wraps in narrower
+       terminals
+    4. Other
+
+  enter submit   ⌃] skip   ⇧→ main prompt
+

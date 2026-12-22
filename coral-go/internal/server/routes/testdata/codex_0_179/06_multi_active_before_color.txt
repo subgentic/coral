@@ -1,0 +1,39 @@
+› > Which marker? 3: quoted "marker"
+  Worked for 22s • 10:30 AM
+
+
+› Read-only QA. Use the interactive question tool in one call with two
+  questions: Which color? Blue, Green, Red. Which sample? One, Two,
+  Three. Keep the turn open waiting for answers like the marker test. Do
+  not run shell commands or edit files.
+
+
+• I’ll ask both questions in one request and wait for your answers.
+
+? Which color?
+
+  • Blue
+  • Green
+  • Red
+
+? Which sample?
+
+  • One
+  • Two
+  • Three
+
+• Working (27s • esc to interrupt)
+
+• Queued follow-up inputs
+
+
+  1 of 2
+  Which color?
+
+  › 1. Blue
+    2. Green
+    3. Red
+    4. Other
+
+  enter submit   ⌃] skip   ⇧→ main prompt   ⇧← next question
+

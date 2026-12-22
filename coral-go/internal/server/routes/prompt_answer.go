@@ -567,11 +567,16 @@ func paragraphAt(lines []string, i int) (string, int) {
 }
 
 // promptContext is up to three non-blank lines above the question, trimmed.
+// workingTimerRe is the elapsed time on an agent's "at work" line ("• Working (21s • esc to interrupt)", Codex 0.179, drawn just above its question while the turn stays open). It ticks every second; as one
+// of the lines above the question it made the ask's identity change each second, so an answer that carried the id it was drawn for was refused as another ask (task #28638, Beta Tester Codex's captures).
+// Only the time is steadied, and only in the identity: the line itself still counts, and the card and the terminal show it as it is.
+var workingTimerRe = regexp.MustCompile(`\((?:\d+h )?(?:\d+m )?\d+s( [•·] esc to interrupt)\)`)
+
 func promptContext(lines []string, questionAt int) string {
 	var above []string
 	for i := questionAt - 1; i >= 0 && len(above) < 3; i-- {
 		if t := strings.TrimSpace(lines[i]); t != "" {
-			above = append([]string{t}, above...)
+			above = append([]string{workingTimerRe.ReplaceAllString(t, "(working$1)")}, above...)
 		}
 	}
 	return strings.Join(above, "\n")

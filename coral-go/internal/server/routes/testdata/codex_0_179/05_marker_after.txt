@@ -1,0 +1,39 @@
+  Red. Put each numbered entry on its own line.
+
+
+• 1. Blue
+  2. Green
+  3. Red
+
+  Worked for 2s • 10:29 AM
+
+
+› Read-only QA. Ask this question using the same interactive tool as
+  before: Which marker? Options: Left, Right, and 3: quoted "marker".
+  Keep the turn open while waiting for my answer, as in the first test.
+  Do not run shell commands or edit files.
+
+
+• I’ll open the question and wait for your selection.
+
+? Which marker?
+
+  • Left
+  • Right
+  • 3: quoted "marker"
+
+
+↪ Re: Which marker?
+
+  3: quoted "marker"
+
+
+• 3: quoted "marker"
+
+  Worked for 22s • 10:30 AM
+
+──────────────────────────────────────────────────────────────────────────
+› Ask Codex to do anything
+──────────────────────────────────────────────────────────────────────────
+  GPT-6.3-Astra low · ~/Coral/packing-codex2 · Select a sample label
+  ← for agents · ? for shortcuts                ⚠ 2 warnings · f2 to view
