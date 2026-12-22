@@ -1,0 +1,19 @@
+❯ Use the AskUserQuestion tool now with ONE question, multiSelect false, header
+  "Style", question "Pick a build style?", with exactly these 4 option labels
+  (verbatim): "1. Use v2.3 [fast]", "Keep cache (Recommended)", "Rebuild:
+  \"clean\" 🚀", "Café – naïve bold option". Give each a one-line description.
+  Wait for my answer.
+────────────────────────────────────────────────────────────────────────────────
+  Ask · Style
+  Pick a build style?
+  ❯ 1. 1. Use v2.3 [fast]
+       Reuse the v2.3 build output as-is for a quick result
+    2. Keep `cache` (Recommended)
+       Reuse existing cached artifacts and rebuild only what changed
+    3. Rebuild: "clean" 🚀
+       Discard all cached output and rebuild everything from scratch
+    4. Café – naïve *bold* option
+       A plain-language option with accented characters and markup in its
+       label
+    5. Type something else
+  ↑/↓ to navigate · enter to select · esc to cancel

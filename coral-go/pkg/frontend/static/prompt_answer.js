@@ -36,6 +36,17 @@ export async function sendPromptAnswer(card, n, label, action, text) {
         if (!resp.ok) {
             if (resp.status === 409 && answeredElsewhere(session.session_id)) { controls.forEach(c => { c.disabled = false; }); return false; } // another device answered it first: said under the box, not an error (#10301)
             const { text, code } = await responseError(resp, sessionServer(session), "Could not send the answer. Use the terminal.");
+            // The card is read again from the terminal after any refusal, so the buttons left on it are the ones the terminal shows now (task #28638: the old ones were re-enabled as they were).
+            const reread = () => (state.currentSession === session ? importOnce('./live_history.js').then(m => m.refreshLiveHistory()) : Promise.resolve()).catch(() => {});
+            if (code === 'answer_sent_prompt_open') { // the key went and the server still saw a prompt: when the terminal now shows another question, or none, the answer was taken and there is nothing to report (the Inbox row does the same, #11981)
+                await reread();
+                const now = promptOptionsBySession.get(session.session_id);
+                if (!now?.options?.length || (now.ask_id && now.ask_id !== answeredPrompt?.ask_id)) {
+                    noteHooksAnswered();
+                    if (action !== "chat") giveFocusBack(document.getElementById("command-input"));
+                    return true;
+                }
+            } else reread();
             if (code === 'only_reject') { // the request can only be rejected: the card says so in its own note, never the message box (task #25811)
                 announcePrompt(text);
                 const container = document.getElementById("live-history-messages");

@@ -1,0 +1,13 @@
+  Listed 1 directory
+  ⎿  Interrupted · What should Claude do instead?
+❯ Use ONE AskUserQuestion call with TWO questions: Q1 multiSelect true header
+  "Sides" asking which sides I want (invent 3 options); Q2 multiSelect false
+  header "Drink" asking which drink (invent 3 options). Wait for my answers.
+────────────────────────────────────────────────────────────────────────────────
+  Ask  Sides ✔   Drink ✔   Submit
+  Sides:  Fries, Garlic bread
+  Drink:  Iced tea
+  ❯ 1. Submit answers
+    2. Cancel
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+──────────────────────────────────────────────────────── add-readme-test-notes ─
