@@ -208,6 +208,13 @@ func parsePromptScreenFor(agentType, capture string) (promptScreen, bool) {
 	if !ok {
 		return s, false
 	}
+	if agentType == at.Codex && len(s.Options) > 2 && !s.Multi {
+		// Codex's question tool ends every menu with its own "Other": its digit moves the selection there, text typed then replaces the label on that row, and one Enter sends it (Codex 0.179, Beta Tester Codex's
+		// three panes on task #28642). As a plain option the card sent the digit alone and the person had to finish in the terminal.
+		if last := &s.Options[len(s.Options)-1]; strings.TrimSpace(last.Label) == "Other" {
+			last.Action = "text"
+		}
+	}
 	if agentType != at.Claude {
 		s.command, s.TargetNote, s.commandOpenMissing = "", "", false
 	} else if left, ok := claudeTimerLeft(capture); ok {
@@ -644,6 +651,9 @@ func promptCommand(lines []string, questionAt int) (cmd, note string, missing bo
 		if dashedRuleRe.MatchString(lines[i]) {
 			break
 		}
+		if solidRuleRe.MatchString(lines[i]) {
+			continue // the rule Claude draws between a plan and "Would you like to proceed?": not Claude's words about the request
+		}
 		if seen++; seen > descriptionLines {
 			// More text than a request's description under the closing rule: when a real Claude dialog (its header, then dashed rules) is above it, the request was never shown whole: Reject only (#14271, Security's extra on #14173)
 			if tailUnderRealDialog(lines, i) {
@@ -659,7 +669,7 @@ func promptCommand(lines []string, questionAt int) (cmd, note string, missing bo
 	end := i
 	for j := end - 1; j >= 0 && j >= end-commandMaxLines; j-- {
 		if dashedRuleRe.MatchString(lines[j]) {
-			if !requestDialogHeader(lines, j) {
+			if !requestDialogHeader(lines, j) && !planDialogHeader(lines, j) {
 				return "", "", true // two rules and no Claude dialog header above them: not shown whole, so Reject only; never the old three lines with an Allow (#14173, Security)
 			}
 			block := make([]string, 0, end-j-1)
@@ -698,6 +708,33 @@ func requestDialogHeader(lines []string, open int) bool {
 					return dialogHeaderLineRe.MatchString(t)
 				}
 			}
+			return false
+		}
+	}
+	return false
+}
+
+var planTopRuleRe = regexp.MustCompile(`^\s*▔{8,}\s*$`)
+
+// planDialogHeader says whether the dashed rule at open is the one that opens Claude's plan approval: the plan sits between two dashed rules like a command, under the dialog's own header and not under "Bash command".
+// Claude Code 2.1.355 draws "Ready to code?" on the line above the rule, under a full rule of ▔; older versions drew "Here is Claude's plan:" there. Without this a plan that was whole on the screen read as a
+// request whose top was missing, and every answer from Coral was refused as Reject only (task #28638, Beta Tester 2's plan_only_reject capture). The header must be the first line with text above the rule, so a plan's
+// own text never stands in for it.
+func planDialogHeader(lines []string, open int) bool {
+	for k := open - 1; k >= 0; k-- {
+		switch t := strings.TrimSpace(lines[k]); t {
+		case "":
+			continue
+		case "Here is Claude's plan:":
+			return true
+		case "Ready to code?":
+			for h := k - 1; h >= 0; h-- {
+				if strings.TrimSpace(lines[h]) != "" {
+					return planTopRuleRe.MatchString(lines[h])
+				}
+			}
+			return false
+		default:
 			return false
 		}
 	}
