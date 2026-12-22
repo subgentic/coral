@@ -212,32 +212,152 @@ func TestAnswerPrompt_MultiSelectSubmitRefusals(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, code, "%v", body)
 }
 
-// Antigravity's menus take only arrows and Enter, and an Enter on a box toggles it: a multi-select screen on those
-// agents is answered in the terminal, with no key sent (toggle or Submit).
-func TestAnswerPrompt_MultiSelectNeverKeysArrowAgents(t *testing.T) {
+// Antigravity's menus take only arrows and Enter (a digit leaves the selection where it was) and an Enter on a box toggles it: the multi-select
+// question of agy, antigravity and gemini is answered by arrows to the box and an Enter, then Submit, and its Write-in is typed in the terminal.
+type arrowMultiAgent struct {
+	mu      sync.Mutex
+	checked [5]bool
+	focus   int // 1..5 a box, 6 Submit
+	done    bool
+}
+
+func (a *arrowMultiAgent) screen(term *mockSessionTerminal, name string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := "● Working on it…\n\n> \n"
+	if !a.done {
+		out = multiScreen(a.checked, a.focus, true, false)
+	}
+	term.mu.Lock()
+	term.outputs[name] = out
+	term.mu.Unlock()
+}
+
+func setupArrowMulti(t *testing.T, agentType string) (answer func(map[string]any) (int, map[string]any), term *mockSessionTerminal, a *arrowMultiAgent) {
+	const sid = "00000000-0000-0000-0000-000000005233"
+	server, _, term, ss := setupSessionsTestServer(t)
+	require.NoError(t, ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: agentType, AgentName: "multi", WorkingDir: "/tmp/test"}))
+	term.addSession("multi", "/tmp/test")
+	fastPromptChecks(t)
+	a = &arrowMultiAgent{focus: 1}
+	a.screen(term, "multi")
+	term.onRaw = func(string) {} // a digit changes nothing
+	term.onArrow = func(string) {
+		a.mu.Lock()
+		switch arrows := term.arrows["multi"]; arrows[len(arrows)-1] {
+		case "Down":
+			if a.focus < 6 {
+				a.focus++
+			}
+		case "Up":
+			if a.focus > 1 {
+				a.focus--
+			}
+		}
+		a.mu.Unlock()
+		a.screen(term, "multi")
+	}
+	term.onEnter = func(string) {
+		a.mu.Lock()
+		if a.focus == 6 {
+			a.done = true
+		} else {
+			a.checked[a.focus-1] = !a.checked[a.focus-1]
+		}
+		a.mu.Unlock()
+		a.screen(term, "multi")
+	}
+	answer = func(req map[string]any) (int, map[string]any) {
+		req["session_id"], req["agent_type"] = sid, agentType
+		b, _ := json.Marshal(req)
+		resp, err := http.Post(server.URL+"/api/sessions/live/multi/answer-prompt", "application/json", bytes.NewReader(b))
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		var body map[string]any
+		json.NewDecoder(resp.Body).Decode(&body)
+		return resp.StatusCode, body
+	}
+	return answer, term, a
+}
+
+func TestAnswerPrompt_MultiSelectArrowAgentsToggleAndSubmit(t *testing.T) {
 	for _, agentType := range []string{"agy", "antigravity", "gemini"} {
 		t.Run(agentType, func(t *testing.T) {
-			const sid = "00000000-0000-0000-0000-000000005233"
-			server, _, term, ss := setupSessionsTestServer(t)
-			require.NoError(t, ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: agentType, AgentName: "multi", WorkingDir: "/tmp/test"}))
-			term.addSession("multi", "/tmp/test")
-			fastPromptChecks(t)
-			term.mu.Lock()
-			term.outputs["multi"] = multiScreen([5]bool{true, true, false, true, false}, 1, true, false)
-			term.mu.Unlock()
-			for _, req := range []map[string]any{{"n": 3, "label": "Tone/story is off"}, {"n": 1, "label": "Feels like a slideshow"}, {"submit": true}} {
-				req["session_id"], req["agent_type"] = sid, agentType
-				b, _ := json.Marshal(req)
-				resp, err := http.Post(server.URL+"/api/sessions/live/multi/answer-prompt", "application/json", bytes.NewReader(b))
-				require.NoError(t, err)
-				resp.Body.Close()
-				assert.Equal(t, http.StatusConflict, resp.StatusCode, "%v", req)
-			}
-			assert.Empty(t, term.arrows["multi"], "no arrow")
-			assert.Equal(t, 0, term.enters["multi"], "no Enter")
-			assert.Empty(t, term.raw["multi"], "no digit")
+			answer, term, a := setupArrowMulti(t, agentType)
+			// option 3 from the first: two Downs, one Enter, no digit; the box flips and the reply is the screen as it is now
+			code, body := answer(map[string]any{"n": 3, "label": "Tone/story is off"})
+			require.Equal(t, http.StatusOK, code, "%v", body)
+			assert.Equal(t, true, body["checked"])
+			po, _ := body["prompt_options"].(map[string]any)
+			require.NotNil(t, po)
+			assert.Equal(t, true, po["multi"])
+			assert.Equal(t, []string{"Down", "Down"}, term.arrows["multi"])
+			assert.Equal(t, 1, term.enters["multi"], "one Enter, once the box is selected")
+			assert.Empty(t, term.raw["multi"], "no digit: it leaves the selection where it was")
+			a.mu.Lock()
+			assert.Equal(t, [5]bool{false, false, true, false, false}, a.checked)
+			a.mu.Unlock()
+			// option 1 from the third: two Ups, and a box already ticked is unticked
+			code, body = answer(map[string]any{"n": 1, "label": "Feels like a slideshow"})
+			require.Equal(t, http.StatusOK, code, "%v", body)
+			assert.Equal(t, true, body["checked"])
+			assert.Equal(t, []string{"Down", "Down", "Up", "Up"}, term.arrows["multi"])
+			code, body = answer(map[string]any{"n": 1, "label": "Feels like a slideshow"})
+			require.Equal(t, http.StatusOK, code, "%v", body)
+			assert.Equal(t, false, body["checked"])
+			assert.Equal(t, 3, term.enters["multi"])
+			// Submit: Down from the box selected (the first) past the other four, one Enter, and the prompt goes
+			code, body = answer(map[string]any{"submit": true})
+			require.Equal(t, http.StatusOK, code, "%v", body)
+			assert.Equal(t, "Submit", body["answered"])
+			assert.Equal(t, 4, term.enters["multi"])
+			assert.Equal(t, []string{"Down", "Down", "Up", "Up", "Down", "Down", "Down", "Down", "Down"}, term.arrows["multi"])
+			assert.True(t, a.done)
 		})
 	}
+}
+
+// A box whose Enter does not flip it, a selection that never moves, and a changed prompt are all refused, each with no Enter sent unless the box was selected.
+func TestAnswerPrompt_MultiSelectArrowAgentsRefusals(t *testing.T) {
+	answer, term, _ := setupArrowMulti(t, "agy")
+	term.onEnter = func(string) {} // the Enter changes nothing
+	code, body := answer(map[string]any{"n": 2, "label": "Doesn't show the game"})
+	assert.Equal(t, http.StatusConflict, code, "%v", body)
+	assert.Equal(t, "prompt_still_open", body["code"])
+
+	answer, term, _ = setupArrowMulti(t, "agy")
+	term.onArrow = func(string) {} // the selection never moves
+	code, body = answer(map[string]any{"n": 4, "label": "Looks cheap/amateur"})
+	assert.Equal(t, http.StatusConflict, code, "%v", body)
+	assert.Equal(t, "prompt_still_open", body["code"])
+	assert.Equal(t, 0, term.enters["multi"], "no Enter unless the box shows selected")
+
+	answer, term, _ = setupArrowMulti(t, "gemini")
+	term.mu.Lock()
+	term.outputs["multi"] = "Which?\n> 1. Red\n  2. Blue\n"
+	term.mu.Unlock()
+	code, body = answer(map[string]any{"submit": true})
+	assert.Equal(t, http.StatusConflict, code, "%v", body)
+	assert.Empty(t, term.arrows["multi"])
+	assert.Equal(t, 0, term.enters["multi"])
+}
+
+// The Write-in box of an arrow agent's question is typed in the terminal: no key is sent for it, and the other boxes still work.
+func TestAnswerPrompt_MultiSelectArrowAgentsWriteInStaysInTheTerminal(t *testing.T) {
+	answer, term, _ := setupArrowMulti(t, "agy")
+	term.mu.Lock()
+	term.outputs["multi"] = strings.Replace(multiScreen([5]bool{}, 1, true, false), "Type something", "Write-in...", 1)
+	term.mu.Unlock()
+	code, body := answer(map[string]any{"n": 5, "label": "Write-in..."})
+	assert.Equal(t, http.StatusConflict, code, "%v", body)
+	assert.Equal(t, "write_in_in_terminal", body["code"])
+	assert.Empty(t, term.arrows["multi"])
+	assert.Equal(t, 0, term.enters["multi"])
+	assert.Empty(t, term.raw["multi"])
+	s, ok := parsePromptScreenFor("agy", strings.Replace(multiScreen([5]bool{}, 1, true, false), "Type something", "Write-in...", 1))
+	require.True(t, ok)
+	assert.True(t, s.Multi)
+	assert.Equal(t, "Write-in...", s.Options[4].Label)
 }
 
 // Submit sends at most maxMultiDowns Downs: a selection farther from Submit than that is left to the terminal.
