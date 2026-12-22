@@ -91,7 +91,7 @@ func ownTeam(t testing.TB, ss *store.SessionStore, bs *board.Store, sid, name st
 	ctx := context.Background()
 	b, err := bs.CreateBoard(ctx, name, "Operator")
 	require.NoError(t, err)
-	_, err = bs.SeedOrchGrant(ctx, b.ID, "claude-"+sid)
+	_, err = bs.SeedOrchGrant(ctx, b.ID, sid) // the seat is a session id, as a team the Operator launched records it (an agent starting agents must be that seat)
 	require.NoError(t, err)
 	ls, err := ss.GetLiveSession(ctx, sid)
 	require.NoError(t, err)

@@ -44,7 +44,11 @@ func TestQueuesListsResourcesAndDeploysInOneShapeAndShowsWhereItemsStand(t *test
 	_, err := g.bs.CreateMergeQueue(t.Context(), board.MergeQueue{Name: "Shop web", Repo: t.TempDir(), Branch: "main", CreatedBy: "Operator"})
 	require.NoError(t, err)
 
-	code, out := g.do("token:Dev A", "GET", "/api/queues", nil)
+	code, mine := g.do("token:Dev A", "GET", "/api/queues", nil)
+	require.Equal(t, 200, code)
+	require.Len(t, mine["queues"].([]any), 1, "a worker reads the resources queues, not the deploys (an Orchestrator's or the Operator's)")
+	g.subscribe("alpha", "Lead", "Orchestrator", true)
+	code, out := g.do("token:Lead", "GET", "/api/queues", nil)
 	require.Equal(t, 200, code)
 	list := out["queues"].([]any)
 	require.Len(t, list, 2)
