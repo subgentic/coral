@@ -107,7 +107,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
         const link = rows === MISSING || rows === null ? null : linkFor(rows, t);
         if (link && (link.state === 'live' || link.state === 'paused')) { await paint(slot, t, link, { off: true, remote: true }); return; }
         hideSlot(slot);
-        hubSelect({ server: t.server, team: t.team, key: t.key }); // eligible, and neither live nor paused: the Hub may offer its own entry
+        if (Array.isArray(rows)) hubSelect({ server: t.server, team: t.team, key: t.key }); // the read answered, and neither live nor paused: the Hub may offer its own entry. A failed or missing read leaves eligibility unknown: select(null) was called, the slot stays empty (coral-hub #365782)
         if (stopped !== null) showStopped(stopped);
         return;
     }

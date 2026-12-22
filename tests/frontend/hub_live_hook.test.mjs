@@ -7,13 +7,15 @@ import test from 'node:test';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom({ mode: 'cloud' });
-let links = {}, hold = {}; // computer id -> stop-targets rows; computer id -> a promise that holds its answer
-globalThis.fetch = window.fetch = async url => {
+let links = {}, hold = {}, failWith = 0; // computer id -> stop-targets rows; computer id -> a promise that holds its answer
+const goodFetch = async url => {
     const u = String(url), m = u.match(/^\/api\/remote\/([^/]+)\/api\/live\/links\/stop-targets/);
     if (!m) return Response.json({}, { status: 404 });
     if (hold[m[1]]) await hold[m[1]];
+    if (failWith) return Response.json({}, { status: failWith });
     return Response.json({ links: links[m[1]] || [] });
 };
+globalThis.fetch = window.fetch = goodFetch;
 const { syncLiveEntry } = await importUi('agent_live_entry');
 const agent = (server, team, key) => ({ server, board_project: team, board_subscriber_id: key, agent_type: 'claude', type: 'live' });
 const calls = [];
@@ -70,6 +72,20 @@ test('(e) a live or a paused agent keeps its Live mark and Stop or Review, and s
         assert.deepEqual(calls, [null], state);
         assert.ok(own().textContent.includes(state === 'live' ? words : '') || own().querySelector('[aria-label="' + words + '"]'), state);
     }
+});
+
+test('a failed or missing link read leaves eligibility unknown: select(null) only, the slot stays empty', async () => {
+    for (const status of [500, 404]) { // refused (null) and the Hub's missing route (MISSING)
+        install(); failWith = status;
+        await syncLiveEntry(agent('m1', 'dev', 'Ana'));
+        assert.deepEqual(calls, [null], String(status));
+        const hub = document.getElementById('hub-live-slot'); assert.ok(!hub || (hub.hidden && !hub.hasChildNodes()));
+    }
+    failWith = 0;
+    install(); globalThis.fetch = window.fetch = async () => { throw new Error('offline'); };
+    await syncLiveEntry(agent('m1', 'dev', 'Ana'));
+    assert.deepEqual(calls, [null], 'a rejected request');
+    globalThis.fetch = window.fetch = goodFetch;
 });
 
 test('a session that is not an agent on a board clears the Hub entry and selects nothing', async () => {
