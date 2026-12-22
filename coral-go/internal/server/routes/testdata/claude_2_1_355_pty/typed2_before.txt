@@ -1,0 +1,50 @@
+
+❯ Do not edit files or run commands. Call AskUserQuestion once with ONE single-select question, header Layout, question 'Which layout?', two options each with a multi-line markdown preview field (a
+  small ASCII box diagram of 5 lines): 'Sidebar' and 'Topbar'. Then wait.
+  ⎿  Invalid tool parameters
+
+⏺ The question tool doesn't accept preview fields, so I'll show the two layouts here and ask again with labels and descriptions only.
+
+  Sidebar                         Topbar
+  +----------+-----------+        +-----------------------+
+  | NAV      | CONTENT   |        | NAV  NAV  NAV  NAV    |
+  | item     |           |        +-----------------------+
+  | item     |           |        |       CONTENT         |
+  +----------+-----------+        |                       |
+                                  +-----------------------+
+
+⏺ Answered Claude's questions:
+  ⎿  · Which layout? → Topbar
+
+⏺ You chose Topbar, with navigation across the top and content below.
+
+  The first attempt failed because the question tool doesn't accept preview fields. I showed the two diagrams in my message above and asked again with labels and descriptions only.
+
+✻ Worked for 4s · done 10:23 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Pick, question 'Favorite fruit?', options Apple, Banana, Cherry. Do not list the options in your own message
+  text. Then wait.
+
+⏺ Answered Claude's questions:
+  ⎿  · Favorite fruit? → 3 apples, "fresh" & ripe
+
+⏺ You answered "3 apples, 'fresh' & ripe", which is a custom answer rather than one of the three options. I haven't changed any files or run any commands.
+
+✻ Cogitated for 2s · done 10:24 AM
+
+❯ Do not edit files or run commands. Call AskUserQuestion once: single-select, header Pick, question 'Favorite color?', options Red, Green, Blue. Do not list the options in your own message. Then
+  wait.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Pick
+
+  Favorite color?
+  ❯ 1. Red
+       Red
+    2. Green
+       Green
+    3. Blue
+       Blue
+    4. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

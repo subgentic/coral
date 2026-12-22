@@ -55,12 +55,29 @@ func TestParsePromptScreen_Claude355(t *testing.T) {
 	require.True(t, ok)
 	assert.False(t, old.Unreadable, "the older plan layout too")
 
-	// The review step as the terminal draws it: the evidence's panes had their blank rows removed (the tester's helper), and Claude keeps the dialog at the height of its questions, so blank rows sit
-	// between the two options and the footer. Rebuilt from the capture with those rows put back; a byte-exact capture replaces it when the tester has one.
-	padded := strings.Replace(claude355(t, "wizard_review.txt"), "    2. Cancel\n", "    2. Cancel\n\n\n\n\n\n\n", 1)
-	require.NotEqual(t, claude355(t, "wizard_review.txt"), padded)
-	review, ok := parseAgentScreen("claude", padded)
-	require.True(t, ok, "the review step is read with blank rows under its options")
-	assert.Equal(t, []string{"Submit answers", "Cancel"}, labels(review.Options))
-	assert.True(t, menuStillDrawn(padded, review))
+}
+
+// The same screens byte for byte (tmux capture-pane -p -S -80, nothing filtered; Beta Tester 2, coral://artifacts/7f50548a...). Once a session has a name Claude draws a rule with that name as the last line of
+// the pane, under four blank rows: with it the review step's two options were further than six lines from the end, and the card got no buttons.
+func TestParsePromptScreen_Claude355Raw(t *testing.T) {
+	for _, tc := range []struct {
+		file   string
+		labels []string
+	}{
+		{"raw_review_titled.txt", []string{"Submit answers", "Cancel"}},
+		{"raw_review_untitled.txt", []string{"Submit answers", "Cancel"}},
+		{"raw_plan_approval.txt", []string{"Yes, and use auto mode", "Yes, manually approve edits", "Tell Claude what to change"}},
+		{"raw_write_permission_titled.txt", []string{"Yes", "Yes, and switch to accept edits (auto-approve file edits and common file commands) for this session (shift+tab)", "No"}},
+	} {
+		t.Run(tc.file, func(t *testing.T) {
+			text := claude355(t, tc.file)
+			s, ok := parseAgentScreen("claude", text)
+			require.True(t, ok, "the menu on the screen is read")
+			assert.Equal(t, tc.labels, labels(s.Options))
+			assert.True(t, s.Options[0].Selected)
+			assert.False(t, s.Unreadable, "the card can answer it")
+			assert.True(t, menuStillDrawn(text, s), "an open menu counts as drawn")
+			t.Logf("question=%q title=%q only_reject=%v note=%q target=%q command=%q review=%+v", s.Question, s.Title, s.OnlyReject, s.Note, s.Target, s.command, s.Review)
+		})
+	}
 }
