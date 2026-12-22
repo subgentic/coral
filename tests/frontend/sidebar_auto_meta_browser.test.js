@@ -40,7 +40,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             await (await import(${MOD}+'import_once.js')).importOnce('./status_groups.js');
             const base = o => Object.assign({ name: 'coral-go', display_name: '', agent_type: 'claude', summary: 'Wire the agent Go Live button', context_pct: 10, working: false, waiting_for_input: false, not_started: false, stuck: false, sleeping: false, awaiting_user: false, working_directory: '/tmp/a', auto_accept: false, auto_accept_supported: true }, o);
             state.liveSessions = [
-                base({ session_id: 'm-auto', name: 'm-auto', display_name: 'Live UI Engineer', working: true, auto_accept: true, auto_accept_until: Math.floor(Date.now() / 1000) + 44 * 60 + 30 }),
+                base({ session_id: 'm-auto', name: 'm-auto', display_name: 'Live UI Engineer', working: true, board_task: { id: 28586, title: 'Wire the agent Go Live button', status: 'in_progress' }, auto_accept: true, auto_accept_until: Math.floor(Date.now() / 1000) + 44 * 60 + 30 }),
                 base({ session_id: 'm-none', name: 'm-none', display_name: 'Backend Dev', working: true }),
                 base({ session_id: 'm-need', name: 'm-need', display_name: 'QA Reviewer', waiting_for_input: true, waiting_kind: 'permission' }),
                 base({ session_id: 'm-both', name: 'm-both', display_name: 'Orchestrator', waiting_for_input: true, waiting_kind: 'question', auto_accept: true }),
@@ -63,7 +63,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             check(`${name}: a row with neither has no meta line`, await ev(`!${row('m-none')}.querySelector('.session-meta-line') && !${row('m-plain')}.querySelector('.session-meta-line')`));
             check(`${name}: Needs you is amber, auto is muted, the size of the lines above`, await ev(`(() => { const n = ${row('m-need')}.querySelector('.session-meta-need'), a = ${row('m-auto')}.querySelector('.session-meta-auto'), l = ${row('m-auto')}.querySelector('.session-meta-line');
                 return getComputedStyle(n).color !== getComputedStyle(a).color && getComputedStyle(l).fontSize === getComputedStyle(l.closest('.session-info').querySelector('.session-model') || l).fontSize && getComputedStyle(l).whiteSpace === 'nowrap'; })()`));
-            check(`${name}: the meta line comes after the task line`, await ev(`(() => { const r = ${row('m-auto')}, t = r.querySelector('.session-line2'), m = r.querySelector('.session-meta-line'); return !t || !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING); })()`));
+            check(`${name}: the meta line is the last line, after the task line`, await ev(`(() => { const r = ${row('m-auto')}, t = r.querySelector('.session-task-line'), m = r.querySelector('.session-meta-line'); return !!t && !!(t.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING) && r.querySelector('.session-info').lastElementChild === m; })()`));
             check(`${name}: the long name keeps its room (not cut by a box)`, await ev(`(() => { const n = ${row('m-auto')}.querySelector('.session-label-name'); return n.scrollWidth <= n.clientWidth + 1; })()`));
             check(`${name}: nothing overflows sideways`, await ev(`(() => { const r = ${row('m-both')}, l = r.querySelector('.session-meta-line'); return l.scrollWidth <= l.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1; })()`));
             for (const theme of ['dark', 'light']) {
