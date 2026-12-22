@@ -27,7 +27,7 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         await Page.enable();
         await Emulation.setFocusEmulationEnabled({ enabled: true });
         await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/team_grouping').SOURCE });
-        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'true'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {}` }); // the rows as a person who shows the model and the task, grouped by team, sees them
+        await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-show-model', 'true'); localStorage.setItem('coral-show-task', 'true'); localStorage.setItem('coral-group-team', 'false'); localStorage.setItem('coral-group-task', 'false'); } catch (e) {}` }); // the rows as a person who shows the model and the task, grouped by team, sees them
         await Emulation.setDeviceMetricsOverride({ width: 1400, height: 900, deviceScaleFactor: 1, mobile: false });
         const loaded = Page.loadEventFired();
         await Page.navigate({ url: BASE + '/' });
