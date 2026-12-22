@@ -1773,7 +1773,6 @@ button.group-chevron:is(:hover, :focus-visible, :active) { color: var(--text-pri
 .session-status-line { display: none; }
 .session-meta-need { color: var(--warning-text); font-weight: var(--fw-strong); }
 .session-meta-sep { margin: 0 6px; color: var(--text-muted); }
-.session-meta-line { padding-left: 18px; margin-top: 3px; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* Option A (#28592): quiet text under the task, only when there is something to say */
 
 /* Pause Coral's messages (#11388): the header's toggle is a bell that goes quiet; the bar above the composer says what is held and for how long. A touch screen's toggle is a 44 px target. */
 .notice-pause-btn.notice-pause-on { color: var(--warning); }

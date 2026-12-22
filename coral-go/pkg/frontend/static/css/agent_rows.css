@@ -18,7 +18,7 @@
 :is(#live-sessions-list, #mobile-session-list) .session-group-item.sleeping .session-label { color: var(--text-secondary); font-weight: var(--fw-medium); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item.sleeping.active .session-label { color: var(--text-primary); }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item:is(.active, .needs-attention):not(.archived-row) .session-label { color: var(--text-primary); font-weight: var(--fw-strong); } /* the selected row and an agent that needs you stand out, asleep or not; archived is never bold */ /* on the selected tint the grey name was 3.8:1 (AA needs 4.5) */
-:is(#live-sessions-list, #mobile-session-list) .session-group-item.active :is(.session-line2, .session-model, .session-task-line, .session-startup-line) { color: var(--agent-name-rest); } /* the selected row's own lines: secondary is 3.8:1 on its light tint (AA needs 4.5), the quiet name's colour is 6.3:1 (task #22392; the model line shows the provider since task #22337) */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item.active :is(.session-line2, .session-model, .session-task-line, .session-startup-line, .session-meta-line) { color: var(--agent-name-rest); } /* the selected row's own lines: secondary is 3.8:1 on its light tint (AA needs 4.5), the quiet name's colour is 6.3:1 (task #22392; the model line shows the provider since task #22337) */
 :is(#live-sessions-list, #mobile-session-list) .session-group-item .session-name-spacer { flex: 1 1 auto; display: block; }
 :is(#live-sessions-list, #mobile-session-list) .session-label.session-label-split { display: flex; align-items: baseline; text-overflow: clip; } /* a long name: the head shrinks with an ellipsis, the last words stay whole (#4624), on a phone too (one line, as the mock draws it) */
 :is(#live-sessions-list, #mobile-session-list) .session-label-split .session-label-name { display: flex; min-width: 0; flex: 0 1 auto; overflow: hidden; }
@@ -51,6 +51,7 @@
 :is(#live-sessions-list, #mobile-session-list) :is(.session-task-line, .session-startup-line) { display: block; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: var(--fw-regular); line-height: 18px; color: var(--text-secondary); }
 :is(#live-sessions-list, #mobile-session-list) .task-id-link { display: inline; margin: 0 5px 0 0; padding: 0; border: 0; background: none; font: inherit; color: var(--text-muted); cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); text-underline-offset: 2px; }
 :is(#live-sessions-list, #mobile-session-list) .session-group-item :is(.session-line2, .session-model) { margin: 0; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); font-weight: var(--fw-regular); color: var(--text-secondary); } /* Show summary and Show model start under the name, like the task line */
+:is(#live-sessions-list, #mobile-session-list) .session-group-item .session-meta-line { margin: 3px 0 0; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); line-height: var(--lh-ui); color: var(--text-secondary); } /* Option A (#28592): "Needs you" and "auto 45m" as quiet text under the task line, only when there is something to say */
 :is(#live-sessions-list, #mobile-session-list) .task-id-link:hover { color: var(--accent); text-decoration-color: currentColor; }
 :is(#live-sessions-list, #mobile-session-list) .task-id-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: var(--radius-sm); }
 /* the "N sleeping agents" line is one of the team's rows (#19791): its 12 px moon where a row's mark is and its words where a name is */
@@ -147,6 +148,7 @@
     #mobile-session-list .session-group-item.list-row .session-line2 { display: none; } /* the preview is the summary here */
     #mobile-session-list .session-group-item.list-row .session-model { flex: 0 1 auto; max-width: 100%; margin-top: 2px; }
     #mobile-session-list .session-group-item.list-row .session-task-line { flex: 1 1 0; min-width: 0; margin-top: 2px; }
+    #mobile-session-list .session-group-item.list-row .session-meta-line { flex: 1 0 100%; min-width: 0; }
     #mobile-session-list .session-group-item.list-row .session-model + .session-task-line::before { content: '·'; margin: 0 5px; }
     #mobile-session-list .session-group-item.list-row .task-line-queued { display: inline-block; flex: none; margin-inline-start: 6px; }
     /* Align the 44px menu with the timestamp at the card's 6px inset, including in team rows. */

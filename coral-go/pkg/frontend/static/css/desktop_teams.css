@@ -65,7 +65,7 @@
  #live-sessions-list.desktop-teams-list .session-group-item { border-radius: var(--radius-md); min-height: 0; }
  #live-sessions-list.desktop-teams-list .session-group-item .session-label { font-size: var(--fs-md); font-weight: var(--fw-medium); }
  #live-sessions-list.desktop-teams-list .session-group-item:is(.active, .needs-attention):not(.archived-row) .session-label { font-weight: var(--fw-strong); }
- #live-sessions-list.desktop-teams-list .session-group-item :is(.session-task-line, .session-line2, .session-model) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
+ #live-sessions-list.desktop-teams-list .session-group-item :is(.session-task-line, .session-line2, .session-model, .session-meta-line) { font-size: var(--fs-meta); line-height: 16px; color: var(--text-secondary); }
  #live-sessions-list.desktop-teams-list .session-group-item:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); }
  #live-sessions-list.desktop-teams-list .session-group-item.active, #live-sessions-list.desktop-teams-list .session-group-item.active:hover { background: color-mix(in srgb, var(--text-primary) 5%, transparent); } /* the same fill a hovered row gets */
  #live-sessions-list.desktop-teams-list .session-group-item:hover .task-id-link:not(:hover) { color: color-mix(in srgb, var(--text-secondary) 80%, var(--text-primary)); } /* a hovered row's #N: muted grey was 4.47:1 on the light row fill; 5.81:1 (task #27871, re-walk R3) */
