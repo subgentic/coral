@@ -239,12 +239,22 @@ function _getFilterExtractor(table, field) {
     return extractors[`${table}:${field}`] || (() => '');
 }
 
+/** The expanded Quota card above the tiles (task #28570): created and loaded on the first visit, hidden with no subscription provider. */
+function _mountQuotaCard() {
+    const tiles = document.getElementById('cost-summary-cards');
+    if (!tiles || document.getElementById('cost-quota')) return;
+    const host = document.createElement('div'); host.id = 'cost-quota'; host.hidden = true;
+    tiles.before(host);
+    importOnce('./quota_card.js').then(m => m.mountQuota(host, { full: true })).catch(e => console.error('quota card', e));
+}
+
 export async function showCostDashboard() {
     showView('cost-dashboard-view');
     showViews();
     const exp = document.getElementById('cost-export');
     if (exp && !exp.dataset.bound) { exp.dataset.bound = '1'; exp.addEventListener('click', _openCostExport); document.getElementById('cost-team')?.addEventListener('change', _teamChanged); _bindPeriodBar(); _bindStaticInfo(); _bindPhoneMore(); } // the Team select re-reads the whole page (#21037) // the Export CSV control (#21021): bound here, so the start path carries nothing for it
     _syncPeriodBar();
+    _mountQuotaCard();
     await _refreshCostDashboard();
     stopCostDashboard(); // clear any existing timer
     _costPolling = true; _tickMs = TICK_MS; _schedule(TICK_MS);

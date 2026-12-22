@@ -1,0 +1,37 @@
+/* Subscription quota card (task #28570, the approved mock of #28563). Lazy: loaded by quota_card.js with the first card, never at start. */
+.quota-mount { margin-top: var(--space-md); }
+.quota { display: flex; flex-direction: column; gap: 6px; color: var(--text-primary); }
+.quota-qh { display: flex; align-items: center; gap: 8px; }
+.quota-t { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.quota-qh::after { content: ""; flex: 1; height: 1px; background: var(--border); order: 1; }
+.quota-btn { order: 2; min-height: var(--control-touch-height, 44px); min-width: 44px; padding: 6px 12px; font: inherit; color: var(--text-primary); background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: var(--radius-md); cursor: pointer; }
+.quota-btn-quiet { border: 0; background: none; color: var(--text-secondary); padding: 6px 8px; }
+.quota-btn:hover:not(:disabled) { background: var(--bg-hover); }
+.quota-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.quota-btn:disabled { cursor: default; opacity: .7; }
+.quota-prov { padding: 6px 0; }
+.quota-ph { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.quota-ph b { font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.quota-ph small { color: var(--text-muted); font-size: var(--fs-sm); }
+.quota-ph small.quota-stale { color: var(--warning-text); }
+.quota-lim { margin-top: 6px; }
+.quota-lh { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: var(--fs-base); }
+.quota-r { color: var(--text-secondary); }
+.quota-r b { font-weight: var(--fw-strong); margin-left: 8px; color: var(--text-primary); }
+.quota-r b.amber { color: var(--warning-text); }
+.quota-r b.red { color: var(--error-text); }
+.quota-r b.quota-unknown { font-weight: var(--fw-regular); color: var(--text-muted); }
+.quota-track { height: 6px; border-radius: 3px; background: var(--bg-tertiary); margin-top: 4px; overflow: hidden; }
+.quota-fill { height: 100%; border-radius: 3px; background: var(--accent); }
+.quota-fill.amber { background: var(--warning); }
+.quota-fill.red { background: var(--error); }
+.quota-grp { margin: 8px 0 0 10px; padding-left: 10px; border-left: 2px solid var(--border); }
+.quota-gn { font-size: var(--fs-sm); color: var(--text-secondary); margin-top: 4px; }
+.quota-err { color: var(--error-text); font-size: var(--fs-base); margin-top: 6px; }
+.quota-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-base); }
+.quota-full { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+.quota-full .quota-t { font-size: var(--fs-lg); text-transform: none; letter-spacing: 0; color: var(--text-primary); font-weight: var(--fw-strong); }
+.quota-full .quota-qh::after { display: none; }
+.quota-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 10px; }
+.quota-grid .quota-prov { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; background: var(--bg-primary); }
+@media (max-width: 760px) { .quota-grid { grid-template-columns: 1fr; } }
