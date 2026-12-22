@@ -1,0 +1,39 @@
+  questions: Which color? Blue, Green, Red. Which sample? One, Two,
+  Three. Keep the turn open waiting for answers like the marker test. Do
+  not run shell commands or edit files.
+
+
+• I’ll ask both questions in one request and wait for your answers.
+
+? Which color?
+
+  • Blue
+  • Green
+  • Red
+
+? Which sample?
+
+  • One
+  • Two
+  • Three
+
+
+↪ Re: Which color?
+
+  Green
+
+
+• Working (43s • esc to interrupt)
+
+• Queued follow-up inputs
+
+
+  Which sample?
+
+  › 1. One
+    2. Two
+    3. Three
+    4. Other
+
+  enter submit   ⌃] skip   ⇧→ main prompt
+
