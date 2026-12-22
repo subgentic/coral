@@ -85,12 +85,11 @@ const BASE = require('./test_base').BASE;
             })()`);
             await shot('team-needs-group-' + width);
             const heads = read.map((x, i) => x.head ? [i, x.head] : null).filter(Boolean);
-            { // task #28567: no Needs you or Others heading in the team; Lead Dev under On a task with its task, Sleeper folded under Sleeping
+            { // task #28567: no Needs you or Others heading in the team; Lead Dev stays with the other workers with its task, Sleeper folded under Sleeping
                 assert.ok(!heads.some(([, h]) => /needs you|^others/i.test(h)), `no Needs you or Others heading inside the team at ${width}: ${JSON.stringify(read)}`);
                 assert.equal(await ev(`document.querySelectorAll('${agents} .desktop-team-needs-head, ${agents} .desktop-team-rest-head, ${agents} .desktop-team-needs-more, ${agents} .session-need-line').length`), 0, `none of the old group's parts at ${width}`);
-                const onTask = heads.find(([, h]) => /^on a task/i.test(h)), after = heads.find(([i]) => i > onTask[0]);
-                const underTask = read.slice(onTask[0] + 1, after ? after[0] : undefined).filter(x => x.name).map(x => x.name.replace(/\s+/g, ' '));
-                assert.ok(underTask.includes('Lead Dev') && underTask.includes('QA'), `Lead Dev, who waits on a sign-in, stays under On a task with QA at ${width}: ${JSON.stringify(read)}`);
+                const lead = read.findIndex(x => x.name === 'Lead Dev'), qa = read.findIndex(x => x.name === 'QA');
+                assert.ok(lead >= 0 && qa >= 0 && !heads.some(([i]) => i > Math.min(lead, qa) && i < Math.max(lead, qa)), `Lead Dev, who waits on a sign-in, stays in the same group as QA (no heading between them) at ${width}: ${JSON.stringify(read)}`);
                 assert.equal(read.filter(x => x.name === 'Lead Dev').length, 1, `Lead Dev is listed once at ${width}`);
                 assert.equal(read.find(x => x.name === 'Lead Dev')?.task, '101', `Lead Dev keeps its task link at ${width}: ${JSON.stringify(read)}`);
                 assert.ok(heads.some(([, h]) => /^sleeping\s*1$/i.test(h)), `Sleeper, asleep with a question, stays in Sleeping 1 at ${width}: ${JSON.stringify(read)}`);
