@@ -127,7 +127,7 @@ const SPLIT = [['on', 'On a task'], ['no', 'No task']];
 
 /** A row's task line and its "queued" tag (#22105, the approved sidebar mock v2): under the name, the task's #N (the one link: it opens the task) and its title, cut at the row's edge;
  *  a task not started yet is a quiet "queued" tag at the right, before the time. */
-const ROW_END = /\s*<\/div>\s*<div class="session-tooltip">/; // the end of a row's info column: a second line goes before it (a function replacer: a $& in a title or a question is text)
+const ROW_END = /\s*(?:<div class="session-meta-line">(?:(?!<\/div>)[\s\S])*<\/div>\s*)?<\/div>\s*<div class="session-tooltip">/; // the quiet meta line (Needs you, auto; #28605) stays the last line: a task or startup line goes before it // the end of a row's info column: a second line goes before it (a function replacer: a $& in a title or a question is text)
 /** The startup trust question is the row's second line, where a task line sits (task #22179: task #22105 dropped it with the hidden preview line). Here, not in session_rows.js: this module loads lazily (start JS net zero). */
 const startupLine = (html, s) => (s.waiting_kind === 'startup' && s.waiting_for_input && !s.sleeping && s.waiting_summary ? html.replace(ROW_END, m => `<span class="session-startup-line">${escapeHtml(s.waiting_summary)}</span>` + m) : html);
 export function withTaskLine(html, s) {
