@@ -402,7 +402,7 @@ document.addEventListener('coral:inbox-answered', e => { clearTimeout(answeredTi
         // The server clears the agent's wait while it answers, so the feed can have taken the row out of the data before this event: that redraw was held under the resting pointer, and nothing would draw again for 2 s (task #24040). The row is gone from the data: its one unheld redraw is now.
         if (!needsRows().some(s => `${sessionServer(s)}:${s.session_id}` === k)) { answeredRows.delete(k); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: e.detail.began })); }
     }
-    if (!needsRows().length) renderInboxNav(true);
+    renderInboxNav(true); redrawLiveList(); // the folder counts and the team lines drop it now too, not only an emptied list (task #28607)
 });
 const waitRows = () => { WA.load({ onChange: () => renderInboxNav(true) }); const shown = new Set(reviewItems().filter(a => waitingOnAgent(a) || WA.commentedNode(a, !waitingOnAgent(a) && !hasNewVersion(a), saved.ago)).map(a => String(a.id || '').toLowerCase())); return WA.rows(hex => shown.has(hex)); }; // a sent-back file is one row, not also a 'Comment sent' (#20017); a comment shown on its For review row is not listed twice (#20735)
 const everyNeed = () => [...GR.rows(), ...waitingSessions(), ...reviewRows(), ...waitRows(), ...runRows(), ...proposalRows(), ...goalDoneRows(), ...skillRows(), ...askRows(), ...closedByAgentRows()]; // no Getting started items: uncounted (#19274)
