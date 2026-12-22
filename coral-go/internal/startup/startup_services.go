@@ -485,7 +485,10 @@ func startMaintenanceServices(ctx context.Context, db *store.DB, cfg *config.Con
 		rewriteTargets["messageboard.db"] = bs
 	}
 	timeRewrite := background.NewTimeRewrite(rewriteTargets)
-	safeGo(ctx, "time_rewrite", func() { timeRewrite.Run(ctx) })
+	safeGo(ctx, "time_rewrite", func() { // one pass per start: a return is not a crash, so it waits for shutdown instead of being restarted every 5 minutes (#28631)
+		timeRewrite.Run(ctx)
+		<-ctx.Done()
+	})
 	dbOptimize := background.NewDBOptimize(optimizeTargets)
 	safeGo(ctx, "db_optimize", func() { dbOptimize.Run(ctx) })
 	// PRAGMA quick_check on both databases, once, a minute after start (#4157): damage is
