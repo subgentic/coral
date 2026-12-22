@@ -5,7 +5,9 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { isCloud, isLocalServer, serverFetch, sessionServer } from './server_base.js';
 
-let shown = null, generation = 0, note = null;
+let shown = null, generation = 0, note = null, paintedFor = '';
+const idOf = t => t ? `${t.server}\u0000${t.team}\u0000${t.key}` : ''; // one agent on one computer: the same team and key on two computers are two targets (#28621)
+const isCurrent = (t, mine) => mine === generation && idOf(liveTarget(shown)) === idOf(t); // a late paint or a click for an agent or a computer that is no longer the selected one does nothing
 
 /** The agent a one-agent link is for: its team (board name) and its key (board role name), or null when the session is not an agent on a board. */
 export function liveTarget(s) {
@@ -98,6 +100,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
     const t = liveTarget(s);
     const mine = ++generation; shown = s || null;
     hubSelect(null); // a new selection: whatever the Hub showed for the last one goes first, before any read
+    if (paintedFor !== idOf(t)) { slot.replaceChildren(); hideSlot(slot); paintedFor = ''; } // another agent or computer: its Stop and status are gone at once, not after the next lookup (#28621)
     if (note && stopped === null && !note.hidden) note.hidden = true;
     if (!t) { hideSlot(slot); return; }
     if (!t.local) { // an agent on another computer, through the self-hosted hub or Coral Hub: a link that is live there shows Live and Stop only (task #25887); otherwise nothing of Go live, not even a
@@ -105,7 +108,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
         const rows = await remoteLinks(t.server);
         if (mine !== generation) return;
         const link = rows === MISSING || rows === null ? null : linkFor(rows, t);
-        if (link && (link.state === 'live' || link.state === 'paused')) { await paint(slot, t, link, { off: true, remote: true }); return; }
+        if (link && (link.state === 'live' || link.state === 'paused')) { await paint(slot, t, link, { off: true, remote: true }, mine); return; }
         hideSlot(slot);
         if (Array.isArray(rows)) hubSelect({ server: t.server, team: t.team, key: t.key }); // the read answered, and neither live nor paused: the Hub may offer its own entry. A failed or missing read leaves eligibility unknown: select(null) was called, the slot stays empty (coral-hub #365782)
         if (stopped !== null) showStopped(stopped);
@@ -122,7 +125,7 @@ export async function syncLiveEntry(s, { stopped = null } = {}) {
         if (mine !== generation) return;
         if (!hub) { hideSlot(slot); if (stopped !== null) showStopped(stopped); return; } // no Coral Hub connected: no Go live, no line, no Connect (Operator, task #26536); a Stop just made still says so
     }
-    await paint(slot, t, link, { off: false });
+    await paint(slot, t, link, { off: false }, mine);
     if (mine !== generation) return;
     if (stopped !== null) showStopped(stopped);
 }
@@ -150,16 +153,19 @@ async function remoteLinks(server) {
     } catch { return null; }
 }
 
-async function paint(slot, t, link, { off, remote = false }) {
+async function paint(slot, t, link, { off, remote = false }, mine) {
     await loadStyles('agent_live_page.css');
-    const open = () => importOnce('./agent_live_page.js').then(m => m.openLivePage(t, shown));
+    if (!isCurrent(t, mine)) return; // the selection moved on while the style sheet loaded (#28621)
+    paintedFor = idOf(t);
+    const open = () => { if (isCurrent(t, generation)) importOnce('./agent_live_page.js').then(m => m.openLivePage(t, shown)); };
     slot.replaceChildren();
     if (remote && link) { // from a phone or another computer: the state, and Stop; nothing else of Live works from there
         const chip = liveMark(link.state === 'paused' ? 'paused' : 'live', { label: link.state === 'paused' ? 'Live paused' : 'Live' });
         const stop = el('button', 'btn btn-xs terminal-header-btn agent-live-stop', 'Stop sharing'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop sharing');
         stop.onclick = async () => {
+            if (!isCurrent(t, generation)) return; // a stale button never sends a Stop for the computer it was drawn for once another is selected
             stop.disabled = true;
-            try { await stopLive(link, t.server); syncLiveEntry(shown, { stopped: 0 }); }
+            try { await stopLive(link, t.server); if (idOf(liveTarget(shown)) === idOf(t)) syncLiveEntry(shown, { stopped: 0 }); }
             catch (e) { stop.disabled = false; say(e?.status === 404 ? NO_HUB_STOP : 'Sharing could not be stopped. Try again.'); }
         };
         slot.append(chip, stop); slot.hidden = false; return;
@@ -168,9 +174,10 @@ async function paint(slot, t, link, { off, remote = false }) {
         const chip = liveMark('live', { button: true, label: 'Live: open the page' }); chip.onclick = open;
         const stop = el('button', 'btn btn-xs terminal-header-btn agent-live-stop', 'Stop sharing'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop sharing');
         stop.onclick = async () => {
+            if (!isCurrent(t, generation)) return;
             stop.disabled = true;
             const count = link.viewers?.read ? link.viewers.count : null;
-            try { await stopLive(link); await importOnce('./live_links.js').then(m => m.localLiveLinks('')); syncLiveEntry(shown, { stopped: count }); importOnce('./live_needs.js').then(m => m.refreshLiveAttention()).catch(() => {}); }
+            try { await stopLive(link); await importOnce('./live_links.js').then(m => m.localLiveLinks('')); if (idOf(liveTarget(shown)) === idOf(t)) syncLiveEntry(shown, { stopped: count }); importOnce('./live_needs.js').then(m => m.refreshLiveAttention()).catch(() => {}); }
             catch { stop.disabled = false; say('Sharing could not be stopped. Try again.'); }
         };
         slot.append(chip, stop);

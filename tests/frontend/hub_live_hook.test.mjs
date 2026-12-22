@@ -7,9 +7,11 @@ import test from 'node:test';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom({ mode: 'cloud' });
-let links = {}, hold = {}, failWith = 0; // computer id -> stop-targets rows; computer id -> a promise that holds its answer
+let links = {}, hold = {}, failWith = 0; const stops = []; // computer id -> stop-targets rows; computer id -> a promise that holds its answer
 const goodFetch = async url => {
-    const u = String(url), m = u.match(/^\/api\/remote\/([^/]+)\/api\/live\/links\/stop-targets/);
+    const u = String(url);
+    const st = u.match(/^\/api\/remote\/([^/]+)\/api\/live\/links\/([^/]+)\/stop/); if (st) { stops.push({ server: st[1], id: st[2] }); return Response.json({ ok: true }); }
+    const m = u.match(/^\/api\/remote\/([^/]+)\/api\/live\/links\/stop-targets/);
     if (!m) return Response.json({}, { status: 404 });
     if (hold[m[1]]) await hold[m[1]];
     if (failWith) return Response.json({}, { status: failWith });
@@ -100,3 +102,39 @@ test('a handler that throws does not break the header', async () => {
     try { await syncLiveEntry(agent('m1', 'dev', 'Ana')); } finally { console.error = err; }
 });
 test.after(() => window.close());
+
+test('#28621: Laptop live, then Desktop (same team and key) with its lookup in flight: the slot is clear at once and a stale Stop sends nothing to Laptop', async () => {
+    install(); stops.length = 0; links = { laptop: [{ id: 'lv-laptop', team: 'dev', agent_key: 'Ana', state: 'live' }], desktop: [] };
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    const staleStop = own().querySelector('.agent-live-stop');
+    assert.ok(staleStop && !own().hidden, 'Laptop shows Live and Stop');
+    let release; hold.desktop = new Promise(r => { release = r; });
+    const pending = syncLiveEntry(agent('desktop', 'dev', 'Ana')); // the same team and key, another computer, its lookup held
+    assert.ok(own().hidden && !own().hasChildNodes(), 'cleared synchronously, before Desktop answered');
+    staleStop.click(); await tick();
+    assert.deepEqual(stops, [], 'a stale Stop sends nothing');
+    assert.equal(staleStop.disabled, false, 'and does not even start');
+    release(); await pending; hold = {}; await tick();
+    assert.deepEqual(stops, []);
+    assert.ok(own().hidden && !own().hasChildNodes(), 'Desktop has no live link: nothing drawn');
+});
+
+test('#28621: a Stop pressed on the selected computer still stops that computer', async () => {
+    install(); stops.length = 0; links = { laptop: [{ id: 'lv-laptop', team: 'dev', agent_key: 'Ana', state: 'live' }] };
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    own().querySelector('.agent-live-stop').click(); await tick(); await tick();
+    assert.deepEqual(stops, [{ server: 'laptop', id: 'lv-laptop' }]);
+});
+
+test('#28621: re-reading the same agent keeps its buttons up (no flicker); another agent clears them', async () => {
+    install(); links = { laptop: [{ id: 'lv-laptop', team: 'dev', agent_key: 'Ana', state: 'live' }] };
+    await syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    let release; hold.laptop = new Promise(r => { release = r; });
+    const again = syncLiveEntry(agent('laptop', 'dev', 'Ana'));
+    assert.ok(own().querySelector('.agent-live-stop'), 'same target: still there while it re-reads');
+    release(); await again; hold = {};
+    hold.laptop = new Promise(r => { release = r; });
+    const other = syncLiveEntry(agent('laptop', 'dev', 'Bo'));
+    assert.ok(!own().hasChildNodes(), 'another agent: cleared at once');
+    release(); await other; hold = {};
+});
