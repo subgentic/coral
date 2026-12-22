@@ -11,6 +11,7 @@
 
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
+const { setTheme, auditRegion } = require('./helpers/contrast');
 
 const results = [];
 const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' — ' + detail : ''}`); };
@@ -106,9 +107,11 @@ const doc = (over = {}) => ({
         const after = doc(); after.providers[0].windows[0].used_fraction = 0.12;
         await setQuota({ get: { status: 200, body: stale }, post: { status: 200, body: after } });
         const gets0 = await ev(`window.__quotaMock.gets`);
-        await ev(`document.querySelector('#inbox-quota [data-quota-refresh]').click(); true`);
+        await ev(`document.querySelector('#inbox-quota [data-quota-refresh]').focus(); document.querySelector('#inbox-quota [data-quota-refresh]').click(); true`);
         await until(`window.__quotaMock.posts === 1 && document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow') === '12'`, 'the refreshed figures');
         check('one press is one POST /api/quota/refresh and draws its answer', await ev(`window.__quotaMock.posts`) === 1 && await ev(`document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow')`) === '12');
+        check('the pressed Refresh keeps the keyboard focus through the redraw (a new button, still focused, not disabled)', await ev(`(() => { const a = document.activeElement; return !!a && a.matches('#inbox-quota [data-quota-refresh]') && a.isConnected && !a.disabled; })()`));
+        check('the bars are named with their provider', await ev(`[...document.querySelectorAll('#inbox-quota [role=progressbar]')].map(p => p.getAttribute('aria-label')).slice(0, 4).join('|')`) === 'Claude 5-hour limit|Claude Weekly|Antigravity 5-hour limit|Antigravity Weekly');
         check('a press of the Usage card refreshes it too (and only once)', await ev(`(document.querySelector('#cost-quota [data-quota-refresh]').click(), true)`) && await until(`window.__quotaMock.posts === 2`, 'the second POST'));
         check('no read repeated: a redraw asks nothing', await ev(`window.__quotaMock.posts`) === 2 && (await ev(`window.__quotaMock.gets`)) === gets0);
 
@@ -118,6 +121,26 @@ const doc = (over = {}) => ({
             const hid = await ev(`({ i: document.getElementById('inbox-quota').hidden && !document.getElementById('inbox-quota').textContent, c: document.getElementById('cost-quota').hidden && !document.getElementById('cost-quota').textContent })`);
             check(`${label}: both cards are hidden and empty`, hid.i && hid.c, JSON.stringify(hid));
         }
+        await setQuota({ get: { status: 200, body: doc() } }); await read();
+
+        // ── Contrast and focus ring: both cards, both themes, both widths, with amber, red and stale text ──
+        const mixed = doc(); mixed.providers[0].windows[0].used_fraction = 0.97; mixed.providers[0].windows[1].used_fraction = 0.83; mixed.providers[2].stale = true; mixed.providers[2].as_of = iso(-47 * 60e3);
+        await setQuota({ get: { status: 200, body: mixed } }); await read();
+        for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
+            await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
+            for (const theme of ['dark', 'light']) {
+                await setTheme(ev, theme);
+                await ev(`switchNavTab('tokens'); true`); await until(`document.getElementById('cost-quota').getClientRects().length > 0`, 'the Usage card shown');
+                let r = await auditRegion(ev, ['#cost-quota'], { focus: ['#cost-quota [data-quota-refresh]'] });
+                check(`Usage card, ${theme}, ${w}px: contrast and focus ring pass`, r.checked > 0 && !r.fails.length, JSON.stringify(r.fails).slice(0, 400));
+                await ev(`switchNavTab('hub-inbox'); true`); await until(`!!document.querySelector('#inbox-quota .quota-prov')`, 'the compact card');
+                if (w < 500) await ev(`(() => { for (let n = document.getElementById('inbox-quota'); n && n !== document.body; n = n.parentElement) { if (n.hidden) n.hidden = false; if (getComputedStyle(n).display === 'none') n.style.display = 'block'; } return true; })()`);
+                r = await auditRegion(ev, ['#inbox-quota'], { focus: ['#inbox-quota [data-quota-refresh]'] });
+                check(`Inbox card, ${theme}, ${w}px: contrast and focus ring pass`, r.checked > 0 && !r.fails.length, JSON.stringify(r.fails).slice(0, 400));
+            }
+            await setTheme(ev, 'dark');
+        }
+        await Emulation.clearDeviceMetricsOverride();
         await setQuota({ get: { status: 200, body: doc() } }); await read();
 
         // ── Layout: 1280 and 390, no sideways overflow, 44 px buttons ───────
@@ -135,10 +158,42 @@ const doc = (over = {}) => ({
             const c = await ev(`(() => { const h = document.getElementById('inbox-quota'), r = h.getBoundingClientRect(); return { over: h.scrollWidth > h.clientWidth + 1, right: Math.round(r.right), vw: innerWidth,
                 small: [...h.querySelectorAll('button')].filter(b => b.getBoundingClientRect().height < 43.5).length }; })()`);
             check(`Inbox card at ${w}px: inside the screen, buttons 44px`, !c.over && c.right <= c.vw && c.small === 0, JSON.stringify(c));
-            if (process.env.QUOTA_SHOTS) {
-                const s = await Page.captureScreenshot({ format: 'png' }); require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/quota_inbox_${w}.png`, Buffer.from(s.data, 'base64'));
-                await ev(`switchNavTab('tokens'); true`); await until(`document.getElementById('cost-quota').getClientRects().length > 0`, 'the Usage card shown');
-                const u = await Page.captureScreenshot({ format: 'png' }); require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/quota_usage_${w}.png`, Buffer.from(u.data, 'base64'));
+        }
+        if (process.env.QUOTA_SHOTS) { // review evidence only (not a check): each card clipped in the app and in the approved mock, printed as SHOT <name> <base64 png>
+            const emit = async (name, clipExpr) => {
+                const c = await ev(clipExpr); if (!c) { console.log(`SHOT-MISSING ${name}`); return; }
+                const d = await Page.captureScreenshot({ format: 'png', clip: { x: c.x, y: c.y, width: c.width, height: c.height, scale: 1 }, captureBeyondViewport: true });
+                console.log(`SHOT ${name} ${d.data}`);
+            };
+            const box = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX - 8), y: Math.max(0, r.top + scrollY - 8), width: r.width + 16, height: r.height + 16 }; })()`;
+            const hi = doc(); hi.providers[0].windows[0].used_fraction = 0.97; hi.providers[0].windows[1].used_fraction = 0.83; hi.providers[1].windows[0].used_fraction = 0.83; hi.providers[1].windows[3].used_fraction = 0.83; hi.providers[1].windows[5].used_fraction = 0.96;
+            for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
+                await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
+                for (const theme of ['dark', 'light']) {
+                    await setTheme(ev, theme);
+                    for (const st of ['normal', 'high']) {
+                        await setQuota({ get: { status: 200, body: st === 'high' ? hi : doc() } }); await read();
+                        await ev(`switchNavTab('tokens'); true`); await until(`document.getElementById('cost-quota').getClientRects().length > 0`, 'the Usage card shown');
+                        await emit(`app_usage_${w}_${theme}_${st}`, box('#cost-quota'));
+                        await ev(`switchNavTab('hub-inbox'); true`); await until(`!!document.querySelector('#inbox-quota .quota-prov')`, 'the compact card');
+                        if (w < 500) await ev(`(() => { for (let n = document.getElementById('inbox-quota'); n && n !== document.body; n = n.parentElement) { if (n.hidden) n.hidden = false; if (getComputedStyle(n).display === 'none') n.style.display = 'block'; } return true; })()`);
+                        await ev(`document.getElementById('inbox-quota').scrollIntoView({ block: 'center' }); true`);
+                        await emit(`app_inbox_${w}_${theme}_${st}`, box('#inbox-quota'));
+                    }
+                }
+            }
+            await Emulation.setDeviceMetricsOverride({ width: 1500, height: 1400, deviceScaleFactor: 1, mobile: false });
+            if (process.env.QUOTA_MOCK_B64) {
+                const html = require('node:zlib').gunzipSync(Buffer.from(process.env.QUOTA_MOCK_B64, 'base64')).toString('utf8');
+                await Page.navigate({ url: 'data:text/html;base64,' + Buffer.from(html).toString('base64') });
+                await until(`!!document.querySelector('#r1 .quota')`, 'the mock');
+                for (const theme of ['dark', 'light']) for (const st of ['normal', 'high']) {
+                    await ev(`(() => { document.querySelector('[name=th][value=${theme}]').click(); document.querySelector('[name=st][value=${st}]').click(); return true; })()`);
+                    for (const [w, key] of [['1280', 'w1280'], ['390', 'w390']]) {
+                        await emit(`mock_usage_${w}_${theme}_${st}`, box(`#r2 .${key} .ucard`));
+                        await emit(`mock_inbox_${w}_${theme}_${st}`, box(`#r1 .${key} .quota`));
+                    }
+                }
             }
         }
         await Emulation.clearDeviceMetricsOverride();
