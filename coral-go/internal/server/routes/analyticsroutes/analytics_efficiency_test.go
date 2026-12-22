@@ -493,3 +493,12 @@ func TestEfficiencyCarriesTheUsageOfTheWindowSoAnEmptyPageCanBeHonest(t *testing
 	_, body = e.get(t, "metric=task_time&group_by=provider&range=7d")
 	assert.Contains(t, body, "usage", "both metrics carry it")
 }
+
+// Antigravity is "agy" in the usage rows and "antigravity" as an agent type: one CLI, measured, never named as one that writes no usage rows (task #28590).
+func TestEfficiencyCountsAntigravityAsTheMeasuredAgyProvider(t *testing.T) {
+	assert.Equal(t, "agy", normProvider("antigravity"))
+	assert.Equal(t, "agy", normProvider("agy"))
+	assert.Equal(t, "codex", normProvider("codex"))
+	assert.True(t, measuredProviders[normProvider("antigravity")])
+	assert.False(t, measuredProviders[normProvider("gemini")])
+}

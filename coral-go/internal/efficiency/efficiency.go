@@ -248,8 +248,8 @@ func tokensPerCommit(dim string, in Input) Result {
 		g.Provider = providerOf(dim, g)
 		if g.N > 0 && g.Tokens > 0 { // commits and no tokens: the session spent them before the range, so there is no figure (never 0)
 			v := float64(g.Tokens) / float64(g.N)
-			c := g.CostUSD / float64(g.N)
-			g.Value, g.CostPerUnit = &v, &c
+			g.Value = &v
+			g.CostPerUnit = costPerUnit(g.CostUSD, g.Tokens, g.N)
 		}
 		g.LowSample = g.N < MinSample
 		out = append(out, *g)
@@ -326,9 +326,9 @@ func taskTime(dim string, in Input) Result {
 		g.Provider = providerOf(dim, g)
 		if g.N > 0 {
 			v := median(g.values)
-			c := g.CostUSD / float64(g.N)
 			s := float64(g.sentBack) / float64(g.N)
-			g.Value, g.CostPerUnit, g.SentBackShare = &v, &c, &s
+			g.Value, g.SentBackShare = &v, &s
+			g.CostPerUnit = costPerUnit(g.CostUSD, g.Tokens, g.N)
 		}
 		g.LowSample = g.N < MinSample
 		out = append(out, *g)
@@ -415,6 +415,16 @@ func label(dim, key, given string, in Input) string {
 		}
 	}
 	return key
+}
+
+// costPerUnit is a group's cost per commit or task, or nil (shown as "—") when the group used tokens that no price row covers: its cost is
+// $0.00 only because the model is unpriced, and "$0.00 per task" would read as free (task #28590).
+func costPerUnit(costUSD float64, tokens int64, n int) *float64 {
+	if costUSD == 0 && tokens > 0 {
+		return nil
+	}
+	c := costUSD / float64(n)
+	return &c
 }
 
 // Unknown names, in Unmeasured, the tasks that are left out because no session was recorded at their claim, so no provider is known.

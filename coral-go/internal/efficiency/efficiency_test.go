@@ -245,3 +245,21 @@ func TestDominantModelsPreferANamedModelAndTheMedianIsExact(t *testing.T) {
 	assert.NotContains(t, m, "t", "no model named: none")
 	assert.InDelta(t, 1.005, median([]float64{1, 1.01}), 1e-12)
 }
+
+// A group that used tokens but cost $0.00 has an unpriced model: it has no cost per task or commit (shown "—"), never "$0.00 per task" (task #28590).
+func TestAGroupWithTokensAndNoCostHasNoCostPerUnit(t *testing.T) {
+	in := taskFixture()
+	in.Tasks = append(in.Tasks, TaskRow{ID: 7, Title: "unpriced", Team: "beta", Agent: "Unpriced Dev", Provider: "codex", WorkSeconds: f(60), Tokens: 500, CostUSD: 0})
+	r, err := Compute(TaskTime, Agent, in)
+	require.NoError(t, err)
+	g := groupsByKey(r)["Unpriced Dev"]
+	require.NotNil(t, g.Value, "its time is still a figure")
+	assert.Nil(t, g.CostPerUnit, "but its cost is not: the tokens were not priced")
+	be := groupsByKey(r)["Backend Dev"]
+	require.NotNil(t, be.CostPerUnit, "a priced group keeps its cost")
+	// a group with no tokens at all is a real $0.00
+	assert.Nil(t, costPerUnit(0, 10, 1))
+	if c := costPerUnit(0, 0, 1); assert.NotNil(t, c) {
+		assert.Zero(t, *c)
+	}
+}
