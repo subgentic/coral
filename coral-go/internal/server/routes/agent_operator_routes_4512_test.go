@@ -35,6 +35,8 @@ var formerlyOpenOperatorRoutes = []string{
 	"POST /api/sessions/live/{name}/waiting/send",     // #7727
 	"POST /api/sessions/live/{name}/waiting/dismiss",  // #12713
 	"POST /api/sessions/live/{name}/keep-full-access", // #14061: an agent never sets its own (or another's) Full access
+	"GET /api/quota",                                  // #28569: the subscription quota is the Operator's alone
+	"POST /api/quota/refresh",                         // #28569
 }
 
 // Each is refused to an agent's token, in default and strict mode, with 403 forbidden_for_agent and the route's

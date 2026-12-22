@@ -260,6 +260,7 @@ GET /api/proposals view
 GET /api/queues view
 GET /api/queues/templates view
 GET /api/queues/{name} view
+GET /api/quota never
 GET /api/record-actors view
 GET /api/relayed-grant-notices never
 GET /api/reminders never
@@ -643,6 +644,7 @@ POST /api/merges/queues/{id}/order never
 POST /api/merges/queues/{id}/send-back never
 POST /api/notifications never
 POST /api/pinned-folders launch
+POST /api/quota/refresh never
 POST /api/relayed-grant-notices/{id}/revoke never
 POST /api/reminders never
 POST /api/reminders/agents/{sessionID}/switch never

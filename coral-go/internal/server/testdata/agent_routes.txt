@@ -881,3 +881,5 @@ a DELETE /api/board/{project}/pools/{poolID}
 a POST /api/board/{project}/pools/{poolID}/members
 a DELETE /api/board/{project}/pools/{poolID}/members/{member}
 a PUT /api/board/{project}/tasks/{taskID}/pool
+b GET /api/quota
+b POST /api/quota/refresh

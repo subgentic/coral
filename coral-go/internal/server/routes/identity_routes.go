@@ -38,6 +38,8 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/resources/{name}/cleanup/deny":        "drop a proposed cleanup line of a resource",
 	"POST /api/intake":                               "post an ask that starts a team from a playbook",
 	"POST /api/intakes/{id}/callback/retry":          "send an ask's failed callback again",
+	"GET /api/quota":                                 "read the subscription quota of the agent providers",
+	"POST /api/quota/refresh":                        "read the subscription quota of the agent providers now",
 	"GET /api/live/links":                            "read the Coral Live links",
 	"GET /api/live/links/stop-targets":               "list the Coral Live links a phone can stop",
 	"POST /api/live/links":                           "create a Coral Live link",

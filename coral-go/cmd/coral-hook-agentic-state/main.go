@@ -17,12 +17,20 @@ import (
 
 	"github.com/subgentic/coral/internal/claudeartifact"
 	"github.com/subgentic/coral/internal/hooks"
+	"github.com/subgentic/coral/internal/quota"
 	"github.com/subgentic/coral/internal/safefs"
 	"github.com/subgentic/coral/internal/sessionstate"
 	"github.com/subgentic/coral/internal/transcriptlink"
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--quota-statusline" { // Coral's statusLine command (task #28569): prints nothing, keeps only the validated rate_limits numbers
+		func() {
+			defer func() { recover() }()
+			_ = quota.CaptureClaude(os.Stdin, filepath.Join(hooks.CoralDir(), "quota"), time.Now())
+		}()
+		return
+	}
 	hooks.InstallIdentity("coral-hook-agentic-state") // the agent session's token, sent with every request (#3387)
 	defer func() {
 		if r := recover(); r != nil {
