@@ -43,8 +43,10 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             state.liveSessions = [
                 base({ session_id: 'm-auto', name: 'm-auto', display_name: 'Live UI Engineer', working: true, board_task: { id: 28586, title: 'Wire the agent Go Live button', status: 'in_progress' }, auto_accept: true, auto_accept_until: Math.floor(Date.now() / 1000) + 44 * 60 + 30 }),
                 base({ session_id: 'm-none', name: 'm-none', display_name: 'Backend Dev', working: true }),
-                base({ session_id: 'm-need', name: 'm-need', display_name: 'QA Reviewer', waiting_for_input: true, waiting_kind: 'permission' }),
-                base({ session_id: 'm-both', name: 'm-both', display_name: 'Orchestrator', waiting_for_input: true, waiting_kind: 'question', auto_accept: true }),
+                base({ session_id: 'm-need', name: 'm-need', display_name: 'QA Reviewer', not_started: true }),
+                base({ session_id: 'm-both', name: 'm-both', display_name: 'Orchestrator', not_started: true, auto_accept: true }),
+                base({ session_id: 'm-ask', name: 'm-ask', display_name: 'Asker', waiting_for_input: true, waiting_kind: 'permission' }),
+                base({ session_id: 'm-askauto', name: 'm-askauto', display_name: 'Asker Two', waiting_for_input: true, waiting_kind: 'question', auto_accept: true }),
                 base({ session_id: 'm-plain', name: 'm-plain', display_name: 'Docs', summary: '' }),
             ];
             window.__render = render; render.renderLiveSessions(state.liveSessions);
@@ -62,6 +64,8 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
             check(`${name}: line 1 has no AUTO box`, await ev(`!${row('m-auto')}.querySelector('.auto-accept-chip') && !/AUTO/.test(${row('m-auto')}.querySelector('.session-name-row').textContent)`));
             check(`${name}: auto on a 45 minute limit reads "auto 45m"`, (await meta('m-auto')) === 'auto 45m', JSON.stringify(await meta('m-auto')));
             check(`${name}: a row that needs you says "Needs you"`, (await meta('m-need')) === 'Needs you', JSON.stringify(await meta('m-need')));
+            check(`${name}: a row already saying Needs input does not say Needs you twice`, (await text('m-ask', '.session-status-line')) === 'Needs input · Permission' && (await meta('m-ask')) === null, JSON.stringify([await text('m-ask', '.session-status-line'), await meta('m-ask')]));
+            check(`${name}: a Needs input row with auto keeps only "auto"`, (await meta('m-askauto')) === 'auto', JSON.stringify(await meta('m-askauto')));
             check(`${name}: both, joined by a dot`, /^Needs you\s*·\s*auto$/.test(await meta('m-both') || ''), JSON.stringify(await meta('m-both')));
             check(`${name}: a row with neither has no meta line`, await ev(`!${row('m-none')}.querySelector('.session-meta-line') && !${row('m-plain')}.querySelector('.session-meta-line')`));
             check(`${name}: Needs you is amber, auto is muted, the size of the lines above`, await ev(`(() => { const n = ${row('m-need')}.querySelector('.session-meta-need'), a = ${row('m-auto')}.querySelector('.session-meta-auto'), l = ${row('m-auto')}.querySelector('.session-meta-line');
