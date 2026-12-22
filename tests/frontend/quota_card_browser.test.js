@@ -60,7 +60,7 @@ const doc = (over = {}) => ({
         // ── Inbox sidebar, compact ─────────────────────────────────────────
         await ev(`switchNavTab('hub-inbox'); true`);
         await until(`!!document.querySelector('#inbox-quota .quota-prov')`, 'the compact card');
-        const compact = await ev(`(() => { const h = document.getElementById('inbox-quota'); return { hidden: h.hidden, provs: [...h.querySelectorAll('.quota-prov b')].map(b => b.textContent),
+        const compact = await ev(`(() => { const h = document.getElementById('inbox-quota'); return { hidden: h.hidden, provs: [...h.querySelectorAll('.quota-ph b')].map(b => b.textContent),
             bars: h.querySelectorAll('[role=progressbar]').length, groups: h.querySelectorAll('.quota-grp').length, title: h.querySelector('.quota-t').textContent,
             btn: h.querySelector('[data-quota-refresh]').getAttribute('aria-label'), src: h.querySelector('.quota-ph small').textContent,
             now: [...h.querySelectorAll('[role=progressbar]')].map(p => p.getAttribute('aria-valuenow')) }; })()`);
@@ -132,6 +132,7 @@ const doc = (over = {}) => ({
             check(`Usage card at ${w}px: inside the screen, ${w > 760 ? 3 : 1} column(s), buttons 44px`, !m.over && m.right <= m.vw && m.cols === (w > 760 ? 3 : 1) && m.small === 0, JSON.stringify(m));
             await ev(`switchNavTab('hub-inbox'); true`);
             await until(`!!document.querySelector('#inbox-quota .quota-prov')`, `the compact card at ${w}`);
+            if (w < 500) await ev(`(() => { for (let n = document.getElementById('inbox-quota'); n && n !== document.body; n = n.parentElement) { if (n.hidden) n.hidden = false; if (getComputedStyle(n).display === 'none') n.style.display = 'block'; } return true; })()`); // a phone shows the Inbox's list as the screen before a folder: laid out here so its width is measured
             const c = await ev(`(() => { const h = document.getElementById('inbox-quota'), r = h.getBoundingClientRect(); return { over: h.scrollWidth > h.clientWidth + 1, right: Math.round(r.right), vw: innerWidth,
                 small: [...h.querySelectorAll('button')].filter(b => b.getBoundingClientRect().height < 43.5).length }; })()`);
             check(`Inbox card at ${w}px: inside the screen, buttons 44px`, !c.over && c.right <= c.vw && c.small === 0, JSON.stringify(c));
