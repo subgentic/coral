@@ -64,6 +64,8 @@ type promptOption struct {
 type promptSubmit struct {
 	Label   string `json:"label"`
 	Focused bool   `json:"focused"`
+	// byEnter: the terminal draws no Submit row (agy 1.6.2: "enter Submit" in its footer), so this one is made here for the card's button, and Submit is an Enter on a box row (task #28649).
+	byEnter bool
 }
 
 // One line of the "Review your answers" step of a multi-question dialog.
@@ -202,6 +204,9 @@ func parsePromptScreenFor(agentType, capture string) (promptScreen, bool) {
 	s, ok := parsePromptScreenRaw(capture)
 	if !ok {
 		return s, false
+	}
+	if s.Multi && s.Submit == nil && togglesBySpace(agentType) {
+		s.Submit = &promptSubmit{Label: "Submit", byEnter: true}
 	}
 	if agentType != at.Claude {
 		s.command, s.TargetNote, s.commandOpenMissing = "", "", false
@@ -1434,7 +1439,7 @@ const maxMultiDowns = 12
 // to the row under the last box, and Enter is sent only once the screen shows that row selected. The prompt
 // must go (the next question, or the review step) for the answer to be ok.
 func (h *SessionsHandler) submitMulti(w http.ResponseWriter, r *http.Request, name, agentType, sessionID string, before promptScreen, shown bool) {
-	if shown && before.Multi && before.Submit == nil && togglesBySpace(agentType) {
+	if shown && before.Multi && togglesBySpace(agentType) && (before.Submit == nil || before.Submit.byEnter) {
 		h.submitMultiByEnter(w, r, name, agentType, sessionID, before)
 		return
 	}
