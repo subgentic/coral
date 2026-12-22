@@ -11,7 +11,9 @@
   ids      ids of the tasks whose title starts with PREFIX, oldest first
   unassigned  how many such tasks have no assignee
 """
-import json, sys
+import json, os, sys
+
+os.environ["CORAL_TELEMETRY_DISABLED"] = "1"  # our own runs send no usage events (#4936)
 
 ACTIVE = ("pending", "in_progress")
 DONE = ("completed", "cancelled", "skipped")
