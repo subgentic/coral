@@ -89,9 +89,9 @@ const BASE = require('./test_base').BASE;
         const menuItem = id => `(window.closeSidebarKebabs(), ${row(id)}.querySelector('.sidebar-kebab-btn').click(), ${row(id)}.querySelector('.auto-accept-menu-item'))`;
 
         console.log('1. AUTO chip on the row while auto-accept is on');
-        assert.equal(await ev(`!!${row('aa-on')}.querySelector('.auto-accept-chip')`), true, 'on: chip');
-        assert.equal(await ev(`!!${row('aa-off')}.querySelector('.auto-accept-chip')`), false, 'off: no chip');
-        const onItem = await ev(`(() => { const b = ${menuItem('aa-on')}; return [b.getAttribute('role'), b.getAttribute('aria-checked'), b.querySelector('.auto-accept-state').textContent, b.title, ${row('aa-on')}.querySelector('.auto-accept-chip').title]; })()`);
+        assert.equal(await ev(`!!${row('aa-on')}.querySelector('.session-meta-auto')`), true, 'on: chip');
+        assert.equal(await ev(`!!${row('aa-off')}.querySelector('.session-meta-auto')`), false, 'off: no chip');
+        const onItem = await ev(`(() => { const b = ${menuItem('aa-on')}; return [b.getAttribute('role'), b.getAttribute('aria-checked'), b.querySelector('.auto-accept-state').textContent, b.title, ${row('aa-on')}.querySelector('.session-meta-auto').title]; })()`);
         assert.deepEqual(onItem.slice(0, 2), ['menuitemcheckbox', 'true']);
         assert.match(onItem[2], /^On until \d\d?:\d\d/, 'the time limit is shown');
         assert.match(onItem[3], /until \d\d?:\d\d(\s?[AP]M)?, turned on from the Coral Hub/, 'source and limit on the switch');
@@ -146,7 +146,7 @@ const BASE = require('./test_base').BASE;
         await ev(`(() => { document.getElementById('auto-accept-duration').value = '1800'; [...document.querySelectorAll('dialog.auto-accept-confirm button')].find(b => b.textContent === 'Enable auto-accept').click(); return true; })()`);
         await waitFor(`window.__puts.length === 1`, 'the PUT');
         assert.deepEqual(await ev(`window.__puts[0]`), { id: 'aa-off', action: 'enable', body: { session_id: 'aa-off', acknowledged: true, duration_s: 1800 } });
-        await waitFor(`!!${row('aa-off')}?.querySelector('.auto-accept-chip')`, 'the chip on the enabled row');
+        await waitFor(`!!${row('aa-off')}?.querySelector('.session-meta-auto')`, 'the chip on the enabled row');
         assert.equal(await ev(`${menuItem('aa-off')}.getAttribute('aria-checked')`), 'true');
         console.log('   ✓ POST .../enable {acknowledged: true, duration_s: 1800}; chip shown');
 
@@ -159,7 +159,7 @@ const BASE = require('./test_base').BASE;
         await waitFor(`window.__puts.length === 2`, 'the PUT to turn it off');
         assert.equal(await ev(`!!document.querySelector('dialog.auto-accept-confirm')`), false, 'no dialog for turning it off');
         assert.deepEqual(await ev(`window.__puts[1]`), { id: 'aa-on', action: 'disable', body: { session_id: 'aa-on' } });
-        await waitFor(`!document.getElementById('auto-accept-header-chip') && !${row('aa-on')}?.querySelector('.auto-accept-chip')`, 'chips gone');
+        await waitFor(`!document.getElementById('auto-accept-header-chip') && !${row('aa-on')}?.querySelector('.session-meta-auto')`, 'chips gone');
         console.log('   ✓ header chip; off without a dialog; chips removed');
 
         console.log('6. Coral turned it off (a code): told once, in words, and the reason is on the switch');
