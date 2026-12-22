@@ -68,7 +68,6 @@ function collect() {
     }
 }
 const pulse = t => loadedModule('./team_activity.js')?.teamActivityText(t, t.needs, true) ?? 'Loading counts…';
-const attrs = t => `data-team-key="${escapeAttr(t.key)}"`;
 function avatar(name, cls='phone-team-avatar') { return `<span class="${escapeAttr(cls)}">${esc(teamInitials(name))}</span>`; }
 const leadFirst = (t, list) => [...list.filter(s => isLead(t, s)), ...list.filter(s => !isLead(t, s))];
 // An agent's state on the phone's cards says what the desktop row says (session_state.js), not only Working or Ready: an agent asking a question says Needs input (task #26782), a failed last turn says so (task #26727).
@@ -135,7 +134,7 @@ function closeSheet() { document.querySelector('.phone-team-sheet')?.close(); do
 function sheetAgentRow(s) {
     const [mark, word] = agentRowMark(s), line = (s.session_id === state.currentSession?.session_id ? 'Viewing now · ' : '') + (sessionGoalText(s) || 'No messages yet');
     const lead = isLead(teams.get(sessionTeamKey(s)), s);
-    return `<button class="phone-team-sheet-agent${escapeAttr(isCurrent(s) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}<span class="phone-agent-mark ${escapeAttr(mark)}" role="img" aria-label="${escapeAttr(word)}" title="${escapeAttr(word)}"></span></span><span><strong>${esc(label(s))}</strong><small${needs ? ' class="phone-team-need-line"' : ''}>${esc(line)}</small></span><span class="phone-team-agent-state">${esc(lead?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
+    return `<button class="phone-team-sheet-agent${escapeAttr(isCurrent(s) ? ' is-current' : '')}" type="button" data-on-click="phone-solo-open" data-session-id="${escapeAttr(s.session_id)}" data-server="${escapeAttr(sessionServer(s))}"><span class="phone-solo-avatar">${esc(label(s)[0]||'A')}<span class="phone-agent-mark ${escapeAttr(mark)}" role="img" aria-label="${escapeAttr(word)}" title="${escapeAttr(word)}"></span></span><span><strong>${esc(label(s))}</strong><small>${esc(line)}</small></span><span class="phone-team-agent-state">${esc(lead?'Open':(st=>(st.working?st.text:st.short)+' ›')(agentState(s)))}</span></button>`;
 }
 function showSheet() {
     const t=currentTeam;if(!t)return;closeSheet();
