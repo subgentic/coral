@@ -159,6 +159,8 @@ type ClientSession struct {
 	capabilities []string
 	// id is this connector's own name for this tunnel session (random, never from the hub): the key the server uses to tell one authenticated session from another (#5572).
 	id string
+	// collab is this connection's collaborator epoch floors (hubcollab_state.go): memory only, per connection, unsynced until the Hub's collab-sync.
+	collab collabState
 }
 
 func isLoopbackHost(h string) bool {
@@ -283,7 +285,7 @@ func Dial(ctx context.Context, rawURL, token string, o ClientOptions) (*ClientSe
 		return nil, err
 	}
 	c.SetReadLimit(maxHandshakeBytes)
-	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole}
+	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole, CapServerCollab}
 	if o.DeviceKey != nil && o.DeviceKey() {
 		caps = append(caps, CapDeviceKey) // only when this Coral has a device key AND the steps that use it are built (the Hub's ruling, #16726)
 		if o.OwnerCert != nil && o.OwnerCert() {
@@ -416,7 +418,7 @@ func (c *ClientSession) serve(st *yamux.Stream) {
 		case <-ctx.Done():
 		}
 	}()
-	s := &Stream{Header: hdr, st: st, cancel: cancel, ctx: ctx, limits: c.cfg.Limits, sessionID: c.id, linksCap: c.advertised(CapCrossTeamLinks),
+	s := &Stream{Header: hdr, st: st, cancel: cancel, ctx: ctx, limits: c.cfg.Limits, sessionID: c.id, linksCap: c.advertised(CapCrossTeamLinks), collab: &c.collab, collabCap: c.advertised(CapServerCollab),
 		w: &upWriter{st: st, u: c.up, lane: laneFor(hdr), done: ctx.Done()}}
 	defer func() {
 		if r := recover(); r != nil {
@@ -442,6 +444,9 @@ type Stream struct {
 	// sessionID is the connector's id of the tunnel session the stream came in on; linksCap is whether the hub advertised CapCrossTeamLinks on that session (#5572).
 	sessionID string
 	linksCap  bool
+	// collab is the connection's collaborator floors; collabCap is whether the hub advertised CapServerCollab on it, checked on every collaborator stream.
+	collab    *collabState
+	collabCap bool
 
 	st     *yamux.Stream
 	w      io.Writer // st's writes, through the uplink scheduler
