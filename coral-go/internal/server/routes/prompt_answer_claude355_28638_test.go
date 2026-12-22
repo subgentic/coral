@@ -39,7 +39,8 @@ func TestParsePromptScreen_Claude355(t *testing.T) {
 			require.True(t, ok, "the menu on the screen is read")
 			assert.Equal(t, tc.labels, labels(s.Options))
 			if tc.question != "" {
-				assert.Equal(t, tc.question, s.Question)
+				// Question is the whole text over the options, the "Ask · Pets" heading or a wizard's tab strip included (the heading is Title too, and the card shows it on a line of its own).
+				assert.True(t, strings.HasSuffix(s.Question, tc.question), "question %q ends with %q", s.Question, tc.question)
 			}
 			for i, o := range s.Options {
 				assert.Equal(t, i+1 == tc.selected, o.Selected, "option %d", i+1)
