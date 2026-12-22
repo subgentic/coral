@@ -77,11 +77,6 @@
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .status-head-toggle:hover { color: var(--text-primary); }
  #live-sessions-list .desktop-team-agents :is(.status-sub, .status-head) .session-group-count { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-medium); opacity: .85; font-variant-numeric: tabular-nums; }
  /* the team's Needs you group (task #27984): its heading starts where On a task's words do, in the Needs you amber; each row's line says what the agent needs */
- #live-sessions-list .desktop-team-agents :is(.desktop-team-needs-head, .desktop-team-rest-head) { display: flex; gap: 6px; align-items: baseline; padding: 7px 8px 4px 44px; font-size: var(--fs-sm); font-weight: var(--fw-strong); letter-spacing: var(--ls-caps); text-transform: uppercase; color: var(--warning-text); }
- #live-sessions-list .desktop-team-agents .desktop-team-needs-head .session-group-count { color: var(--warning-text); opacity: 1; }
- #live-sessions-list .desktop-team-agents .desktop-team-rest-head { color: var(--text-muted); } /* the rows after the Needs you group, when no task heading follows it (task #27984) */
- #live-sessions-list .desktop-team-agents .session-need-line { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--fs-md); line-height: 18px; color: var(--text-secondary); }
- #live-sessions-list .desktop-team-agents .desktop-team-needs-more .btn { padding: 4px 8px 4px 44px; font-size: var(--fs-md); color: var(--text-secondary); background: none; }
  #live-sessions-list .desktop-team-agents .sleeping-summary-row, #live-sessions-list .desktop-team-agents .sleeping-summary-row:hover { border-radius: 0; background: none; } /* a hairline as On a task / No task have, not a rounded box (task #27817, beta report M6); the words brighten under the mouse */
  @media (pointer: coarse) {
     .desktop-team-tools { --dt-tool-w: 44px; width: auto; } /* 44px targets and their gap stay inside the team row; phone overrides to 88px */

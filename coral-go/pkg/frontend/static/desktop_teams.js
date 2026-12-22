@@ -98,42 +98,12 @@ function asleepFold(asleep,t){
     const restarted=asleep.filter(s=>s.sleep_reason==='coral_stopped').length,reason=restarted?`, ${restarted===asleep.length?'all':restarted} after Coral restarted`:'',label=`Sleeping ${asleep.length}${reason} in ${t.name}`; // The compact heading keeps the restart explanation in its hover text and accessible name (#10057, #27886).
     return `<li class="sleeping-summary-row status-sub"><button type="button" data-on-click="group-sleeping-expand" data-group="${escapeAttr(t.key)}" class="btn btn-quiet status-head-toggle" aria-expanded="${escapeAttr(String(expanded))}" title="${escapeAttr(label)}" aria-label="${escapeAttr(label)}"><span class="status-caret" aria-hidden="true"></span><span class="status-name">Sleeping</span> <span class="session-group-count">${asleep.length}</span></button></li>`+(expanded?ordered.map(s=>_renderSessionItem(s,t.key,true,false,'')).join(''):'');
 }
-// The team's Needs you group at its top (task #27984, team_needs.js): one heading whose number is the team row's count, each agent behind it once with what it needs.
-// Asked for by the first team drawn, not when this module loads (task #28211): it sits in the Inbox's lazy file, which a start with no team never needs (startup_sequence_golden).
-let needsLoad=null;const NO_NEEDS={n:0,by:new Map(),loose:0},teamNeeds=t=>{const m=loadedModule('./team_needs.js');if(!m)needsLoad||=importOnce('./team_needs.js').then(()=>{if(enabled())syncDesktopTeams();},()=>{needsLoad=null;});return m?.teamNeeds(t)||NO_NEEDS;}; // loaded with importOnce, so a failed load is retried on the next draw (import_hygiene); the list redraws when it arrives
-const ROW_END=/\s*<\/div>\s*<div class="session-tooltip">/;
-const needLine=(h,words)=>h.replace(ROW_END,m=>`<span class="session-need-line">${esc(words.join(' · '))}</span>`+m);
-function needsGroup(t,needs,renderRow){
-    if(!needs.n)return '';
-    const head=`<li class="status-sub desktop-team-needs-head" data-status="needs:${escapeAttr(t.key)}"><span class="status-name">Needs you</span><span class="session-group-count">${Number(needs.n)}</span></li>`;
-    const rows=[...needs.by].map(([s,words])=>needLine(renderRow(s),words)).join('');
-    const more=needs.loose?`<li class="desktop-team-needs-more"><button type="button" class="btn btn-quiet" data-on-click="team-needs-open" data-board="${escapeAttr(t.key)}">${needs.loose===needs.n?'Open Needs you':`${Number(needs.loose)} more in Needs you`}</button></li>`:'';
-    if(needs.loose)importOnce('./team_row_needs.js').catch(()=>{}); // its team-needs-open action
-    return head+rows+more;
-}
-const restHead=(t,n)=>`<li class="status-sub desktop-team-rest-head" data-status="rest:${escapeAttr(t.key)}"><span class="status-name">Others</span><span class="session-group-count">${Number(n)}</span></li>`;
 function members(t){return withNameTitles(()=>teamRows(t));} // its rows show a cut name in full on hover (task #27817, M2)
-function teamRows(t){
-    const found=teamNeeds(t),renderNeed=s=>{const h=_renderSessionItem(s,t.key,true,false,''),g=loadedModule('./status_groups.js');return g?g.withTaskLine(h,s):h;},pinNeed=new Map([...found.by].filter(([s])=>isPinnedMember(s))); // a pinned agent keeps its place under the orchestrator, above Needs you, with what it needs on its row (task #27984: a pin means keep it at the top)
-    const needs=pinNeed.size?{...found,by:new Map([...found.by].filter(([s])=>!pinNeed.has(s))),n:found.n-[...pinNeed.values()].reduce((a,w)=>a+w.length,0)}:found;
-    const all=_sortByOrder(t.agents).filter(s=>!needs.by.has(s)),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>{const h=_renderSessionItem(s,t.key,true,false,''),w=pinNeed.get(s);return w?needLine(h,w):h;},m=loadedModule('./status_groups.js');
+function teamRows(t){ // the Operator (task #28567): no Needs you group inside a team, the Inbox has it; each agent stays in its own group (a sleeping one under Sleeping) and the team line keeps its count
+    const all=_sortByOrder(t.agents),sorted=all.filter(s=>s.agent_type!=='terminal'),hasAwake=sorted.some(s=>!s.sleeping),inTeam=s=>inView(s)||isPinnedMember(s),visible=sorted.filter(inTeam),plainAsleep=sorted.filter(s=>!inTeam(s)),openAsleep=plainAsleep.filter(isSelectedAgent),foldedAsleep=plainAsleep.filter(s=>!isSelectedAgent(s)),renderRow=s=>_renderSessionItem(s,t.key,true,false,''),m=loadedModule('./status_groups.js');
     let html='';
     if(hasAwake){html+=(visible.length?(m?m.teamList(visible,t.key,a=>_renderAgentListWithSubgroups(a,'',true,t.key),renderRow,t.name,isPhoneLayout()?phoneLead(t):undefined):visible.map(renderRow).join('')):'')+openAsleep.map(renderRow).join('');}
     else{const inViewVisible=visible.filter(inView),pinnedAsleep=visible.filter(s=>!inView(s));html+=openAsleep.map(renderRow).join('')+(inViewVisible.length?_renderAgentListWithSubgroups(inViewVisible,'',true,t.key):'')+pinnedAsleep.map(renderRow).join('');}
-    const group=needsGroup(t,needs,renderNeed),at=html.search(/<li[^>]*class="status-sub/);
-    if(group && at>=0) html=html.slice(0,at)+group+html.slice(at);
-    else if(group){
-        // With no task headings, keep the phone lead and pins above Needs you.
-        // Only the remaining workers belong under Others.
-        const rows=html.split(/(?=<li )/);
-        let firstWorker=0;
-        if(isPhoneLayout() && t.lead && rows[0].includes(`data-session-id="${escapeAttr(t.lead.session_id)}"`)){
-            firstWorker=1;
-            while(rows[firstWorker]?.startsWith('<li data-pinned=')) firstWorker++;
-        }
-        const rest=rows.slice(firstWorker).join('');
-        html=rows.slice(0,firstWorker).join('')+group+(rest?restHead(t,(rest.match(/class="session-group-item/g)||[]).length):'')+rest;
-    }
     return html+asleepFold(foldedAsleep,t)+(m?m.terminalGroup(all,t.key,l=>l.map(renderRow).join(''),t.name):all.filter(s=>s.agent_type==='terminal').map(renderRow).join('')); // terminals last, in their own group (task #27669)
 }
 /** One Tab stop per open team (task #27813, beta H3; the Orchestrator's call): its row holding the focus, else its selected agent, else its first row. The list's one-stop rule (#10579) left the
