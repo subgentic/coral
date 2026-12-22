@@ -541,8 +541,8 @@ func TestAnAgentsLaunchIsLoggedAndHeldToTheCapsWhenTheSwitchIsOn(t *testing.T) {
 
 	// the Operator's saved default skips the prompts: an agent's launch is no longer refused (#14336); it starts capped at the launching agent's own mode (these rows record none: ask first)
 	require.NoError(t, r.ss.SetSetting(ctx, "default_permission_mode", "bypassPermissions"))
-	require.NoError(t, r.h.bs.SetOrchGrant(ctx, board.OrchGrant{Project: orchBoard, Enabled: true, SeatSession: r.sid["Orchestrator"], MaxPerHour: 50, MaxLive: 50, IdleMin: 5}, "Operator"))
 	for _, who := range []string{"Dev2", "Orchestrator"} {
+		require.NoError(t, r.h.bs.SetOrchGrant(ctx, board.OrchGrant{Project: orchBoard, Enabled: true, SeatSession: r.sid[who], MaxPerHour: 50, MaxLive: 50, IdleMin: 5}, "Operator")) // only the seat starts agents: each takes its turn as the seat
 		beforeSkip, _ := r.ss.CountActiveLiveSessions(ctx)
 		code, out = launch(who, orchBoard)
 		assert.Equal(t, http.StatusOK, code, "%s: an agent starts the member capped at its own mode, not refused: %v", who, out)

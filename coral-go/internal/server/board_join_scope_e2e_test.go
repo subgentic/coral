@@ -167,7 +167,7 @@ func TestAgentTokenCannotLaunchOntoAnotherBoard(t *testing.T) {
 	_, err = bs.Subscribe(ctx, a.ID, "Dev", "Orchestrator", "claude-"+sid, nil, "all")
 	require.NoError(t, err)
 	// An agent starts agents only where the Operator switched Orchestrator access on for its team (#19138).
-	require.NoError(t, bs.SetOrchGrant(ctx, board.OrchGrant{Project: a.ID, Enabled: true, SeatSession: "claude-" + sid, MaxPerHour: 10, MaxLive: 10, IdleMin: 30}, "Operator"))
+	require.NoError(t, bs.SetOrchGrant(ctx, board.OrchGrant{Project: a.ID, Enabled: true, SeatSession: sid, MaxPerHour: 10, MaxLive: 10, IdleMin: 30}, "Operator"))
 	liveCount := func() int {
 		all, err := ss.GetAllLiveSessions(ctx)
 		require.NoError(t, err)

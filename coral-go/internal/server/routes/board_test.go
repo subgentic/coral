@@ -1275,7 +1275,7 @@ func TestBoardUpdateTask_BlockedByViaPatcH(t *testing.T) {
 
 	// Clear deps via PATCH
 	resp2 := patchJSON(t, base+"/tasks/2", map[string]any{
-		"blocked_by": []int{},
+		"subscriber_id": "Orchestrator", "blocked_by": []int{},
 	})
 	defer resp2.Body.Close()
 	require.Equal(t, http.StatusOK, resp2.StatusCode)

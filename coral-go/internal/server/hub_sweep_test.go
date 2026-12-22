@@ -170,7 +170,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 	repl := strings.NewReplacer("{name}", name, "{sessionID}", sid, "{project}", "team", "{boardName}", "team",
 		"{taskID}", strconv.FormatInt(task.ID, 10), "{goalID}", strconv.FormatInt(goal.ID, 10), "{runID}", "1", "{jobID}", "1", "{workflowID}", "1", "{groupID}", "g", "{id}", "1",
 		"{digest}", artifactHex, "{category}", "x", "{agentName}", "x", "{subagentID}", "x", "{folderName}", "x", "{name}", name)
-	var leaks, tried []string
+	var leaks, tried, unanswered []string
 	answered := 0
 	for _, line := range strings.Split(string(golden), "\n") {
 		f := strings.Fields(line)
@@ -262,6 +262,8 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		queueDetailAbsent := (f[1] == "/api/queues/{name}" || f[1] == "/api/spend-queues/{name}") && rec.Code == 404 || (f[1] == "/api/merges/queues/{id}" && rec.Code == 404 && strings.Contains(rec.Body.String(), "no such merge queue")) // the owner now passes the read gate (task #26297), and the rig has no queue
 		if rec.Code == 200 || queueDetailAbsent || batchAAbsent || skillAbsent || attachmentAbsent || thumbnailAbsent || threadAbsent || versionsAbsent || editAbsent || resolveAnswered || updateOff || savedAbsent || (strings.HasPrefix(f[1], "/api/templates/") && rec.Code == 404 && strings.Contains(rec.Body.String(), "template_not_found")) {
 			answered++
+		} else {
+			unanswered = append(unanswered, f[1]+" "+strconv.Itoa(rec.Code)+" "+strings.TrimSpace(rec.Body.String()))
 		}
 		for _, home := range homes {
 			if strings.Contains(sweepScreenless(f[1], rec.Body.String()), home) {
@@ -277,7 +279,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 	}
 	// The sweep only guards what answers: if the rig or the stamp broke, every route would be
 	// refused and nothing checked.
-	require.Equal(t, len(tried), answered, "every View route answers 200 through the tunnel (#3561 (d)): %s", strings.Join(tried, ", "))
+	require.Equal(t, len(tried), answered, "every View route answers 200 through the tunnel (#3561 (d)); not answered: %s; tried: %s", strings.Join(unanswered, "; "), strings.Join(tried, ", "))
 }
 
 var hubSweepQueries = func() map[string]string {
