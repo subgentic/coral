@@ -250,7 +250,9 @@ func TestChiefPrivateDeliveryRunsStayOutOfGenericTaskRoutes(t *testing.T) {
 	id, err := e.sched.CreateScheduledRun(ctx, c.JobID, time.Now().UTC().Format(store.ISOFormat), "pending")
 	require.NoError(t, err)
 	code, out = e.call(t, "GET", fmt.Sprintf("/api/tasks/runs/%d", id), nil, true, "")
-	require.Equal(t, 404, code, out)
+	require.Equal(t, 403, code, out) // an agent is refused outright: the run routes are Operator-only now (task #28534)
+	code, out = e.call(t, "GET", fmt.Sprintf("/api/tasks/runs/%d", id), nil, false, "")
+	require.Equal(t, 404, code, out) // the Operator still cannot see a private delivery run here
 	code, out = e.call(t, "GET", "/api/tasks/active", nil, false, "")
 	require.Equal(t, 200, code, out)
 	require.Empty(t, out["runs"])
