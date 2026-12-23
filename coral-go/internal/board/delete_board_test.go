@@ -79,7 +79,7 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	require.NoError(t, s.LinkAsk(ctx, project, linked.ID, hello.ID))
 	require.NoError(t, s.RecordAskSubject(ctx, project, hello.ID, 1, 2, true))                                                                                    // what a question is about goes with its board (#12164)
 	require.NoError(t, s.SetOrchGrant(ctx, OrchGrant{Project: project, Enabled: true, SeatSession: "seat-1", MaxPerHour: 5, MaxLive: 4, IdleMin: 5}, "Operator")) // #11432
-	require.NoError(t, s.RecordOrchSeatIdentity(ctx, project, "seat-1", "Orchestrator")) // #28698
+	require.NoError(t, s.RecordOrchSeatIdentity(ctx, project, "seat-1", "Orchestrator"))                                                                          // #28698
 	_, err = s.ReserveLifecycle(ctx, project, LifecycleWake, "Orchestrator", "Dev", nil)
 	require.NoError(t, err)
 	_, err = s.db.ExecContext(ctx, `INSERT INTO board_clashes (project, target, ask_id, a_msg, b_msg, filed_by, filed_at) VALUES (?, 'task:1', ?, 1, 2, 'Dev', ?)`, project, hello.ID, nowUTC()) // #11457
