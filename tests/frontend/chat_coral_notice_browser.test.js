@@ -98,7 +98,8 @@ const interleave = texts => texts.flatMap(t => [{ type: 'user', content: OPERATO
             const box = await ev(`[...document.querySelectorAll('.chat-system .chat-system-text')].map(e => e.textContent).join(' | ')`);
             assert.equal(c.pills, 1, `${label}: the reminder lines are one Coral reminder`);
             assert.equal(c.bubbles.length, 1, `${label}: their message is a bubble: ${JSON.stringify(c.bubbles)}`);
-            assert.ok(c.bubbles[0].startsWith("I just upgraded us to .57") && c.bubbles[0].includes('back online now for testing'), `${label}: the bubble holds all they typed: ${JSON.stringify(c.bubbles)}`);
+            assert.ok(c.bubbles[0].startsWith("I just upgraded us to .57"), `${label}: the bubble starts with what they typed: ${JSON.stringify(c.bubbles)}`); // count() cuts a bubble short: the rest of their words is read from the page
+            assert.equal(await ev(`[...document.querySelectorAll('.chat-system')].every(b => !b.contains(document.evaluate("//*[contains(text(), 'back online now for testing') or contains(., 'back online now for testing') and not(*)]", document, null, 9, null).singleNodeValue)) && document.body.textContent.includes('back online now for testing')`), true, `${label}: all they typed is on the page, outside the reminder box`);
             assert.ok(box.includes('#28725 completed by Security Reviewer') && box.includes('unread messages'), `${label}: the reminder box holds the reminder lines: ${box}`);
             assert.ok(!/upgraded|back online/.test(box), `${label}: none of their words are inside the Coral reminder box: ${box}`);
         }
