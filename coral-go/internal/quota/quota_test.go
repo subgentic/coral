@@ -77,7 +77,7 @@ func TestCodexHidesAnythingThatIsNotAKnownSubscriptionPlan(t *testing.T) {
 		require.NoError(t, err)
 		require.Nil(t, got, "plan %q is hidden", plan)
 	}
-	for _, plan := range []string{"plus", "pro", "team", "business", "enterprise"} {
+	for _, plan := range []string{"plus", "pro", "prolite", "team", "business", "enterprise"} {
 		p := rollout(t, "a.jsonl", tokenCount("2026-12-22T11:59:00Z", plan, lim(5, 300, epoch(time.Hour)), "null"))
 		got, _ := one(codexOf(p).Read(context.Background(), t0))
 		require.NotNil(t, got, plan)
@@ -466,4 +466,78 @@ func TestAgyReadsTheRealCLIShapeIncludingWholeBucketsWithNoResetTime(t *testing.
 	partial := `{"command":{"data":{"groups":[{"name":"Claude and GPT models","buckets":[{"window":"5h","remaining_fraction":0.4}]}]}}}`
 	ps, _ := agyOf(partial, nil, nil).Read(context.Background(), t0)
 	require.Empty(t, ps, "a used bucket with no reset time says nothing trustworthy")
+}
+
+// currentCodexLine is the shape a current Codex CLI writes (v2.1.58's day): more rate_limits keys than the reader uses, a plan word "prolite", only a primary window of a week, no secondary.
+func currentCodexLine(ts string, used float64, reset int64) string {
+	return fmt.Sprintf(`{"timestamp":%q,"ordinal":7,"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1}},"rate_limits":{"limit_id":"codex","limit_name":null,"primary":{"used_percent":%v,"window_minutes":10080,"resets_at":%d},"secondary":null,"credits":null,"individual_limit":null,"plan_type":"prolite","rate_limit_reached_type":null,"spend_control_reached":false}}}`, ts, used, reset)
+}
+
+func TestCodexReadsTheCurrentCLIShapeWithAProLitePlanAndOneWeeklyWindow(t *testing.T) {
+	p := rollout(t, "a.jsonl", currentCodexLine("2026-12-22T11:59:00Z", 41, epoch(80*time.Hour)))
+	got, err := one(codexOf(p).Read(context.Background(), t0))
+	require.NoError(t, err)
+	require.NotNil(t, got, "a Pro Lite plan is a subscription")
+	require.Len(t, got.Windows, 1)
+	require.Equal(t, "weekly", got.Windows[0].Window)
+	require.InDelta(t, 0.41, got.Windows[0].UsedFraction, 1e-9)
+}
+
+// codexHomeWith lays out a synthetic CODEX_HOME: sessions/YYYY/MM/DD/rollout-<stamp>-<id>.jsonl, one rollout per entry ("2026/12/21/rollout-...").
+func codexHomeWith(t *testing.T, rel map[string]string) string {
+	t.Helper()
+	home := t.TempDir()
+	for name, body := range rel {
+		p := filepath.Join(home, "sessions", filepath.FromSlash(name))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o700))
+		require.NoError(t, os.WriteFile(p, []byte(body+"\n"), 0o600))
+	}
+	return home
+}
+
+func TestCodexShowsUsageFromTheNewestRolloutsOnDiskWithNoLiveAgent(t *testing.T) {
+	line := currentCodexLine("2026-12-22T11:59:00Z", 55, epoch(70*time.Hour))
+	home := codexHomeWith(t, map[string]string{
+		"2026/12/22/rollout-2026-12-22T10-00-00-aaaa.jsonl": line,
+		"2026/12/20/rollout-2026-12-20T10-00-00-bbbb.jsonl": "not json at all",
+	})
+	paths := RecentCodexRollouts(home)
+	require.Len(t, paths, 2)
+	require.Contains(t, paths[0], "2026-12-22", "newest first")
+	got, err := one(codexOf(paths...).Read(context.Background(), t0))
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	require.InDelta(t, 0.55, got.Windows[0].UsedFraction, 1e-9)
+}
+
+func TestRecentCodexRolloutsIsBoundedAndNeverFollowsALinkOrReadsOtherFiles(t *testing.T) {
+	files := map[string]string{}
+	for d := 1; d <= 6; d++ { // six day folders: only the newest three are looked in
+		for i := 0; i < 10; i++ { // ten rollouts a day: only eight
+			files[fmt.Sprintf("2026/12/%02d/rollout-2026-12-%02dT10-%02d-00-id%d.jsonl", d, d, i, i)] = "{}"
+		}
+	}
+	files["2026/12/06/notes.txt"] = "x"                             // not a rollout
+	files["2026/12/06/rollout-link.txt"] = "x"                      // wrong extension
+	files["20261/12/06/rollout-2026-12-06T10-00-00-x.jsonl"] = "{}" // not a year folder
+	home := codexHomeWith(t, files)
+	if runtime.GOOS != "windows" {
+		require.NoError(t, os.Symlink(filepath.Join(home, "sessions", "2026", "12", "05"), filepath.Join(home, "sessions", "2026", "12", "99")))
+		require.NoError(t, os.Symlink("/etc/hosts", filepath.Join(home, "sessions", "2026", "12", "06", "rollout-2026-12-06T23-59-59-link.jsonl")))
+	}
+	paths := RecentCodexRollouts(home)
+	require.Len(t, paths, 3*codexRecentFiles)
+	for _, p := range paths {
+		require.Contains(t, p, "rollout-")
+		require.NotContains(t, p, "link")
+		require.NotContains(t, p, string(filepath.Separator)+"99"+string(filepath.Separator))
+		require.NotContains(t, p, "2026-12-03")
+	}
+	require.Nil(t, RecentCodexRollouts(filepath.Join(t.TempDir(), "missing")))
+	require.Nil(t, RecentCodexRollouts(""))
+}
+
+func TestCodexHomeFollowsTheEnvironment(t *testing.T) {
+	t.Setenv("CODEX_HOME", "/somewhere/codex")
+	require.Equal(t, "/somewhere/codex", CodexHome())
 }
