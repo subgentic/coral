@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -20,11 +21,13 @@ func TestACollaboratorsLaunchHandlersRefuseAnEmptyAgentTypeBeforeAnyLauncherCall
 	withLabel(t, "hub-user-1234abcd", nil)
 	_, h, term, ss := setupSessionsTestServerWithConfig(t, config.Load(t.TempDir()))
 	require.NoError(t, ss.SetSetting(context.Background(), MaxModeSetting, tunnel.TierLaunch.String())) // the computer is at Launch: the collaborator is held to it, and a launch passes
-	launched := func() int {
-		term.mu.Lock()
-		defer term.mu.Unlock()
-		return len(term.sessions)
+	var creates atomic.Int64                                                                            // every CreateSession attempt, counted as it starts, so a later KillSession cannot hide one
+	term.onCall = func(method string) {
+		if method == "CreateSession" {
+			creates.Add(1)
+		}
 	}
+	launched := func() int { return int(creates.Load()) }
 	call := func(path, body string) *httptest.ResponseRecorder {
 		req, err := http.NewRequest("POST", path, strings.NewReader(body))
 		require.NoError(t, err)
@@ -50,15 +53,20 @@ func TestACollaboratorsLaunchHandlersRefuseAnEmptyAgentTypeBeforeAnyLauncherCall
 	validSingle := `{"working_dir":"` + dir + `","display_name":"Probe","agent_type":"claude"}`
 	validTeam := `{"board_name":"synthetic-team","working_dir":"` + dir + `","agent_type":"","agents":[{"name":"Probe","agent_type":"claude"}]}`
 
-	for name, c := range map[string]struct{ path, body string }{
-		"single launch, empty agent_type": {"/api/sessions/launch", emptySingle},
-		"single launch, no agent_type":    {"/api/sessions/launch", missingSingle},
-		"team member with an empty type":  {"/api/sessions/launch-team", emptyMember},
+	for _, c := range []struct{ name, path, body string }{
+		{"single-empty-type", "/api/sessions/launch", emptySingle},
+		{"single-absent-type", "/api/sessions/launch", missingSingle},
+		{"single-null-type", "/api/sessions/launch", `{"working_dir":"` + dir + `","display_name":"Probe","agent_type":null}`},
+		{"single-terminal", "/api/sessions/launch", `{"working_dir":"` + dir + `","display_name":"Probe","agent_type":"terminal"}`},
+		{"single-unknown", "/api/sessions/launch", `{"working_dir":"` + dir + `","display_name":"Probe","agent_type":"synthetic-unknown"}`},
+		{"team-member-empty-type", "/api/sessions/launch-team", emptyMember},
+		{"team-empty-top-type-empty-member", "/api/sessions/launch-team", `{"board_name":"synthetic-team","working_dir":"` + dir + `","agent_type":"","agents":[{"name":"Probe","agent_type":""}]}`},
+		{"team-absent-member-type", "/api/sessions/launch-team", `{"board_name":"synthetic-team","working_dir":"` + dir + `","agents":[{"name":"Probe"}]}`},
 	} {
 		w := call(c.path, c.body)
-		assert.Equal(t, http.StatusForbidden, w.Code, name+": "+w.Body.String())
-		assert.Contains(t, w.Body.String(), "collab_launch_override", name)
-		assert.Equal(t, 0, launched(), name+": the launcher was never called")
+		assert.Equal(t, http.StatusForbidden, w.Code, c.name+": "+w.Body.String())
+		assert.Contains(t, w.Body.String(), "collab_launch_override", c.name)
+		assert.Equal(t, 0, launched(), c.name+": the launcher was never called")
 	}
 
 	w := call("/api/sessions/launch", validSingle)
