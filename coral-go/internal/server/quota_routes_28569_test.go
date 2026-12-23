@@ -44,3 +44,32 @@ func TestQuotaRoutesAnswerFromTheCaptureFile(t *testing.T) {
 	require.Equal(t, "claude", p["provider"])
 	require.InDelta(t, 0.30, p["windows"].([]any)[0].(map[string]any)["used_fraction"], 1e-9)
 }
+
+// Task #28758: with no Coral Codex agent live, the newest rollouts under CODEX_HOME still show Codex (the account's limits are the same for every Codex session), and a "prolite" plan is a subscription.
+func TestQuotaRoutesShowCodexFromRecentRolloutsWithNoLiveAgent(t *testing.T) {
+	_, ts := hubServer(t)
+	now := time.Now().UTC()
+	home := t.TempDir()
+	day := filepath.Join(home, "sessions", now.Format("2006"), now.Format("01"), now.Format("02"))
+	require.NoError(t, os.MkdirAll(day, 0o700))
+	line := fmt.Sprintf(`{"timestamp":%q,"type":"event_msg","payload":{"type":"token_count","info":{},"rate_limits":{"limit_id":"codex","primary":{"used_percent":37,"window_minutes":10080,"resets_at":%d},"secondary":null,"plan_type":"prolite"}}}`,
+		now.Format(time.RFC3339), now.Add(60*time.Hour).Unix())
+	require.NoError(t, os.WriteFile(filepath.Join(day, "rollout-"+now.Format("2006-01-02T15-04-05")+"-0000.jsonl"), []byte(line+"\n"), 0o600))
+	t.Setenv("CODEX_HOME", home)
+	req, _ := http.NewRequest("POST", ts.URL+"/api/quota/refresh", strings.NewReader(""))
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	body, _ := io.ReadAll(resp.Body)
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(body))
+	var m map[string]any
+	require.NoError(t, json.Unmarshal(body, &m))
+	var codex map[string]any
+	for _, p := range m["providers"].([]any) {
+		if pm := p.(map[string]any); pm["provider"] == "codex" {
+			codex = pm
+		}
+	}
+	require.NotNil(t, codex, string(body))
+	require.InDelta(t, 0.37, codex["windows"].([]any)[0].(map[string]any)["used_fraction"], 1e-9)
+}
