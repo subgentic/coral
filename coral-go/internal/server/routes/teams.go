@@ -135,6 +135,10 @@ func (h *TeamsHandler) DeleteTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if refuseTeamDeleteCaller(w, r, h.bs, name) {
+		return
+	}
+
 	team, err := h.ts.GetTeam(r.Context(), name)
 	if err != nil {
 		errInternalServer(w, err.Error())

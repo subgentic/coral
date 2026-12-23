@@ -148,7 +148,11 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out["reply_id"] = reply
-	if err := h.bs.CloseAsk(ctx, project, askID, "Operator", "answered with a button: "+claimed.Label); err != nil {
+	closer := "Operator"
+	if hubOwnerRequest(r).Collab {
+		closer = "a server collaborator" // never the Operator's name (#28585)
+	}
+	if err := h.bs.CloseAsk(ctx, project, askID, closer, "answered with a button: "+claimed.Label); err != nil {
 		writeError(w, http.StatusInternalServerError, "close_failed", "the reply was posted, but the question could not be closed: it stays in Needs you until you close it")
 		return
 	}
@@ -163,15 +167,32 @@ func (h *BoardHandler) postButtonReply(r *http.Request, project string, askID in
 		return 0, err
 	}
 	prefix := h.bs.TaskReplyMention(ctx, project, asker).Prefix
-	content := clitext.Clean(prefix + "[Coral] The Operator clicked the button labelled \"" + b.Label + "\" that you offered on your question. This is your own button text, not a typed reply.")
-	msg, err := h.bs.PostMessage(board.WithOperatorButton(ctx, operatorDecisionProvenance(r), askID, b.Label), project, "Operator", content, nil)
+	byCollab := hubOwnerRequest(r).Collab
+	who := "The Operator"
+	if byCollab {
+		who = "A server collaborator (not the Operator)" // a collaborator's click is shown as theirs and is not the Operator's word (#28585)
+	}
+	content := clitext.Clean(prefix + "[Coral] " + who + " clicked the button labelled \"" + b.Label + "\" that you offered on your question. This is your own button text, not a typed reply.")
+	bctx := board.WithOperatorButton(ctx, operatorDecisionProvenance(r), askID, b.Label)
+	var msg *board.Message
+	if byCollab {
+		user, _, status, _ := h.tunnelChatSender(r, project)
+		if status != 0 {
+			return 0, errors.New("a server collaborator's click needs their Coral Hub user")
+		}
+		msg, err = h.bs.PostHubMessageForTask(bctx, project, user, content, nil, false, nil)
+	} else {
+		msg, err = h.bs.PostMessage(bctx, project, "Operator", content, nil)
+	}
 	if err != nil {
 		return 0, err
 	}
-	_ = h.bs.SetAskButtonReply(ctx, project, b.ID, msg.ID)  // first: from here the claim is never given back, so a second click cannot post a second reply
-	h.bs.RecordOperatorAnswer(ctx, project, askID, b.Label) // a task's sign-off question (#25148): the person's click is its answer, like a typed Yes or No
+	_ = h.bs.SetAskButtonReply(ctx, project, b.ID, msg.ID) // first: from here the claim is never given back, so a second click cannot post a second reply
+	if !byCollab {
+		h.bs.RecordOperatorAnswer(ctx, project, askID, b.Label) // a task's sign-off question (#25148): the person's click is its answer, like a typed Yes or No; a collaborator's signs nothing off
+	}
 	if q, err := h.bs.GetMessageByID(ctx, project, askID); err == nil && q != nil {
-		h.typeAnswerToAsker(project, asker, q.Content, b.Label) // its chat shows the click too (task #28082)
+		h.typeAnswerToAsker(project, asker, q.Content, b.Label, byCollab) // its chat shows the click too (task #28082)
 	}
 	if err := h.bs.RecordReply(ctx, project, msg.ID, askID); err != nil {
 		slog.Warn("button reply not linked to its question", "board", project, "message", msg.ID, "error", err)

@@ -39,7 +39,7 @@ func (h *BoardHandler) wakeAskerForOperator(project, asker string) {
 // typeAnswerToAsker types the Operator's answer from Needs you into the agent that asked (task #28082), so its chat shows it: until now the
 // agent got only the board's "unread messages" nudge. Only the asker's own question is typed, only into its own live session on this team,
 // and a failure is logged (the answer is on the board either way).
-func (h *BoardHandler) typeAnswerToAsker(project, asker, question, answer string) {
+func (h *BoardHandler) typeAnswerToAsker(project, asker, question, answer string, byCollab bool) {
 	if h.terminal == nil || h.bs == nil || asker == "" || strings.EqualFold(asker, board.OperatorName) {
 		return
 	}
@@ -48,6 +48,9 @@ func (h *BoardHandler) typeAnswerToAsker(project, asker, question, answer string
 		return
 	}
 	text := typedBoardAskAnswer(question, answer)
+	if byCollab {
+		text = typedBoardAskAnswerByCollaborator(question, answer)
+	}
 	h.goBG(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()

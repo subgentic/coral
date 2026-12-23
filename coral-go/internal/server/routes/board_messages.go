@@ -260,14 +260,17 @@ func (h *BoardHandler) PostMessage(w http.ResponseWriter, r *http.Request) {
 				h.tellLinkedAskers(r, project, body.ReplyTo, msg) // an answer of one of several linked questions answers them all (#17738)
 			}
 		}
-		if strings.EqualFold(msg.SubscriberID, board.OperatorName) && humanInputCaller(r) { // the Inbox's numbers (#7512): the Operator answered a question put to them
+		byCollab := hubOwnerRequest(r).Collab                                                             // a server collaborator's answer is shown as theirs, wakes and tells the asker so, and signs nothing off (#28585)
+		if (strings.EqualFold(msg.SubscriberID, board.OperatorName) || byCollab) && humanInputCaller(r) { // the Inbox's numbers (#7512): the Operator answered a question put to them
 			if asked, err := h.bs.GetMessageByID(r.Context(), project, body.ReplyTo); err == nil && asked != nil && asked.Ask != nil {
 				inboxActioned(r, tracking.InboxAsk, "", "answer", inboxTime(asked.CreatedAt))
 				h.recordAskWords(r, board.ActAnswer, project, body.ReplyTo, msg.Content) // the Operator's typed answer is a row, as a button's click is (#13609); its title is the ask's line and the asker is kept beside it (#14422: it was the asker)
 				answeredAsk = true
-				h.bs.RecordOperatorAnswer(r.Context(), project, body.ReplyTo, msg.Content)   // a task's sign-off question (ask: operator.approve): only a person's reply counts
-				h.wakeAskerForOperator(project, asked.SubscriberID)                          // the answer reaches an asker that was put to sleep after it asked (#19901)
-				h.typeAnswerToAsker(project, asked.SubscriberID, asked.Content, msg.Content) // and its chat shows the answer (task #28082)
+				if !byCollab {
+					h.bs.RecordOperatorAnswer(r.Context(), project, body.ReplyTo, msg.Content) // a task's sign-off question (ask: operator.approve): only a person's reply counts
+				}
+				h.wakeAskerForOperator(project, asked.SubscriberID)                                    // the answer reaches an asker that was put to sleep after it asked (#19901)
+				h.typeAnswerToAsker(project, asked.SubscriberID, asked.Content, msg.Content, byCollab) // and its chat shows the answer (task #28082)
 			}
 		}
 	}
@@ -503,8 +506,8 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 			return nil, false
 		}
 		asksOperator := strings.EqualFold(strings.TrimSpace(subscriberID), operatorIdentity) || strings.EqualFold(strings.TrimSpace(body.As), operatorIdentity)
-		noAnswer := board.NoAnswerFrom(r.Context()) // an added link that may not answer asks (#20413): the post is a Hub person's and never the Operator's, even if it asks to be
-		if hubOrigin == board.OriginHubUser && asksOperator && !noAnswer && h.hubOperatorAllowed != nil && h.hubOperatorAllowed(r) {
+		noAnswer := board.NoAnswerFrom(r.Context())                                                                                                                // an added link that may not answer asks (#20413): the post is a Hub person's and never the Operator's, even if it asks to be
+		if hubOrigin == board.OriginHubUser && asksOperator && !noAnswer && !hubOwnerRequest(r).Collab && h.hubOperatorAllowed != nil && h.hubOperatorAllowed(r) { // a server collaborator never posts as the Operator (#28585)
 			subscriberID, origin, hubUser, hubOperator = operatorIdentity, board.OriginHubOperator, user, true
 			body.Content = HubOperatorPrefix(user) + body.Content
 		} else {
@@ -552,7 +555,7 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 		taskID = &reply.taskID
 	}
 	postCtx := r.Context()
-	if r.Context().Value(dashboardAnswerKey{}) == true && body.ReplyTo > 0 && board.SameIdentity(subscriberID, board.OperatorName) && !isGuide {
+	if r.Context().Value(dashboardAnswerKey{}) == true && body.ReplyTo > 0 && (board.SameIdentity(subscriberID, board.OperatorName) || hubOwnerRequest(r).Collab) && !isGuide {
 		postCtx = board.WithOperatorAnswer(postCtx, operatorDecisionProvenance(r), "typed", body.ReplyTo)
 	}
 	if isGuide {
