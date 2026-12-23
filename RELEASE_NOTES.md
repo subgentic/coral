@@ -1,5 +1,53 @@
 # Release Notes
 
+## v2.1.57 — A usage-limits card, quieter agent rows, and agents' questions answered from the card
+
+Task numbers in brackets. Built on v2.1.56. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Usage limits (#28569, #28570)
+
+- **A new quota card shows how much of your subscription limits is used.** It appears in the Inbox sidebar and on the Usage page, for Claude and Codex subscriptions only. It lists each computer and team separately, reads through a Hub for remote computers, and has a Refresh button. Only the Operator can read it; agents cannot.
+- Nothing polls in the background: the card reads when it is opened or refreshed.
+- Claude's quota capture leaves Coral's own status line out when the launch folder already has one.
+
+#### Sidebar and rows
+
+- **No Needs you group inside a team** (#28567), and **a click on the Orchestrator always opens it**, with no "ready" worker fold (#28568).
+- **An agent row's auto-accept state moves to a quiet meta line** under the name (for example "Needs you, auto 45m"), in the approved layout (#28605).
+- **Answering a choice clears its row and the Inbox badge at once.** Deny, Dismiss and Save leave as sent (#28607).
+- The artifact viewer's header no longer squeezes onto the version row for a file with a long name (#28627).
+
+#### Questions from agents
+
+- **Option prompts are read whole and answered from the card:** Claude's plan approval is read in full, Codex's "Other" and Antigravity's Write-in take typed text, and an answered dialog is no longer reported as still open (#28638).
+- **Multi-select questions from Antigravity and Gemini are answered from the card** by arrows and Enter, with a Submit button on the card (#28571, #28649).
+- A narrow terminal that cuts an Antigravity mode hint short is no longer read as a draft (#28648).
+- **A press in Needs you on a screen that reads as an approval is held to a one-time choice** before the hooks mark the wait (#28650).
+
+#### Analytics and reliability
+
+- Task cost prices the newer Gemini and Codex models by tier and shows an unpriced group as a dash (#28590).
+- The board read no longer wedges waiting for a database connection (#28631).
+
+### Test and gate fixes in this release
+
+- Start-bytes budget: app JS is accepted to 402436 for the UI changes above (#28567, #28568, #28570, #28605, #28607, #28638; +296 gz, Orchestrator approved).
+- Gate fixes (#28695): the quota backend finds a CLI the way Coral's own launch does, and its routes, file joins and terminal sends are listed in the census tests; an Antigravity multi-select Write-in is refused before the free-text check.
+- The sidebar row test measures rows with the new meta line (#28699).
+- Gate: gofmt, go-tests, go-race and the browser gate (cdp-gate) are green on the gated commit.
+
+### Known issues
+
+- **Coral Live needs a compatible Coral Hub.** This release still sends the team name and each agent's display name in every Live frame (#28207, #28244). A Hub that does not accept those fields cannot read Live from this release. The minimum Hub version is not yet named; it will be named once coral-hub reports the tested revision (#28208). Do not promote this release to Latest until then.
+- Share to Google is experimental and off by default.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.57 or restore the data folder from before the upgrade.
+
+### Not in this release
+
+- The Hub changes for v2.2.0 and the Live cutoff and privacy alignment changes wait for coral-hub's compatibility confirmation (#28208).
+
 ## v2.1.56 — A hardening release: agents and the Operator get tighter permissions, task pools route work to free agents, and two Inbox bugs are fixed
 
 Task numbers in brackets. Built on v2.1.55. A prerelease until the Operator promotes it.
