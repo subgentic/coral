@@ -73,6 +73,33 @@ var deliveryLineRes = []*regexp.Regexp{
 	regexp.MustCompile(`^\[Coral review pool\] A review is waiting\. [^\r\n]+$`),
 }
 
+// gluedNudgeRe finds the full unread-messages nudge at the start of a line with words typed straight after it on the SAME line, no line break between (#28737: a nudge whose Enter had not gone yet when the person's chat message was typed into the same box). Only the
+// complete wording is cut (it ends in "see them."), so a sentence that merely begins like a nudge is left whole.
+var gluedNudgeRe = regexp.MustCompile(`^(You have (?:\d+ )?unread messages? on the message board\. Run 'coral-board read' to see them\.)[ \t]*(\S.*)$`)
+
+// unglueNudge puts the line break back between each leading nudge and the words typed right after it on the same line (the leading lines only: a nudge quoted further down is not touched).
+func unglueNudge(text string) string {
+	lines := strings.Split(text, "\n")
+	var out []string
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if m := gluedNudgeRe.FindStringSubmatch(t); m != nil {
+			out = append(out, m[1])
+			lines[i] = m[2]
+			// the rest of the line may start with another glued nudge: look at it again
+			rest := unglueNudge(m[2])
+			out = append(out, strings.Split(rest, "\n")...)
+			return strings.Join(append(out, lines[i+1:]...), "\n")
+		}
+		if t == "" || isDeliveryLine(t) {
+			out = append(out, l)
+			continue
+		}
+		break
+	}
+	return text
+}
+
 func isDeliveryLine(line string) bool {
 	for _, re := range deliveryLineRes {
 		if re.MatchString(line) {
@@ -90,7 +117,7 @@ func SplitNudge(content string) (nudge, typed string) {
 	if m := pastedRe.FindStringSubmatch(text); m != nil {
 		text = strings.TrimSpace(m[1])
 	}
-	lines := strings.Split(text, "\n")
+	lines := strings.Split(unglueNudge(text), "\n")
 	var notices []string
 	i := 0
 	for ; i < len(lines); i++ {

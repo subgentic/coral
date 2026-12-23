@@ -49,6 +49,9 @@
     {
       "text": "[Wait resolved] Security Reviewer posted on coral-go-team. Run 'coral-board read' to see the message.\n\nwhat is blocking the release?",
       "typed": "what is blocking the release?"
-    }
+    },
+    {"text": "You have unread messages on the message board. Run 'coral-board read' to see them.coral://artifacts/9cf7e89ef7aec6f758737ac422e07f45558bb036f6d64ea4cf195bc6c57afc48 Lets just put it on one tab", "typed": "coral://artifacts/9cf7e89ef7aec6f758737ac422e07f45558bb036f6d64ea4cf195bc6c57afc48 Lets just put it on one tab"},
+    {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. ship it", "typed": "ship it"},
+    {"text": "You have 2 unread messages on the message board. Run 'coral-board read' to see them.\nYou have unread messages on the message board. Run 'coral-board read' to see them.close it", "typed": "close it"}
  ]
 }
