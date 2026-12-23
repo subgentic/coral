@@ -292,6 +292,8 @@ func (h *BoardHandler) reviewVerdict(w http.ResponseWriter, r *http.Request, app
 		}
 	case v.Continued: // approval means continue (task add --after-review continue, #25916): back with its author, in progress, not completed
 		h.postNotice(ctx, project, fmt.Sprintf("@%s [Task #%d approved by %s] every reviewer approved; it continues after review, so it is back with you in progress: do the steps planned after review, then complete it with 'coral-board task complete %d'%s", v.Author, task.ID, h.noticeText(ctx, project, body.SubscriberID), task.ID, note))
+		// Coral Task Queue's line does not wake an author whose turn has ended: type the author a reminder too (task #28796), as a rejection does.
+		_ = h.sendTaskNudge(ctx, project, v.Author, typedContinuedNudge(task.ID, task.Title, body.SubscriberID))
 		if v.Orchestrator != "" && !board.SameIdentity(v.Orchestrator, v.Author) {
 			h.postNotice(ctx, project, fmt.Sprintf("%s[Task #%d approved by %s] it continues after review: back with %s in progress, not completed", orchestratorTag(v.Orchestrator), task.ID, h.noticeText(ctx, project, body.SubscriberID), v.Author))
 		}
