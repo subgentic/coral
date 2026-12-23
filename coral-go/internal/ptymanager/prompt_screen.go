@@ -208,6 +208,9 @@ func PromptOnScreen(screen string) (bool, string) {
 	if CodexHooksBrowserOnScreen(screen) { // drawn over the start screen, whose input box may still show above it: the browser holds the agent (task #23578)
 		return true, CodexHooksBrowserHold
 	}
+	if on, why := ClaudeAutoModeSetupOnScreen(screen); on {
+		return true, why
+	}
 	if choices := dialogAboveInputBox(all); choices != "" {
 		return true, dialogWhy + "a dialog is open above the input box (" + choices + ")"
 	}
@@ -521,4 +524,27 @@ func TurnBusyOnScreen(screen string) bool {
 		lines = lines[len(lines)-turnBusyLines:]
 	}
 	return turnBusyRe.MatchString(strings.Join(lines, "\n"))
+}
+
+// autoModeSetupLines is how far up from the bottom Claude's auto-mode setup dialog is looked for: its explanation and rule tweaks make it taller than promptScreenLines.
+const autoModeSetupLines = 40
+
+// autoModeSetupRe: the title of either screen of Claude Code's /auto-mode-setup dialog. Screen 1 asks "Teach auto mode about your environment?" (1. Yes ...); screen 2 is "Also scan shell history: on" with
+// Continue. An Enter on either one answers it, and on screen 2 starts a scan of the person's shell history (task #28803). The title must start its line: the slash menu's "Teach auto mode about your
+// environment, plus optional rule tweaks" has no question mark, and an agent quoting the words does not start a line with them.
+var autoModeSetupRe = regexp.MustCompile(`(?i)^\s*(?:[❯›>●]\s*)?(?:teach auto mode about your environment\?|also scan shell history\b)`)
+
+// ClaudeAutoModeSetupOnScreen reports whether either screen of Claude Code's auto-mode setup dialog is open: the title is on screen with no input box drawn below it (the dialog replaces the box; a box
+// below means it was answered and the terminal did not clear it). Held whatever menu markers or footer the screen shows, so a rendering PromptOnScreen's menu rules miss is still held (task #28803).
+func ClaudeAutoModeSetupOnScreen(screen string) (bool, string) {
+	lines := tailLines(screenText(screen), autoModeSetupLines)
+	for i := len(lines) - 1; i >= 0; i-- {
+		if isInputBoxLine(lines[i]) {
+			return false, ""
+		}
+		if autoModeSetupRe.MatchString(lines[i]) {
+			return true, "selection menu (Claude's auto-mode setup: " + strings.TrimSpace(lines[i]) + ")"
+		}
+	}
+	return false, ""
 }
