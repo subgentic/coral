@@ -21,7 +21,7 @@ export function waitingWhat(session) {
     switch (w.wait_type) {
         case 'task': return id ? `task #${id}` : 'a task update';
         case 'commit': return id ? `commit ${id.slice(0, 12)}` : 'a commit';
-        case 'message': return id || 'a board message';
+        case 'message': return id === '*' ? '' : id; // a bare wait (no sender, or *) ends on what reaches any idle agent: it is idle, not waiting on something (the Operator, task #28729)
         default: return id;
     }
 }

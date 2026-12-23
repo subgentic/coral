@@ -27,6 +27,13 @@ type RegisteredWait struct {
 	ExpiresAt    string  `db:"expires_at" json:"expires_at"`
 }
 
+// Bare reports a message wait with no sender (a plain "coral-board wait", or "*"): it ends on whatever reaches the waiter under its receive mode, which is how
+// every idle agent is woken, so it says nothing about what the agent waits on and an agent parked on it is idle, not waiting (task #28729).
+func (w *RegisteredWait) Bare() bool {
+	t := strings.TrimSpace(w.TargetID)
+	return w.WaitType == "message" && (t == "" || t == "*")
+}
+
 func (w *RegisteredWait) TargetLabel() string {
 	switch w.WaitType {
 	case WaitOperator:
