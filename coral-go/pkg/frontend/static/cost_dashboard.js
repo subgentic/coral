@@ -862,7 +862,7 @@ document.addEventListener('cost-view-change', e => {
     _syncExport(e.detail);
     _syncComputerBar();
     if (e.detail === 'outside-calls') { _setCompare(''); showOutside(_win().sig); return; }
-    if (e.detail === 'subscriptions') { _setCompare(''); showSubscriptions(); return; } // plan limits, not spend: no range, no comparison
+    if (e.detail === 'plan-limits') { _setCompare(''); showSubscriptions(); return; } // plan limits, not spend: no range, no comparison
     if (TAB_VIEWS.has(e.detail)) { openTab(e.detail); return; } // Usage, Operator interaction, Team communication: their own module and reads (#11222)
     if (e.detail !== 'overview') _setCompare(''); // the comparison is the Overview's: no other view says it
     if (SERIES_VIEWS[e.detail]) _refreshSeries(e.detail); else if (e.detail === 'overview') _refreshOverview();

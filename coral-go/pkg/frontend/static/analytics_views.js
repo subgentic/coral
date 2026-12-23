@@ -13,7 +13,7 @@ import { importOnce } from './import_once.js';
 export const VIEWS = [
     { key: 'overview', label: 'Overview', icon: 'insights', section: 'Spend', question: 'What am I spending?' }, // each page is subtitled by the question it answers (#10482)
     { key: 'usage', label: 'Usage', icon: 'timeline', section: 'Spend', question: 'Where does the usage go, day by day?' }, // the three below Overview (#11222): Overview stays the landing page
-    { key: 'subscriptions', label: 'Subscriptions', icon: 'badge', section: 'Spend', question: 'How much of each plan is left?' }, // task #28736: the plan limits of the subscription providers, on their own tab (not a card in the Inbox or above Usage)
+    { key: 'plan-limits', label: 'Subscriptions', icon: 'badge', section: 'Spend', question: 'How much of each plan is left?' }, // task #28736: the plan limits of the subscription providers, on their own tab (not a card in the Inbox or above Usage)
     { key: 'operator', label: 'Operator interaction', icon: 'person', section: 'Team', question: 'How often does the Operator have to step in?' },
     { key: 'inbox-' + 'chat', label: 'Inbox vs chat', icon: 'swap_vert', section: 'Team', question: 'Am I switching to the Inbox?' }, // #12158: the share of what the Operator does in the Inbox, and whether it is rising
     { key: 'resource-queue', label: 'Resource queue', icon: 'queue', section: 'Team', question: 'Is the queue helping us coordinate?' }, // #13671: how much the resource queue is used and whether heavy runs stopped overlapping
