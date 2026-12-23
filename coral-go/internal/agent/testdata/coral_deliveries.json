@@ -1,6 +1,8 @@
 {
  "_about": "What Coral types into an agent (a nudge, a task notice, a health check, a wait notice, a stop-hook block) and what a person types that only looks like one. Both sides read this file: Go's agent.IsCoralDelivery (coral_delivery_test.go) and the dashboard's isCoralNudge (tests/frontend/coral_notice_fixture.test.mjs). A new notice wording is added here once and both must agree.",
  "notices": [
+    "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it.",
+    "You have 2 unread messages on the message board. Run 'coral-board read' to see them. Message #7 is from another board; 'coral-board read' shows how to answer it.\n[Task #28725 completed by Security Reviewer] Outcome: success. Run 'coral-board task detail 28725' to see the message.",
     "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Task #28725 completed by Security Reviewer] Outcome: success. Run 'coral-board task detail 28725' to see the message.",
     "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Task #7 (high) available] build it\nmore",
   "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Coral Task Queue: @QA Engineer 4 [Task #1 (high)] Review #2 of something]",
@@ -40,6 +42,9 @@
   "<pasted_content id=\"1\">fix the failing test</pasted_content id=\"1\">"
  ],
  "mixed": [
+  {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it. ship it", "typed": "ship it"},
+  {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it.close the old tab", "typed": "close the old tab"},
+  {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it.\nlets just finish the work in progress", "typed": "lets just finish the work in progress"},
   {"text": "You have unread messages on the message board. Run 'coral-board read' to see them.\n1. lets just finish the work in progress there is no rush\n2. close", "typed": "1. lets just finish the work in progress there is no rush\n2. close"},
   {"text": "You have 2 unread messages on the message board.\nship it", "typed": "ship it"},
     {
