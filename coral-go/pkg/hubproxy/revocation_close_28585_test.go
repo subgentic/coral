@@ -93,12 +93,10 @@ func TestRevocationEndsTheMachineStreamWithoutWaitingForTheBrowsersClose(t *test
 	require.Equal(t, "echo:hi", string(b))
 
 	<-first
-	start := time.Now()
 	close(closed)
 	select {
 	case <-gone["revoked"]:
-		assert.Less(t, time.Since(start), 2*time.Second, "the machine stream ended well inside the revocation deadline")
-	case <-time.After(4 * time.Second):
+	case <-time.After(2 * time.Second): // the machine stream ends well inside the revocation deadline, not after the browser's close handshake
 		t.Fatal("the machine stream stayed open waiting for the browser's close handshake")
 	}
 	select {
