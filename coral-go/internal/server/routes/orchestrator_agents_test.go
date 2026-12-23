@@ -65,6 +65,7 @@ func newOrchRig(t *testing.T) *orchRig {
 	rt.Post("/api/board/{project}/agents/{subscriber}/stop", h.OrchestratorStop)
 	rt.Post("/api/board/{project}/agents/{subscriber}/interrupt", h.OrchestratorInterrupt)
 	rt.Post("/api/sessions/live/{name}/restart", h.Restart) // the dashboard's own Restart (#23852)
+	rt.Post("/api/sessions/live/{name}/resume", h.Resume)   // the dashboard's own Resume (#28698)
 	rt.Post("/api/sessions/live/{sessionID}/wake", h.WakeSession)
 	rt.Post("/api/sessions/live/{sessionID}/sleep", h.SleepSession)
 	rt.Post("/api/sessions/live/{sessionID}/archive", h.ArchiveSession)
