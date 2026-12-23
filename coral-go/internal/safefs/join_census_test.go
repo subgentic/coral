@@ -33,8 +33,6 @@ type joinEntry struct {
 
 // joinSites is "file<TAB>function" -> its joins, by file relative to coral-go.
 var joinSites = map[string]joinEntry{
-	"internal/quota/codex.go\tCodexHome":                                                     {1, joinOwn, "this computer's own home folder (os.UserHomeDir) plus the constant .codex: nothing from a request or a file; CODEX_HOME, when set, is returned as is and joined with nothing here"},
-	"internal/quota/codex.go\tRecentCodexRollouts":                                           {1, joinOwn, "the Codex home folder (CODEX_HOME or ~/.codex, the person's own setting for their own computer) plus the constant sessions: nothing from a request, a file or another Coral; every folder below it is read with os.ReadDir and never followed as a link"},
 	"internal/quota/codex.go\tsubdirsNewestFirst":                                            {1, joinFixed, "names from the folder's own os.ReadDir listing, kept only when they are real folders (not links) whose names are all digits of the fixed width: one plain element, no separator"},
 	"internal/quota/codex.go\trolloutsIn":                                                    {1, joinFixed, "names from the day folder's own os.ReadDir listing, kept only when they are regular files (not links) named rollout-*.jsonl: one plain element, no separator, joined only with that folder"},
 	"internal/mountedcoral/mountedcoral.go\tIs":                                              {1, joinContained, "the name is one path element of a cleaned PATH entry that already lies under the volumes folder (filepath.Clean leaves no .. in it), and the join is only resolved to see whether it is the startup disk's link; nothing is opened (#27089)"},
