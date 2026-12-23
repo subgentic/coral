@@ -1,5 +1,28 @@
 # Release Notes
 
+## v2.1.60 — No stray horizontal scrollbar in the Agents sidebar, and Claude's auto-mode setup dialog is left alone
+
+Task numbers in brackets. Built on v2.1.59. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Agents and terminals
+
+- **Automated notices no longer answer Claude's auto-mode setup dialog** (#28803): while Claude shows "Teach auto mode about your environment?" or "Also scan shell history", Coral holds typed notices instead of sending keys into the dialog.
+
+#### Dashboard
+
+- **The Agents sidebar no longer shows a horizontal scrollbar** (#28759, #28817): the folder chevron ends flush with the column, and the sidebar still scrolls sideways when its parts are wider than it (200% text on a tablet).
+
+### Test and gate fixes in this release
+
+- The Coral CLI now pins the v2.1.59 release digests, so `coral machine launch` can launch the previous release.
+- Gate: gofmt, go-tests, go-race, cross-build and the browser gate (cdp-gate) are green on the gated commit. windows-tests is red as on main (goal #157).
+
+### Not in this release
+
+- The remaining stress runners (#28788) are held: its resource-hook runner trips the no-launcher-`--remote` census.
+
 ## v2.1.59 — Codex on the Subscriptions tab, the right nudge wording in chat, and task authors woken on review
 
 Task numbers in brackets. Built on v2.1.58. A prerelease until the Operator promotes it.
