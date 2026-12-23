@@ -55,14 +55,22 @@ func TestAPoolTaskWaitsQuietlyThenGoesToTheMemberWhoFreesUp(t *testing.T) {
 	resp = postJSON(t, base+"/tasks/claim", map[string]any{"subscriber_id": "Dev A", "task_id": 1})
 	resp.Body.Close()
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	before := len(terminal.sentTo(a))
+	// Task #1's own "available" notice is typed asynchronously, so a count taken now races it (4 of 20 runs failed, #28743): what must not appear is a notice about the waiting task #2.
+	typedAboutTask2 := func() bool {
+		for _, m := range terminal.sentTo(a) {
+			if strings.Contains(m, "Task #2") {
+				return true
+			}
+		}
+		return false
+	}
 
 	resp = postJSON(t, base+"/tasks", map[string]any{"title": "Waiting work", "created_by": "Orchestrator"})
 	resp.Body.Close()
 	require.Equal(t, http.StatusCreated, resp.StatusCode)
 	require.Eventually(t, func() bool { return anyMessageContaining(t, base, "waiting in pool Team") }, 5*time.Second, 25*time.Millisecond)
 	assert.False(t, anyMessageContaining(t, base, "@notify-all"))
-	assert.Len(t, terminal.sentTo(a), before, "no terminal typing while it waits")
+	assert.False(t, typedAboutTask2(), "no terminal typing about task #2 while it waits")
 	task, err := handler.bs.GetTask(t.Context(), "myproject", 2)
 	require.NoError(t, err)
 	assert.Nil(t, task.AssignedTo)
