@@ -178,9 +178,20 @@ func (h *Handler) bridgeWS(w http.ResponseWriter, r *http.Request, id string, t 
 			defer safego.Recover("hubproxy/ws:174")
 			select {
 			case <-pol.Closed:
-				// Access was withdrawn: end both sides with a code the UI can recognise.
-				downC.Close(StatusAccessChanged, "access changed")
+				// Access was withdrawn: end both sides with a code the UI can recognise. The machine side is closed at once and does not wait for the browser: the browser's close handshake can take
+				// seconds (a client that never answers), so it runs on its own (#28585). The bridge context is cancelled only after that close has run (the library bounds it at 5 s): a cancelled context during a
+				// write tears the browser's connection down with no close frame, so the code would be lost. No frame flows meanwhile: the pumps drop every frame once pol.Closed is closed.
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					defer safego.Recover("hubproxy/ws:revoke-down")
+					downC.Close(StatusAccessChanged, "access changed")
+				}()
 				upC.Close(websocket.StatusGoingAway, "")
+				select {
+				case <-done:
+				case <-time.After(6 * time.Second):
+				}
 				cancel()
 			case <-ctx.Done():
 			}
@@ -275,6 +286,13 @@ func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, l
 				dst.Close(code, closeReasonFor(code, reason))
 			}
 			return
+		}
+		if withdrawn != nil {
+			select {
+			case <-withdrawn:
+				return // access was withdrawn: no frame reaches that person any more, not even while a close is pending (#28585)
+			default:
+			}
 		}
 		if gate.allow != nil && !gate.allow() {
 			if gate.notice != nil && typ == websocket.MessageText {

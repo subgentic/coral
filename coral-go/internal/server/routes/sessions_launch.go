@@ -72,6 +72,9 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
+	if refuseCollabOverrides(w, r, collabLaunchOverrides(body.Flags, body.Tools, body.Capabilities != nil, body.Hooks != nil, mcpGiven(body.MCPServers), body.PermissionMode, body.KeepFullAccess, body.TrustFolder, body.ConfirmHomeFolder, body.ConfirmCheckout, body.BoardServer, body.NewWorktree != nil, body.CheckoutBranch)) {
+		return // a server collaborator's launch is the computer's default and nothing more (#28585)
+	}
 	// A custom permission mode (#15950) is the one other value: "custom:<id>", resolved to its flags when the launch is built. An agent never starts another agent in one (it may not start a less-restricted agent, #4032).
 	_, customPick := custommodes.IDOf(body.PermissionMode)
 	if customPick && agentCaller(r) {
@@ -420,6 +423,10 @@ func (h *SessionsHandler) Launch(w http.ResponseWriter, r *http.Request) {
 	h.addLaunchNotice(r.Context(), result)
 	if trustReply != nil {
 		result["trust_folder"] = trustReply
+	}
+	if sid, _ := result["session_id"].(string); sid != "" {
+		h.collabRecordLaunch(r, "session", sid) // a collaborator may end only what they started (#28585)
+		noteCollabAction("launch", sid, body.BoardName, launchTargetName(body.DisplayName, body.AgentType), "", r)
 	}
 	writeJSON(w, http.StatusOK, result)
 }

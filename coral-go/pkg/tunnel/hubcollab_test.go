@@ -2,8 +2,11 @@ package tunnel
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -422,4 +425,42 @@ func TestARejectedSyncAndAMalformedRevokeChangeNothing(t *testing.T) {
 	st, err = rt(collab("3"), sess, http.MethodGet, "/api/artifacts", "")
 	require.NoError(t, err, "the floor is still 3")
 	assert.Equal(t, 200, st)
+}
+
+// Every owner route of the table has a collaborator decision (task #28585, K3): A (stamped for a server collaborator) or D (denied: no stamp, 403 owner_only). The list is a golden file, so a new
+// owner route fails here until someone chooses. COLLAB_GOLDEN_PRINT=1 prints the current list.
+func TestEveryOwnerRouteHasACollabDecision(t *testing.T) {
+	var lines []string
+	for _, r := range OwnerRoutes() {
+		c := "D"
+		if collabAllowedRoute(r.Method, r.Pattern, r.Mode) {
+			c = "A"
+		}
+		lines = append(lines, c+" "+r.Mode.String()+" "+r.Method+" "+r.Pattern)
+	}
+	sort.Strings(lines)
+	got := strings.Join(lines, "\n") + "\n"
+	if os.Getenv("COLLAB_GOLDEN_PRINT") != "" {
+		fmt.Print("GOLDEN_BEGIN\n" + got + "GOLDEN_END\n")
+	}
+	want, err := os.ReadFile("testdata/collab_owner_routes.golden")
+	require.NoError(t, err)
+	assert.Equal(t, string(want), got, "an owner route was added or its collaborator decision changed: decide A or D and update testdata/collab_owner_routes.golden (Security reads that diff)")
+}
+
+// The routes a collaborator is stamped on: exactly the five write routes of the contract are in the owner table for it, and the orchestrator's, the account's and the host's are never.
+func TestCollabIsNeverStampedOnTheSensitiveOwnerRoutes(t *testing.T) {
+	for _, c := range []struct{ m, p string }{
+		{"PUT", "/api/board/b/orchestrator-grant"}, {"PUT", "/api/board/b/guide-roster"}, {"PUT", "/api/custom-modes"}, {"POST", "/api/sessions/live/a/keep-full-access"},
+		{"POST", "/api/hub-auto-accept"}, {"POST", "/api/board/b/cross-team/enable"}, {"GET", "/api/device-keys/list"}, {"POST", UpdateRelaunchPath}, {"PUT", "/api/board/b/settings"},
+		{"GET", "/api/analytics/tasks"}, {"POST", "/api/dropbox/push"},
+	} {
+		assert.False(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
+	}
+	for _, c := range []struct{ m, p string }{
+		{"POST", "/api/sessions/launch"}, {"POST", "/api/sessions/launch-team"}, {"POST", "/api/sessions/live/a/kill"}, {"POST", "/api/sessions/live/team/b/kill"},
+		{"DELETE", "/api/teams/detail/t"}, {"POST", "/api/pinned-folders"}, {"DELETE", "/api/pinned-folders"}, {"POST", "/api/board/b/asks/1/answer"},
+	} {
+		assert.True(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
+	}
 }

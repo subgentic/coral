@@ -30,6 +30,13 @@ func (h *SessionsHandler) Kill(w http.ResponseWriter, r *http.Request) {
 		writeSessionIDRequired(w)
 		return
 	}
+	if _, ok := collabCaller(r); ok { // a server collaborator may end any agent on the server; the creator is kept in the Activity row (#28585)
+		team := ""
+		if ls, err := h.ss.GetLiveSession(r.Context(), body.SessionID); err == nil && ls != nil && ls.BoardName != nil {
+			team = *ls.BoardName
+		}
+		noteCollabAction("kill", body.SessionID, team, name, collabCreator(r, h.bs, "session", body.SessionID, team), r)
+	}
 
 	slog.Info("killing agent", "agent_name", name, "session_id", body.SessionID, "agent_type", body.AgentType)
 	h.modelSwitches.end(body.SessionID, "The agent was ended before the change was confirmed.") // a pending model or level switch does not outlive it (#6219)

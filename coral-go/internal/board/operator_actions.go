@@ -119,6 +119,7 @@ const (
 	ActWorktreeKept   = "worktree_kept" // an archive asked for the worker's own worktree to go and it was kept (#21468); the item is the agent, the note says why, the asker is the agent that archived it
 	ActLinkKeyMake    = "link_key_make" // a request key for a self-hosted Hub was made at this computer (#20959); the item is the key id, the title its name, the note who made it, never the key
 	ActLinkKeyRevoke  = "link_key_revoke"
+	ActCollabAction   = "collab_action"  // a server collaborator launched, ended or deleted something, or pinned a folder (#28585); the kind says which of those, the title names it, the actor is "collab:<id>"
 	ActSettingChange  = "setting_change" // the Operator saved settings (#16972); the note names the settings, never their values
 )
 

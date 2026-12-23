@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 // Server collaborators (Hub #28573, task #28585). A person the owner invited to this server reaches the owner routes with the owner's rights, but is NOT the owner: Coral Hub says who they are as two
@@ -72,12 +73,49 @@ func (h Header) collabStreamOK() bool {
 // collabStamped reports whether the stream is a complete collaborator stamp.
 func collabStamped(h Header) bool { return h.ServerCollabID != "" && h.collabStreamOK() }
 
+// collabDeniedPrefixes and collabDeniedParts are the owner routes a server collaborator is never stamped on (task #28585): the person's own account and link, the update, the host's policy and
+// modes, the Orchestrator's access, the people lists, analytics, queues, Live and automations. Without the stamp such a request is ordinary Hub traffic and the route answers 403 owner_only, as for a
+// grantee. A route not named here, and in the owner table as OwnerRefuse or OwnerSees, is stamped; TestEveryOwnerRouteHasACollabDecision makes each new owner route choose.
+var collabDeniedPrefixes = []string{
+	"/api/analytics/", "/api/queues", "/api/spend-queues", "/api/merges", "/api/live/", "/api/scheduled/", "/api/workflows", "/api/automations/",
+	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
+	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
+}
+var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/"}
+
+// CollabStampRoute reports whether the connector may stamp a server collaborator's identity on (method, decodedPath): an owner route whose mode lets the handler decide (OwnerRefuse, OwnerSees) and
+// that is not one of the denied routes above (and not the board settings change or the deletion of an artifact).
+func CollabStampRoute(method, decodedPath string) bool {
+	pattern, mode := OwnerRoute(method, decodedPath)
+	return collabAllowedRoute(method, pattern, mode)
+}
+
+func collabAllowedRoute(method, pattern string, mode OwnerMode) bool {
+	if mode != OwnerRefuse && mode != OwnerSees {
+		return false
+	}
+	for _, p := range collabDeniedPrefixes {
+		if strings.HasPrefix(pattern, p) {
+			return false
+		}
+	}
+	for _, p := range collabDeniedParts {
+		if strings.Contains(pattern, p) {
+			return false
+		}
+	}
+	if method == http.MethodPut && pattern == "/api/board/{project}/settings" || method == http.MethodDelete && pattern == "/api/artifacts/{hex64}" {
+		return false
+	}
+	return true
+}
+
 // stampCollab sets the two collaborator headers (and the label, as stampTeam does) on a request for an owner route whose stream carries a complete collaborator stamp, after removing whatever the
 // request carried. Any other stream, and any other route, gets neither.
 func stampCollab(out http.Header, h Header, method, decodedPath string) {
 	out.Del(HubServerCollabHeader)
 	out.Del(HubCollabEpochHeader)
-	if !IsOwnerRoute(method, decodedPath) || !collabStamped(h) {
+	if !CollabStampRoute(method, decodedPath) || !collabStamped(h) {
 		return
 	}
 	out.Set(HubServerCollabHeader, h.ServerCollabID)

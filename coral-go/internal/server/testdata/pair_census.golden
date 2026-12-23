@@ -15,6 +15,7 @@ DELETE /api/saved/{id} recorded
 DELETE /api/sessions/live/{name}/held/{id} recorded
 DELETE /api/sessions/live/{name}/notes/{noteID} recorded
 DELETE /api/sessions/live/{name}/tasks/{taskID} recorded
+DELETE /api/teams/detail/{name} pending
 GET /ws/coral recorded
 GET /ws/terminal/{name} recorded
 PATCH /api/artifacts/{id}/comments/{cid} recorded
