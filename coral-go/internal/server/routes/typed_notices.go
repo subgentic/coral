@@ -48,6 +48,12 @@ func typedTaskReminder(taskID int64, title, status string, hasActive bool) strin
 	return fmt.Sprintf("[Task #%d reminder] %s - assigned to you and waiting. Run 'coral-board task claim %d' to start.", taskID, t, taskID)
 }
 
+// typedRejectedNudge wakes the author of a task a reviewer sent back (task #28780). The "rejected by" line on the board is Coral Task Queue's, which an agent is never told of as unread, so without
+// this an author whose turn had ended was not woken. It has the shape of a task reminder (one line: the chat split already reads it as Coral's), and the reviewer's words are read in the task, never typed.
+func typedRejectedNudge(taskID int64, title, reviewer string) string {
+	return fmt.Sprintf("[Task #%d reminder] %s - rejected by %s and back with you in progress. Run 'coral-board task detail %d' for the note, fix it and run 'coral-board task submit-review %d' again.", taskID, board.TypedLabel(title), board.TypedLabel(reviewer), taskID, taskID)
+}
+
 // typedPeriodicReminder is the periodic reminder of the task an agent has in progress.
 func typedPeriodicReminder(taskID int64, title string) string {
 	return fmt.Sprintf("[Task #%d reminder] %s - periodic reminder; run 'coral-board task current' or 'coral-board task claim'.", taskID, board.TypedLabel(title))
