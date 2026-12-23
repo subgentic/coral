@@ -16,6 +16,7 @@ import (
 
 // Task #28569: a Claude capture file shows in POST /api/quota/refresh and the cached GET /api/quota (the empty case is in the quota package tests; the 3 s refresh floor keeps a forced read from bypassing the cache).
 func TestQuotaRoutesAnswerFromTheCaptureFile(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir()) // the quota route also reads the newest rollouts under CODEX_HOME: never a real ~/.codex
 	srv, ts := hubServer(t)
 	get := func(method, path string) map[string]any {
 		req, _ := http.NewRequest(method, ts.URL+path, strings.NewReader(""))
