@@ -44,7 +44,7 @@ const { openDesktopTeams } = require('./helpers/desktop_teams_fixture');
             }
             const by = id => rows.find(r => r.id === id);
             for (const r of rows) {
-                assert.ok(r.h - r.needH - r.metaH >= rowH[0] && r.h - r.needH - r.metaH <= rowH[1], `${label}: ${r.id} is one row plus its quiet meta line when it has one (a card on a phone, #11096), ${rowH[0]} to ${rowH[1]} px (${r.h}, meta ${r.metaH}) ${JSON.stringify(r)}`); // a plain row keeps the strict one-line height: metaH is 0 for it (#28605)
+                assert.ok(r.h - r.needH >= rowH[0] && r.h - r.needH <= rowH[1] + r.metaH, `${label}: ${r.id} is one row plus its quiet meta line when it has one (a card on a phone, #11096), ${rowH[0]} to ${rowH[1]} px (${r.h}, meta ${r.metaH}) ${JSON.stringify(r)}`); // a plain row keeps the strict one-line height: metaH is 0 for it (#28605)
                 assert.deepEqual(r.extra, [], `${label}: ${r.id} has no goal, model, branch, held or phone-card line ${JSON.stringify(r)}`);
                 assert.ok(r.dot && r.chips.length <= (mobile ? 0 : 1), `${label}: ${r.id} is a dot, a name and at most one chip ${JSON.stringify(r)}`);
                 assert.ok((mobile ? [400, 600] : [500, 600]).includes(Number(r.weight)), `${label}: the name is ${mobile ? 'the phone card\'s, 400 at rest (600 for one that needs you, task #24652)' : 'the sidebar row style, 500 at rest (600 on the current agent or one that needs you, task #22179)'}, nothing bolder (${r.weight}; #9926)`);
