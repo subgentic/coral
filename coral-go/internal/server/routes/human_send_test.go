@@ -839,6 +839,58 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 		assert.Equal(t, "agent_compacting", code(rec))
 		assert.Contains(t, rec.Body.String(), "compacting")
 	})
+	// Task #28771 (the Operator's screenshots): while agy works ("Working..."), a chat message reached its queue (a "▸ <start of the message>... (alt+m to send immediately)" line above the empty box) and the chat said the agent
+	// "did not confirm" it. The message is not in the box and the newest hook event of agy need not be a prompt or a tool: the queue line is the evidence.
+	agyWorking := func(t *testing.T, queued string) string {
+		b, err := os.ReadFile("../../ptymanager/testdata/screens/agy/1.3.5/busy_wide.txt")
+		require.NoError(t, err)
+		// With a message queued, agy swaps the footer "esc to cancel" for "Press up to edit queued messages" (the real capture queued_wide.txt): no footer that holds the send
+		lines := strings.Split(strings.Replace(string(b), "esc to cancel     ", "Press up to edit queued messages", 1), "\n")
+		for i, l := range lines {
+			if strings.HasPrefix(l, "\u2500") {
+				return strings.Join(append(append(append([]string{}, lines[:i]...), queued), lines[i:]...), "\n")
+			}
+		}
+		t.Fatal("agy's busy screen has no rule above its box")
+		return ""
+	}
+	const operatorMsg = "alongside that, go ahead and look at buiding out the pty/mcp/tools and testing as a poc similar to how we tested the security poc"
+	const queueLine = "\u25b8 alongside that, go ahead and look at buiding out the pty/... (alt+m to send immediately)"
+	t.Run("agy: working, the message queued by agy (a line above its empty box, cut to the width): sent, typed once (#28771)", func(t *testing.T) {
+		h := setup(t, "agy", true)
+		h.event("stop") // agy's newest event is not a prompt or a tool: the event alone does not say it is busy
+		h.term.show(agyWorking(t, "\u25b8 Ok, bed time for me..."))
+		h.term.onType = func(string) { h.term.show(agyWorking(t, "\u25b8 Ok, bed time for me...\n"+queueLine)) }
+		rec := h.send(operatorMsg)
+		assert.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		typed, _ := h.term.counts()
+		assert.Len(t, typed, 1, "typed once, not again")
+	})
+	t.Run("agy: working, the message neither in the box nor on a queue line: still not confirmed (#28771)", func(t *testing.T) {
+		h := setup(t, "agy", true)
+		h.event("stop")
+		h.term.show(agyWorking(t, "\u25b8 Ok, bed time for me..."))
+		// the keystrokes went nowhere: the screen is as it was, the old queue line only
+		rec := h.send(operatorMsg)
+		assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+		assert.Equal(t, "not_confirmed", code(rec))
+	})
+	t.Run("agy: an earlier message of the same words already queued does not confirm a new one that never arrived (#28771)", func(t *testing.T) {
+		h := setup(t, "agy", true)
+		h.event("stop")
+		h.term.show(agyWorking(t, queueLine)) // the same words are queued already, before this send
+		rec := h.send(operatorMsg)
+		assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+		assert.Equal(t, "not_confirmed", code(rec))
+	})
+	t.Run("agy: idle (not working) and the message nowhere on the screen: not confirmed (#28771)", func(t *testing.T) {
+		h := setup(t, "agy", true)
+		h.event("stop")
+		h.term.show(agy(t, ""))
+		rec := h.send(operatorMsg)
+		assert.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+		assert.Equal(t, "not_confirmed", code(rec))
+	})
 	t.Run("claude: a message to an agent in the middle of a turn, with a menu over its box: not confirmed", func(t *testing.T) {
 		h := setup(t, "claude", true)
 		h.event("tool_use")

@@ -388,6 +388,11 @@ func (h *SessionsHandler) deliverHumanSend(ctx context.Context, name, agentType,
 				return nil // typed to an agent in the middle of a turn, and its box is empty: queued behind its work (#4794). A box
 				// holding anything else (an image chip and the text the match above could not read, a draft) may still hold the message.
 			}
+			if (busy || ptymanager.AgyWorkingOnScreen(screen)) && echoedSince(before, screen, text) {
+				// The agent is working and the message has newly appeared on the screen outside its box: queued behind the turn, as agy lists it ("▸ <start of the message>... (alt+m to send immediately)", the box empty below)
+				// or as Claude and Codex show it. The text of a message the agent dropped is nowhere on a screen that is busy or idle (task #28771).
+				return nil
+			}
 			if (h.agentHasNoEvents(ctx, sessionID) || hooksGone) && ptymanager.InputBoxEmpty(screen) {
 				// An empty box is also what a submitted message looks like, and an agent whose hooks are not reaching Coral (or
 				// that has none yet) sends no event for it. So a message counts as taken only on evidence of its text: the
