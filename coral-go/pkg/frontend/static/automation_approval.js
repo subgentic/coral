@@ -2,7 +2,7 @@
 // the server against the hash the question was filed with. The card shows every step whole: all of it is set with textContent, nothing the Orchestrator wrote is ever parsed as markup.
 import { buttonsOf, buttonsOffered, claimButton, forgetAsk, refreshOperatorAsks } from './operator_asks.js';
 import { loadStyles } from './lazy_styles.js';
-import { foldable } from './check_approval.js';
+import { foldRow } from './needs_ledger.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
@@ -151,14 +151,14 @@ async function drawCard(a, box, name, hash, again) {
         let meta = row.querySelector('.nl-meta'); if (!meta) body.append(meta = el('div', 'nl-meta'));
         meta.prepend(el('span', 'inbox-kind-ask', 'Automation approval'), document.createTextNode(' \u00b7 '));
         meta.append(document.createTextNode(' '), chip);
-        msg = el('div', 'autoc-msg'); meta.after(msg); foldable(row, msg, meta, key);
+        msg = el('div', 'autoc-msg'); meta.after(msg); foldRow(row, msg, meta, key);
     } else {
         const cell = row.querySelector('.inbox-agent-first'); msg = cell && cell.querySelector('.inbox-ask-name'); if (!msg) return;
         // the question's own words are replaced by the card: its title, then the details in the message box
         msg.classList.remove('inbox-preview'); msg.classList.add('autoc-msg'); cell.querySelector('.inbox-preview-toggle')?.remove();
         msg.replaceChildren(el('strong', 'autoc-title', title));
         const kind = cell.querySelector('.inbox-kind-ask'); if (kind) kind.textContent = 'Automation approval';
-        const metaLine = cell.querySelector('.inbox-meta'); metaLine?.append(chip); if (metaLine) foldable(row, msg, metaLine, key);
+        const metaLine = cell.querySelector('.inbox-meta'); metaLine?.append(chip); if (metaLine) foldRow(row, msg, metaLine, key);
     }
     if (seen.has(key)) { msg.append(automationCard(seen.get(key))); return; }
     const holder = el('div', 'autoc'); holder.setAttribute('data-automation-card', ''); holder.textContent = 'Loading the automation\u2026'; msg.append(holder);

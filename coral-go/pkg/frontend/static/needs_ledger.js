@@ -89,6 +89,18 @@ document.addEventListener('click', e => {
     const trailing = e.detail > 0 && e.timeStamp - lastGoalTap < 600 && goalTapAt && Math.hypot(e.clientX - goalTapAt.x, e.clientY - goalTapAt.y) <= 12; // the tap's own click, wherever it lands: a fold that shrinks the list can slide another row's control under the finger (task #23894)
     if (trailing || goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
+const opened = new Set(); // board/name/hash of the approvals the Operator opened: a redraw of the row (a poll) keeps each as it was left
+
+/** A closed row is one compact line like every Inbox row (task #28842): the card and Approve and Deny show only once the row is opened, with the Show details button in its meta line. */
+export function foldRow(row, msg, host, key) {
+    const toggle = el('button', 'btn btn-quiet btn-small autoc-toggle'); toggle.type = 'button'; toggle.setAttribute('data-automation-toggle', '');
+    if (!msg.id) msg.id = 'autoc-' + key.replace(/[^a-z0-9]+/gi, '-');
+    toggle.setAttribute('aria-controls', msg.id);
+    const sync = () => { const on = opened.has(key); row.classList.toggle('autoc-folded', !on); toggle.textContent = on ? 'Hide details' : 'Show details'; toggle.setAttribute('aria-expanded', String(on)); };
+    toggle.addEventListener('click', e => { e.stopPropagation(); if (opened.has(key)) opened.delete(key); else opened.add(key); sync(); });
+    sync(); host.append(document.createTextNode(' '), toggle);
+}
+
 export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['none', 'None']], id = 'needs-group-by', cls = 'nl-visible-group', tintWhenGrouped = false } = {}) { // Activity's is the same button with its own modes (Day, Goal, Goal & task: task #22405, mock v4)
     if (modes.length === 2) {
         const box = el('span', `task-more ${cls}`), b = toolbarToggle('Group by goal', value === 'goal', on => change(on ? 'goal' : 'none'), 'task-more-btn'); b.id = id; phoneWords(b, 'Group', on => (on ? 'Goal' : 'None')); box.append(b); return box;
@@ -318,6 +330,7 @@ export function needsLedger(cfg) {
         const review = file ? row.review.reviewKey || `${row.review.team}:${row.review.id}` : '', askKey = row.operatorAsk ? askFeedbackKey(row.operatorAsk) : '', sig = inputOf(m, [fresh, review, askKey]);
         const kept0 = same(key, sig, m, [row]); if (kept0) { gloss(kept0, { server: cfg.server(row), board: about(row).team }, '.ir-name,.ir-quote-line,.ir-body'); return kept0; } // made from what it is made from now: the row on the page, not made again
         const node = modeRows.rowOf(m).row, box = alias(node, m, fresh);
+        if (isPermission || (isQuestion && !ask && !cfg.askInRow?.(row) && node.querySelector('.nl-question-box'))) foldRow(node, node.querySelector('.nl-body-extra') || node, node.querySelector('.nl-meta') || node.querySelector('.nl-body') || node, `needs/${key}`); // every row is one compact line closed: a permission's command and buttons, a question's body show once it is opened (task #28842)
         if (file) node.dataset.inboxReview = review;
         if (askKey) node.dataset.inboxAsk = askKey;
         const old = kept(node, m, [row]); if (sig) inputs.set(old || node, sig); gloss(old || node, { server: cfg.server(row), board: about(row).team }, '.ir-name,.ir-quote-line,.ir-body'); if (old) return old; // the same row: the one on the page stays, with its glossary words and any action under way

@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { openFolded } = require('./helpers/needs_ledger');
 
 const CMD = ['cd /Users/qa/work/app && npm run build -- --mode=production --out-dir=dist/releases/2026-11-07/with/a/very/long/path/that/keeps/going/and/going/and/going/and/going/and/going/and/going', 'npm test -- --reporter=dot', 'git status --short'].join('\n');
 const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?', title: 'Bash command', ask_id: 'cmd-ask', target: CMD, options: [{ n: 1, label: 'Yes', action: 'select', selected: true }, { n: 2, label: 'No', action: 'select' }], ...extra });
@@ -50,6 +51,7 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
                 return p;
             };
             // a new ask in the row: the agent stops waiting (the row goes) and waits again on this menu
+            let closedRow = null;
             const show = async (po, expect) => {
                 await Input.dispatchMouseEvent({ type: 'mouseMoved', x: 4, y: 4 }); // the pointer is off the list: a pointer resting on it holds new rows back (walk 23 M9)
                 await ev(`window.__waiting = false; window.__answers = []; window.__status = 200; true`); await refresh();
@@ -57,6 +59,9 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
                 await ev(`window.__po = ${JSON.stringify(po)}; window.__ws += 1; window.__waiting = true; true`); await refresh();
                 await waitFor(`document.getElementById('group-table-view').dataset.group === 'hub-inbox:needs' && document.querySelectorAll('#group-table-view .inbox-answers button:not(.inbox-dismiss):not(.inbox-cmd-more)').length === ${expect}`, `${at}the row's ${expect} choice(s)`, 10000);
                 await new Promise(r => setTimeout(r, 400)); // sleep-ok: the folded table settles after the first paint
+                // task #28842: closed, the permission row is one title line and one meta line (as tall as a review row): no command block, no buttons; its Show details opens them
+                closedRow = await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row'), vis = n => !!n && n.getClientRects().length > 0; return { h: Math.round(r.getBoundingClientRect().height), block: vis(r.querySelector('.inbox-cmd-block')), buttons: [...r.querySelectorAll('.inbox-answers button')].filter(vis).length }; })()`);
+                await openFolded(ev, waitFor);
             };
 
             // what the row draws: the block (every line of the command, wrapped), Claude's own line under it, the Yes sentence, and whether a Yes is on the row; the invariant: Yes is on the row exactly when the block is not clipped
@@ -72,6 +77,7 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             // 1) a one-line command, with Claude's own line under it: whole, in code type, Yes and No
             const ONE = 'git status --short';
             await show(MENU({ target: ONE, target_note: 'This command requires approval' }), 2);
+            check(closedRow && !closedRow.block && closedRow.buttons === 0 && closedRow.h <= (w === 390 ? 115 : 85), `${at}a closed permission row is one compact line, no command block and no buttons: ` + JSON.stringify(closedRow));
             let st = await rowState();
             check(st && st.text === ONE && st.note === 'This command requires approval' && st.mono && !st.clipped && st.yes === 1 && st.no === 1 && st.left >= 0 && st.right <= st.vw, `${at}a one-line command with Claude's line under it: ` + JSON.stringify(st));
             check(!/Yes lets it run/.test(st.sentence), `${at}mock v3: the permission row has no 'Yes lets it run this once' helper line (#20146): ` + JSON.stringify(st.sentence));

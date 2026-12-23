@@ -2,6 +2,7 @@
 // question was filed with, and the page only shows the answer.
 import { buttonsOf, buttonsOffered, claimButton, forgetAsk, refreshOperatorAsks } from './operator_asks.js';
 import { importOnce } from './import_once.js';
+import { foldRow } from './needs_ledger.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
 
@@ -21,18 +22,6 @@ export function addressButtons(a) {
 
 const ADDRESS = { what: 'the address a Deploys stage reads', yes: 'Coral reads it', no: 'Coral never calls it', approved: 'Address approved: Coral reads it from now on.', denied: 'Address denied: Coral never calls it.', changed: 'address_changed' };
 const CHECK = { what: 'the custom check', yes: 'it will run as written', no: 'it is removed', approved: 'Check approved: it runs from now on.', denied: 'Check denied and removed.', changed: 'check_changed' };
-
-const opened = new Set(); // board/name/hash of the approvals the Operator opened: a redraw of the row (a poll) keeps each as it was left
-
-/** A closed row is one compact line like every Inbox row (task #28842): the card and Approve and Deny show only once the row is opened, with the Show details button in its meta line. */
-export function foldable(row, msg, host, key) {
-    const toggle = document.createElement('button'); toggle.className = 'btn btn-quiet btn-small autoc-toggle'; toggle.type = 'button'; toggle.setAttribute('data-automation-toggle', '');
-    if (!msg.id) msg.id = 'autoc-' + key.replace(/[^a-z0-9]+/gi, '-');
-    toggle.setAttribute('aria-controls', msg.id);
-    const sync = () => { const on = opened.has(key); row.classList.toggle('autoc-folded', !on); toggle.textContent = on ? 'Hide details' : 'Show details'; toggle.setAttribute('aria-expanded', String(on)); };
-    toggle.addEventListener('click', e => { e.stopPropagation(); if (opened.has(key)) opened.delete(key); else opened.add(key); sync(); });
-    sync(); host.append(document.createTextNode(' '), toggle);
-}
 
 /** Puts Approve and Deny in the row's action box, before its other buttons. */
 export function addCheckButtons(a, box) {
@@ -94,5 +83,5 @@ async function foldRow(a, box) {
     for (let i = 0; i < 20 && !box.closest('tr, .nl-row'); i++) await new Promise(r => setTimeout(r, 25));
     const row = box.closest('.nl-row'), meta = row && row.querySelector('.nl-meta'); if (!meta) return;
     const body = row.querySelector('.nl-body-extra') || box; if (!body.id) body.id = 'chk-' + String(a.id ?? a.key ?? '').replace(/[^a-z0-9]+/gi, '-');
-    foldable(row, body, meta, `${a.board}/ask/${a.id ?? a.key}`);
+    foldRow(row, body, meta, `${a.board}/ask/${a.id ?? a.key}`);
 }

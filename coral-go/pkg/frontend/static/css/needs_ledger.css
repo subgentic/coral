@@ -503,4 +503,5 @@
 .needs-ledger .nl-row.ir-seen:hover, .needs-ledger .nl-row.ir-seen:focus-within { opacity: 1; }
 /* A closed approval row (a custom check's or an automation's, tasks #28842, #27128) is one compact line: the question's words, the script and Approve and Deny show once it is opened with Show details. */
 .nl-row.autoc-folded :is(.nl-question-box, .nl-other-text, .inbox-yesno-actions) { display: none; }
+.nl-permission.autoc-folded :is(.nl-command, .nl-body-extra, .nl-actions) { display: none; } /* a permission's command and its Allow and No stay out of the closed line (the Operator, #28842) */
 .autoc-toggle { margin-left: 4px; }

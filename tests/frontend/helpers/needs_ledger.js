@@ -27,4 +27,9 @@ async function waitForKind(ev, waitFor, label) {
     await waitFor(`(()=>{const m=document.querySelector('.inbox-kind-control [role=menu]');if(m?.hidden)document.querySelector('.inbox-kind-control>button').click();return [...document.querySelectorAll('.inbox-kind-control [role=menuitemcheckbox]')].some(b=>b.textContent.trim()===${JSON.stringify(label)})})()`, 'Kind count '+label);
     await ev(`(()=>{const m=document.querySelector('.inbox-kind-control [role=menu]');if(m&&!m.hidden)document.querySelector('.inbox-kind-control>button').click();if(window.__kindFocusBefore?.isConnected)window.__kindFocusBefore.focus({preventScroll:true});delete window.__kindFocusBefore;return true})()`);
 }
-module.exports = { expandGoals, kindItems, pickKind, waitForKind };
+// task #28842: a closed Needs you row (a permission, an approval) is one compact line; this opens every such row (its Show details button) so a suite that works on the command, the card or the buttons can reach them.
+async function openFolded(ev, waitFor) {
+    await ev(`(() => { for (const t of document.querySelectorAll('[data-automation-toggle][aria-expanded=false]')) t.click(); return true; })()`);
+    if (waitFor) await waitFor(`![...document.querySelectorAll('[data-automation-toggle]')].some(t => t.getAttribute('aria-expanded') === 'false')`, 'every folded row opened', 4000);
+}
+module.exports = { openFolded, expandGoals, kindItems, pickKind, waitForKind };
