@@ -207,7 +207,7 @@ async function run() {
                     metaDisplay: cs(q('.session-mobile-meta')),
                     bannerText: q('.session-mobile-banner') ? q('.session-mobile-banner').textContent.trim() : null,
                     padTop: getComputedStyle(li).paddingTop,
-                    height: li.getBoundingClientRect().height, modelH: (li.querySelector('.session-model') ? li.querySelector('.session-model').getBoundingClientRect().height : 0),
+                    height: ((m => { if (!m) return li.getBoundingClientRect().height; m.style.display = 'none'; const hh = li.getBoundingClientRect().height; m.style.display = ''; return hh; })(li.querySelector('.session-meta-line'))), modelH: (li.querySelector('.session-model') ? li.querySelector('.session-model').getBoundingClientRect().height : 0),
                     attention: li.classList.contains('needs-attention'),
                     ariaLabel: li.getAttribute('aria-label'),
                     ctxPill: q('.session-ctx-pill') ? q('.session-ctx-pill').textContent.trim() : null,
