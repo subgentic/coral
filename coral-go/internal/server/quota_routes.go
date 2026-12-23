@@ -23,11 +23,12 @@ func (s *Server) registerQuota(r chi.Router) {
 	svc := quota.New(
 		quota.Claude{Dir: filepath.Join(s.cfg.CoralDir(), "quota")},
 		quota.Codex{Paths: func(ctx context.Context) []string {
+			// The rate limits belong to the account, not to one agent: the newest rollouts on disk count as well as the live Coral agents' own (task #28758: with no Coral Codex agent live, Codex was left out).
+			paths := quota.RecentCodexRollouts(quota.CodexHome())
 			live, err := ss.GetAllLiveSessions(ctx)
 			if err != nil {
-				return nil
+				return paths
 			}
-			var paths []string
 			for _, l := range live {
 				if l.AgentType == at.Codex {
 					if p := jsonl.CodexTranscriptPath(l.SessionID); p != "" {

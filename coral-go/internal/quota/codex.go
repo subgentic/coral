@@ -6,17 +6,21 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"time"
 )
 
 const (
-	codexTailBytes = 256 << 10 // the end of a rollout that is read: a token_count line is about a kilobyte
-	codexMaxFiles  = 8         // the newest rollouts looked at
+	codexTailBytes   = 256 << 10 // the end of a rollout that is read: a token_count line is about a kilobyte
+	codexMaxFiles    = 8         // the newest rollouts looked at
+	codexRecentDays  = 3         // the newest day folders of ~/.codex/sessions looked in when no Coral Codex agent is live
+	codexRecentFiles = 8         // and at most this many rollouts from each
 )
 
 // codexPlans is the allow-list of Codex plans that are a subscription. Anything else (free, an API key, an unknown word) is left out.
-var codexPlans = map[string]bool{"plus": true, "pro": true, "team": true, "business": true, "enterprise": true}
+// "prolite" is the plan word a current Codex CLI writes for the Pro Lite subscription (seen in the rollouts of v2.1.58's day: the live agent's own file carried it, and with it left out Codex was hidden from Subscriptions).
+var codexPlans = map[string]bool{"plus": true, "pro": true, "prolite": true, "team": true, "business": true, "enterprise": true}
 
 // Codex reads the newest rate_limits of Coral-launched Codex sessions' rollouts: the tail of each file only, the one field kept, the line discarded and never logged.
 type Codex struct {
@@ -137,4 +141,93 @@ func lastRateLimits(path string) (*codexLine, time.Time) {
 		return &l, at
 	}
 	return nil, time.Time{}
+}
+
+// CodexHome is where Codex keeps its data: CODEX_HOME, else ~/.codex.
+func CodexHome() string {
+	if h := os.Getenv("CODEX_HOME"); h != "" {
+		return h
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".codex")
+}
+
+// RecentCodexRollouts lists the newest rollout files under codexHome/sessions (YYYY/MM/DD/rollout-*.jsonl): the newest codexRecentDays day folders, at most codexRecentFiles files from each, newest name first (a rollout's name starts
+// with its start time). It is the bounded look for the rate_limits of a Codex that Coral did not launch, or whose agent is asleep: the account's limits are the same for every Codex session. It never follows a link, reads no file (Read does,
+// from its tail only, and keeps one number set), and returns nothing when the folder is missing.
+func RecentCodexRollouts(codexHome string) []string {
+	if codexHome == "" {
+		return nil
+	}
+	base := filepath.Join(codexHome, "sessions")
+	var days []string
+	for _, y := range subdirsNewestFirst(base, 4) {
+		for _, m := range subdirsNewestFirst(y, 2) {
+			for _, d := range subdirsNewestFirst(m, 2) {
+				days = append(days, d)
+				if len(days) >= codexRecentDays {
+					return rolloutsIn(days)
+				}
+			}
+		}
+	}
+	return rolloutsIn(days)
+}
+
+// subdirsNewestFirst is the real sub-folders of dir whose names are all digits of the given width (or 4 for a year), largest name first. A link is not a folder here.
+func subdirsNewestFirst(dir string, width int) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, e := range entries {
+		n := e.Name()
+		if !e.IsDir() || len(n) != width {
+			continue
+		}
+		digits := true
+		for _, c := range n {
+			if c < '0' || c > '9' {
+				digits = false
+			}
+		}
+		if digits {
+			names = append(names, n)
+		}
+	}
+	sort.Sort(sort.Reverse(sort.StringSlice(names)))
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		out = append(out, filepath.Join(dir, n))
+	}
+	return out
+}
+
+func rolloutsIn(days []string) []string {
+	var out []string
+	for _, d := range days {
+		entries, err := os.ReadDir(d)
+		if err != nil {
+			continue
+		}
+		var names []string
+		for _, e := range entries {
+			n := e.Name()
+			if e.Type().IsRegular() && len(n) > len("rollout-.jsonl") && n[:8] == "rollout-" && filepath.Ext(n) == ".jsonl" {
+				names = append(names, n)
+			}
+		}
+		sort.Sort(sort.Reverse(sort.StringSlice(names)))
+		if len(names) > codexRecentFiles {
+			names = names[:codexRecentFiles]
+		}
+		for _, n := range names {
+			out = append(out, filepath.Join(d, n))
+		}
+	}
+	return out
 }
