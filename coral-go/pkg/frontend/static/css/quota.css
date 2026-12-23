@@ -1,5 +1,4 @@
 /* Subscription quota card (task #28570, the approved mock of #28563). Lazy: loaded by quota_card.js with the first card, never at start. */
-.quota-mount { margin-top: var(--space-md); }
 .quota { display: flex; flex-direction: column; gap: 6px; color: var(--text-primary); line-height: var(--lh-body); }
 .quota-qh { display: flex; align-items: center; gap: 8px; }
 .quota-t { margin: 0; font-size: var(--fs-sm); font-weight: var(--fw-regular); text-transform: uppercase; letter-spacing: var(--ls-caps); color: var(--text-muted); }
@@ -28,7 +27,7 @@
 .quota-note { margin: 0; color: var(--text-secondary); font-size: var(--fs-base); }
 .quota-full { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
 .quota-full .quota-t { font-size: var(--fs-lg); text-transform: none; letter-spacing: 0; color: var(--text-primary); font-weight: var(--fw-strong); }
-.quota-full .quota-qh::after { display: none; }
+.quota-qh::after { display: none; }
 .quota-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 10px; }
 .quota-grid .quota-prov { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px; background: var(--bg-primary); }
 @media (max-width: 760px) { .quota-grid { grid-template-columns: 1fr; } }
