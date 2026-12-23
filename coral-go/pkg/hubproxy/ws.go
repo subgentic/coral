@@ -183,8 +183,8 @@ func (h *Handler) bridgeWS(w http.ResponseWriter, r *http.Request, id string, t 
 			close(gone)
 			done := make(chan struct{})
 			go func() {
-				defer close(done)
 				defer safego.Recover("hubproxy/ws:revoke-down")
+				defer close(done)
 				downC.Close(StatusAccessChanged, "access changed")
 			}()
 			upC.Close(websocket.StatusGoingAway, "")
