@@ -60,3 +60,24 @@ func TestANudgeWithTypedLinesAfterItIsThePersonsTurn(t *testing.T) {
 		assert.Equal(t, alone, PersonText(alone))
 	}
 }
+
+// #28728: several one-line notices and then the person's words (the Operator's v2.1.57 report): the notice lines go together, what they typed is theirs. A notice with a body is never taken apart.
+func TestSeveralNoticeLinesThenThePersonsWords(t *testing.T) {
+	nudge := "You have unread messages on the message board. Run 'coral-board read' to see them."
+	done := "[Task #28725 completed by Security Reviewer] Outcome: success. Run 'coral-board task detail 28725' to see the message."
+	own := "I just upgraded us to .57, I'm not seeing the subscription usage\nwe should have the mini and frontier back online"
+	n, typed := SplitNudge(nudge + "\n" + done + "\n" + nudge + "\n" + own)
+	assert.Equal(t, nudge+"\n"+done+"\n"+nudge, n)
+	assert.Equal(t, own, typed)
+	assert.False(t, IsCoralDelivery(nudge+"\n"+done+"\n"+own))
+
+	for _, whole := range []string{nudge + "\n" + done, nudge + "\n[Task #7 (high) available] build it\nmore", done + "\nStop hook feedback: no"} {
+		n, typed := SplitNudge(whole)
+		assert.Empty(t, n, whole)
+		assert.Empty(t, typed, whole)
+		assert.True(t, IsCoralDelivery(whole), whole)
+	}
+	n, typed = SplitNudge("[Task #1 completed by X] Outcome: success; 2 artifacts. the worker said:\nmore")
+	assert.Empty(t, typed, "an old-shape completion notice carries a body and is not taken apart")
+	_ = n
+}

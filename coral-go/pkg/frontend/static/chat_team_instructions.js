@@ -7,8 +7,28 @@ import { unwrapPastedContent } from './pasted_content.js';
 import { appendCoralNotice, isCoralNudge } from './pending_messages.js';
 import { renderMessage } from './chat_messages.js';
 await loadStyles('chat_team_instructions.css');
-// The board nudge and the person's lines after it are one user turn when the agent was busy (#19534; the same split as agent.SplitNudge): the notice, then their lines as their own turn.
-export const NUDGE_THEN_TYPED = /^(You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?)[ \t]*\r?\n+(\S[\s\S]*)$/;
+// The notices Coral types as one fixed line (routes/typed_notices.go) and the person's lines after them are one user turn when the agent was busy (#19534, #28728; the same split as agent.SplitNudge): the notices, then
+// their lines as their own turn. Each notice line is matched whole, so a notice with a body (a task with its description, a stop-hook block) is never taken apart.
+const DELIVERY_LINES = [
+    /^You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?$/,
+    /^\[Task #\d+ completed by [^\]\r\n]+\] Outcome: [a-z]+\. Run 'coral-board task detail \d+' to see the message\.$/,
+    /^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.$/,
+    /^\[Task #\d+ (?:reminder|stalled)\] [^\r\n]+\.$/,
+    /^\[Coral review pool\] A review is waiting\. [^\r\n]+$/,
+];
+/** The leading notice lines of a turn and the lines after them: { notices: 'a\nb', typed } or null when the turn is not notice lines followed by more text. */
+export function splitDeliveryLines(text) {
+    const lines = String(text || '').trim().split('\n'), notices = [];
+    let i = 0;
+    for (; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+        if (!DELIVERY_LINES.some(re => re.test(line))) break;
+        notices.push(line);
+    }
+    const typed = lines.slice(i).join('\n').trim();
+    return notices.length && typed ? { notices: notices.join('\n'), typed } : null;
+}
 export function appendInstructions(msg, container) {
     const text = unwrapPastedContent(msg.content || '');
     // The first chat's steps before the greeting are hidden by chat_team_instructions.css (task #24499).
@@ -18,10 +38,10 @@ export function appendInstructions(msg, container) {
     if (isFirstTeamChat() && msg.type === 'user' && msg.coral_notice !== false &&
         (text.includes('You are the orchestrator of this team, and the person who launched it is new to Coral.') ||
          /You were automatically joined to message board/.test(text))) return true;
-    const mixed = msg.type === 'user' && msg.coral_notice !== false && NUDGE_THEN_TYPED.exec(text.trim());
-    if (mixed && !isCoralNudge(mixed[2])) {
-        appendCoralNotice(container, mixed[1], false);
-        renderMessage({ ...msg, content: mixed[2].trim(), coral_notice: false }, container);
+    const mixed = msg.type === 'user' && msg.coral_notice !== false && splitDeliveryLines(text);
+    if (mixed && !isCoralNudge(mixed.typed)) { // the Coral reminder box holds only the notice lines; the person's own words are a bubble of their own below it (#28728)
+        appendCoralNotice(container, mixed.notices, false);
+        renderMessage({ ...msg, content: mixed.typed, coral_notice: false }, container);
         return true;
     }
     if (msg.type !== 'user' || msg.coral_notice === false ||

@@ -62,24 +62,55 @@ func normalizeDelivery(content string) string {
 	return text
 }
 
-// nudgeLeadRe is the board nudge as its own first line, with more lines after it.
-var nudgeLeadRe = regexp.MustCompile(`(?s)^(You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?)[ \t]*\r?\n+(\S.*)$`)
+// deliveryLineRes are the notices Coral types as ONE fixed line (routes/typed_notices.go: every label in them is cut to one line, nothing else is free text): the unread-messages nudge, a task completed, a wait
+// resolved, a task reminder or stall, the review pool. A turn that starts with any number of these lines and goes on with other text is a person's turn that the agent was too busy to take at once (#19534, #28728).
+// They are matched whole, to the end of the line: a notice with a body (a task with its description, a stop-hook block) is never taken apart.
+var deliveryLineRes = []*regexp.Regexp{
+	regexp.MustCompile(`^You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?$`),
+	regexp.MustCompile(`^\[Task #\d+ completed by [^\]\r\n]+\] Outcome: [a-z]+\. Run 'coral-board task detail \d+' to see the message\.$`),
+	regexp.MustCompile(`^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.$`),
+	regexp.MustCompile(`^\[Task #\d+ (?:reminder|stalled)\] [^\r\n]+\.$`),
+	regexp.MustCompile(`^\[Coral review pool\] A review is waiting\. [^\r\n]+$`),
+}
 
-// SplitNudge separates the unread-messages nudge from what a person typed after it (#19534): when the agent was busy, Coral's one-line nudge and the person's typed lines were sent together and are one
-// user turn in the transcript, which was read as a delivery and skipped whole, so the person's words vanished from the chat. typed is "" when the turn is not a nudge followed by more text.
+func isDeliveryLine(line string) bool {
+	for _, re := range deliveryLineRes {
+		if re.MatchString(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// SplitNudge separates the one-line notices Coral typed at the start of a turn from what a person typed after them (#19534, #28728): when the agent was busy, Coral's nudges and the person's typed lines were sent together
+// and are one user turn in the transcript, which was read as a delivery and skipped whole, so the person's words vanished from the chat or sat inside the "Coral reminder" box. nudge is the notice lines, one per line; typed is ""
+// (and nudge too) when the turn is not notice lines followed by more text.
 func SplitNudge(content string) (nudge, typed string) {
 	text := strings.TrimSpace(content)
 	if m := pastedRe.FindStringSubmatch(text); m != nil {
 		text = strings.TrimSpace(m[1])
 	}
-	if m := nudgeLeadRe.FindStringSubmatch(text); m != nil {
-		typed := strings.TrimSpace(m[2])
-		if matchesDelivery(normalizeDelivery(typed)) {
-			return "", "" // a nudge followed by another Coral delivery is still all Coral's, not the person's
+	lines := strings.Split(text, "\n")
+	var notices []string
+	i := 0
+	for ; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
 		}
-		return m[1], typed
+		if !isDeliveryLine(line) {
+			break
+		}
+		notices = append(notices, line)
 	}
-	return "", ""
+	if len(notices) == 0 || i >= len(lines) {
+		return "", ""
+	}
+	typed = strings.TrimSpace(strings.Join(lines[i:], "\n"))
+	if typed == "" || matchesDelivery(normalizeDelivery(typed)) {
+		return "", "" // notice lines followed by another Coral delivery are still all Coral's, not the person's
+	}
+	return strings.Join(notices, "\n"), typed
 }
 
 // PersonText is the turn's text without a leading nudge line: what a person typed.
