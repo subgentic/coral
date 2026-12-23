@@ -170,6 +170,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		errInternalServer(w, "could not save the grant")
 		return
 	}
+	h.recordSeatIdentity(r.Context(), project, g.SeatSession)                    // who the seat is, from the Operator's own save (task #28698)
 	noteSettingsChange(h.bs, r, project, orchGrantShown(cur), orchGrantShown(g)) // what the Orchestrator is told changed (#13173)
 	if cur.Enabled != g.Enabled || cur.AutoWakeOnAssign != g.AutoWakeOnAssign || cur.StopEnabled != g.StopEnabled || cur.ResourcesEnabled != g.ResourcesEnabled || cur.AutomationsEnabled != g.AutomationsEnabled || cur.AutomationsMax != g.AutomationsMax || cur.AutomationsMinIntervalMin != g.AutomationsMinIntervalMin || cur.AutomationsShellNeedsApproval != g.AutomationsShellNeedsApproval || cur.TeamsEnabled != g.TeamsEnabled || cur.MaxTeams != g.MaxTeams || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
 		if id, err := h.bs.ReserveLifecycle(r.Context(), project, "grant", "Operator", h.orchGrantWords(r.Context(), g), nil); err == nil {
@@ -964,6 +965,7 @@ func (h *SessionsHandler) seedTeamGrant(ctx context.Context, project, seatSessio
 	if !wrote {
 		return
 	}
+	h.recordSeatIdentity(ctx, project, seatSession) // the Operator's own launch seeded it (task #28698)
 	g, err := h.bs.GetOrchGrant(ctx, project)
 	if err != nil {
 		return

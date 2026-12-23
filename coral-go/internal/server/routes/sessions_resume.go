@@ -65,6 +65,9 @@ func (h *SessionsHandler) Resume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.resumeRecord(ctx, p, body.SessionID)
+	if humanInputCaller(r) { // the Operator's own Resume: the seat follows it as it follows a Restart (task #28698)
+		h.seatFollowsRestart(ctx, p)
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "session_id": p.newSessionID, "session_name": p.newSessionName,
 	})

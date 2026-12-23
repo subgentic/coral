@@ -127,6 +127,14 @@ func (s *Store) ensureOrchSchema(ctx context.Context) error {
 			filed_at   TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_board_clashes_target ON board_clashes(project, target)`,
+		// Who the seat is (task #28698): the session and the member (the agent's name) the Operator named, written by the server when the Operator saves the grant, when a team seeds it and when a restart moves it. It is the
+		// one thing the seat's rebind after a restart trusts; a row without it, or whose seat is not the grant's, gets no rebind.
+		`CREATE TABLE IF NOT EXISTS board_orch_seat_identity (
+			project      TEXT PRIMARY KEY,
+			seat_session TEXT NOT NULL,
+			member       TEXT NOT NULL,
+			set_at       TEXT NOT NULL
+		)`,
 		`CREATE TABLE IF NOT EXISTS artifact_private (
 			artifact_id TEXT PRIMARY KEY,
 			set_by      TEXT NOT NULL DEFAULT '',
@@ -259,7 +267,52 @@ func (s *Store) MoveOrchSeat(ctx context.Context, project, from, to, by string) 
 		return false, err
 	}
 	n, err := res.RowsAffected()
+	if err == nil && n > 0 { // the identity follows the seat; one that was not the seat's stays as it was and so gets no rebind
+		if _, ierr := s.db.ExecContext(ctx, `UPDATE board_orch_seat_identity SET seat_session = ?, set_at = ? WHERE project = ? AND seat_session = ?`, to, nowUTC(), project, from); ierr != nil {
+			log.Printf("board: the seat identity of %s did not follow the seat: %v", project, ierr)
+		}
+	}
 	return n > 0, err
+}
+
+// OrchSeatIdentity is the recorded identity of a board's seat.
+type OrchSeatIdentity struct {
+	SeatSession string
+	Member      string
+}
+
+// RecordOrchSeatIdentity stores who the seat is: the session and its member (the agent's name). Called only where the Operator's own act names or seeds the seat (task #28698).
+func (s *Store) RecordOrchSeatIdentity(ctx context.Context, project, seatSession, member string) error {
+	project, seatSession, member = strings.TrimSpace(project), strings.TrimSpace(seatSession), strings.TrimSpace(member)
+	if project == "" || seatSession == "" || member == "" {
+		return nil
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_orch_seat_identity (project, seat_session, member, set_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT(project) DO UPDATE SET seat_session = excluded.seat_session, member = excluded.member, set_at = excluded.set_at`, project, seatSession, member, nowUTC())
+	return err
+}
+
+// GetOrchSeatIdentity is the recorded identity of the board's seat; ok is false when none was recorded.
+func (s *Store) GetOrchSeatIdentity(ctx context.Context, project string) (OrchSeatIdentity, bool, error) {
+	var row struct {
+		Seat   string `db:"seat_session"`
+		Member string `db:"member"`
+	}
+	err := s.reader().GetContext(ctx, &row, `SELECT seat_session, member FROM board_orch_seat_identity WHERE project = ?`, project)
+	if errors.Is(err, sql.ErrNoRows) {
+		return OrchSeatIdentity{}, false, nil
+	}
+	if err != nil {
+		return OrchSeatIdentity{}, false, err
+	}
+	return OrchSeatIdentity{SeatSession: row.Seat, Member: row.Member}, true, nil
+}
+
+// OrchSeatProjects are the boards whose grant is ON and has a seat: the ones a restart can leave with a stale seat (task #28698). An OFF grant is never looked at.
+func (s *Store) OrchSeatProjects(ctx context.Context) ([]string, error) {
+	var out []string
+	err := s.reader().SelectContext(ctx, &out, `SELECT project FROM board_orch_grant WHERE enabled = 1 AND seat_session != '' ORDER BY project`)
+	return out, err
 }
 
 // SeedOrchGrant writes the grant a new team starts with (#13891): the switch ON, the Orchestrator the Operator's own launch started as the seat, five live helpers and the usual hourly and idle caps, set by "team

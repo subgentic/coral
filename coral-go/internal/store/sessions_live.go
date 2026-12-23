@@ -468,8 +468,68 @@ func (s *SessionStore) ReplaceLiveSession(ctx context.Context, oldSessionID stri
 			newSession.BoardServer, newSession.Backend, newSession.Icon, newSession.NameColor, newSession.IsSleeping, newSession.BoardType,
 			newSession.Capabilities, newSession.Model, newSession.Thinking, newSession.ContextWindow, newSession.Tools, newSession.PID, now, listAt, newSession.PermissionMode,
 			newSession.TeamID, oldSessionID) // the team follows the agent to its new row (#11048)
+		if err != nil {
+			return err
+		}
+		if newSession.SessionID == oldSessionID {
+			return nil
+		}
+		// The record of who replaced whom (task #28698): the seat of an Orchestrator grant follows a replacement only by it.
+		_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO session_lineage (session_id, replaces, board, at) VALUES (?, ?, ?, ?)`, newSession.SessionID, oldSessionID, lineageStr(newSession.BoardName), now)
 		return err
 	})
+}
+
+func lineageStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// maxLineageDepth bounds the walk up a chain of replacements.
+const maxLineageDepth = 32
+
+// SeatSuccessors are the live sessions of the board that descend, by the server's own record of replacements, from the session seat: not archived, not a terminal, awake or asleep. An empty answer when seat is
+// not the ancestor of any (task #28698). It never looks at a name or a role.
+func (s *SessionStore) SeatSuccessors(ctx context.Context, board, seat string) ([]LiveSession, error) {
+	if board == "" || seat == "" {
+		return nil, nil
+	}
+	var rows []struct {
+		ID       string `db:"session_id"`
+		Replaces string `db:"replaces"`
+	}
+	if err := s.db.SelectContext(ctx, &rows, `SELECT session_id, replaces FROM session_lineage`); err != nil {
+		return nil, err
+	}
+	parent := make(map[string]string, len(rows))
+	for _, r := range rows {
+		parent[r.ID] = r.Replaces
+	}
+	all, err := s.GetAllLiveSessions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []LiveSession
+	for _, ls := range all {
+		if lineageStr(ls.BoardName) != board || ls.IsArchived == 1 || ls.AgentType == "terminal" || ls.Status == "inactive" || ls.SessionID == seat {
+			continue
+		}
+		id := ls.SessionID
+		for i := 0; i < maxLineageDepth; i++ {
+			p, ok := parent[id]
+			if !ok || p == "" {
+				break
+			}
+			if p == seat {
+				out = append(out, ls)
+				break
+			}
+			id = p
+		}
+	}
+	return out, nil
 }
 
 // CountSessionsWithWorktree returns the number of live sessions using a given worktree path.

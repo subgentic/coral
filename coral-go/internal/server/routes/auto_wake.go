@@ -250,6 +250,7 @@ func (h *SessionsHandler) notifyAutoWake(msg string) {
 
 // AutoWakeAfterRestart is the pass, once per start, on pty only (startup calls it).
 func (h *SessionsHandler) AutoWakeAfterRestart(ctx context.Context) {
+	defer h.reconcileOrchSeats(ctx) // once the sessions are back, whatever the pass did (task #28698)
 	if !h.autoWake.sleep(ctx, autoWakeStartDelay) {
 		return
 	}

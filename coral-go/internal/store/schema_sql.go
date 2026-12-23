@@ -1083,6 +1083,14 @@ CREATE TABLE IF NOT EXISTS board_search_reach (
 );
 CREATE INDEX IF NOT EXISTS idx_board_search_reach_board ON board_search_reach(board);
 
+-- Which session a session replaced (task #28698): written by the server when a restart or resume replaces a live session, never by a request's own words. The Orchestrator seat follows a restart only by this record, never by a name or a role text.
+CREATE TABLE IF NOT EXISTS session_lineage (
+    session_id TEXT PRIMARY KEY,
+    replaces   TEXT NOT NULL,
+    board      TEXT NOT NULL DEFAULT '',
+    at         TEXT NOT NULL
+);
+
 -- Subagents launched by a main agent. Kept separate from live_sessions: a
 -- subagent is not a Coral-managed agent (no tmux session, board, or prompt),
 -- it is work a main agent delegated. session_id is the relational tie back to

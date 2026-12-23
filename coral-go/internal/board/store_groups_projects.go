@@ -265,8 +265,9 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM board_goal_requests_out WHERE board_id = ? OR (to_server = '' AND to_board = ?)", 2},
 		{"DELETE FROM board_asks WHERE project = ?", 1},
 		{"DELETE FROM board_replies WHERE project = ?", 1},
-		{"DELETE FROM board_clashes WHERE project = ?", 1},    // the clashes filed on a board go with it (#11457)
-		{"DELETE FROM board_orch_grant WHERE project = ?", 1}, // the grant to a board's orchestrator and its log go with the board (#11432)
+		{"DELETE FROM board_clashes WHERE project = ?", 1},            // the clashes filed on a board go with it (#11457)
+		{"DELETE FROM board_orch_grant WHERE project = ?", 1},         // the grant to a board's orchestrator and its log go with the board (#11432)
+		{"DELETE FROM board_orch_seat_identity WHERE project = ?", 1}, // who the grant's seat is goes with the grant (#28698)
 		{"DELETE FROM board_lifecycle_log WHERE project = ?", 1},
 		{"DELETE FROM board_team_child WHERE child = ? OR parent = ?", 2}, // who started it, and the teams it started (#27311): a team made again under the name has no parent
 		{"DELETE FROM member_grant WHERE board_id = ?", 1},                // a Hub person's access goes with the team: a board made again under the name inherits none (#20387); the audit rows stay
