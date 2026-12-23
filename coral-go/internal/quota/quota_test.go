@@ -434,3 +434,36 @@ func keys(m map[string]any) []string {
 	}
 	return out
 }
+
+// agy 1.6.3's real answer (task #28727, read from the CLI with the numbers kept and the texts dropped): the Gemini group has a 5h and a weekly bucket with reset times; the Claude and GPT group's buckets are
+// whole (remaining_fraction 1, an integer) and name no reset time. The group still shows, as unused with no reset line. A bucket with a number below 1 and no reset time is not trusted.
+const agyReal = `{"conversation_id":"","status":"SUCCESS","response":"x","duration_seconds":0,"num_turns":0,
+ "usage":{"input_tokens":0,"output_tokens":0,"thinking_tokens":0,"cache_read_tokens":0,"total_tokens":0},
+ "command":{"name":"usage","data":{"description":"d","groups":[
+  {"name":"Gemini Models","description":"d","buckets":[
+   {"id":"gemini-weekly","name":"Weekly Limit Remaining","description":"d","window":"weekly","remaining_fraction":0.2576981782913208,"reset_time":"2026-12-25T05:14:41Z"},
+   {"id":"gemini-5h","name":"5 Hour Limit Remaining","description":"d","window":"5h","remaining_fraction":0.9813353419303894,"reset_time":"2026-12-22T14:35:23Z"}]},
+  {"name":"Claude and GPT models","description":"d","buckets":[
+   {"id":"3p-weekly","name":"Weekly Limit Remaining","window":"weekly","remaining_fraction":1},
+   {"id":"3p-5h","name":"5 Hour Limit Remaining","window":"5h","remaining_fraction":1}]}]}}}`
+
+func TestAgyReadsTheRealCLIShapeIncludingWholeBucketsWithNoResetTime(t *testing.T) {
+	got, err := one(agyOf(agyReal, nil, nil).Read(context.Background(), t0))
+	require.NoError(t, err)
+	require.Len(t, got.Windows, 4)
+	by := map[string]Window{}
+	for _, w := range got.Windows {
+		by[*w.Group+"/"+w.Window] = w
+	}
+	require.InDelta(t, 0.7423018217, by["Gemini Models/weekly"].UsedFraction, 1e-6)
+	require.Equal(t, "2026-12-25T05:14:41Z", by["Gemini Models/weekly"].ResetsAt)
+	require.InDelta(t, 0.0186646581, by["Gemini Models/5h"].UsedFraction, 1e-6)
+	require.Equal(t, 0.0, by["Claude and GPT models/weekly"].UsedFraction)
+	require.Equal(t, "", by["Claude and GPT models/weekly"].ResetsAt)
+	require.Equal(t, 0.0, by["Claude and GPT models/5h"].UsedFraction)
+	require.Len(t, liveWindows(got.Windows, t0), 4, "a whole window with no reset time is not dropped as expired")
+
+	partial := `{"command":{"data":{"groups":[{"name":"Claude and GPT models","buckets":[{"window":"5h","remaining_fraction":0.4}]}]}}}`
+	ps, _ := agyOf(partial, nil, nil).Read(context.Background(), t0)
+	require.Empty(t, ps, "a used bucket with no reset time says nothing trustworthy")
+}

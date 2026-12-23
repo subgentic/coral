@@ -146,6 +146,10 @@ func (s *Service) providers(ctx context.Context, i int, src Source, force bool) 
 func liveWindows(ws []Window, now time.Time) []Window {
 	var out []Window
 	for _, w := range ws {
+		if w.ResetsAt == "" && w.UsedFraction == 0 {
+			out = append(out, w) // a whole window that names no reset time (agy): nothing used, nothing to expire
+			continue
+		}
 		t, err := time.Parse(time.RFC3339, w.ResetsAt)
 		if err != nil || !t.After(now) {
 			continue
