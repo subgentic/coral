@@ -2,6 +2,7 @@ package routes
 
 import (
 	"net/http"
+	"reflect"
 	"sort"
 	"strings"
 
@@ -43,13 +44,77 @@ func refuseCollabOverrides(w http.ResponseWriter, r *http.Request, over map[stri
 }
 
 // collabLaunchOverrides is the set of fields of a single launch a collaborator may not set.
-func collabLaunchOverrides(flags, tools []string, caps bool, hooks bool, mcp bool, mode string, keepFull, trust, home, checkout bool, server string, worktree bool, branch string) map[string]bool {
-	return map[string]bool{
+func collabLaunchOverrides(flags, tools []string, caps bool, hooks bool, mcp bool, mode string, keepFull, trust, home, checkout bool, server string, worktree bool, branch string, body any, teamTop bool) map[string]bool {
+	over := map[string]bool{
 		"flags": len(flags) > 0, "tools": len(tools) > 0, "capabilities": caps, "hooks": hooks, "mcpServers": mcp,
 		"permission_mode": mode != "" && mode != "default", "keep_full_access": keepFull, "trust_folder": trust,
 		"confirm_home_folder": home, "confirm_checkout": checkout, "board_server": server != "" && server != "local",
 		"new_worktree": worktree, "checkout_branch": branch != "",
 	}
+	for k := range collabUnlisted(body, collabLaunchAllowed, !teamTop) { // every field that is not on the allowlist, so a field added later is closed by default
+		over[k] = true
+	}
+	return over
+}
+
+// collabLaunchAllowed are the only fields of a single launch (and of a team launch's top level, and of a team member) a collaborator's body may set: where, what kind, what to call it, which team, what
+// to tell it, which model. Everything else is refused whole by name (task #28585, Security's SHOULD on QA2's list): the folder is never made by a collaborator (create_dir, create_new_folder), no
+// skills, no backend, no resume of an old session, no worktree task, no new or renamed team, no workers, review settings or reminders, no custom instructions or presets.
+var collabLaunchAllowed = map[string]bool{
+	"working_dir": true, "agent_type": true, "display_name": true, "prompt": true, "board_name": true, "board_id": true, "model": true, "thinking": true, "home_folder_ask": true,
+	"permission_mode": true, "board_server": true, // the last two are checked by value above: default (or none) and local only
+	"name": true, "knowledge": true, "health_monitor": true, "working_mode": true, "agents": true,
+	"flags": true, "tools": true, "capabilities": true, "mcpServers": true, "hooks": true, "keep_full_access": true, "trust_folder": true, "confirm_home_folder": true, "confirm_checkout": true,
+	"new_worktree": true, "checkout_branch": true, "worktree": true, // the named overrides above refuse these with their own words
+}
+
+// collabAgentTypes are the agent types a collaborator may start: the ones the computer's default permission mode applies to. terminal, an unknown type and an empty type (single launch and each team
+// member, checked by the callers) are refused.
+var collabAgentTypes = map[string]bool{"claude": true, "codex": true, "gemini": true, "agy": true, "antigravity": true}
+
+// collabUnlisted names the fields of body (a struct or a pointer to one) that are set and not in allowed, plus "agent_type=terminal" (a plain shell on the host is not an agent at the default mode)
+// and, for a team, the same of each member as "agents.<field>". Fields are named by their JSON tag.
+func collabUnlisted(body any, allowed map[string]bool, needType bool) map[string]bool {
+	out := map[string]bool{}
+	v := reflect.ValueOf(body)
+	for v.IsValid() && v.Kind() == reflect.Ptr {
+		v = v.Elem()
+	}
+	if !v.IsValid() || v.Kind() != reflect.Struct {
+		return out
+	}
+	t := v.Type()
+	for i := 0; i < t.NumField(); i++ {
+		f := t.Field(i)
+		name := strings.Split(f.Tag.Get("json"), ",")[0]
+		if name == "" || name == "-" || !f.IsExported() {
+			continue
+		}
+		if name == "agent_type" && needType && v.Field(i).IsZero() {
+			out["agent_type"] = true // an empty type is refused for a single launch and for each team member
+		}
+		if v.Field(i).IsZero() {
+			continue
+		}
+		if name == "agent_type" && v.Field(i).Kind() == reflect.String { // an allowlist: a type added later is closed by default; terminal (a plain host shell) is not an agent at the default mode
+			if !collabAgentTypes[strings.ToLower(strings.TrimSpace(v.Field(i).String()))] {
+				out["agent_type"] = true
+			}
+			continue
+		}
+		if name == "agents" && v.Field(i).Kind() == reflect.Slice {
+			for j := 0; j < v.Field(i).Len(); j++ {
+				for k := range collabUnlisted(v.Field(i).Index(j).Interface(), allowed, true) {
+					out["agents."+k] = true
+				}
+			}
+			continue
+		}
+		if !allowed[name] {
+			out[name] = true
+		}
+	}
+	return out
 }
 
 // collabRecordLaunch notes a collaborator's launch: the session and, for a team, its name.
@@ -88,11 +153,12 @@ func noteCollabAction(kind, item, team, title, creator string, r *http.Request) 
 
 // collabTeamOverrides is collabLaunchOverrides for a team launch: the team's own fields and each member's.
 func collabTeamOverrides(b launchTeamRequest) map[string]bool {
-	over := collabLaunchOverrides(b.Flags, nil, false, false, false, "", false, b.TrustFolder, b.ConfirmHomeFolder, false, b.BoardServer, false, "")
+	over := collabLaunchOverrides(b.Flags, nil, false, false, false, "", false, b.TrustFolder, b.ConfirmHomeFolder, false, b.BoardServer, false, "", b, true)
 	over["workers"] = len(b.Workers) > 0 || b.RolesOnly
 	over["worktree"] = b.Worktree
+	over["working_mode.custom_instructions"] = b.WorkingMode != nil && b.WorkingMode.CustomInstructions != ""
 	for _, a := range b.Agents {
-		for k, v := range collabLaunchOverrides(a.Flags, a.Tools, a.Capabilities != nil, a.Hooks != nil, mcpGiven(a.MCPServers), a.PermissionMode, false, false, false, false, "", false, "") {
+		for k, v := range collabLaunchOverrides(a.Flags, a.Tools, a.Capabilities != nil, a.Hooks != nil, mcpGiven(a.MCPServers), a.PermissionMode, false, false, false, false, "", false, "", nil, true) {
 			if v {
 				over["agents."+k] = true
 			}
@@ -113,10 +179,7 @@ func refuseTeamDeleteCaller(w http.ResponseWriter, r *http.Request, bs *board.St
 	if !cloud.Tunneled(r) {
 		return false
 	}
-	if !isCollab {
-		if id.Owner {
-			return false
-		}
+	if !isCollab && !id.Owner {
 		writeError(w, http.StatusForbidden, "owner_only", "through Coral Hub deleting a team is for the owner and a server collaborator only")
 		return true
 	}
@@ -138,6 +201,6 @@ func refuseTeamDeleteCaller(w http.ResponseWriter, r *http.Request, bs *board.St
 		writeError(w, http.StatusBadRequest, "confirm_mismatch", "confirm_team must be exactly the team being deleted")
 		return true
 	}
-	noteCollabAction("delete_team", name, name, name, collabCreator(r, bs, "team", name, ""), r)
+	noteCollabAction("delete_team", name, name, name, collabCreator(r, bs, "team", name, ""), r) // a no-op for the owner
 	return false
 }
