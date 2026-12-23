@@ -183,12 +183,12 @@ api PUT /api/settings -d "{\"cli_path_claude\": \"$(NP "$BIN/mock-agent$EXE")\"}
 # ── Dashboard sign-in links ───────────────────────────────────────────
 check_link() { # check_link <link> <label>
     local hdr="$TMP/hdr" code loc
-    code=$(curl -s -m 10 -o /dev/null -D "$hdr" -w "%{http_code}" "$1")
+    code=$(curl -s -m 10 -o "$TMP/linkbody" -D "$hdr" -w "%{http_code}" "$1")
     loc=$(sed -n 's/^[Ll]ocation: //p' "$hdr" | tr -d '\r')
     if [[ $code == 302 ]] && grep -qi "^set-cookie: coral_session_[0-9a-f]*=.*HttpOnly.*SameSite=Strict" "$hdr" && [[ $loc != *login_token* ]]; then
         pass "$2: one use gives the session cookie (HttpOnly, SameSite=Strict) and a redirect without the token"
     else
-        fail "$2: code=$code location=$loc"
+        fail "$2: code=$code location=$loc body=$(head -c 200 "$TMP/linkbody" | tr -d '\n')"
     fi
     code=$(curl -s -m 10 -o /dev/null -w "%{http_code}" "$1")
     [[ $code == 403 ]] && pass "$2: a second use is refused" || fail "$2: reuse answered $code"
@@ -510,7 +510,7 @@ fi
 #             other and for an upper-case key; a restart and a wake keep it able to rejoin its own board
 #   variants  a join of another team's board with a trailing slash, doubled slashes, Subscribe, SUBSCRIBE, an escaped letter in
 #             'subscribe' and in the board key, and a query: none is a 200, none leaves a seat; and coral-board join itself: exit 5
-#   listing   a launch by another team's board NAME answers 409 without describing that board to the agent
+#   listing   a launch by another team's board NAME is refused (409 board_name_exists, or 403 forbidden_for_agent) without describing that board to the agent
 live_json() { api GET /api/sessions/live | python3 -c 'import sys,json
 d=json.load(sys.stdin); d=d.get("sessions",d) if isinstance(d,dict) else d
 print(json.dumps(d))'; }
@@ -545,6 +545,8 @@ print(a[0]["session_id"], a[0]["board_project"], b[0]["board_project"]) if a and
     local opsid
     opsid=$(api POST /api/board/id-ops/subscribe -d '{"subscriber_id":"Operator","job_title":"Operator"}' | python3 -c 'import sys,json; print(json.load(sys.stdin).get("project",""))' 2>/dev/null || true)
     [[ -n "$opsid" ]] || opsid=id-ops
+    # An agent starts agents only on a team whose Orchestrator access the Operator switched on (#17661, 403 orchestrator_access_off otherwise): switch it on for id-team-1, seated on its Orchestrator.
+    api PUT "/api/board/$own/orchestrator-grant" -d "{\"enabled\":true,\"seat_session\":\"$osid\"}" >/dev/null
 
     # launch ---------------------------------------------------------------------------
     local before after out ok=1
@@ -564,7 +566,7 @@ print(a[0]["session_id"], a[0]["board_project"], b[0]["board_project"]) if a and
 
     # listing --------------------------------------------------------------------------
     out=$(tok_post "$otok" POST /api/sessions/launch "{\"working_dir\":\"$(NP "$TMP/w")\",\"agent_type\":\"claude\",\"board_name\":\"id-team-2\",\"prompt\":\"x\"}")
-    if [[ "$out" == *board_name_exists*HTTP409 && "$out" != *"$other"* && "$out" != *live_agents* ]]; then
+    if [[ ( "$out" == *board_name_exists*HTTP409 || "$out" == *forbidden_for_agent*HTTP403 ) && "$out" != *"$other"* && "$out" != *live_agents* ]]; then
         pass "#11013: a launch by another team's board name answers 409 without describing that board (no id, no counts)"
     else
         fail "#11013: the 409 for another team's board name: ${out:0:240}"

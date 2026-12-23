@@ -62,6 +62,9 @@ wait_until 30 "the server" curl -fsS -m 2 "$BASE/api/health" -o /dev/null || exi
 # the stand-in in ready mode: a real agent that runs hooks and takes typed commands
 printf '#!/bin/sh\nMOCK_AGENT_READY=1 exec "%s" "$@"\n' "$BIN/mock-agent" > "$TMP/claude"; chmod 755 "$TMP/claude"
 api PUT /api/settings -d "{\"cli_path_claude\": \"$TMP/claude\"}" >/dev/null
+# A dashboard launch needs the owner's launch-notice ack (409 launch_disclosure_required otherwise): ack it once for this throwaway data dir.
+_notice=$(api GET /api/launch-disclosure); _nid=$(echo "$_notice" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("" if d.get("seen") else d.get("id",""))' 2>/dev/null || true)
+[[ -n "$_nid" ]] && api POST /api/launch-disclosure/ack -d "{\"id\": \"$_nid\"}" >/dev/null
 
 # ── the resource and two agents ───────────────────────────────────────
 operator resource define mac-heavy --description "a stress fixture: nothing real runs on it" --slots 1 --machine test --lease 60s --match "sleep 7" --match "sleep 40" >/dev/null && pass "the Operator defined mac-heavy with two matches" || fail "define"

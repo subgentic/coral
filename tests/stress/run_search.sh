@@ -99,6 +99,9 @@ done
 [[ -n "$signin" ]] && curl -s -m 10 -c "$JAR" -o /dev/null "$signin"
 grep -q coral_session "$JAR" 2>/dev/null && COOKIE_ARGS="-b $JAR" || { fail "could not sign in"; exit 1; }
 api PUT /api/settings -d "{\"cli_path_claude\": \"$(NP "$BIN/mock-agent$EXE")\"}" >/dev/null
+# A dashboard launch needs the owner's launch-notice ack (409 launch_disclosure_required otherwise): ack it once for this throwaway data dir.
+_notice=$(api GET /api/launch-disclosure); _nid=$(echo "$_notice" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("" if d.get("seen") else d.get("id",""))' 2>/dev/null || true)
+[[ -n "$_nid" ]] && api POST /api/launch-disclosure/ack -d "{\"id\": \"$_nid\"}" >/dev/null
 
 # ── Setup: three teams of two, the Operator's board, two boards with one label ──────────────────────────
 for t in 1 2 3; do
