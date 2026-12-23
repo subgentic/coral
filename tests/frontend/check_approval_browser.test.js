@@ -31,6 +31,14 @@ const WORDS = '@Operator [Coral] A custom check waits for your approval: stale-p
                 return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length === 1 && !!document.querySelector('[data-check-action=approve]') && !!document.querySelector('[data-check-action=deny]') && !!document.querySelector('[data-check-script]')`, at + 'one row with its lazy-loaded Approve, Deny and Script in Needs you', 10000);
+            // task #28842: a closed row is one compact line; Show details opens the words, the script button and Approve and Deny
+            await waitFor(`!!document.querySelector('[data-automation-toggle]')`, at + 'the Show details button', 8000);
+            const closed = await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row'), vis = n => !!n && n.getClientRects().length > 0; return { h: Math.round(r.getBoundingClientRect().height), approve: vis(r.querySelector('[data-check-action=approve]')), deny: vis(r.querySelector('[data-check-action=deny]')), script: vis(r.querySelector('[data-check-script]')), words: vis(r.querySelector('.nl-question-box, .nl-other-text')), toggle: r.querySelector('[data-automation-toggle]').textContent }; })()`);
+            console.log('closed check row', at, JSON.stringify(closed));
+            assert.ok(!closed.approve && !closed.deny && !closed.script && !closed.words, at + 'a closed row draws neither its words nor its buttons: ' + JSON.stringify(closed)); assert.equal(closed.toggle, 'Show details');
+            assert.ok(closed.h <= (w === 390 ? 220 : 130), at + 'a closed row is as short as a plain one: ' + closed.h + ' px');
+            await ev(`document.querySelector('[data-automation-toggle]').click(); true`);
+            await waitFor(`document.querySelector('[data-check-action=approve]').getClientRects().length > 0`, at + 'Approve once opened', 8000);
             const row = await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row'); return { text: r.textContent, approve: !!r.querySelector('[data-check-action=approve]'), deny: !!r.querySelector('[data-check-action=deny]'), more: !!r.querySelector('.inbox-ask-expand') }; })()`);
             assert.ok(row.text.includes('SHA-256 ' + 'ab12'.repeat(16)), at + 'the SHA-256 is on the row: ' + row.text.slice(0, 200));
             assert.ok(row.text.includes('"--days"') && row.text.includes('/Users/me/repo'), at + 'the arguments and the folder are on the row');

@@ -501,3 +501,6 @@
 /* A Needs you item the person has seen and not answered stays listed with its actions, quieter than an unseen one (task #27631, the Operator). */
 .needs-ledger .nl-row.ir-seen { opacity: .62; }
 .needs-ledger .nl-row.ir-seen:hover, .needs-ledger .nl-row.ir-seen:focus-within { opacity: 1; }
+/* A closed approval row (a custom check's or an automation's, tasks #28842, #27128) is one compact line: the question's words, the script and Approve and Deny show once it is opened with Show details. */
+.nl-row.autoc-folded :is(.nl-question-box, .nl-other-text, .inbox-yesno-actions) { display: none; }
+.autoc-toggle { margin-left: 4px; }

@@ -2,6 +2,7 @@
 // the server against the hash the question was filed with. The card shows every step whole: all of it is set with textContent, nothing the Orchestrator wrote is ever parsed as markup.
 import { buttonsOf, buttonsOffered, claimButton, forgetAsk, refreshOperatorAsks } from './operator_asks.js';
 import { loadStyles } from './lazy_styles.js';
+import { foldable } from './check_approval.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
@@ -129,18 +130,6 @@ export function addAutomationButtons(a, box) {
     const hint = el('span', 'autoc-actions-hint', again ? 'Deny keeps it off. You can approve it later from Automations.' : 'Deny removes the proposal. Only you can approve it, on this computer: a Hub link cannot.'); hint.setAttribute('data-automation-hint', '');
     box.append(hint);
     drawCard(a, box, name, hash, again).catch(() => {});
-}
-
-const opened = new Set(); // board/name/hash of the approvals the Operator opened: a redraw of the row (a poll) keeps each as it was left
-
-/** A closed row is one compact line like every Inbox row (task #28842): the card and Approve and Deny show only once the row is opened, with the Show details button in its meta line. */
-function foldable(row, msg, host, key) {
-    const toggle = el('button', 'btn btn-quiet btn-small autoc-toggle'); toggle.type = 'button'; toggle.setAttribute('data-automation-toggle', '');
-    if (!msg.id) msg.id = 'autoc-' + key.replace(/[^a-z0-9]+/gi, '-');
-    toggle.setAttribute('aria-controls', msg.id);
-    const sync = () => { const on = opened.has(key); row.classList.toggle('autoc-folded', !on); toggle.textContent = on ? 'Hide details' : 'Show details'; toggle.setAttribute('aria-expanded', String(on)); };
-    toggle.addEventListener('click', e => { e.stopPropagation(); if (opened.has(key)) opened.delete(key); else opened.add(key); sync(); });
-    sync(); host.append(document.createTextNode(' '), toggle);
 }
 
 const seen = new Map(); // board/name/hash -> the automation as the server described it: a redraw of the row paints the card at once, with no "Loading" in between
