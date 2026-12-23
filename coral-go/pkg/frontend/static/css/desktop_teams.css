@@ -8,6 +8,7 @@
  .desktop-teams-list > .session-group-header { min-height: 44px; }
  .desktop-teams-list > .session-group-header .group-name-text { font-size: var(--fs-copy); font-weight: var(--fw-strong); color: var(--text-secondary); } /* a folder is named like a team (task #27667, the Operator): the same size and weight, one step quieter, no pill on its count */
  .desktop-teams-list > .session-group-header > .group-chevron-deco { position: relative; left: 12px; } /* the folder's › sits where the team row's does (task #26838, aligned with auto-width .desktop-team-tools from #28375) */
+@media (pointer: fine) { .desktop-teams-list > .session-group-header > .group-chevron-end { width: 40px; } } /* the chevron is decorative (pointer-events: none) and its 44 px box, shifted 12 px by the rule above, ended 2 px right of the column: the sidebar got a horizontal scrollbar (task #28759); the glyph is at its left, so it does not move */
  .desktop-teams-list > .session-group-header .folder-group-icon { font-size: var(--fs-lg); width: .875rem; height: .875rem; margin-left: -6px; }
  .desktop-teams-list > .session-group-header .session-group-count { font-size: var(--fs-meta); font-weight: var(--fw-regular); color: var(--text-muted); background: none; border: 0; padding: 0; }
  .desktop-teams-list > .session-group-header > :is(.folder-copy-btn, .group-kebab) { align-self: flex-start; } .desktop-teams-list > .session-group-header > .folder-copy-btn { margin-top: -4px; } /* the copy and ⋯ icons on the name and chevron's line, as a team row's (the Operator on task #26838) */
