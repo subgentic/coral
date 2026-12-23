@@ -39,7 +39,10 @@ const (
 	integBob     = "hub-user-bbbbbbbb"
 )
 
-func newInteg(t *testing.T) *integ {
+func newInteg(t *testing.T) *integ { return newIntegWith(t, tunnel.SessionConfig{}) }
+
+// newIntegWith is newInteg with the hub side's session config chosen by the test (the capabilities it offers).
+func newIntegWith(t *testing.T, cfg tunnel.SessionConfig) *integ {
 	t.Helper()
 	setHome(t, t.TempDir())
 	srv, _, _ := strictServer(t, false)
@@ -55,7 +58,7 @@ func newInteg(t *testing.T) *integ {
 
 	sessions := make(chan *tunnel.Session, 1)
 	ths := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if s, err := tunnel.AcceptHTTP(w, r, func(context.Context, string) (any, error) { return "x", nil }, tunnel.SessionConfig{}); err == nil {
+		if s, err := tunnel.AcceptHTTP(w, r, func(context.Context, string) (any, error) { return "x", nil }, cfg); err == nil {
 			sessions <- s
 		}
 	}))
