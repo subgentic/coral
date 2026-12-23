@@ -233,6 +233,9 @@ func (h *SessionsHandler) humanScreen(ctx context.Context, name, agentType, sess
 	return "", false
 }
 
+// automatedIdleWait bounds how long a person's send waits for Coral's own typing to the agent to end.
+const automatedIdleWait = 10 * time.Second
+
 // deliverHumanSend types a person's message into the agent's input box and submits it, with the care above. A
 // terminal whose screen can't be read, or an agent whose input box Coral doesn't know, gets the plain send.
 func (h *SessionsHandler) deliverHumanSend(ctx context.Context, name, agentType, sessionID, text string) (err error) {
@@ -251,6 +254,8 @@ func (h *SessionsHandler) deliverHumanSend(ctx context.Context, name, agentType,
 	// that the person's Enter competes with (#10992).
 	endMark := ptymanager.BeginPersonSend(sessionID)
 	defer endMark()
+	// A nudge Coral is typing into this agent right now (its text typed, its Enter not yet) would join the person's text in one input line and go out with it as one turn (#28737): wait for it to finish. The mark above keeps the next one away.
+	ptymanager.WaitAutomatedIdle(ctx, name, automatedIdleWait)
 	lo := h.sendGate.leftover(key)
 	defer func() {
 		switch {

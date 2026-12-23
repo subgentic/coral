@@ -1,6 +1,7 @@
 package ptymanager
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -72,4 +73,35 @@ func PersonSendActive(sessionID string) bool {
 		return false
 	}
 	return ok
+}
+
+// personWaitStep is how often WaitAutomatedIdle looks again at the agent's lock.
+const personWaitStep = 10 * time.Millisecond
+
+// WaitAutomatedIdle waits until no automated send of Coral's (a board nudge, a task notice) is typing into the agent, for at most max, and reports whether none is. DeliverAutomated holds the agent's lock from its look at the screen to its Enter, so
+// a person's chat message typed in that gap landed in the same input line as the nudge, and one Enter sent both as one turn ("...Run 'coral-board read' to see them.coral://artifacts/... my words", #28737). The caller marks its send first (BeginPersonSend), so
+// no automated send starts behind it: it waits only for the one already typing, which is over within its submit delay. False (the max passed, or ctx ended) lets the caller go on: a person's message is never refused for it.
+func WaitAutomatedIdle(ctx context.Context, name string, max time.Duration) bool {
+	m, _ := gate.sending.LoadOrStore(name, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	deadline := time.Now().Add(max)
+	for {
+		if mu.TryLock() {
+			mu.Unlock()
+			return true
+		}
+		left := time.Until(deadline)
+		if left <= 0 {
+			return false
+		}
+		step := personWaitStep
+		if step > left {
+			step = left
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(step):
+		}
+	}
 }

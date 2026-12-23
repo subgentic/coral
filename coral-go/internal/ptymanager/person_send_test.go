@@ -71,3 +71,26 @@ func TestAnAutomatedSendWaitsOutAPersonsSendInFlight(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, Sent, d)
 }
+
+// A person's send waits for Coral's typing to one agent to end, and goes on at once when none is; it never waits for ever (#28737).
+func TestWaitAutomatedIdleWaitsForTheAgentsLockAndNeverForEver(t *testing.T) {
+	const name = "claude-28737-wait"
+	assert.True(t, WaitAutomatedIdle(context.Background(), name, time.Second), "no send in flight: at once")
+
+	unlock := gate.lockSession(name)
+	assert.False(t, WaitAutomatedIdle(context.Background(), name, 30*time.Millisecond), "a send that does not end is not waited for ever")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	assert.False(t, WaitAutomatedIdle(ctx, name, time.Minute), "a cancelled request stops waiting")
+	assert.True(t, WaitAutomatedIdle(context.Background(), name+"-other", time.Second), "another agent's send is not this one's")
+
+	done := make(chan bool, 1)
+	go func() { done <- WaitAutomatedIdle(context.Background(), name, time.Minute) }()
+	select {
+	case <-done:
+		t.Fatal("returned while the send still held the agent's lock")
+	default:
+	}
+	unlock()
+	assert.True(t, <-done, "the send ended")
+}

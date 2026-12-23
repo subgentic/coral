@@ -16,9 +16,22 @@ const DELIVERY_LINES = [
     /^\[Task #\d+ (?:reminder|stalled)\] [^\r\n]+\.$/,
     /^\[Coral review pool\] A review is waiting\. [^\r\n]+$/,
 ];
+const GLUED_NUDGE = /^(You have (?:\d+ )?unread messages? on the message board\. Run 'coral-board read' to see them\.)[ \t]*(\S.*)$/;
+/** Puts the line break back between a leading nudge and the words typed right after it on the same line (#28737; the same as agent.unglueNudge). */
+export function unglueNudge(text) {
+    const lines = String(text || '').split('\n');
+    const out = [];
+    for (let i = 0; i < lines.length; i++) {
+        const t = lines[i].trim(), m = GLUED_NUDGE.exec(t);
+        if (m) return out.concat([m[1]], unglueNudge(m[2]).split('\n'), lines.slice(i + 1)).join('\n');
+        if (t && !DELIVERY_LINES.some(re => re.test(t))) break;
+        out.push(lines[i]);
+    }
+    return String(text || '');
+}
 /** The leading notice lines of a turn and the lines after them: { notices: 'a\nb', typed } or null when the turn is not notice lines followed by more text. */
 export function splitDeliveryLines(text) {
-    const lines = String(text || '').trim().split('\n'), notices = [];
+    const lines = unglueNudge(String(text || '').trim()).split('\n'), notices = [];
     let i = 0;
     for (; i < lines.length; i++) {
         const line = lines[i].trim();
