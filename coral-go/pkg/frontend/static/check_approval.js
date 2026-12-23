@@ -2,7 +2,7 @@
 // question was filed with, and the page only shows the answer.
 import { buttonsOf, buttonsOffered, claimButton, forgetAsk, refreshOperatorAsks } from './operator_asks.js';
 import { importOnce } from './import_once.js';
-import { foldRow } from './needs_ledger.js';
+import { foldRow } from './dom_el.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
 

@@ -2,7 +2,7 @@
 // the server against the hash the question was filed with. The card shows every step whole: all of it is set with textContent, nothing the Orchestrator wrote is ever parsed as markup.
 import { buttonsOf, buttonsOffered, claimButton, forgetAsk, refreshOperatorAsks } from './operator_asks.js';
 import { loadStyles } from './lazy_styles.js';
-import { foldRow } from './needs_ledger.js';
+import { foldRow } from './dom_el.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';

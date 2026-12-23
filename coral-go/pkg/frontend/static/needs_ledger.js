@@ -3,7 +3,7 @@ const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','fold'], { newColumn: true }); // Compact: New in its own column (task #24523); only Needs you's rows are New, so only it gives New a column (task #24609: an empty 44 px track widened team Tasks' State)
 /* #22094: the approved Needs you list. Existing owners supply every action;
  * this view only groups, lays out and selects the rows already read by Inbox. Its rows are the shared row (inbox_row.js, goal #347, task #22404). */
-import { el } from './dom_el.js';
+import { el, foldRow } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
@@ -89,18 +89,6 @@ document.addEventListener('click', e => {
     const trailing = e.detail > 0 && e.timeStamp - lastGoalTap < 600 && goalTapAt && Math.hypot(e.clientX - goalTapAt.x, e.clientY - goalTapAt.y) <= 12; // the tap's own click, wherever it lands: a fold that shrinks the list can slide another row's control under the finger (task #23894)
     if (trailing || goalControl(e.target) && e.detail > 0 && (e.timeStamp - lastGoalTap < 600 || e.timeStamp - rejectedGoalTap < 600)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
-const opened = new Set(); // board/name/hash of the approvals the Operator opened: a redraw of the row (a poll) keeps each as it was left
-
-/** A closed row is one compact line like every Inbox row (task #28842): the card and Approve and Deny show only once the row is opened, with the Show details button in its meta line. */
-export function foldRow(row, msg, host, key) {
-    const toggle = el('button', 'btn btn-quiet btn-small autoc-toggle'); toggle.type = 'button'; toggle.setAttribute('data-automation-toggle', '');
-    if (!msg.id) msg.id = 'autoc-' + key.replace(/[^a-z0-9]+/gi, '-');
-    toggle.setAttribute('aria-controls', msg.id);
-    const sync = () => { const on = opened.has(key); row.classList.toggle('autoc-folded', !on); toggle.textContent = on ? 'Hide details' : 'Show details'; toggle.setAttribute('aria-expanded', String(on)); };
-    toggle.addEventListener('click', e => { e.stopPropagation(); if (opened.has(key)) opened.delete(key); else opened.add(key); sync(); });
-    sync(); host.append(document.createTextNode(' '), toggle);
-}
-
 export function needsGroupButton(value, change, { modes = [['goal', 'Goal'], ['none', 'None']], id = 'needs-group-by', cls = 'nl-visible-group', tintWhenGrouped = false } = {}) { // Activity's is the same button with its own modes (Day, Goal, Goal & task: task #22405, mock v4)
     if (modes.length === 2) {
         const box = el('span', `task-more ${cls}`), b = toolbarToggle('Group by goal', value === 'goal', on => change(on ? 'goal' : 'none'), 'task-more-btn'); b.id = id; phoneWords(b, 'Group', on => (on ? 'Goal' : 'None')); box.append(b); return box;
