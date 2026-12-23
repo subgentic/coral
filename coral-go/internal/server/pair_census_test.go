@@ -375,3 +375,53 @@ func TestAGuardRefusedTunneledWriteStillLeavesItsPairRow(t *testing.T) {
 	assert.Equal(t, testLinkID, mine[0].ViaLink)
 	assert.Equal(t, http.StatusForbidden, mine[0].Status)
 }
+
+// A team's deletion through the Hub (#28585 stage 2d) leaves exactly one row with the pair whatever the answer: the owner without the confirmation (400), the owner with a wrong team name (400), a
+// Hub person who is not the owner (403). None deletes anything (the team in the path does not exist, and every case is refused before the delete), and a local call leaves no pair row.
+func TestATeamDeletionThroughTheHubRecordsThePairAndDeletesNothing(t *testing.T) {
+	g := newInteg(t)
+	ctx := context.Background()
+	rows := func() []board.HubOperatorAction {
+		acts, err := g.srv.boardStore.RecentHubOperatorActions(ctx, 1000)
+		require.NoError(t, err)
+		var mine []board.HubOperatorAction
+		for _, a := range acts {
+			if a.Method == "DELETE" && (a.Path == "/api/teams/detail/{name}" || a.Path == "/api/teams/detail/inert") {
+				mine = append(mine, a)
+			}
+		}
+		return mine
+	}
+	cases := []struct {
+		name, role, user, body string
+		want                   int
+	}{
+		{"owner, no body", "owner", integOwner, ``, http.StatusBadRequest},
+		{"owner, no team name", "owner", integOwner, `{"confirm_server":"home"}`, http.StatusBadRequest},
+		{"owner, wrong team name", "owner", integOwner, `{"confirm_server":"home","confirm_team":"Inert"}`, http.StatusBadRequest},
+		{"not the owner", "", "hub-user-9999abcd", `{"confirm_server":"home","confirm_team":"inert"}`, http.StatusForbidden},
+	}
+	for _, c := range cases {
+		before := len(rows())
+		code, body := g.hub(c.role, c.user, "DELETE", "/api/teams/detail/inert", c.body, nil)
+		require.Equal(t, c.want, code, c.name+": "+body)
+		now := rows()
+		require.Len(t, now, before+1, c.name+": one row for one tunneled delete")
+		found := false
+		for _, a := range now {
+			assert.Equal(t, testLinkID, a.ViaLink, c.name)
+			assert.NotContains(t, a.Path+a.Project+a.HubUser, "confirm_", c.name)
+			if a.ViaHubUser == c.user && a.Status == code {
+				found = true
+			}
+		}
+		assert.True(t, found, c.name+": a row with this person and this answer")
+	}
+	before := len(rows())
+	req, err := http.NewRequest("DELETE", g.local.URL+"/api/teams/detail/inert", nil)
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	resp.Body.Close()
+	assert.Equal(t, before, len(rows()), "a local delete leaves no pair row")
+}
