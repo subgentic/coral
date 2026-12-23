@@ -8,10 +8,10 @@ const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
 
 // 250 messages: the person writes message i when i % 10 === 0 (Question i), Coral types a notice at i % 10 === 5, an agent reply fills the rest; message 40 is a person's own "[Coral ...]" line (coral_notice false)
-const NOTICE = 'You have unread messages on the message board. Run \'coral-board read\' to see them.';
+const NOTICE = n => `You have ${n} unread messages on the message board. Run 'coral-board read' to see them.`; // the count makes each turn unique; words after "see them." on the line would be typed text (#28737)
 const all = Array.from({ length: 250 }, (_, i) => i === 40 ? { type: 'user', content: '[Coral test] my own bracket line 40', coral_notice: false }
     : i % 10 === 0 ? { type: 'user', content: `Question ${i}`, coral_notice: false }
-    : i % 10 === 5 ? { type: 'user', content: NOTICE + ` (${i})`, coral_notice: true }
+    : i % 10 === 5 ? { type: 'user', content: NOTICE(i), coral_notice: true }
     : { type: 'assistant', text: `Answer ${i}` });
 
 (async () => {
