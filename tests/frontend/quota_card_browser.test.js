@@ -1,14 +1,14 @@
-// The subscription quota card (task #28570, goal #479, the approved mock of task #28563). GET /api/quota and POST /api/quota/refresh are answered by the page (no live provider is read):
-//  - normal: the Inbox sidebar's compact card (bottom of the folders) and the Usage page's expanded card (top, above the tiles), each provider's name, source, age, 5-hour and Weekly bars with
-//    the percentage written, Antigravity's two groups on the Usage page only;
+// The subscription quota card (task #28570, goal #479, the approved mock of task #28563), on its own Analytics tab, Subscriptions (task #28736: not a card in the Inbox sidebar, not above Usage).
+// GET /api/quota and POST /api/quota/refresh are answered by the page (no live provider is read):
+//  - the Inbox and the Overview draw no card and ask for nothing; the Subscriptions entry of the Analytics list opens it;
+//  - normal: each provider's name, source, age, 5-hour and Weekly bars with the percentage written, Antigravity's two groups;
 //  - high use: amber from 80 percent, red from 95, the colour never the only signal;
 //  - stale: the provider's age says "last read ..."; a window with no used_fraction draws no bar;
-//  - none listed, a 403 and a 404: the card is hidden and nothing is shown;
+//  - none listed, a 403 and a 404: the tab says so in one line (and nothing else is shown);
 //  - a team or computer label on a provider is shown as plain text;
 //  - Refresh asks POST /api/quota/refresh once per press and draws its answer; a redraw asks nothing;
-//  - at 1280 and 390 px nothing overflows sideways and each button is 44 px or more.
+//  - at 1280 and 390 px nothing overflows sideways and each button is 44 px or more; contrast and the focus ring pass in both themes.
 'use strict';
-
 const CDP = require('./helpers/cdp');
 const BASE = require('./test_base').BASE;
 const { setTheme, auditRegion } = require('./helpers/contrast');
@@ -40,6 +40,14 @@ const doc = (over = {}) => ({
     const MOD = `(window.__coralStatic||'/static/')`;
     const setQuota = o => ev(`(window.__quotaMock.get = ${JSON.stringify(o.get)}, window.__quotaMock.post = ${JSON.stringify(o.post === undefined ? null : o.post)}, true)`);
     const read = () => ev(`import(${MOD} + 'quota_card.js').then(m => m.readQuota()).then(() => true)`);
+    const HOST = '#cost-subscriptions';
+    // The Analytics list's Subscriptions entry: on a computer width the list is the sidebar, on a phone it is the screen before the page.
+    const openSubs = async () => {
+        await ev(`switchNavTab('tokens'); true`);
+        await until(`!!document.querySelector('#cost-nav-list [data-view="subscriptions"]') || [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].some(x => x.textContent.trim() === 'Subscriptions')`, 'the Subscriptions entry');
+        await ev(`(() => { const b = document.querySelector('#cost-nav-list [data-view="subscriptions"]') || [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'Subscriptions'); b.click(); return true; })()`);
+        await until(`document.getElementById('cost-dashboard-view').dataset.view === 'subscriptions' && document.querySelector('${HOST}') && document.getElementById('cost-subscriptions-section').getClientRects().length > 0`, 'the Subscriptions tab shown');
+    };
     try {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => {
@@ -58,42 +66,45 @@ const doc = (over = {}) => ({
         await coralReady();
         await ev(`window.__quotaMock.get = ${JSON.stringify({ status: 200, body: doc() })}; true`);
 
-        // ── Inbox sidebar, compact ─────────────────────────────────────────
+        // ── The Inbox and the Overview draw no card and ask for nothing ────
         await ev(`switchNavTab('hub-inbox'); true`);
-        await until(`!!document.querySelector('#inbox-quota .quota-prov')`, 'the compact card');
-        const compact = await ev(`(() => { const h = document.getElementById('inbox-quota'); return { hidden: h.hidden, provs: [...h.querySelectorAll('.quota-ph b')].map(b => b.textContent),
-            bars: h.querySelectorAll('[role=progressbar]').length, groups: h.querySelectorAll('.quota-grp').length, title: h.querySelector('.quota-t').textContent,
-            btn: h.querySelector('[data-quota-refresh]').getAttribute('aria-label'), src: h.querySelector('.quota-ph small').textContent,
-            now: [...h.querySelectorAll('[role=progressbar]')].map(p => p.getAttribute('aria-valuenow')) }; })()`);
-        check('the compact card lists Claude, Antigravity and Codex', JSON.stringify(compact.provs) === '["Claude","Antigravity","Codex"]' && !compact.hidden, JSON.stringify(compact));
-        check('the compact card has two bars a provider and no groups', compact.bars === 6 && compact.groups === 0, `${compact.bars} bars, ${compact.groups} groups`);
-        check('the bars carry the used percent', JSON.stringify(compact.now) === '["70","49","45","9","22","14"]', JSON.stringify(compact.now));
-        check('the provider line says source and age', /session · just now/.test(compact.src), compact.src);
-        check('Refresh is one button for the section, named', compact.btn === 'Refresh quota');
-        check('the percentage is written beside the bar', await ev(`/70% used/.test(document.getElementById('inbox-quota').textContent) && /5-hour limit/.test(document.getElementById('inbox-quota').textContent)`));
-
-        // ── Usage page, expanded ───────────────────────────────────────────
+        await new Promise(r => setTimeout(r, 2500)); // sleep-ok: the Inbox's lazy modules load after the tab opens; what they do NOT fetch is what is checked
+        const inbox = await ev(`({ card: !!document.getElementById('inbox-quota') || !!document.querySelector('.quota'), gets: window.__quotaMock.gets, files: performance.getEntriesByType('resource').filter(e => /quota/.test(e.name)).length })`);
+        check('the Inbox draws no Quota card, reads no quota and loads no quota file', !inbox.card && inbox.gets === 0 && inbox.files === 0, JSON.stringify(inbox));
         await ev(`switchNavTab('tokens'); true`);
-        await until(`!!document.querySelector('#cost-quota .quota-prov')`, 'the expanded card');
-        const full = await ev(`(() => { const h = document.getElementById('cost-quota'), tiles = document.getElementById('cost-summary-cards');
-            return { hidden: h.hidden, above: !!(h.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING), groups: [...h.querySelectorAll('.quota-gn')].map(g => g.textContent), title: h.querySelector('.quota-t').textContent,
-            refresh: [...h.querySelectorAll('[data-quota-refresh]')].map(b => b.getAttribute('aria-label')), bars: h.querySelectorAll('[role=progressbar]').length }; })()`);
-        check('the Usage card sits above the tiles, headed Plan limits', !full.hidden && full.above && full.title === 'Plan limits', JSON.stringify(full));
+        await until(`document.getElementById('cost-dashboard-view').dataset.view === 'overview'`, 'the Analytics Overview');
+        await new Promise(r => setTimeout(r, 1500)); // sleep-ok: as above, for the Analytics page
+        const over = await ev(`({ card: !!document.getElementById('cost-quota') || !!document.querySelector('.quota'), gets: window.__quotaMock.gets, files: performance.getEntriesByType('resource').filter(e => /quota/.test(e.name)).length, entry: [...document.querySelectorAll('#cost-nav-list [data-view]')].map(b => b.textContent.trim()).includes('Subscriptions') })`);
+        check('the Overview (and Usage) have no plan-limits card above the tiles and read no quota', !over.card && over.gets === 0 && over.files === 0, JSON.stringify(over));
+        check('the Analytics list has a Subscriptions entry', over.entry);
+
+        // ── Subscriptions tab ──────────────────────────────────────────────
+        await openSubs();
+        await until(`!!document.querySelector('${HOST} .quota-prov')`, 'the card on the Subscriptions tab');
+        const full = await ev(`(() => { const h = document.querySelector('${HOST}'), sec = document.getElementById('cost-subscriptions-section');
+            return { hidden: h.hidden, inTab: sec.dataset.cview === 'subscriptions' && sec.contains(h), tiles: !!document.getElementById('cost-summary-cards').closest('[data-cview="subscriptions"]'), provs: [...h.querySelectorAll('.quota-ph b')].map(b => b.textContent),
+            groups: [...h.querySelectorAll('.quota-gn')].map(g => g.textContent), title: h.querySelector('.quota-t').textContent, note: h.querySelector('.quota-note').textContent,
+            refresh: [...h.querySelectorAll('[data-quota-refresh]')].map(b => b.getAttribute('aria-label')), bars: h.querySelectorAll('[role=progressbar]').length,
+            now: [...h.querySelectorAll('.quota-prov')[0].querySelectorAll('[role=progressbar]')].map(p => p.getAttribute('aria-valuenow')), src: h.querySelector('.quota-ph small').textContent }; })()`);
+        check('the card is on its own tab, headed Plan limits, with no spend tiles in it', !full.hidden && full.inTab && !full.tiles && full.title === 'Plan limits', JSON.stringify(full));
+        check('it lists Claude, Antigravity and Codex', JSON.stringify(full.provs) === '["Claude","Antigravity","Codex"]', JSON.stringify(full.provs));
         check('Antigravity shows its two groups', JSON.stringify(full.groups) === '["Gemini Models","Claude and GPT models"]', JSON.stringify(full.groups));
         check('each provider has its own Refresh', JSON.stringify(full.refresh) === '["Refresh Claude quota","Refresh Antigravity quota","Refresh Codex quota"]', JSON.stringify(full.refresh));
-        check('the expanded card draws every window (6 plain + 4 grouped)', full.bars === 10, String(full.bars));
+        check('every window is drawn (6 plain + 4 grouped) and carries the used percent', full.bars === 10 && JSON.stringify(full.now) === '["70","49"]', `${full.bars} bars ${JSON.stringify(full.now)}`);
+        check('the provider line says source and age; the note points at Overview, not "below"', /session · just now/.test(full.src) && /API-key providers are in Overview/.test(full.note), `${full.src} / ${full.note}`);
+        check('the percentage is written beside the bar', await ev(`/70% used/.test(document.querySelector('${HOST}').textContent) && /5-hour limit/.test(document.querySelector('${HOST}').textContent)`));
 
         // ── High use: amber from 80, red from 95 ───────────────────────────
         const high = doc(); high.providers[0].windows[0].used_fraction = 0.97; high.providers[0].windows[1].used_fraction = 0.83; high.providers[2].windows[0].used_fraction = 0.795;
         await setQuota({ get: { status: 200, body: high } }); await read();
-        const lv = await ev(`[...document.querySelectorAll('#cost-quota .quota-prov')[0].querySelectorAll('.quota-fill')].map(f => f.className.replace('quota-fill', '').trim()).concat([...document.querySelectorAll('#cost-quota .quota-prov')[2].querySelectorAll('.quota-fill')].map(f => f.className.replace('quota-fill', '').trim()))`);
+        const lv = await ev(`[...document.querySelectorAll('${HOST} .quota-prov')[0].querySelectorAll('.quota-fill')].map(f => f.className.replace('quota-fill', '').trim()).concat([...document.querySelectorAll('${HOST} .quota-prov')[2].querySelectorAll('.quota-fill')].map(f => f.className.replace('quota-fill', '').trim()))`);
         check('97 percent is red, 83 amber, 79.5 (80 rounded) amber, the rest plain', JSON.stringify(lv) === JSON.stringify(['red', 'amber', 'amber', '']), JSON.stringify(lv));
-        check('a high figure is also written', await ev(`/97% used/.test(document.getElementById('cost-quota').textContent) && /83% used/.test(document.getElementById('inbox-quota').textContent)`));
+        check('a high figure is also written', await ev(`/97% used/.test(document.querySelector('${HOST}').textContent) && /83% used/.test(document.querySelector('${HOST}').textContent)`));
 
         // ── Stale and an unknown window ────────────────────────────────────
         const stale = doc(); stale.providers[0].stale = true; stale.providers[0].as_of = iso(-47 * 60e3); stale.providers[2].windows[0].used_fraction = null;
         await setQuota({ get: { status: 200, body: stale } }); await read();
-        const st = await ev(`(() => { const p = document.querySelectorAll('#inbox-quota .quota-prov'); return { age: p[0].querySelector('small').textContent, cls: p[0].querySelector('small').className,
+        const st = await ev(`(() => { const p = document.querySelectorAll('${HOST} .quota-prov'); return { age: p[0].querySelector('small').textContent, cls: p[0].querySelector('small').className,
             bars: p[2].querySelectorAll('[role=progressbar]').length, text: p[2].textContent }; })()`);
         check('a stale provider says when it was last read', /last read 47m ago/.test(st.age) && /quota-stale/.test(st.cls), JSON.stringify(st));
         check('a window with no reading draws no bar and says so', st.bars === 1 && /Waiting for a new reading/.test(st.text) && !/null|NaN/.test(st.text), JSON.stringify(st));
@@ -101,43 +112,37 @@ const doc = (over = {}) => ({
         // ── A team or computer label is plain text ─────────────────────────
         const lab = doc(); lab.providers[0].team = '<b id="qx">Team A</b>'; lab.providers[0].computer = 'mini';
         await setQuota({ get: { status: 200, body: lab } }); await read();
-        check('a team and computer label shows as text, never markup', await ev(`(() => { const w = document.querySelector('#inbox-quota .quota-where'); return !!w && w.textContent === 'mini · <b id="qx">Team A</b>' && !document.getElementById('qx'); })()`));
+        check('a team and computer label shows as text, never markup', await ev(`(() => { const w = document.querySelector('${HOST} .quota-where'); return !!w && w.textContent === 'mini · <b id="qx">Team A</b>' && !document.getElementById('qx'); })()`));
 
         // ── Refresh: one POST a press, its answer drawn ────────────────────
         const after = doc(); after.providers[0].windows[0].used_fraction = 0.12;
-        await setQuota({ get: { status: 200, body: stale }, post: { status: 200, body: after } });
-        await ev(`switchNavTab('hub-inbox'); true`); await until(`document.getElementById('inbox-quota').getClientRects().length > 0`, 'the Inbox card shown');
+        await setQuota({ get: { status: 200, body: stale }, post: { status: 200, body: after } }); await read();
         const gets0 = await ev(`window.__quotaMock.gets`);
-        await ev(`document.querySelector('#inbox-quota [data-quota-refresh]').focus(); document.querySelector('#inbox-quota [data-quota-refresh]').click(); true`);
-        await until(`window.__quotaMock.posts === 1 && document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow') === '12'`, 'the refreshed figures');
-        check('one press is one POST /api/quota/refresh and draws its answer', await ev(`window.__quotaMock.posts`) === 1 && await ev(`document.querySelector('#inbox-quota [role=progressbar]').getAttribute('aria-valuenow')`) === '12');
-        check('the pressed Refresh keeps the keyboard focus through the redraw (a new button, still focused, not disabled)', await ev(`(() => { const a = document.activeElement; return !!a && a.matches('#inbox-quota [data-quota-refresh]') && a.isConnected && !a.disabled; })()`));
-        check('the bars are named with their provider', await ev(`[...document.querySelectorAll('#inbox-quota [role=progressbar]')].map(p => p.getAttribute('aria-label')).slice(0, 4).join('|')`) === 'Claude 5-hour limit|Claude Weekly|Antigravity 5-hour limit|Antigravity Weekly');
-        check('a press of the Usage card refreshes it too (and only once)', await ev(`(document.querySelector('#cost-quota [data-quota-refresh]').click(), true)`) && await until(`window.__quotaMock.posts === 2`, 'the second POST'));
-        check('no read repeated: a redraw asks nothing', await ev(`window.__quotaMock.posts`) === 2 && (await ev(`window.__quotaMock.gets`)) === gets0);
+        await ev(`document.querySelector('${HOST} [data-quota-refresh]').focus(); document.querySelector('${HOST} [data-quota-refresh]').click(); true`);
+        await until(`window.__quotaMock.posts === 1 && document.querySelector('${HOST} [role=progressbar]').getAttribute('aria-valuenow') === '12'`, 'the refreshed figures');
+        check('one press is one POST /api/quota/refresh and draws its answer', await ev(`window.__quotaMock.posts`) === 1 && await ev(`document.querySelector('${HOST} [role=progressbar]').getAttribute('aria-valuenow')`) === '12');
+        check('the pressed Refresh keeps the keyboard focus through the redraw (a new button, still focused, not disabled)', await ev(`(() => { const a = document.activeElement; return !!a && a.matches('${HOST} [data-quota-refresh]') && a.isConnected && !a.disabled; })()`));
+        check('the bars are named with their provider', await ev(`[...document.querySelectorAll('${HOST} [role=progressbar]')].map(p => p.getAttribute('aria-label')).slice(0, 4).join('|')`) === 'Claude 5-hour limit|Claude Weekly|Antigravity 5-hour limit|Antigravity Weekly');
+        check('no read repeated: a redraw asks nothing', await ev(`window.__quotaMock.posts`) === 1 && (await ev(`window.__quotaMock.gets`)) === gets0);
 
-        // ── Hidden: none listed, 403, 404 ──────────────────────────────────
+        // ── Nothing to list: none listed, 403, 404 say so, in one line ──────
         for (const [label, got] of [['no subscription provider', { status: 200, body: doc({ providers: [] }) }], ['403', { status: 403, body: { error: 'operator only' } }], ['404', { status: 404, body: null }]]) {
             await setQuota({ get: got }); await read();
-            const hid = await ev(`({ i: document.getElementById('inbox-quota').hidden && !document.getElementById('inbox-quota').textContent, c: document.getElementById('cost-quota').hidden && !document.getElementById('cost-quota').textContent })`);
-            check(`${label}: both cards are hidden and empty`, hid.i && hid.c, JSON.stringify(hid));
+            const hid = await ev(`(() => { const h = document.querySelector('${HOST}'); return { shown: !h.hidden, text: h.textContent.trim(), cards: h.querySelectorAll('.quota').length }; })()`);
+            check(`${label}: the tab says no subscription plan is signed in, and draws no card`, hid.shown && /No subscription plans are signed in/.test(hid.text) && hid.cards === 0, JSON.stringify(hid));
         }
         await setQuota({ get: { status: 200, body: doc() } }); await read();
 
-        // ── Contrast and focus ring: both cards, both themes, both widths, with amber, red and stale text ──
+        // ── Contrast and focus ring: both themes, both widths, with amber, red and stale text ──
         const mixed = doc(); mixed.providers[0].windows[0].used_fraction = 0.97; mixed.providers[0].windows[1].used_fraction = 0.83; mixed.providers[2].stale = true; mixed.providers[2].as_of = iso(-47 * 60e3);
         await setQuota({ get: { status: 200, body: mixed } }); await read();
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             for (const theme of ['dark', 'light']) {
                 await setTheme(ev, theme);
-                await ev(`switchNavTab('tokens'); true`); await until(`document.getElementById('cost-quota').getClientRects().length > 0`, 'the Usage card shown');
-                let r = await auditRegion(ev, ['#cost-quota'], { focus: ['#cost-quota [data-quota-refresh]'] });
-                check(`Usage card, ${theme}, ${w}px: contrast and focus ring pass`, r.checked > 0 && !r.fails.length, JSON.stringify(r.fails).slice(0, 400));
-                await ev(`switchNavTab('hub-inbox'); true`); await until(`!!document.querySelector('#inbox-quota .quota-prov')`, 'the compact card');
-                if (w < 500) await ev(`(() => { for (let n = document.getElementById('inbox-quota'); n && n !== document.body; n = n.parentElement) { if (n.hidden) n.hidden = false; if (getComputedStyle(n).display === 'none') n.style.display = 'block'; } return true; })()`);
-                r = await auditRegion(ev, ['#inbox-quota'], { focus: ['#inbox-quota [data-quota-refresh]'] });
-                check(`Inbox card, ${theme}, ${w}px: contrast and focus ring pass`, r.checked > 0 && !r.fails.length, JSON.stringify(r.fails).slice(0, 400));
+                await openSubs(); await until(`!!document.querySelector('${HOST} .quota-prov')`, 'the card');
+                const r = await auditRegion(ev, [HOST], { focus: [`${HOST} [data-quota-refresh]`] });
+                check(`Subscriptions tab, ${theme}, ${w}px: contrast and focus ring pass`, r.checked > 0 && !r.fails.length, JSON.stringify(r.fails).slice(0, 400));
             }
             await setTheme(ev, 'dark');
         }
@@ -147,52 +152,29 @@ const doc = (over = {}) => ({
         // ── Layout: 1280 and 390, no sideways overflow, 44 px buttons ───────
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
-            await ev(`switchNavTab('tokens'); true`);
-            await until(`!!document.querySelector('#cost-quota .quota-prov')`, `the Usage card at ${w}`);
-            const m = await ev(`(() => { const h = document.getElementById('cost-quota'), r = h.getBoundingClientRect(), g = h.querySelector('.quota-grid');
-                return { over: h.scrollWidth > h.clientWidth + 1, right: Math.round(r.right), vw: innerWidth, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length,
+            await openSubs();
+            await until(`!!document.querySelector('${HOST} .quota-prov')`, `the card at ${w}`);
+            const m = await ev(`(() => { const h = document.querySelector('${HOST}'), r = h.getBoundingClientRect(), g = h.querySelector('.quota-grid');
+                return { over: h.scrollWidth > h.clientWidth + 1, page: document.documentElement.scrollWidth > innerWidth, right: Math.round(r.right), vw: innerWidth, cols: getComputedStyle(g).gridTemplateColumns.split(' ').length,
                     small: [...h.querySelectorAll('button')].filter(b => b.getBoundingClientRect().height < 43.5).length }; })()`);
-            check(`Usage card at ${w}px: inside the screen, ${w > 760 ? 3 : 1} column(s), buttons 44px`, !m.over && m.right <= m.vw && m.cols === (w > 760 ? 3 : 1) && m.small === 0, JSON.stringify(m));
-            await ev(`switchNavTab('hub-inbox'); true`);
-            await until(`!!document.querySelector('#inbox-quota .quota-prov')`, `the compact card at ${w}`);
-            if (w < 500) await ev(`(() => { for (let n = document.getElementById('inbox-quota'); n && n !== document.body; n = n.parentElement) { if (n.hidden) n.hidden = false; if (getComputedStyle(n).display === 'none') n.style.display = 'block'; } return true; })()`); // a phone shows the Inbox's list as the screen before a folder: laid out here so its width is measured
-            const c = await ev(`(() => { const h = document.getElementById('inbox-quota'), r = h.getBoundingClientRect(); return { over: h.scrollWidth > h.clientWidth + 1, right: Math.round(r.right), vw: innerWidth,
-                small: [...h.querySelectorAll('button')].filter(b => b.getBoundingClientRect().height < 43.5).length }; })()`);
-            check(`Inbox card at ${w}px: inside the screen, buttons 44px`, !c.over && c.right <= c.vw && c.small === 0, JSON.stringify(c));
+            check(`Subscriptions tab at ${w}px: inside the screen, ${w > 760 ? 3 : 1} column(s), buttons 44px`, !m.over && !m.page && m.right <= m.vw && m.cols === (w > 760 ? 3 : 1) && m.small === 0, JSON.stringify(m));
         }
-        if (process.env.QUOTA_SHOTS) { // review evidence only (not a check): each card clipped in the app and in the approved mock, written to QUOTA_SHOTS/<name>.png
+        if (process.env.QUOTA_SHOTS) { // review evidence only (not a check): the tab, written to QUOTA_SHOTS/<name>.png
             const emit = async (name, clipExpr) => {
                 const c = await ev(clipExpr); if (!c) { console.log(`SHOT-MISSING ${name}`); return; }
                 const d = await Page.captureScreenshot({ format: 'png', clip: { x: c.x, y: c.y, width: c.width, height: c.height, scale: 1 }, captureBeyondViewport: true });
                 require('node:fs').writeFileSync(`${process.env.QUOTA_SHOTS}/${name}.png`, Buffer.from(d.data, 'base64'));
             };
-            const box = sel => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX - 8), y: Math.max(0, r.top + scrollY - 8), width: r.width + 16, height: r.height + 16 }; })()`;
-            const hi = doc(); hi.providers[0].windows[0].used_fraction = 0.97; hi.providers[0].windows[1].used_fraction = 0.83; hi.providers[1].windows[0].used_fraction = 0.83; hi.providers[1].windows[2].used_fraction = 0.83; hi.providers[1].windows[5].used_fraction = 0.96;
+            const page = `(() => { const e = document.getElementById('cost-page') || document.getElementById('cost-dashboard-view'); const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left + scrollX), y: Math.max(0, r.top + scrollY), width: Math.min(r.width, innerWidth), height: Math.min(r.height, 900) }; })()`;
+            const hi = doc(); hi.providers[0].windows[0].used_fraction = 0.97; hi.providers[0].windows[1].used_fraction = 0.83; hi.providers[1].windows[5].used_fraction = 0.96;
             for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
                 await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
                 for (const theme of ['dark', 'light']) {
                     await setTheme(ev, theme);
-                    for (const st of ['normal', 'high']) {
-                        await setQuota({ get: { status: 200, body: st === 'high' ? hi : doc() } }); await read();
-                        await ev(`switchNavTab('tokens'); true`); await until(`document.getElementById('cost-quota').getClientRects().length > 0`, 'the Usage card shown');
-                        await emit(`app_usage_${w}_${theme}_${st}`, box('#cost-quota'));
-                        await ev(`switchNavTab('hub-inbox'); true`); await until(`!!document.querySelector('#inbox-quota .quota-prov')`, 'the compact card');
-                        if (w < 500) await ev(`(() => { for (let n = document.getElementById('inbox-quota'); n && n !== document.body; n = n.parentElement) { if (n.hidden) n.hidden = false; if (getComputedStyle(n).display === 'none') n.style.display = 'block'; } return true; })()`);
-                        await ev(`document.getElementById('inbox-quota').scrollIntoView({ block: 'center' }); true`);
-                        await emit(`app_inbox_${w}_${theme}_${st}`, box('#inbox-quota'));
-                    }
-                }
-            }
-            await Emulation.setDeviceMetricsOverride({ width: 1500, height: 1400, deviceScaleFactor: 1, mobile: false });
-            if (process.env.QUOTA_MOCK_B64) {
-                const html = require('node:zlib').gunzipSync(Buffer.from(process.env.QUOTA_MOCK_B64, 'base64')).toString('utf8');
-                await Page.navigate({ url: 'data:text/html;base64,' + Buffer.from(html).toString('base64') });
-                await until(`!!document.querySelector('#r1 .quota')`, 'the mock');
-                for (const theme of ['dark', 'light']) for (const st of ['normal', 'high']) {
-                    await ev(`(() => { document.querySelector('[name=th][value=${theme}]').click(); document.querySelector('[name=st][value=${st}]').click(); return true; })()`);
-                    for (const [w, key] of [['1280', 'w1280'], ['390', 'w390']]) {
-                        await emit(`mock_usage_${w}_${theme}_${st}`, box(`#r2 .${key} .ucard`));
-                        await emit(`mock_inbox_${w}_${theme}_${st}`, box(`#r1 .${key} .quota`));
+                    for (const st of ['normal', 'high', 'empty']) {
+                        await setQuota({ get: { status: 200, body: st === 'high' ? hi : st === 'empty' ? doc({ providers: [] }) : doc() } }); await read();
+                        await openSubs();
+                        await emit(`app_subscriptions_${w}_${theme}_${st}`, page);
                     }
                 }
             }

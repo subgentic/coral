@@ -1,8 +1,8 @@
-/* Subscription quota card (task #28570, goal #479, the approved mock of task #28563).
+/* Subscription quota card (task #28570, goal #479, the approved mock of task #28563; on its own Analytics tab, Subscriptions, since task #28736).
  *
- * Two placements share one read: a compact card at the bottom of the Inbox's sidebar and an expanded card at the top of the Usage page. Only providers signed in with a subscription are
- * listed (the server decides: GET /api/quota); none listed or a refusal (403, 404) hides the card without a word; through a Hub each online computer of the owner is asked and its providers are labelled with it. The module and quota.css load only when a placement mounts
- * (importOnce / loadStyles), so the start path carries nothing for it. One read serves every mounted card; it repeats every 5 minutes while a card is on screen and the tab is visible,
+ * Only providers signed in with a subscription are listed (the server decides: GET /api/quota); through a Hub each online computer of the owner is asked and its providers are labelled with it.
+ * Where the card is mounted with an `empty` line, none listed or a refusal (403, 404) says that line once the first read is back; with none, the card hides itself without a word. The module and quota.css load only
+ * when the tab opens (importOnce / loadStyles), so the start path carries nothing for it. One read serves every mounted card; it repeats every 5 minutes while a card is on screen and the tab is visible,
  * and the Refresh button (POST /api/quota/refresh, a re-read of every provider) is the only other ask: never a redraw's. */
 import { serverFetch, LOCAL_SERVER, isCloud, personalInboxSources } from './server_base.js';
 import { serverLabel } from './server_status.js';
@@ -13,8 +13,8 @@ await loadStyles('quota.css');
 const NAMES = { claude: 'Claude', agy: 'Antigravity', codex: 'Codex' };
 const LIMITS = { '5h': '5-hour limit', weekly: 'Weekly' };
 const POLL_MS = 300000;
-const hosts = new Map(); // host element -> { full }
-let data = null, failed = false, busy = false, timer = null, reading = null, note = '';
+const hosts = new Map(); // host element -> { empty }
+let data = null, failed = false, busy = false, timer = null, reading = null, note = '', settled = false; // settled: the first read has answered (or failed), so "none" is true
 
 export const provName = p => NAMES[p] || String(p || '');
 /** The percentage drawn for a window: a whole number 0 to 100, or null when no reading stands (a reset time already passed). */
@@ -73,7 +73,7 @@ function limitRow(w, label, who = '') {
 const order = w => (w.window === '5h' ? 0 : w.window === 'weekly' ? 1 : 2);
 const sorted = ws => [...ws].sort((a, b) => order(a) - order(b));
 
-function providerBlock(p, full) {
+function providerBlock(p) {
     const box = el('div', 'quota-prov'), head = el('div', 'quota-ph');
     const name = provName(p.provider);
     head.append(el('b', '', name));
@@ -83,42 +83,35 @@ function providerBlock(p, full) {
     if (src) head.append(el('small', p.stale ? 'quota-stale' : '', src));
     box.append(head);
     const ws = Array.isArray(p.windows) ? p.windows : [], plain = ws.filter(w => !w.group), grouped = ws.filter(w => w.group);
-    if (full || plain.length) for (const w of sorted(plain)) box.append(limitRow(w, '', name));
-    if (full) {
-        const names = [...new Set(grouped.map(w => w.group))];
-        for (const g of names) {
-            const grp = el('div', 'quota-grp'); grp.append(el('div', 'quota-gn', g));
-            for (const w of sorted(grouped.filter(x => x.group === g))) grp.append(limitRow(w, '', `${name} ${g}`));
-            box.append(grp);
-        }
-    } else if (!plain.length) for (const w of sorted(grouped)) box.append(limitRow(w, `${w.group} · ${LIMITS[w.window] || w.window}`, name));
-    if (full) {
-        const b = el('button', 'btn quota-refresh', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1'; if (busy) b.textContent = 'Refreshing…';
-        box.append(b);
+    for (const w of sorted(plain)) box.append(limitRow(w, '', name));
+    for (const g of [...new Set(grouped.map(w => w.group))]) {
+        const grp = el('div', 'quota-grp'); grp.append(el('div', 'quota-gn', g));
+        for (const w of sorted(grouped.filter(x => x.group === g))) grp.append(limitRow(w, '', `${name} ${g}`));
+        box.append(grp);
     }
+    const b = el('button', 'btn quota-refresh', 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', `Refresh ${name} quota`); b.dataset.quotaRefresh = '1'; if (busy) b.textContent = 'Refreshing…';
+    box.append(b);
     return box;
 }
 
 function paint() {
-    for (const [host, { full }] of hosts) {
+    for (const [host, { empty }] of hosts) {
         if (!host.isConnected) { hosts.delete(host); continue; }
         const ps = data && Array.isArray(data.providers) ? data.providers.filter(p => p && Array.isArray(p.windows) && p.windows.length) : [];
-        host.hidden = !ps.length;
-        if (!ps.length) { host.replaceChildren(); continue; }
-        const sec = el('section', `quota ${full ? 'quota-full' : 'quota-compact'}`);
-        const id = `quota-title-${full ? 'full' : 'compact'}`;
-        sec.setAttribute('aria-labelledby', id);
-        const head = el('div', 'quota-qh'), title = el(full ? 'h2' : 'span', 'quota-t', full ? 'Plan limits' : 'Quota');
-        title.id = id; head.append(title);
-        if (!full) {
-            const b = el('button', 'btn btn-quiet quota-refresh', busy ? 'Refreshing…' : 'Refresh'); b.type = 'button'; b.setAttribute('aria-label', 'Refresh quota'); b.dataset.quotaRefresh = '1';
-            if (busy) b.setAttribute('aria-disabled', 'true');
-            head.append(b);
+        if (!ps.length) { // nothing to list: the line of a tab that was opened for it (once the read is back), else the card is not there
+            host.hidden = !empty;
+            if (empty && settled) { const p = el('p', 'empty-state', empty); host.replaceChildren(p); } else host.replaceChildren();
+            continue;
         }
+        host.hidden = false;
+        const sec = el('section', 'quota quota-full');
+        sec.setAttribute('aria-labelledby', 'quota-title');
+        const head = el('div', 'quota-qh'), title = el('h2', 'quota-t', 'Plan limits');
+        title.id = 'quota-title'; head.append(title);
         sec.append(head);
-        if (full) sec.append(el('p', 'quota-note', 'Subscription providers only. API-key providers are in Cost below.'));
-        const list = el('div', full ? 'quota-grid' : 'quota-list');
-        for (const p of ps) list.append(providerBlock(p, full));
+        sec.append(el('p', 'quota-note', 'Subscription providers only. API-key providers are in Overview.'));
+        const list = el('div', 'quota-grid');
+        for (const p of ps) list.append(providerBlock(p));
         sec.append(list);
         if (failed) { const e = el('div', 'quota-err'); e.append(el('span', '', 'Could not refresh quota.')); sec.append(e); }
         const live = el('p', 'sr-only', note); live.setAttribute('role', 'status'); sec.append(live);
@@ -155,6 +148,7 @@ export function readQuota() {
     reading = (async () => {
         const j = await read('/api/quota', { cache: 'no-store' });
         if (j && j.providers) { data = j; failed = false; } else if (j && j.refused) data = null; // a refusal: none shown
+        settled = true;
         paint();
     })().finally(() => { reading = null; });
     return reading;
@@ -181,11 +175,11 @@ document.addEventListener('click', e => {
     if (b && [...hosts.keys()].some(h => h.contains(b))) refreshQuota();
 });
 
-/** Draw the quota into `host` (hidden until a subscription provider is listed). full: the Usage page's expanded card. Safe to call again for the same host. */
-export function mountQuota(host, { full = false } = {}) {
+/** Draw the quota into `host`. With `empty`, a line says there is none once the first read is back; without, the host stays hidden until a subscription provider is listed. Safe to call again for the same host. */
+export function mountQuota(host, { empty = '' } = {}) {
     if (!host) return;
-    hosts.set(host, { full });
-    host.hidden = true;
-    if (data) paint();
+    hosts.set(host, { empty });
+    host.hidden = !empty;
+    if (data || settled) paint();
     readQuota().then(arm);
 }

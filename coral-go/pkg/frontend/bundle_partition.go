@@ -174,7 +174,7 @@ func lazyPartition(static fs.FS, lazy []string) (partition, error) {
 
 // inboxColdModules are the modules a cold Inbox open imports from a .then, a call inside a row or a parenthesised await: the await graph does not hold them,
 // so each was found one request after the module that asks for it (17 files, 330 to 980 ms after the click on loopback).
-var inboxColdModules = []string{"team_tasks_rows.js", "selection_bar.js", "backlog_word.js", "review_pool.js", "inbox_row_tasks.js", "inbox_row_keys.js", "live_needs.js", "inbox_waiting_rows.js", "owner_refusal.js", "goal_done_listed.js", "query_skew_read.js", "quota_card.js", "inbox_task_pages.js", "inbox_kind_menu.js", "menu_button.js", "inbox_away.js", "live_links.js", "menu_above_bar.js"}
+var inboxColdModules = []string{"team_tasks_rows.js", "selection_bar.js", "backlog_word.js", "review_pool.js", "inbox_row_tasks.js", "inbox_row_keys.js", "live_needs.js", "inbox_waiting_rows.js", "owner_refusal.js", "goal_done_listed.js", "query_skew_read.js", "inbox_task_pages.js", "inbox_kind_menu.js", "menu_button.js", "inbox_away.js", "live_links.js", "menu_above_bar.js"}
 
 // pagePreloads are, for each page's entry module (and the Artifacts page, a folder of the Inbox and a tab of a team, task #27143), the files and module-scope
 // stylesheets of what it waits for while it is evaluated. A module imported later, on a use, is left out: the page that never uses it must not fetch it. They

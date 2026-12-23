@@ -2338,15 +2338,6 @@ function mountInbox() {
     onInboxHooks({ loading: needsCountLoading, extra: () => HJ.joinCount() + (liveAttention?.liveAttentionCount() || 0), goals: liveGoals, needs: () => { if ($('inbox-local')?.hidden) return; liveAttention?.refreshLiveAttentionOnRedraw(); renderInboxNav(); }, counts: () => { if (!$('inbox-local')?.hidden) renderInboxNav(); } });
     saved.onSavedRender(() => { if (!$('inbox-local')?.hidden) renderInboxNav(true); });
     saved.mountInboxSavedBar($('inbox-saved-bar'));
-    mountQuotaCard();
-}
-/** The compact Quota card under the folders (task #28570): its module and stylesheet load here, with the Inbox, never at start. It hides itself with no subscription provider. */
-function mountQuotaCard() {
-    const list = $('inbox-nav-list');
-    if (!list || $('inbox-quota')) return;
-    const host = document.createElement('div'); host.id = 'inbox-quota'; host.className = 'quota-mount'; host.hidden = true;
-    list.closest('.sidebar-section-body')?.append(host);
-    importOnce('./quota_card.js').then(m => m.mountQuota(host)).catch(e => console.error('quota card', e));
 }
 const pageMatchesRoute = () => {
     const r = currentRoute();
