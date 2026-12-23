@@ -67,7 +67,7 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	h.noteTouchSource(r, body.SessionID)
 	var hid int64
 	if humanInputCaller(r) { // who is about to type, told to every view before the text is written, so no echo comes first (task #25364); taken back below if it is held or refused
-		hid = h.announceInput(r.Context(), inputSession(name, body.SessionID), "Operator", body.Command, "typed")
+		hid = h.announceInput(r.Context(), inputSession(name, body.SessionID), inputActorFor(r), body.Command, "typed")
 	}
 	if !humanInputCaller(r) {
 		if held := h.sendAutomatedHTTP(w, r, name, body.AgentType, body.SessionID, body.Command, "/send", send); held {
@@ -76,7 +76,7 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	} else if heldID, err := h.deliverPersonSend(r.Context(), name, body.AgentType, body.SessionID, body.Command, cloud.Tunneled(r), func(err error) {
 		if err == nil { // a message that waited behind a box and was typed later counts when it is typed
 			h.notePersonMessage(context.Background(), body.SessionID, tracking.MessageViaComposerHTTP, sentAt)
-			h.announceInput(context.WithoutCancel(r.Context()), inputSession(name, body.SessionID), "Operator", body.Command, "typed") // a held message when it is typed (task #25364)
+			h.announceInput(context.WithoutCancel(r.Context()), inputSession(name, body.SessionID), inputActorFor(r), body.Command, "typed") // a held message when it is typed (task #25364)
 		}
 	}); heldID != "" {
 		h.voidInput(r.Context(), inputSession(name, body.SessionID), hid) // not typed yet: announced again when it is
@@ -163,7 +163,7 @@ func (h *SessionsHandler) Keys(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
-		hid := h.announceInput(r.Context(), inputSession(name, body.SessionID), "Operator", "keys", "pressed") // the key bar: who, never which, told before the keys are sent (task #25364)
+		hid := h.announceInput(r.Context(), inputSession(name, body.SessionID), inputActorFor(r), "keys", "pressed") // the key bar: who, never which, told before the keys are sent (task #25364)
 		if err := send(r.Context(), terminalinput.Person); err != nil {
 			h.voidInput(r.Context(), inputSession(name, body.SessionID), hid)
 			writeTerminalError(w, err)

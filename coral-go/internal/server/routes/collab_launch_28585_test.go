@@ -223,3 +223,12 @@ func TestACollaboratorsLaunchBodyIsAnAllowlist(t *testing.T) {
 		assert.True(t, refused, name)
 	}
 }
+
+// Task #28710: a collaborator's typed input is recorded under their own id, never as the Operator; the owner's and a local request's stay "Operator".
+func TestACollaboratorsTypedInputIsNeverRecordedAsTheOperator(t *testing.T) {
+	withLabel(t, "hub-user-1234abcd", nil)
+	assert.Equal(t, "collab:"+collabOne, inputActorFor(collabReq(t, "POST", "/api/sessions/live/a/send", collabOne)))
+	assert.Equal(t, "Operator", inputActorFor(hubReq(t, "POST", "/api/sessions/live/a/send", "owner", "hub-user-1234abcd")))
+	local, _ := http.NewRequest("POST", "/api/sessions/live/a/send", nil)
+	assert.Equal(t, "Operator", inputActorFor(local))
+}
