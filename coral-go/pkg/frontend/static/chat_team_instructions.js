@@ -14,7 +14,7 @@ const CROSS_BOARD_TAIL = String.raw`(?: Message #\d+ is from another board; 'cor
 const DELIVERY_LINES = [
     new RegExp(String.raw`^You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.` + CROSS_BOARD_TAIL + ')?$'),
     /^\[Task #\d+ completed by [^\]\r\n]+\] Outcome: [a-z]+\. Run 'coral-board task detail \d+' to see the message\.$/,
-    /^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.$/,
+    new RegExp(String.raw`^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.` + CROSS_BOARD_TAIL + '$'), // the wait notice for a message from another board ends with the same sentence (task #28778)
     /^\[Task #\d+ (?:reminder|stalled)\] [^\r\n]+\.$/,
     /^\[Coral review pool\] A review is waiting\. [^\r\n]+$/,
 ];
