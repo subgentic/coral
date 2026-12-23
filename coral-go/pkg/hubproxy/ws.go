@@ -292,7 +292,13 @@ func frameID(typ websocket.MessageType, data []byte) (int64, bool) {
 // false, frames read from src are dropped instead of forwarded (a read-only terminal), and src
 // is told when the gate has a notice.
 func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, lostMsg string, gate clientGate, withdrawn <-chan struct{}) {
-	defer cancel()
+	// A pump that ends because access was withdrawn leaves the cancel to endAccess, which cancels only after the browser's 4403 close has run: cancelling here would tear the browser's socket down with no
+	// close frame (it would read -1; task #28810, Hub #487). endAccess is certain to run: the Closed watcher or a hook's FrameClose started it, and a withdrawn gate ends the pump only after one has.
+	defer func() {
+		if !gate.withdrawn(withdrawn) {
+			cancel()
+		}
+	}()
 	var lastNotice time.Time
 	for {
 		typ, data, err := src.Read(ctx)
