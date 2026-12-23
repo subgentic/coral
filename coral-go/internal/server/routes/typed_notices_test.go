@@ -27,6 +27,8 @@ func TestTypedNoticeCensus(t *testing.T) {
 		typedcensus.C("board reminder", typedBoardReminder("check the queue"), typedBoardReminder(h)),
 		typedcensus.C("solo agent reminder", typedSoloReminder("Reminder", 3, "Operator", "check the queue", "the Operator's"), typedSoloReminder("Reminder", 3, h, h, h)),
 		typedcensus.C("message wait resolved", typedMessageWaitResolved("Lead Developer", "b-team"), typedMessageWaitResolved(h, h)),
+		typedcensus.C("message wait resolved, from another board", typedMessageWaitResolvedFor("Lead Developer", "b-team", 7, true), typedMessageWaitResolvedFor(h, h, 7, true)),
+		typedcensus.C("message wait resolved, same board", typedMessageWaitResolvedFor("Lead Developer", "b-team", 7, false), typedMessageWaitResolvedFor(h, h, 7, false)),
 		typedcensus.C("task wait resolved", typedTaskWaitResolved(12, "Fix the build", "completed"), typedTaskWaitResolved(12, h, h)),
 		typedcensus.C("personal task", claimPrompt(&store.AgentTask{ID: 4, Title: "Fix the build"}), claimPrompt(&store.AgentTask{ID: 4, Title: h})),
 		typedcensus.C("task available", taskClaimNudge(12, nil), taskClaimNudge(12, nil)),
@@ -66,6 +68,8 @@ func TestTheCompletionNoticeCarriesNoMessage(t *testing.T) {
 	assert.Equal(t, "reported", typedOutcome("anything else"), "an outcome is one of the fixed words")
 	assert.Equal(t, "success", typedOutcome(""))
 	assert.Equal(t, "[Wait resolved] Lead Developer posted on b-team. Run 'coral-board read' to see the message.", typedMessageWaitResolved("Lead Developer", "b-team"), "no preview")
+	assert.Equal(t, "[Wait resolved] Lead Developer posted on b-team. Run 'coral-board read' to see the message.", typedMessageWaitResolvedFor("Lead Developer", "b-team", 7, false), "a same-board message: the plain notice")
+	assert.Equal(t, "[Wait resolved] Lead Developer posted on b-team. Run 'coral-board read' to see the message. Message #7 is from another board; 'coral-board read' shows how to answer it.", typedMessageWaitResolvedFor("Lead Developer", "b-team", 7, true), "from another board: the id and how to answer it")
 }
 
 // Every call in this package that types text into an agent's terminal, and where its text comes from (Security on goal #7: the census
@@ -95,7 +99,7 @@ func TestEveryTypedSenderIsInTheCensus(t *testing.T) {
 		typedcensus.S("board_task_flow.go", `taskClaimNudge(`, 1, "census"),
 		typedcensus.S("board_waits.go", `sessionName, text); err`, 1, "WakeWaitingAgent: forwards the text of its caller, finishedRunText (census: run finished, #24452)"),
 		typedcensus.S("board_waits.go", `skippedPlaceText(resource)); err`, 1, "TellSkippedPlace: skippedPlaceText (census: resource place skipped, #27099)"),
-		typedcensus.S("board_waits.go", `nudge); err`, 2, "typedMessageWaitResolved, typedTaskWaitResolved (census)"),
+		typedcensus.S("board_waits.go", `nudge); err`, 3, "typedMessageWaitResolved, typedMessageWaitResolvedFor, typedTaskWaitResolved (census)"),
 		typedcensus.S("claude_artifact_nudge.go", `text, what)`, 1, "the nudger's deliver: forwards claudeArtifactNudgeText"),
 		typedcensus.S("claude_artifact_nudge.go", `claudeArtifactNudgeText`, 1, "census: artifact reminder"),
 		typedcensus.S("review_pool.go", `reviewPoolNudge`, 1, "census"),

@@ -19,6 +19,7 @@
   "[New Task #9 (low)] @notify-all something",
   "@notify-all [New Task #9 (low)] something",
   "[Wait resolved] the commit landed",
+  "[Wait resolved] Orchestrator posted on coral-go-team. Run 'coral-board read' to see the message. Message #370001 is from another board; 'coral-board read' shows how to answer it.",
   "[Coral health check] Team health check for x: 2 unread messages",
   "[Coral] No activity on #9841 for 20 minutes.",
   "[Coral UI panel request p-1] open the file",
@@ -42,6 +43,7 @@
   "<pasted_content id=\"1\">fix the failing test</pasted_content id=\"1\">"
  ],
  "mixed": [
+  {"text": "[Wait resolved] Orchestrator posted on coral-go-team. Run 'coral-board read' to see the message. Message #370001 is from another board; 'coral-board read' shows how to answer it.\nwhat is blocking the release?", "typed": "what is blocking the release?"},
   {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it. ship it", "typed": "ship it"},
   {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it.close the old tab", "typed": "close the old tab"},
   {"text": "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it.\nlets just finish the work in progress", "typed": "lets just finish the work in progress"},

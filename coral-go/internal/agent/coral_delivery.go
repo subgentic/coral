@@ -68,7 +68,7 @@ func normalizeDelivery(content string) string {
 var deliveryLineRes = []*regexp.Regexp{
 	regexp.MustCompile(`^You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.` + crossBoardNudgeTail + `)?$`),
 	regexp.MustCompile(`^\[Task #\d+ completed by [^\]\r\n]+\] Outcome: [a-z]+\. Run 'coral-board task detail \d+' to see the message\.$`),
-	regexp.MustCompile(`^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.$`),
+	regexp.MustCompile(`^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.` + crossBoardNudgeTail + `$`), // the wait notice for a message from another board ends with the same sentence (routes/typed_notices.go, task #28778)
 	regexp.MustCompile(`^\[Task #\d+ (?:reminder|stalled)\] [^\r\n]+\.$`),
 	regexp.MustCompile(`^\[Coral review pool\] A review is waiting\. [^\r\n]+$`),
 }
