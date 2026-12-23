@@ -100,7 +100,8 @@ function findChrome() {
         if (!port) throw Error('Chrome startup exceeded 20 seconds');
         log(`Running assignment regression against ${base}, private CDP port ${port}`);
         test = spawn(process.execPath, [testFile], {
-            env:{...process.env, CORAL_TEST_URL:base, CDP_PORT:String(port)}, stdio:'inherit',
+            // CORAL_CDP_RUNNER=1 is the marker helpers/cdp.js wants (task #25265): this helper owns the Chrome (a private CDP port) and checked above that the server is an isolated local one, not 8420.
+            env:{...process.env, CORAL_CDP_RUNNER:'1', CORAL_TEST_URL:base, CDP_PORT:String(port)}, stdio:'inherit',
         });
         let timedOut = false;
         const timer = setTimeout(() => { timedOut = true; if (running(test)) test.kill('SIGKILL'); }, 60000);
