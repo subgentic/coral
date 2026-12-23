@@ -147,9 +147,7 @@ grep -q "nothing of it had been running" "$TMP/server.log" && pass "the notice f
 sleep 1
 
 # ── a pool (#13751): a match on the pool claims it; a grant on the other machine is not run here and the agent is told how ──
-# This is coral-board's own resource flag (the member runs on another machine over ssh), not the server's remote-access switch; it is spelled in two parts so the launcher census (no_launcher_remote_test.go) does not read it as a launcher turning remote access on.
-member_remote="--re""mote"
-operator resource define pm --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mac --here >/dev/null && operator resource define pmini --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mini "$member_remote" >/dev/null && operator resource define ph --description "a stress fixture: nothing real runs on it" --pool pm,pmini --match "sleep 11" >/dev/null && pass "a pool with a match is defined (ph = pm + pmini)" || fail "pool define"
+operator resource define pm --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mac --here >/dev/null && operator resource define pmini --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mini --remote >/dev/null && operator resource define ph --description "a stress fixture: nothing real runs on it" --pool pm,pmini --match "sleep 11" >/dev/null && pass "a pool with a match is defined (ph = pm + pmini)" || fail "pool define"
 send "$ann_name" "$ann_sid" "MOCK_BASH wait sleep 11"
 wait_until 20 "Ann's pooled command to claim the Mac member" holder_is_pool Ann pm && pass "Ann's matching command claimed the pool's first free slot (the Mac)" || fail "pool claim: $(operator resource status ph)"
 send "$bob_name" "$bob_sid" "MOCK_BASH wait sleep 11"
