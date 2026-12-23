@@ -47,18 +47,18 @@ func TestACollaboratorIsRecognisedOnlyFromTheConnectorsStamp(t *testing.T) {
 func TestACollaboratorsLaunchCannotAskForMoreThanTheDefault(t *testing.T) {
 	withLabel(t, "hub-user-1234abcd", nil)
 	for name, over := range map[string]map[string]bool{
-		"flags":             collabLaunchOverrides([]string{"--dangerously-skip-permissions"}, nil, false, false, false, "", false, false, false, false, "", false, ""),
-		"capabilities":      collabLaunchOverrides(nil, nil, true, false, false, "", false, false, false, false, "", false, ""),
-		"tools":             collabLaunchOverrides(nil, []string{"Bash"}, false, false, false, "", false, false, false, false, "", false, ""),
-		"hooks":             collabLaunchOverrides(nil, nil, false, true, false, "", false, false, false, false, "", false, ""),
-		"full access mode":  collabLaunchOverrides(nil, nil, false, false, false, "bypassPermissions", false, false, false, false, "", false, ""),
-		"custom mode":       collabLaunchOverrides(nil, nil, false, false, false, "custom:abc", false, false, false, false, "", false, ""),
-		"keep full access":  collabLaunchOverrides(nil, nil, false, false, false, "", true, false, false, false, "", false, ""),
-		"trust folder":      collabLaunchOverrides(nil, nil, false, false, false, "", false, true, false, false, "", false, ""),
-		"confirm home":      collabLaunchOverrides(nil, nil, false, false, false, "", false, false, true, false, "", false, ""),
-		"another computer":  collabLaunchOverrides(nil, nil, false, false, false, "", false, false, false, false, "other", false, ""),
-		"worktree":          collabLaunchOverrides(nil, nil, false, false, false, "", false, false, false, false, "", true, ""),
-		"checkout a branch": collabLaunchOverrides(nil, nil, false, false, false, "", false, false, false, false, "", false, "main"),
+		"flags":             collabLaunchOverrides([]string{"--dangerously-skip-permissions"}, nil, false, false, false, "", false, false, false, false, "", false, "", nil, false),
+		"capabilities":      collabLaunchOverrides(nil, nil, true, false, false, "", false, false, false, false, "", false, "", nil, false),
+		"tools":             collabLaunchOverrides(nil, []string{"Bash"}, false, false, false, "", false, false, false, false, "", false, "", nil, false),
+		"hooks":             collabLaunchOverrides(nil, nil, false, true, false, "", false, false, false, false, "", false, "", nil, false),
+		"full access mode":  collabLaunchOverrides(nil, nil, false, false, false, "bypassPermissions", false, false, false, false, "", false, "", nil, false),
+		"custom mode":       collabLaunchOverrides(nil, nil, false, false, false, "custom:abc", false, false, false, false, "", false, "", nil, false),
+		"keep full access":  collabLaunchOverrides(nil, nil, false, false, false, "", true, false, false, false, "", false, "", nil, false),
+		"trust folder":      collabLaunchOverrides(nil, nil, false, false, false, "", false, true, false, false, "", false, "", nil, false),
+		"confirm home":      collabLaunchOverrides(nil, nil, false, false, false, "", false, false, true, false, "", false, "", nil, false),
+		"another computer":  collabLaunchOverrides(nil, nil, false, false, false, "", false, false, false, false, "other", false, "", nil, false),
+		"worktree":          collabLaunchOverrides(nil, nil, false, false, false, "", false, false, false, false, "", true, "", nil, false),
+		"checkout a branch": collabLaunchOverrides(nil, nil, false, false, false, "", false, false, false, false, "", false, "main", nil, false),
 	} {
 		w := httptest.NewRecorder()
 		assert.True(t, refuseCollabOverrides(w, collabReq(t, "POST", "/api/sessions/launch", collabOne), over), name)
@@ -67,7 +67,7 @@ func TestACollaboratorsLaunchCannotAskForMoreThanTheDefault(t *testing.T) {
 		w = httptest.NewRecorder()
 		assert.False(t, refuseCollabOverrides(w, hubReq(t, "POST", "/api/sessions/launch", "owner", "hub-user-1234abcd"), over), name+": the owner's launch is as before")
 	}
-	none := collabLaunchOverrides(nil, nil, false, false, false, "default", false, false, false, false, "local", false, "")
+	none := collabLaunchOverrides(nil, nil, false, false, false, "default", false, false, false, false, "local", false, "", nil, false)
 	assert.False(t, refuseCollabOverrides(httptest.NewRecorder(), collabReq(t, "POST", "/api/sessions/launch", collabOne), none), "the default, named or not, is allowed")
 
 	team := launchTeamRequest{Agents: []launchTeamAgent{{Name: "a", PermissionMode: "custom:x"}, {Name: "b", ReviewsOnly: true}}, RolesOnly: true, Worktree: true}
@@ -137,9 +137,89 @@ func TestTeamDeletionThroughTheHubNeedsTheOwnerOrTheCollaboratorAndTheConfirmati
 	refused, w = call(hubReq(t, "DELETE", "/api/teams/detail/alpha", "grantee", "hub-user-9999ffff"), "alpha", ok)
 	assert.True(t, refused)
 	assert.Contains(t, w.Body.String(), "owner_only")
-	refused, _ = call(hubReq(t, "DELETE", "/api/teams/detail/alpha", "owner", "hub-user-1234abcd"), "alpha", "")
-	assert.False(t, refused, "the owner as before")
+	owner := hubReq(t, "DELETE", "/api/teams/detail/alpha", "owner", "hub-user-1234abcd")
+	refused, w = call(owner, "alpha", "")
+	assert.True(t, refused, "the owner through the Hub gives the confirmations too")
+	assert.Contains(t, w.Body.String(), "confirm_required")
+	refused, _ = call(owner, "alpha", ok)
+	assert.False(t, refused, "the owner, confirmed")
 	local, _ := http.NewRequest("DELETE", "/api/teams/detail/alpha", nil)
 	refused, _ = call(local, "alpha", "")
 	assert.False(t, refused, "a local call is as before")
+}
+
+// Task #28585 (Security, QA2): a collaborator's launch body is an allowlist. terminal, an unknown type and an empty type are refused for a single launch and for each team member; the folder is never
+// made, no skills, backend, resume, worktree task, new or renamed team, workers, presets, custom instructions, base branch or reminders; the plain default is allowed.
+func TestACollaboratorsLaunchBodyIsAnAllowlist(t *testing.T) {
+	type single struct {
+		WorkingDir      string   `json:"working_dir"`
+		AgentType       string   `json:"agent_type"`
+		DisplayName     string   `json:"display_name"`
+		Prompt          string   `json:"prompt"`
+		CreateDir       bool     `json:"create_dir"`
+		CreateNewFolder bool     `json:"create_new_folder"`
+		Skills          []string `json:"skills"`
+		Backend         string   `json:"backend"`
+		ResumeSessionID string   `json:"resume_session_id"`
+		WorktreeTask    int64    `json:"worktree_task"`
+		NewBoard        bool     `json:"new_board"`
+		RenameOldBoard  bool     `json:"rename_old_board"`
+		FutureField     string   `json:"a_field_added_later"`
+	}
+	ok := single{WorkingDir: "/w", AgentType: "claude", DisplayName: "dev", Prompt: "hi"}
+	assert.Empty(t, collabUnlisted(ok, collabLaunchAllowed, true), "the plain default")
+	for name, b := range map[string]single{
+		"terminal":      {AgentType: "terminal"},
+		"Terminal case": {AgentType: " Terminal "},
+		"unknown type":  {AgentType: "shell-of-the-future"},
+		"empty type":    {},
+		"create_dir":    {AgentType: "claude", CreateDir: true},
+		"new folder":    {AgentType: "claude", CreateNewFolder: true},
+		"skills":        {AgentType: "claude", Skills: []string{"x"}},
+		"backend":       {AgentType: "claude", Backend: "x"},
+		"resume":        {AgentType: "claude", ResumeSessionID: "s"},
+		"worktree task": {AgentType: "claude", WorktreeTask: 4},
+		"new board":     {AgentType: "claude", NewBoard: true},
+		"rename board":  {AgentType: "claude", RenameOldBoard: true},
+		"future field":  {AgentType: "claude", FutureField: "x"},
+	} {
+		assert.NotEmpty(t, collabUnlisted(b, collabLaunchAllowed, true), name)
+	}
+
+	team := func(mod func(*launchTeamRequest)) map[string]bool {
+		r := launchTeamRequest{BoardName: "t", Agents: []launchTeamAgent{{Name: "a", AgentType: "claude", Prompt: "p"}}}
+		if mod != nil {
+			mod(&r)
+		}
+		return collabTeamOverrides(r)
+	}
+	for k, v := range team(nil) {
+		assert.False(t, v, "the plain team default: "+k)
+	}
+	for name, mod := range map[string]func(*launchTeamRequest){
+		"member terminal":  func(r *launchTeamRequest) { r.Agents[0].AgentType = "terminal" },
+		"member unknown":   func(r *launchTeamRequest) { r.Agents[0].AgentType = "x" },
+		"member empty":     func(r *launchTeamRequest) { r.Agents[0].AgentType = "" },
+		"member skills":    func(r *launchTeamRequest) { r.Agents[0].Skills = []string{"s"} },
+		"member reminders": func(r *launchTeamRequest) { r.Agents[0].Reminders = []templateReminder{{}} },
+		"create_dir":       func(r *launchTeamRequest) { r.CreateDir = true },
+		"backend":          func(r *launchTeamRequest) { r.Backend = "x" },
+		"base branch":      func(r *launchTeamRequest) { r.BaseBranch = "main" },
+		"new board":        func(r *launchTeamRequest) { r.NewBoard = true },
+		"top terminal":     func(r *launchTeamRequest) { r.AgentType = "terminal" },
+		"presets": func(r *launchTeamRequest) {
+			r.WorkflowPresets = append(r.WorkflowPresets, struct {
+				ID           string `json:"id"`
+				Name         string `json:"name"`
+				Instructions string `json:"instructions"`
+				Builtin      bool   `json:"builtin"`
+			}{ID: "p"})
+		},
+	} {
+		refused := false
+		for _, v := range team(mod) {
+			refused = refused || v
+		}
+		assert.True(t, refused, name)
+	}
 }
