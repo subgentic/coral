@@ -54,6 +54,12 @@ func typedRejectedNudge(taskID int64, title, reviewer string) string {
 	return fmt.Sprintf("[Task #%d reminder] %s - rejected by %s and back with you in progress. Run 'coral-board task detail %d' for the note, fix it and run 'coral-board task submit-review %d' again.", taskID, board.TypedLabel(title), board.TypedLabel(reviewer), taskID, taskID)
 }
 
+// typedContinuedNudge wakes the author of a task whose reviewers approved and which continues after review (task #28796). Like typedRejectedNudge it has the shape of a task reminder, and the reviewer's
+// note is read in the task, never typed.
+func typedContinuedNudge(taskID int64, title, reviewer string) string {
+	return fmt.Sprintf("[Task #%d reminder] %s - approved by %s and back with you in progress. Do the steps planned after review, then run 'coral-board task complete %d'.", taskID, board.TypedLabel(title), board.TypedLabel(reviewer), taskID)
+}
+
 // typedPeriodicReminder is the periodic reminder of the task an agent has in progress.
 func typedPeriodicReminder(taskID int64, title string) string {
 	return fmt.Sprintf("[Task #%d reminder] %s - periodic reminder; run 'coral-board task current' or 'coral-board task claim'.", taskID, board.TypedLabel(title))
