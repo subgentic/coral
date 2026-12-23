@@ -22,9 +22,10 @@ const (
 // "prolite" is the plan word a current Codex CLI writes for the Pro Lite subscription (seen in the rollouts of v2.1.58's day: the live agent's own file carried it, and with it left out Codex was hidden from Subscriptions).
 var codexPlans = map[string]bool{"plus": true, "pro": true, "prolite": true, "team": true, "business": true, "enterprise": true}
 
-// Codex reads the newest rate_limits of Coral-launched Codex sessions' rollouts: the tail of each file only, the one field kept, the line discarded and never logged.
+// Codex reads the newest rate_limits from Codex rollouts: those of the Coral-launched sessions and the newest ones on disk (RecentCodexRollouts), which can include the person's own Codex use. The account's limits are the same for every
+// Codex session, so that is what is wanted from them, and nothing else: the tail of each file only, the one field kept (the plan word, the used percent, the window and its reset), the line discarded and never logged or returned.
 type Codex struct {
-	// Paths lists the rollout files of the Coral-launched Codex sessions (never the person's own Codex use, whose rollouts hold private conversations).
+	// Paths lists the rollout files to look in: the Coral-launched Codex sessions' and the recent ones under CODEX_HOME. Their conversations are private: only the rate-limit numbers are read from them (Read keeps nothing else).
 	Paths func(ctx context.Context) []string
 }
 

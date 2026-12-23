@@ -165,7 +165,10 @@ coral_test_kill_tmux_server() {
 # owner acknowledges the server's current text, so a harness that signs in as the dashboard does (a 'coral open' link traded for the cookie in COOKIE_JAR) acknowledges it once, the way the dialog's button does. It reads the
 # notice's id from the server and answers that id; it returns non-zero, with a line on stderr, if the server did not take it. Call it only on a test server of your own (BASE_URL is the one you started).
 coral_test_ack_launch_disclosure() {
-    local base="$1" jar="$2" id code
+    local base="$1" jar="$2" id code port
+    # Only a test server of this run's own: never the Operator's Coral (8420) or the shared test server (8450), whose consent record a test must not write.
+    port="${base##*:}"; port="${port%%/*}"
+    case "$port" in 8420|8450) echo "ERROR: refusing to acknowledge the launch disclosure on port $port" >&2; return 1 ;; esac
     id=$(command curl -sS --max-time 10 -b "$jar" -H "Origin: $base" -H "Sec-Fetch-Site: same-origin" "$base/api/launch-disclosure" \
         | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
     [[ -n "$id" ]] || { echo "ERROR: $base/api/launch-disclosure gave no id" >&2; return 1; }
