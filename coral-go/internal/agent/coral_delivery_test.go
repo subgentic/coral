@@ -81,3 +81,19 @@ func TestSeveralNoticeLinesThenThePersonsWords(t *testing.T) {
 	assert.Empty(t, typed, "an old-shape completion notice carries a body and is not taken apart")
 	_ = n
 }
+
+// Task #28760 (the Operator, v2.1.58): the nudge about a message from another board ends with a sentence of its own (background/notifier.go, #9054). That sentence is Coral's: it stays in the
+// Coral reminder, whole, and is never read as the person's words; what a person typed after it, glued on or on its own line, is still theirs.
+func TestTheCrossBoardNudgeSentenceStaysInTheReminder(t *testing.T) {
+	nudge := "You have unread messages on the message board. Run 'coral-board read' to see them. Message #369886 is from another board; 'coral-board read' shows how to answer it."
+	assert.True(t, IsCoralDelivery(nudge))
+	n, typed := SplitNudge(nudge)
+	assert.Empty(t, n)
+	assert.Empty(t, typed, "the sentence is not the person's")
+	assert.Equal(t, nudge, PersonText(nudge))
+	for _, after := range []string{" ship it", "ship it", "\nship it"} {
+		n, typed = SplitNudge(nudge + after)
+		assert.Equal(t, nudge, n, "the whole nudge, cross-board sentence included, is the reminder: %q", after)
+		assert.Equal(t, "ship it", typed, after)
+	}
+}
