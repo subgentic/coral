@@ -425,3 +425,68 @@ func TestATeamDeletionThroughTheHubRecordsThePairAndDeletesNothing(t *testing.T)
 	resp.Body.Close()
 	assert.Equal(t, before, len(rows()), "a local delete leaves no pair row")
 }
+
+// A server collaborator's deletion of a team, negotiated as server_collab/1 and sent through the real connector (#28585, Hub #369287): the new row, and no other, carries the link and the collaborator's
+// own Hub person, never the owner's. Both calls are inert: the team does not exist, the first is refused for its confirmation (400) and the second passes the confirmation and finds nothing (404), so no
+// team is deleted. The rows are compared one by one against the count before, so a wrong latest row is never hidden by the earlier ones.
+func TestACollaboratorsTeamDeletionRecordsTheLinkAndTheCollaboratorNotTheOwner(t *testing.T) {
+	const collabID, collabUser = "hub-uid-0123456789abcdef0123456789abcdef", "hub-user-c0ffee01"
+	cfg := tunnel.SessionConfig{Capabilities: func(any) []string { return []string{tunnel.CapServerCollab} }}
+	g := newIntegWith(t, cfg)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	st, err := g.sess.RoundTrip(mustReq(t, tunnel.WithHubService(ctx, tunnel.HubAsker{Board: "hub-collab"}), "POST", tunnel.CollabSyncPath, `{"floors":{"`+collabID+`":"3"}}`))
+	require.NoError(t, err)
+	st.Body.Close()
+	require.Equal(t, http.StatusOK, st.StatusCode)
+
+	teamRows := func() []board.HubOperatorAction {
+		acts, err := g.srv.boardStore.RecentHubOperatorActions(ctx, 1000)
+		require.NoError(t, err)
+		var mine []board.HubOperatorAction
+		for _, a := range acts {
+			if a.Method == "DELETE" && a.Path == "/api/teams/detail/{name}" {
+				mine = append(mine, a)
+			}
+		}
+		return mine
+	}
+	collabCtx := tunnel.WithHubUser(tunnel.WithHubCollab(tunnel.WithHubTier(ctx, "launch"), tunnel.HubCollab{ID: collabID, Epoch: "3"}), collabUser)
+	for _, c := range []struct {
+		name, body string
+		want       int
+	}{
+		{"wrong confirmation", `{"confirm_server":"home","confirm_team":"Inert"}`, http.StatusBadRequest},
+		{"right confirmation, no such team", `{"confirm_server":"home","confirm_team":"inert"}`, http.StatusNotFound},
+	} {
+		before := teamRows()
+		resp, err := g.sess.RoundTrip(mustReq(t, collabCtx, "DELETE", "/api/teams/detail/inert", c.body))
+		require.NoError(t, err, c.name)
+		resp.Body.Close()
+		require.Equal(t, c.want, resp.StatusCode, c.name)
+		after := teamRows()
+		require.Len(t, after, len(before)+1, c.name+": exactly one new row")
+		seen := map[int64]bool{}
+		for _, a := range before {
+			seen[a.ID] = true
+		}
+		var fresh []board.HubOperatorAction
+		for _, a := range after {
+			if !seen[a.ID] {
+				fresh = append(fresh, a)
+			}
+		}
+		require.Len(t, fresh, 1, c.name+": the row that was added")
+		assert.Equal(t, testLinkID, fresh[0].ViaLink, c.name)
+		assert.Equal(t, collabUser, fresh[0].ViaHubUser, c.name+": the collaborator's own person")
+		assert.NotEqual(t, integOwner, fresh[0].ViaHubUser, c.name+": never the owner")
+		assert.Equal(t, c.want, fresh[0].Status, c.name)
+	}
+}
+
+func mustReq(t *testing.T, ctx context.Context, method, path, body string) *http.Request {
+	t.Helper()
+	req, err := http.NewRequestWithContext(ctx, method, "http://ignored"+path, strings.NewReader(body))
+	require.NoError(t, err)
+	return req
+}
