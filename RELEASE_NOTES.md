@@ -1,5 +1,48 @@
 # Release Notes
 
+## v2.1.58 — A restarted Orchestrator keeps its launch grant, queue waiters survive a sleep, and chat fixes
+
+Task numbers in brackets. Built on v2.1.57. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Orchestrator and teams
+
+- **A restarted or resumed Orchestrator keeps its launch grant by itself** (#28698). Since v2.1.56 the grant is bound to the Orchestrator's seat session, and a restart needed a manual re-point in Team settings. The server now follows the seat through its own record of the restart, so no re-point is needed.
+
+#### Resource queue
+
+- **A late poll is no longer taken for an abandoned place, and a restart or sleep gives waiters a whole window** (#28726). A failed run release is tried again instead of leaving the slot held.
+
+#### Usage limits
+
+- **A quota bucket that is whole and names no reset time is shown as unused** (#28727), which brings in Antigravity's Claude and GPT group.
+
+#### Analytics
+
+- **Quota moves to the Analytics "Subscriptions" tab** (#28736), next to the other usage views, as the Operator asked.
+
+#### Chat
+
+- **Operator words in the same turn as Coral reminders are their own message**, no longer rolled into the Coral reminder box (#28728).
+- **A person's chat send waits while a board nudge is being typed**, and a nudge glued onto the person's words is split off (#28737).
+- **An idle agent no longer shows "Waiting · a board message"** when its wait is a bare one (#28729).
+
+### Test and gate fixes in this release
+
+- The chat "my messages" browser test uses the real nudge wording (#28751), the pool routing test no longer flakes (#28743), and a new stress runner covers the v2.1.57 delivery bugs (#28740, with its telemetry setting in the python runner).
+- Gate: gofmt, go-tests, go-race and the browser gate (cdp-gate) are green on the gated commit.
+
+### Known issues
+
+- **Coral Live needs a compatible Coral Hub.** This release still sends the team name and each agent's display name in every Live frame (#28207, #28244). A Hub that does not accept those fields cannot read Live from this release. The minimum Hub version is not yet named; it will be named once coral-hub reports the tested revision (#28208). Do not promote this release to Latest until then.
+- Share to Google is experimental and off by default.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.58 or restore the data folder from before the upgrade.
+
+### Not in this release
+
+- The Hub changes for v2.2.0 and the Live cutoff and privacy alignment changes wait for coral-hub's compatibility confirmation (#28208).
+
 ## v2.1.57 — A usage-limits card, quieter agent rows, and agents' questions answered from the card
 
 Task numbers in brackets. Built on v2.1.56. A prerelease until the Operator promotes it.
