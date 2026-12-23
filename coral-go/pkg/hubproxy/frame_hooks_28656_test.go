@@ -249,3 +249,32 @@ func TestAnOverLargeFrameClosesBeforeTheHook(t *testing.T) {
 	}
 	assert.Empty(t, rig.got)
 }
+
+// Task #28656 (Security's MUST): a frame read after the policy's Closed channel closes never passes, even before the goroutine that ends the stream has run.
+func TestAFrameAfterClosedNeverPassesTheGate(t *testing.T) {
+	closed := make(chan struct{})
+	gone := make(chan struct{})
+	g := clientGate{closed: closed}
+	assert.False(t, g.withdrawn(gone))
+	assert.False(t, clientGate{}.withdrawn(nil), "no channels: nothing withdrawn")
+	close(closed)
+	assert.True(t, g.withdrawn(gone), "Closed closed, gone still open: withdrawn")
+	g2 := clientGate{}
+	close(gone)
+	assert.True(t, g2.withdrawn(gone), "gone closed alone: withdrawn")
+}
+
+// Task #28656: close Closed, then send a frame with no wait: the machine never sees it.
+func TestAFrameSentRightAfterClosedDoesNotReachTheMachine(t *testing.T) {
+	closed := make(chan struct{})
+	rig := newHookRig(t, StreamPolicy{Closed: closed, ClientFrame: func(websocket.MessageType, []byte) FrameVerdict { return FrameAllow }})
+	c, ctx := rig.dial(t)
+	close(closed)
+	_ = c.Write(ctx, websocket.MessageText, []byte("late"))
+	select {
+	case v := <-rig.got:
+		t.Fatalf("the machine received %q after access was withdrawn", v)
+	case <-time.After(500 * time.Millisecond):
+	}
+	rig.machineGone(t, 5*time.Second)
+}
