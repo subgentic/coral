@@ -19,8 +19,8 @@ const { coralReady } = require('./helpers/wait');
         base({ session_id: 'h5', display_name: 'Sleeper', sleeping: true }),
         base({ session_id: 'h6', display_name: 'Idler', board_project: 'a-team-with-a-name-that-is-much-longer-than-the-column-can-hold', board_unread: 3 }),
     ];
-    // Every vertical scroller from the sidebar down that is visible, with its overflow, and the visible descendants that end right of the sidebar's column.
-    const MEASURE = `(() => { const sb = document.querySelector('.sidebar'), box = sb.getBoundingClientRect(), out = { sidebar: [sb.scrollWidth, sb.clientWidth, getComputedStyle(sb).overflowX], scrollers: [], past: [] };
+    // Every vertical scroller from the sidebar down that is visible, with its overflow, and the visible descendants that end right of the sidebar's scrollport (its client width, the scrollbar's room left out).
+    const MEASURE = `(() => { const sb = document.querySelector('.sidebar'), box = { right: sb.getBoundingClientRect().left + sb.clientLeft + sb.clientWidth }, out = { sidebar: [sb.scrollWidth, sb.clientWidth, getComputedStyle(sb).overflowX], scrollers: [], past: [] };
         for (const e of sb.querySelectorAll('*')) { if (!e.getClientRects().length) continue; const c = getComputedStyle(e);
             if (['auto', 'scroll'].includes(c.overflowX) && e.scrollWidth > e.clientWidth) out.scrollers.push((e.id || e.className || e.tagName) + ' ' + e.scrollWidth + '>' + e.clientWidth);
             const r = e.getBoundingClientRect(); if (r.width && r.right > box.right + 1 && !e.closest('svg') && c.position !== 'fixed' && c.position !== 'absolute' && out.past.length < 8) out.past.push((e.id || e.className || e.tagName) + ' right ' + Math.round(r.right) + ' > ' + Math.round(box.right)); }
