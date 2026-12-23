@@ -252,6 +252,7 @@ type Queue struct {
 	jobs    []CleanupJob         // cleanups started under the lock, told to the sink after it (OnCleanup)
 	pend    []Event              // events noted under the lock, told to the sink after it (OnEvent)
 	ended   map[string]HoldEnd   // the last end of each agent's hold per resource (#22131): a renew that is refused says why and when
+	swept   time.Time            // #28726: when Reap last ran. A gap far longer than its tick means this process was not running (a restart, a sleeping computer): no waiter could have polled, so none is taken for abandoned
 }
 
 // HoldEnd is why and when an agent's hold of a resource last ended (#22131): Kind is the end event's (released, expired, gone, kicked), Why its reason (lease, gone, idle, job ended, ...).
@@ -316,6 +317,7 @@ func New(cfg Config) (*Queue, error) {
 		cfg.Now = time.Now
 	}
 	q := &Queue{cfg: cfg, res: map[string]*Resource{}, nextID: 1}
+	q.swept = q.now()
 	if cfg.Persist != nil {
 		st, err := cfg.Persist.Load()
 		if err != nil {
@@ -327,6 +329,9 @@ func New(cfg Config) (*Queue, error) {
 		}
 		for i := range st.Entries {
 			e := st.Entries[i]
+			if e.Waiting() && !e.Polled.IsZero() {
+				e.Polled = q.now() // #28726: a restart was no one's missed poll: the waiting commands get a whole window to ask again before any is taken for abandoned
+			}
 			q.entries = append(q.entries, &e)
 		}
 		if st.NextID > q.nextID {
@@ -985,6 +990,25 @@ func (q *Queue) HasEntry(key, agent string, id int64) bool {
 	return e != nil && e.ID == id
 }
 
+// TouchPoll says that a `claim --wait` is looking at its place again, and whether that place is still there (#28726). It is called BEFORE the sweep that ends abandoned places, so a poll that reached
+// the server late (a loaded server, a lock held through a write) is counted as the ask it is, and never taken for the silence before it: that told a live waiter "your waiting command ended".
+// It refreshes only a waiting entry; a place kept for an away agent is not brought back here (the claim does that, and says so).
+func (q *Queue) TouchPoll(key, agent string, id int64) bool {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if _, ok := q.res[key]; !ok {
+		return false
+	}
+	e := q.entryFor(key, agent)
+	if e == nil || e.ID != id {
+		return false
+	}
+	if e.Waiting() && e.Claimant.Polls {
+		e.Polled = q.now()
+	}
+	return true
+}
+
 // Release gives up a slot, or leaves the line; the next in line is granted.
 func (q *Queue) Release(key, agent string) error { return q.ReleaseWhy(key, agent, "released") }
 
@@ -1115,10 +1139,22 @@ func (q *Queue) abandoned(e *Entry) bool {
 	return q.cfg.WaitStale > 0 && e.Waiting() && e.Claimant.Polls && !e.Polled.IsZero() && q.now().Sub(e.Polled) > q.cfg.WaitStale
 }
 
+// resumedAfter is how long Reap may go unrun before the silence of the waiting commands is no longer held against them: twice the stale window, far past the 15 s tick and past a slow pass.
+func resumedAfter(stale time.Duration) time.Duration { return 2 * stale }
+
 // Reap ends the holds whose lease ran out and drops the entries of agents that are no longer alive, then grants the waiting. Call it from a timer; every other call also keeps the line honest.
 func (q *Queue) Reap() (ended []Entry, err error) {
 	q.mu.Lock()
 	now := q.now()
+	if !q.swept.IsZero() && now.Sub(q.swept) > resumedAfter(q.cfg.WaitStale) {
+		// #28726: this process was not running for a while (a sleeping computer, a stopped server): the waiting commands could not ask, so none is silent. Each gets a whole window from now.
+		for _, e := range q.entries {
+			if e.Waiting() && !e.Polled.IsZero() {
+				e.Polled = now
+			}
+		}
+	}
+	q.swept = now
 	var keys = map[string]bool{}
 	var kept []*Entry
 	changed := false // nothing is written (an fsync) when the pass found nothing to do (#27680)
