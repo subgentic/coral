@@ -177,7 +177,7 @@ func (s *Store) LatestUnreadMessageID(ctx context.Context, project, subscriberID
 // emitted by the health monitor. Sender identity is authoritative so ordinary
 // worker text cannot be classified as health.
 func (s *Store) HasUnreadHealthMessage(ctx context.Context, project, subscriberID string) (bool, error) {
-	return s.hasUnreadSenderMessage(ctx, project, subscriberID, "Coral Health Monitor", false)
+	return s.hasUnreadSenderMessage(ctx, project, subscriberID, "Coral Health Monitor", false, 0)
 }
 
 // HasUnreadNonHealthMessage reports whether an eligible unread message was
@@ -190,16 +190,21 @@ func (s *Store) HasUnreadHealthMessage(ctx context.Context, project, subscriberI
 // mention in mid-turn and holds a routine nudge until the turn ends). Its receive mode doesn't
 // matter: an agent that receives everything is still mentioned by a message that tags it.
 func (s *Store) HasUnreadMention(ctx context.Context, project, subscriberID string) (bool, error) {
-	return s.hasUnreadMention(ctx, project, subscriberID, "")
+	return s.hasUnreadMention(ctx, project, subscriberID, 0, "")
 }
 
 // HasUnreadLocalMention is HasUnreadMention for the messages written on this board: not the copies another board sent (their envelope, external_json, is set). A cross-board copy is posted with its
 // recipients' @mentions, so it always mentions them; only a local mention is one the turn-end hand-off treats as urgent (#11012).
 func (s *Store) HasUnreadLocalMention(ctx context.Context, project, subscriberID string) (bool, error) {
-	return s.hasUnreadMention(ctx, project, subscriberID, " AND COALESCE(m.external_json,'')=''")
+	return s.hasUnreadMention(ctx, project, subscriberID, 0, " AND COALESCE(m.external_json,'')=''")
 }
 
-func (s *Store) hasUnreadMention(ctx context.Context, project, subscriberID, extraWhere string) (bool, error) {
+// HasUnreadLocalMentionAfter is HasUnreadLocalMention for the unread messages newer than message id after only (the notifier's floor asks about what arrived since its last nudge, #28774).
+func (s *Store) HasUnreadLocalMentionAfter(ctx context.Context, project, subscriberID string, after int64) (bool, error) {
+	return s.hasUnreadMention(ctx, project, subscriberID, after, " AND COALESCE(m.external_json,'')=''")
+}
+
+func (s *Store) hasUnreadMention(ctx context.Context, project, subscriberID string, after int64, extraWhere string) (bool, error) {
 	var sub struct {
 		LastReadID int64  `db:"last_read_id"`
 		JobTitle   string `db:"job_title"`
@@ -210,7 +215,7 @@ func (s *Store) hasUnreadMention(ctx context.Context, project, subscriberID, ext
 		}
 		return false, err
 	}
-	from := max(sub.LastReadID, s.unreadFloor(ctx, project)) // within the unread window (#3875)
+	from := max(sub.LastReadID, s.unreadFloor(ctx, project), after) // within the unread window (#3875)
 	id, err := s.confirmedMention(ctx, project, subscriberID, sub.JobTitle,
 		"m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND COALESCE(m.skip_notify, 0) = 0"+extraWhere,
 		[]interface{}{project, from, subscriberID}, from, false)
@@ -219,11 +224,16 @@ func (s *Store) hasUnreadMention(ctx context.Context, project, subscriberID, ext
 
 // HasUnreadOperatorMessage reports whether the subscriber has an unread message from the Operator (#10996: the turn-end hand-off does not hold one back).
 func (s *Store) HasUnreadOperatorMessage(ctx context.Context, project, subscriberID string) (bool, error) {
-	return s.hasUnreadSenderMessage(ctx, project, subscriberID, OperatorName, false)
+	return s.hasUnreadSenderMessage(ctx, project, subscriberID, OperatorName, false, 0)
+}
+
+// HasUnreadOperatorMessageAfter is HasUnreadOperatorMessage for the unread messages newer than message id after only (#28774).
+func (s *Store) HasUnreadOperatorMessageAfter(ctx context.Context, project, subscriberID string, after int64) (bool, error) {
+	return s.hasUnreadSenderMessage(ctx, project, subscriberID, OperatorName, false, after)
 }
 
 func (s *Store) HasUnreadNonHealthMessage(ctx context.Context, project, subscriberID string) (bool, error) {
-	return s.hasUnreadSenderMessage(ctx, project, subscriberID, "Coral Health Monitor", true)
+	return s.hasUnreadSenderMessage(ctx, project, subscriberID, "Coral Health Monitor", true, 0)
 }
 
 // HasUnreadCrossTeamMessage reports whether the subscriber has an eligible unread message
@@ -250,15 +260,19 @@ func unreadSenderWhere(excludeSender bool) string {
 	return "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND COALESCE(m.skip_notify, 0) = 0 AND " + senderClause
 }
 
-func (s *Store) hasUnreadSenderMessage(ctx context.Context, project, subscriberID, sender string, excludeSender bool) (bool, error) {
+func (s *Store) hasUnreadSenderMessage(ctx context.Context, project, subscriberID, sender string, excludeSender bool, after int64) (bool, error) {
 	clause := "m.subscriber_id=?"
 	if excludeSender {
 		clause = "m.subscriber_id!=?"
 	}
-	return s.hasUnreadMatchingMessage(ctx, project, subscriberID, clause, sender)
+	return s.hasUnreadMatchingMessageAfter(ctx, project, subscriberID, after, clause, sender)
 }
 
 func (s *Store) hasUnreadMatchingMessage(ctx context.Context, project, subscriberID, extraWhere string, extraArgs ...interface{}) (bool, error) {
+	return s.hasUnreadMatchingMessageAfter(ctx, project, subscriberID, 0, extraWhere, extraArgs...)
+}
+
+func (s *Store) hasUnreadMatchingMessageAfter(ctx context.Context, project, subscriberID string, after int64, extraWhere string, extraArgs ...interface{}) (bool, error) {
 	var sub struct {
 		LastReadID  int64  `db:"last_read_id"`
 		JobTitle    string `db:"job_title"`
@@ -271,10 +285,10 @@ func (s *Store) hasUnreadMatchingMessage(ctx context.Context, project, subscribe
 	if sub.ReceiveMode == "none" {
 		return false, nil
 	}
-	args := append([]interface{}{project, sub.LastReadID, subscriberID}, extraArgs...)
+	args := append([]interface{}{project, max(sub.LastReadID, after), subscriberID}, extraArgs...)
 	where := "m.project=? AND m.id>? AND m.subscriber_id!=? AND m.subscriber_id!='Coral Task Queue' AND " + extraWhere
 	if !isOrchestrator(subscriberID, sub.JobTitle, sub.CanPeek) { // the selection of a plain read: tagged messages, whatever the mode
-		args[1] = max(sub.LastReadID, s.unreadFloor(ctx, project)) // within the unread window (#3875)
+		args[1] = max(sub.LastReadID, s.unreadFloor(ctx, project), after) // within the unread window (#3875)
 		id, err := s.confirmedMention(ctx, project, subscriberID, sub.JobTitle, where, args, args[1].(int64), false)
 		return id > 0, err
 	}

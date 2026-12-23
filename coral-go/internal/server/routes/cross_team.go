@@ -450,12 +450,13 @@ func (h *BoardHandler) PostExternalMessage(w http.ResponseWriter, r *http.Reques
 		errInternalServer(w, err.Error())
 		return
 	}
+	notices := h.resolveMessageWaitsForMessage(target, inbound) // before the notifier is asked: the wait-resolved notice stands for the unread nudge (#28774)
 	if h.notifyFn != nil {
 		// Both boards got a message: the target the inbound one, the sender's the outbound copy.
 		h.notifyFn(target)
 		h.notifyFn(body.FromBoard)
 	}
-	h.goBG(func() { h.resolveMessageWaits(target, inbound.SubscriberID, inbound.Content) })
+	h.goBG(notices)
 	if body.ReplyTo > 0 && outbound != nil { // the sender's copy says which message it answers (and a question it answers counts as answered)
 		_ = h.bs.RecordReply(ctx, body.FromBoard, outbound.ID, body.ReplyTo)
 	}
@@ -819,10 +820,11 @@ func (h *BoardHandler) postRelayedExternalMessage(w http.ResponseWriter, r *http
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "duplicate": true, "target_message_id": inbound.ID})
 		return
 	}
+	notices := h.resolveMessageWaitsForMessage(target, inbound) // before the notifier is asked (#28774)
 	if h.notifyFn != nil {
 		h.notifyFn(target)
 	}
-	h.goBG(func() { h.resolveMessageWaits(target, inbound.SubscriberID, inbound.Content) })
+	h.goBG(notices)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "target_message_id": inbound.ID})
 }
 

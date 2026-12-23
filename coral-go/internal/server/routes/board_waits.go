@@ -264,6 +264,48 @@ func (h *BoardHandler) resolveMessageWaitsOnTask(project, senderID, content, onl
 	}
 }
 
+// resolveMessageWaitsFor a known message (task #28774): the waits it ends are ended and the message is noted as told to each of those agents before this returns, so the board notifier's pass (asked
+// after) does not type a second, unread-count line for it; the returned func types the notices (the caller runs it in the background). A notice that cannot be typed lifts the note and asks for a pass,
+// so the agent is still told. The notice names the message, and for one from another board says how to answer it.
+func (h *BoardHandler) resolveMessageWaitsForMessage(project string, msg *board.Message) func() {
+	if msg == nil {
+		return func() {}
+	}
+	ctx := context.Background()
+	resolved, err := h.bs.ResolveMatchingMessageWaitsFor(ctx, project, msg.SubscriberID, msg.Content, "")
+	if err != nil || len(resolved) == 0 {
+		return func() {}
+	}
+	other := false
+	if m, merr := h.bs.GetMessageByID(ctx, project, msg.ID); merr == nil && m != nil && m.ReplyWith != "" {
+		other = true
+	}
+	type target struct{ session, subscriber string }
+	var targets []target
+	for _, w := range resolved {
+		sessionName := w.SessionName
+		if sub, err := h.bs.GetProjectSubscription(ctx, project, w.SubscriberID); err == nil && sub != nil && sub.SessionName != "" {
+			sessionName = sub.SessionName
+		}
+		if h.terminal != nil && sessionName != "" {
+			h.bs.NoteWaitTold(project, w.SubscriberID, msg.ID)
+			targets = append(targets, target{sessionName, w.SubscriberID})
+		}
+	}
+	return func() {
+		nudge := typedMessageWaitResolvedFor(msg.SubscriberID, project, msg.ID, other)
+		for _, t := range targets {
+			if err := h.sendAutomated(ctx, project, t.session, nudge); err != nil {
+				slog.Warn("failed to nudge waiting agent", "subscriber", t.subscriber, "session", t.session, "error", err)
+				h.bs.ClearWaitTold(project, t.subscriber, msg.ID)
+				if h.notifyFn != nil {
+					h.notifyFn(project)
+				}
+			}
+		}
+	}
+}
+
 func (h *BoardHandler) resolveTaskWaits(project string, taskID int64, taskTitle, event string) {
 	ctx := context.Background()
 	resolved, err := h.bs.ResolveMatchingTaskWaits(ctx, project, taskID)

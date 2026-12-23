@@ -68,6 +68,16 @@ func typedMessageWaitResolved(sender, project string) string {
 	return fmt.Sprintf("[Wait resolved] %s posted on %s. Run 'coral-board read' to see the message.", board.TypedLabel(sender), board.TypedLabel(project))
 }
 
+// typedMessageWaitResolvedFor is typedMessageWaitResolved for a known message: it names the message, and for one from another board says how to answer it (by reference, as the unread nudge does,
+// #9054), so the notice can stand for the unread nudge too (#28774).
+func typedMessageWaitResolvedFor(sender, project string, id int64, fromOtherBoard bool) string {
+	t := typedMessageWaitResolved(sender, project)
+	if fromOtherBoard {
+		t += fmt.Sprintf(" Message #%d is from another board; 'coral-board read' shows how to answer it.", id)
+	}
+	return t
+}
+
 // typedTaskWaitResolved tells an agent that the task it waited for has moved on.
 func typedTaskWaitResolved(taskID int64, title, event string) string {
 	return fmt.Sprintf("[Wait resolved] Task #%d, %s, is now %s. Run 'coral-board task detail %d' to review.", taskID, board.TypedLabel(title), board.TypedLabel(event), taskID)
