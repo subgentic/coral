@@ -64,7 +64,7 @@ printf '#!/bin/sh\nMOCK_AGENT_READY=1 exec "%s" "$@"\n' "$BIN/mock-agent" > "$TM
 api PUT /api/settings -d "{\"cli_path_claude\": \"$TMP/claude\"}" >/dev/null
 
 # ── the resource and two agents ───────────────────────────────────────
-operator resource define mac-heavy --slots 1 --machine test --lease 60s --match "sleep 7" --match "sleep 40" >/dev/null && pass "the Operator defined mac-heavy with two matches" || fail "define"
+operator resource define mac-heavy --description "a stress fixture: nothing real runs on it" --slots 1 --machine test --lease 60s --match "sleep 7" --match "sleep 40" >/dev/null && pass "the Operator defined mac-heavy with two matches" || fail "define"
 out=$(api POST /api/sessions/launch-team -d "{\"board_name\":\"hook-team\",\"working_dir\":\"$TMP/w\",\"agents\":[
     {\"agent_type\":\"claude\",\"name\":\"Orchestrator\",\"prompt\":\"Lead.\"},{\"agent_type\":\"claude\",\"name\":\"Ann\",\"prompt\":\"Dev.\"},{\"agent_type\":\"claude\",\"name\":\"Bob\",\"prompt\":\"Dev.\"}]}")
 echo "$out" | grep -q '"session' || { fail "team launch: $out"; exit 1; }
@@ -146,7 +146,7 @@ grep -q "nothing of it had been running" "$TMP/server.log" && pass "the notice f
 sleep 1
 
 # ── a pool (#13751): a match on the pool claims it; a grant on the other machine is not run here and the agent is told how ──
-operator resource define pm --slots 1 --machine Mac >/dev/null && operator resource define pmini --slots 1 --machine Mini >/dev/null && operator resource define ph --pool pm,pmini --match "sleep 11" >/dev/null && pass "a pool with a match is defined (ph = pm + pmini)" || fail "pool define"
+operator resource define pm --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mac >/dev/null && operator resource define pmini --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mini >/dev/null && operator resource define ph --description "a stress fixture: nothing real runs on it" --pool pm,pmini --match "sleep 11" >/dev/null && pass "a pool with a match is defined (ph = pm + pmini)" || fail "pool define"
 send "$ann_name" "$ann_sid" "MOCK_BASH wait sleep 11"
 wait_until 20 "Ann's pooled command to claim the Mac member" holder_is_pool Ann pm && pass "Ann's matching command claimed the pool's first free slot (the Mac)" || fail "pool claim: $(operator resource status ph)"
 send "$bob_name" "$bob_sid" "MOCK_BASH wait sleep 11"
