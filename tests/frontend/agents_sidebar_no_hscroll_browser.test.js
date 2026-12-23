@@ -23,7 +23,7 @@ const { coralReady } = require('./helpers/wait');
     const MEASURE = `(() => { const sb = document.querySelector('.sidebar'), box = { right: sb.getBoundingClientRect().left + sb.clientLeft + sb.clientWidth }, out = { sidebar: [sb.scrollWidth, sb.clientWidth, getComputedStyle(sb).overflowX], scrollers: [], past: [] };
         for (const e of sb.querySelectorAll('*')) { if (!e.getClientRects().length) continue; const c = getComputedStyle(e);
             if (['auto', 'scroll'].includes(c.overflowX) && e.scrollWidth > e.clientWidth) out.scrollers.push((e.id || e.className || e.tagName) + ' ' + e.scrollWidth + '>' + e.clientWidth);
-            const r = e.getBoundingClientRect(); if (r.width && r.right > box.right + 1 && !e.closest('svg') && c.position !== 'fixed' && c.position !== 'absolute' && out.past.length < 8) out.past.push((e.id || e.className || e.tagName) + ' right ' + Math.round(r.right) + ' > ' + Math.round(box.right)); }
+            const r = e.getBoundingClientRect(); if (r.width && r.right > box.right + 1 && !e.closest('svg') && c.position !== 'fixed' && c.position !== 'absolute' && out.past.length < 8) out.past.push((e.id || e.className || e.tagName) + ' right ' + Math.round(r.right) + ' > ' + Math.round(box.right) + ' (box ' + Math.round(r.width) + ' wide, left ' + Math.round(r.left) + ', pointer fine ' + matchMedia('(pointer: fine)').matches + ', parent ' + Math.round(e.parentElement.getBoundingClientRect().right) + ')'); }
         return out; })()`;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
