@@ -1266,15 +1266,15 @@ func (h *SessionsHandler) AnswerPrompt(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "only_reject", note)
 		return
 	}
+	if screen.Multi && navigatesByArrows(body.AgentType) && isWriteIn(opt.Label) { // agy 1.6.2's Write-in has no box (n is past the boxes): without this it fell to the single-select path and pressed Enter on it (task #28649; before the typed-text check of #28638, which would otherwise answer 400 first)
+		writeError(w, http.StatusConflict, "write_in_in_terminal", // its Write-in opens a field of the terminal's own: nothing is typed from here
+			"Write-in is typed in the terminal. Open the agent to answer it.")
+		return
+	}
 	// A typed answer is one line: Enter submits the field
 	text := strings.Join(strings.Fields(body.Text), " ")
 	if opt.Action == "text" && text == "" {
 		errBadRequest(w, "text is required for this option")
-		return
-	}
-	if screen.Multi && navigatesByArrows(body.AgentType) && isWriteIn(opt.Label) { // agy 1.6.2's Write-in has no box (n is past the boxes): without this it fell to the single-select path and pressed Enter on it (task #28649)
-		writeError(w, http.StatusConflict, "write_in_in_terminal", // its Write-in opens a field of the terminal's own: nothing is typed from here
-			"Write-in is typed in the terminal. Open the agent to answer it.")
 		return
 	}
 	if screen.Multi && body.N <= screen.boxes {

@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"net/http"
-	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -58,10 +57,7 @@ func agyBinary(ss *store.SessionStore) func() string {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		defer cancel()
 		settings, _ := ss.GetSettingsForCLI(ctx)
-		if p := agent.ResolveCLIPath(settings, at.Agy); p != "" {
-			return p
-		}
-		p, err := exec.LookPath("agy")
+		p, err := agent.FindCLI(settings, at.Agy) // the configured path, else PATH and the common places, as a launch finds it
 		if err != nil {
 			return ""
 		}
