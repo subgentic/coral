@@ -270,6 +270,8 @@ func (h *BoardHandler) reviewVerdict(w http.ResponseWriter, r *http.Request, app
 	case v.Rejected:
 		h.postNotice(ctx, project, fmt.Sprintf("@%s [Task #%d rejected by %s] back to you%s. Fix it and submit-review again: the same reviewers review the new revision", v.Author, task.ID, h.noticeText(ctx, project, body.SubscriberID), note))
 		h.postNotice(ctx, project, h.buildAssignmentNotification(ctx, project, task, v.Author, true))
+		// The notices above are the task queue's: they do not wake an author whose turn has ended, so the author is told in the terminal, as a new assignment is (task #28780). Archived or gone: the board lines stand.
+		_ = h.sendTaskNudge(ctx, project, v.Author, typedRejectedNudge(task.ID, task.Title, body.SubscriberID))
 	case v.Complete:
 		h.postNotice(ctx, project, fmt.Sprintf("%s[Task #%d approved by %s] every reviewer approved: completing it%s", orchestratorTag(v.Orchestrator), task.ID, h.noticeText(ctx, project, body.SubscriberID), note)) // tagged: an untagged Coral line is board-only for an orchestrator (#19608, #19619)
 		msg := ""
