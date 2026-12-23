@@ -21,6 +21,9 @@ import time
 import urllib.error
 import urllib.request
 
+# Nothing here sends telemetry (the server is started by run_delivery_regressions.sh with the same setting).
+os.environ["CORAL_TELEMETRY_DISABLED"] = "1"
+
 PASTE_ON, PASTE_OFF = b"\x1b[200~", b"\x1b[201~"
 
 
