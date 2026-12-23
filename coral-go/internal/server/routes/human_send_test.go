@@ -844,7 +844,8 @@ func TestHumanSendIsSubmittedOrSaysSo(t *testing.T) {
 	agyWorking := func(t *testing.T, queued string) string {
 		b, err := os.ReadFile("../../ptymanager/testdata/screens/agy/1.3.5/busy_wide.txt")
 		require.NoError(t, err)
-		lines := strings.Split(string(b), "\n")
+		// With a message queued, agy swaps the footer "esc to cancel" for "Press up to edit queued messages" (the real capture queued_wide.txt): no footer that holds the send
+		lines := strings.Split(strings.Replace(string(b), "esc to cancel     ", "Press up to edit queued messages", 1), "\n")
 		for i, l := range lines {
 			if strings.HasPrefix(l, "\u2500") {
 				return strings.Join(append(append(append([]string{}, lines[:i]...), queued), lines[i:]...), "\n")

@@ -12,7 +12,7 @@ func TestAgyQueueLineIsNotAPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(string(b), "\n")
+	lines := strings.Split(strings.Replace(string(b), "esc to cancel     ", "Press up to edit queued messages", 1), "\n")
 	for i, l := range lines {
 		if strings.HasPrefix(l, "\u2500") {
 			lines = append(lines[:i], append([]string{"\u25b8 alongside that, go ahead and look at buiding out the pty/... (alt+m to send immediately)"}, lines[i:]...)...)
