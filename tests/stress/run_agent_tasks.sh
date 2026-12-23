@@ -195,6 +195,7 @@ command curl -s -m 10 -o /dev/null -c "$JAR" "$LINK"
 COOKIE=$(awk '$6 ~ /^coral_session/ {print $6 "=" $7}' "$JAR" | tail -1)
 [[ -n "$COOKIE" ]] || { log "ERROR: the sign-in link gave no session cookie"; exit 1; }
 DASHBOARD_HEADERS+=(-H "Cookie: $COOKIE")
+coral_test_ack_launch_disclosure "$BASE_URL" "$JAR" || { log "ERROR: could not answer the first-launch notice"; exit 1; }
 
 # The dummy agent stands in for the Claude CLI
 coral_test_require_ok "$(api PUT "/api/settings" -d "{\"cli_path_claude\": \"$MOCK_AGENT_NATIVE\"}")" "cli_path_claude=$MOCK_AGENT_NATIVE"
@@ -383,21 +384,22 @@ tester join claim-regressions --as Tester >/dev/null
 planner join claim-regressions --as Orchestrator >/dev/null
 
 CANCELLED_FIFO=$(planner task add "Cancelled FIFO row" --priority critical | task_id)
-planner task cancel "$CANCELLED_FIFO" >/dev/null # unassigned: the orchestrator's to cancel
-ASSIGNED_FIFO=$(planner task add "Assigned ready row" --priority low --assignee Builder | task_id)
-GLOBAL_FIFO=$(planner task add "Global critical row" --priority critical | task_id)
+planner task cancel "$CANCELLED_FIFO" --message "stress: cancelled on purpose" >/dev/null # unassigned: the orchestrator's to cancel
+ASSIGNED_FIFO=$(planner task add "Low ready row" --priority low --assignee Builder --force | task_id)
+# A task with no assignee is routed to a free member the moment it is added (the Team pool), so every row here names its owner.
+GLOBAL_FIFO=$(planner task add "Critical ready row" --priority critical --assignee Builder --force | task_id)
 OUT=$(builder task claim)
-check "FIFO prefers the agent's assigned ready task over global priority" 'echo "$OUT" | grep -q "Claimed Task #$ASSIGNED_FIFO"'
-builder task complete "$ASSIGNED_FIFO" >/dev/null
-OUT=$(builder task claim)
-check "FIFO skips cancelled rows and claims the remaining global task" 'echo "$OUT" | grep -q "Claimed Task #$GLOBAL_FIFO"'
+check "FIFO claims the highest-priority ready task first" 'echo "$OUT" | grep -q "Claimed Task #$GLOBAL_FIFO"'
 builder task complete "$GLOBAL_FIFO" >/dev/null
+OUT=$(builder task claim)
+check "FIFO skips cancelled rows and claims the remaining ready task" 'echo "$OUT" | grep -q "Claimed Task #$ASSIGNED_FIFO"'
+builder task complete "$ASSIGNED_FIFO" >/dev/null
 
-FAILED_FIFO=$(planner task add "Failed prerequisite" --priority critical | task_id)
-BLOCKED_FIFO=$(planner task add "Success-only dependent" --blocked-by "[$FAILED_FIFO]" | task_id)
+FAILED_FIFO=$(planner task add "Failed prerequisite" --priority critical --assignee Builder --force | task_id)
+BLOCKED_FIFO=$(planner task add "Success-only dependent" --assignee Tester --force --blocked-by "[$FAILED_FIFO]" | task_id)
 builder task claim "$FAILED_FIFO" >/dev/null
 builder task complete "$FAILED_FIFO" --outcome failed --message "candidate rejected" >/dev/null
-READY_FIFO=$(planner task add "Independent ready row" --priority low | task_id)
+READY_FIFO=$(planner task add "Independent ready row" --priority low --assignee Tester --force | task_id)
 set +e
 OUT=$(tester task claim 2>&1)
 CODE=$?
@@ -405,8 +407,8 @@ set -e
 check "FIFO does not claim a task whose prerequisite failed" '[[ $CODE -eq 0 ]] && [[ "$OUT" == *"Independent ready row"* ]] && [[ "$OUT" != *"Success-only dependent"* ]]' "$OUT"
 tester task complete "$READY_FIFO" >/dev/null
 
-DIRECT_OTHER=$(planner task add "Earlier direct-ID row" --priority critical | task_id)
-DIRECT_TARGET=$(planner task add "Direct-ID target" --priority low | task_id)
+DIRECT_OTHER=$(planner task add "Earlier direct-ID row" --priority critical --assignee Tester --force | task_id)
+DIRECT_TARGET=$(planner task add "Direct-ID target" --priority low --assignee Tester --force | task_id)
 OUT=$(tester task claim "$DIRECT_TARGET")
 check "direct-ID claim selects the requested ready task" 'echo "$OUT" | grep -q "Claimed Task #$DIRECT_TARGET"'
 tester task complete "$DIRECT_TARGET" >/dev/null
@@ -419,7 +421,7 @@ tester task complete "$DIRECT_OTHER" >/dev/null
 # ── Test 14b: cancellation stalls descendants and never leaks into FIFO ───
 
 log "Test 14b: canceled prerequisites stall descendants and FIFO skips them..."
-CANCEL_ROOT=$(planner task add "Canceled prerequisite root" --priority critical | task_id)
+CANCEL_ROOT=$(planner task add "Canceled prerequisite root" --priority critical --assignee Tester --force | task_id)
 CANCEL_CHILD=$(planner task add "Stalled dependent" --priority critical --blocked-by "[$CANCEL_ROOT]" --assignee Tester | task_id)
 CANCEL_GRANDCHILD=$(planner task add "Stalled grandchild" --priority critical --blocked-by "[$CANCEL_CHILD]" --assignee Tester | task_id)
 planner task cancel "$CANCEL_ROOT" --message "superseded" >/dev/null
@@ -427,7 +429,7 @@ CHILD_STATUS=$(api GET "/api/board/claim-regressions/tasks/$CANCEL_CHILD" | jget
 GRANDCHILD_STATUS=$(api GET "/api/board/claim-regressions/tasks/$CANCEL_GRANDCHILD" | jget "d['status']")
 check "canceling a prerequisite leaves the direct dependent blocked" '[[ "$CHILD_STATUS" == blocked ]]' "$CHILD_STATUS"
 check "canceling a prerequisite propagates blocked state to descendants" '[[ "$GRANDCHILD_STATUS" == blocked ]]' "$GRANDCHILD_STATUS"
-INDEPENDENT_AFTER_CANCEL=$(planner task add "Runnable after canceled graph" --priority low | task_id)
+INDEPENDENT_AFTER_CANCEL=$(planner task add "Runnable after canceled graph" --priority low --assignee Tester --force | task_id)
 OUT=$(tester task claim)
 check "FIFO skips assigned blocked descendants after cancellation" 'echo "$OUT" | grep -q "Runnable after canceled graph" && echo "$OUT" | grep -qv "Stalled"' "$OUT"
 tester task complete "$INDEPENDENT_AFTER_CANCEL" >/dev/null

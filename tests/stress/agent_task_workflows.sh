@@ -22,9 +22,9 @@ tester task claim "$ASSIGN_TASK" >/dev/null
 tester task complete "$ASSIGN_TASK" >/dev/null
 
 log "Test 11: Build -> Test -> Release with live mock agents..."
-BUILD=$(planner task add "Build candidate" --assignee Builder --workflow delivery --stage Build --outputs build --workflow-instructions "Use the exact candidate revision." | task_id)
-TEST=$(planner task add "Test candidate" --assignee Tester --workflow delivery --stage Test --outputs report --blocked-by "[{\"task_id\":$BUILD,\"required_artifacts\":[\"build\"]}]" | task_id)
-RELEASE=$(planner task add "Release candidate" --assignee Builder --workflow delivery --stage Release --outputs release --blocked-by "[{\"task_id\":$BUILD,\"required_artifacts\":[\"build\"]},{\"task_id\":$TEST,\"required_artifacts\":[\"report\"]}]" | task_id)
+BUILD=$(planner task add "Build candidate" --assignee Builder --force --workflow delivery --stage Build --outputs build --workflow-instructions "Use the exact candidate revision." | task_id)
+TEST=$(planner task add "Test candidate" --assignee Tester --force --workflow delivery --stage Test --outputs report --blocked-by "[{\"task_id\":$BUILD,\"required_artifacts\":[\"build\"]}]" | task_id)
+RELEASE=$(planner task add "Release candidate" --assignee Builder --force --workflow delivery --stage Release --outputs release --blocked-by "[{\"task_id\":$BUILD,\"required_artifacts\":[\"build\"]},{\"task_id\":$TEST,\"required_artifacts\":[\"report\"]}]" | task_id)
 check "test and release start blocked" '[[ $(workflow_status "$TEST") == blocked && $(workflow_status "$RELEASE") == blocked ]]'
 check "blocked task cannot be claimed explicitly" 'reject_board tester task claim "$TEST"'
 check "another worker cannot claim the assigned build" 'reject_board tester task claim "$BUILD"'
@@ -40,7 +40,7 @@ check "build completion unlocks test but not release" 'wait_task_status "$TEST" 
 check "dependency hand-off reaches tester terminal" 'wait_for_input "$NAME_B" "$SID_B" "[mock-agent] input: [Task #$TEST available]"'
 OUT=$(tester task claim "$TEST")
 check "tester claims exact build revision and artifact URI" 'echo "$OUT" | grep -q "candidate-abc123" && echo "$OUT" | grep -q "artifact://candidate/app.tar.gz"'
-OUT=$(tester task current)
+OUT=$(tester task current --json)
 check "current retains the claimed input evidence" 'echo "$OUT" | grep -q "sha256:mock-build"'
 cat >"$TMPDIR_AT/report.json" <<'JSON'
 [{"name":"report","content":"All candidate checks passed","revision":"candidate-abc123"}]
@@ -59,17 +59,17 @@ check "completed build evidence cannot be overwritten" 'reject_board builder tas
 check "original build revision remains intact" '[[ $(workflow_detail "$BUILD" | jget "d[\"workflow\"][\"artifacts\"][0][\"revision\"]") == candidate-abc123 ]]'
 
 log "Test 11: Failure branches, fresh retries and cancellation..."
-BROKEN=$(planner task add "Broken candidate" --assignee Builder --outputs build | task_id)
-SUCCESSOR=$(planner task add "Consume candidate" --blocked-by "[$BROKEN]" | task_id)
-RECOVERY=$(planner task add "Diagnose failure" --assignee Tester --blocked-by "[{\"task_id\":$BROKEN,\"condition\":\"failure\"}]" | task_id)
+BROKEN=$(planner task add "Broken candidate" --assignee Builder --force --outputs build | task_id)
+SUCCESSOR=$(planner task add "Consume candidate" --assignee Builder --force --blocked-by "[$BROKEN]" | task_id)
+RECOVERY=$(planner task add "Diagnose failure" --assignee Tester --force --blocked-by "[{\"task_id\":$BROKEN,\"condition\":\"failure\"}]" | task_id)
 TERMINAL=$(planner task add "Clean candidate" --blocked-by "[{\"task_id\":$BROKEN,\"condition\":\"termination\"}]" | task_id)
 builder task claim "$BROKEN" >/dev/null
 builder task complete "$BROKEN" --outcome failed --message "Compiler rejected candidate" >/dev/null
 check "failure unlocks recovery and cleanup, not success branch" 'wait_task_status "$RECOVERY" pending && wait_task_status "$TERMINAL" pending && [[ $(workflow_status "$SUCCESSOR") == blocked ]]'
 tester task claim "$RECOVERY" >/dev/null
-check "recovery receives failed upstream outcome" 'tester task current | grep -q '\''"outcome": "failed"'\'''
+check "recovery receives failed upstream outcome" 'tester task current --json | grep -q '\''"outcome": "failed"'\'''
 tester task complete "$RECOVERY" >/dev/null
-RETRY=$(planner task add "Rebuild candidate" --assignee Builder --retry-of "$BROKEN" --outputs build | task_id)
+RETRY=$(planner task add "Rebuild candidate" --assignee Builder --force --retry-of "$BROKEN" --outputs build | task_id)
 builder task claim "$RETRY" >/dev/null
 builder task complete "$RETRY" --artifacts "$TMPDIR_AT/build.json" >/dev/null
 check "retry is a new task linked to original failure" '[[ "$RETRY" != "$BROKEN" && $(workflow_detail "$RETRY" | jget "d[\"workflow\"][\"retry_of\"]") == "$BROKEN" ]]'
@@ -79,12 +79,12 @@ builder task complete "$SUCCESSOR" >/dev/null
 CANCELLED_BUILD=$(planner task add "Cancelled candidate" | task_id)
 CANCEL_SUCCESS=$(planner task add "Do not ship cancellation" --blocked-by "[$CANCELLED_BUILD]" | task_id)
 CANCEL_CLEANUP=$(planner task add "Clean cancelled candidate" --blocked-by "[{\"task_id\":$CANCELLED_BUILD,\"condition\":\"termination\"}]" | task_id)
-planner task cancel "$CANCELLED_BUILD" >/dev/null # unassigned: the orchestrator's to cancel
+planner task cancel "$CANCELLED_BUILD" --message "stress: cancelled on purpose" >/dev/null # unassigned: the orchestrator's to cancel
 check "cancellation unlocks cleanup but never success" 'wait_task_status "$CANCEL_CLEANUP" pending && [[ $(workflow_status "$CANCEL_SUCCESS") == blocked ]]'
 check "cancellation notifies orchestrator about stalled success consumer" 'wait_board_message "[Task #$CANCEL_SUCCESS stalled]"'
 
 log "Test 12: Concurrent completions preserve one immutable result..."
-RACE=$(planner task add "Concurrent artifact submissions" --assignee Builder --outputs build | task_id)
+RACE=$(planner task add "Concurrent artifact submissions" --assignee Builder --force --outputs build | task_id)
 builder task claim "$RACE" >/dev/null
 mkdir -p "$TMPDIR_AT/completions"
 COMPLETION_PIDS=()
@@ -107,11 +107,11 @@ if [[ $(echo "$WINNERS" | grep -c .) == 1 ]]; then
 fi
 
 log "Test 13: Dependency output contracts reject impossible handoffs..."
-CONTRACT_PRODUCER=$(planner task add "Contract producer" --assignee Builder --outputs diagnostic,verification | task_id)
+CONTRACT_PRODUCER=$(planner task add "Contract producer" --assignee Builder --force --outputs diagnostic,verification | task_id)
 check "mismatched dependency contract is rejected" 'reject_board planner task add "Impossible consumer" --blocked-by "[{\"task_id\":'$CONTRACT_PRODUCER',\"required_artifacts\":[\"candidate\",\"verification\"]}]"'
 check "contract rejection names the undeclared artifact" 'grep -q "cannot require artifact.*candidate" "$TMPDIR_AT/last-rejection.log"'
-CONTRACT_BUILD=$(planner task add "Declared candidate producer" --assignee Builder --outputs candidate,verification | task_id)
-CONTRACT_TEST=$(planner task add "Valid contract consumer" --assignee Tester --blocked-by "[{\"task_id\":$CONTRACT_BUILD,\"required_artifacts\":[\"candidate\",\"verification\"]}]" | task_id)
+CONTRACT_BUILD=$(planner task add "Declared candidate producer" --assignee Builder --force --outputs candidate,verification | task_id)
+CONTRACT_TEST=$(planner task add "Valid contract consumer" --assignee Tester --force --blocked-by "[{\"task_id\":$CONTRACT_BUILD,\"required_artifacts\":[\"candidate\",\"verification\"]}]" | task_id)
 check "declared dependency contract is accepted and starts blocked" '[[ $(workflow_status "$CONTRACT_TEST") == blocked ]]'
 builder task claim "$CONTRACT_BUILD" >/dev/null
 cat >"$TMPDIR_AT/contract-build.json" <<'JSON'
@@ -123,7 +123,7 @@ check "valid declared contract unlocks after matching artifacts" 'wait_task_stat
 log "Test 13b: Review flow: a rejection keeps the reviewers, a resubmission reopens their reviews (#3725, #3787)..."
 review_round() { workflow_detail "$1" | jget "len(d['workflow']['review_rounds'])"; }
 review_task() { workflow_detail "$1" | jget "d['workflow']['review_rounds'][-1]['reviewers'][$2]['review_task_id']"; }
-REV=$(planner task add "Reviewed change" --assignee Builder --body "Two reviewers check it." | task_id)
+REV=$(planner task add "Reviewed change" --assignee Builder --force --body "Two reviewers check it." | task_id)
 builder task claim "$REV" >/dev/null
 builder task submit-review "$REV" --reason "ready for review" --message "candidate 1" --no-tests "stress fixture" >/dev/null
 check "submit-review hands the task to the orchestrator" '[[ $(workflow_status "$REV") == review_pending ]]'
@@ -133,7 +133,7 @@ REVIEWER_REVIEW=$(review_task "$REV" 1)
 check "each reviewer gets a review task" '[[ -n "$TESTER_REVIEW" && -n "$REVIEWER_REVIEW" && $(workflow_status "$TESTER_REVIEW") == pending ]]'
 reviewer task reject "$REV" --round 1 --note "needs a test" >/dev/null
 check "a rejection sends the task back to its author" '[[ $(workflow_status "$REV") == pending && $(workflow_detail "$REV" | jget "d[\"assigned_to\"]") == Builder ]]'
-check "the other reviewer's review task stays open" '[[ $(workflow_status "$TESTER_REVIEW") == pending ]]'
+check "the other reviewer's review task is skipped, not left open (it reopens with the next round)" '[[ $(workflow_status "$TESTER_REVIEW") == skipped ]]' "tester review status: $(workflow_status "$TESTER_REVIEW")"
 check "no verdict while the author has it" 'reject_board tester task approve "$REV" --round 1 && grep -q "back with Builder" "$TMPDIR_AT/last-rejection.log"'
 builder task claim "$REV" >/dev/null
 builder task submit-review "$REV" --reason "fixed" --message "candidate 2" --no-tests "stress fixture" >/dev/null
@@ -145,19 +145,19 @@ tester task approve "$REV" --round 2 >/dev/null
 reviewer task approve "$REV" --round 2 --note "test added" >/dev/null
 check "both approvals complete the task" 'wait_task_status "$REV" completed'
 check "the completion names both approvers" 'wait_board_message "approved by Tester, Reviewer"'
-PLAIN=$(planner task add "Unreviewed change" --assignee Builder | task_id)
+PLAIN=$(planner task add "Unreviewed change" --assignee Builder --force | task_id)
 builder task claim "$PLAIN" >/dev/null
 builder task submit-review "$PLAIN" --reason "small change" --no-tests "stress fixture" >/dev/null
 planner task complete "$PLAIN" --message "accepted without reviewers" >/dev/null
 check "the orchestrator completes a task in review with no reviewers" 'wait_task_status "$PLAIN" completed'
 
 log "Test 13c: A busy author resubmits a rejected task without claiming it (#3889)..."
-REV2=$(planner task add "Reviewed change, author busy" --assignee Builder | task_id)
+REV2=$(planner task add "Reviewed change, author busy" --assignee Builder --force | task_id)
 builder task claim "$REV2" >/dev/null
 builder task submit-review "$REV2" --reason "ready for review" --message "candidate 1" --no-tests "stress fixture" >/dev/null
 planner task review "$REV2" --to "Reviewer" >/dev/null
 reviewer task reject "$REV2" --round 1 --note "needs a test" >/dev/null
-BUSY=$(planner task add "Something else meanwhile" --assignee Builder | task_id)
+BUSY=$(planner task add "Something else meanwhile" --assignee Builder --force | task_id)
 builder task claim "$BUSY" >/dev/null
 check "the busy author can't claim the rejected task back" 'reject_board builder task claim "$REV2"'
 builder task submit-review "$REV2" --reason "fixed" --message "candidate 2" --no-tests "stress fixture" >/dev/null

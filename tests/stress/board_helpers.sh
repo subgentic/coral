@@ -25,7 +25,7 @@ planner() { as_board "$SESS_PLANNER" Orchestrator "$@"; }
 tester() { as_board "$SESS_B" Tester "$@"; }
 reviewer() { as_board "$SESS_REVIEWER" Reviewer "$@"; }
 task_id() { sed -n 's/^Created Task #\([0-9]*\):.*/\1/p'; }
-workflow_detail() { builder task detail "$1"; }
+workflow_detail() { builder task detail "$1" --json; }
 workflow_status() { workflow_detail "$1" | jget "d['status']"; }
 wait_task_status() {
     local id="$1" wanted="$2" attempt
