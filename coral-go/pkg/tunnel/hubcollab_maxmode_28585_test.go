@@ -77,3 +77,24 @@ func TestACollaboratorIsHeldToTheComputersMaximumMode(t *testing.T) {
 		})
 	}
 }
+
+// Routes that speak or decide in the Operator's name stay denied for a collaborator (task #28710, Security): no stamp, so the handler answers 403 owner_only as for a grantee. send is the one that
+// stays open (its record names the collaborator, see routes), and a route read-only next to them is still stamped.
+func TestCollabIsNeverStampedOnTheOperatorVoiceRoutes(t *testing.T) {
+	h := Header{ServerCollabID: "hub-uid-0123456789abcdef0123456789abcdef", CollabEpoch: "3"}
+	for _, c := range []struct{ m, p string }{
+		{"POST", "/api/board/b/proposals/7/approve"}, {"POST", "/api/board/b/proposals/7/reject"},
+		{"PUT", "/api/board/b/working-mode"}, {"POST", "/api/board/b/working-mode/presets"},
+		{"POST", "/api/board/b/operator-artifacts"}, {"POST", "/api/board/b/operator-artifacts/message"},
+		{"POST", "/api/board/b/goals/3/driver"}, {"POST", "/api/sessions/live/a/skills"},
+	} {
+		assert.False(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
+		out := http.Header{}
+		stampCollab(out, h, c.m, c.p)
+		assert.Empty(t, out.Get(HubServerCollabHeader), c.m+" "+c.p+": no collaborator stamp reaches the handler")
+		assert.Empty(t, out.Get(HubCollabEpochHeader), c.m+" "+c.p)
+	}
+	for _, c := range []struct{ m, p string }{{"POST", "/api/sessions/live/a/send"}, {"GET", "/api/board/b/proposals"}} {
+		assert.True(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
+	}
+}

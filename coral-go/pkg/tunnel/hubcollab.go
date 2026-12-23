@@ -81,7 +81,9 @@ var collabDeniedPrefixes = []string{
 	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
 	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
 }
-var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/"}
+var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
+	// Routes that speak or decide in the Operator's name (task #28710, Security): each stays denied until its own commit gives it a true collab:<id> attribution and tests.
+	"/proposals/{id}/", "/working-mode", "/operator-artifacts", "/goals/{id}/driver", "/sessions/live/{name}/skills"}
 
 // CollabStampRoute reports whether the connector may stamp a server collaborator's identity on (method, decodedPath): an owner route whose mode lets the handler decide (OwnerRefuse, OwnerSees) and
 // that is not one of the denied routes above (and not the board settings change or the deletion of an artifact).

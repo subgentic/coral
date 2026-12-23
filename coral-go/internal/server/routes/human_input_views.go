@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"net/http"
 	"sync"
 	"time"
 
@@ -83,4 +84,13 @@ func (h *SessionsHandler) voidInput(ctx context.Context, session string, id int6
 	}
 	_ = h.bs.ForgetInputActor(context.WithoutCancel(ctx), id)
 	h.inputViews.announce(session, map[string]any{"type": "human_input_void", "id": id})
+}
+
+// inputActorFor is who a person's typed input is from, for its record: a server collaborator by their own id (task #28710, never "Operator"), anyone else as before. A request through a Hub is
+// recorded by its (link, Hub person) pair whatever this label says; the label is what a local request falls back to.
+func inputActorFor(r *http.Request) string {
+	if id, ok := collabCaller(r); ok {
+		return "collab:" + id
+	}
+	return "Operator"
 }
