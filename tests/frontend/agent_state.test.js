@@ -58,9 +58,9 @@ const ORDER = SESSIONS.map(s => s.session_id).join(',');
 // later, which is not sleeping, stays with the awake rows).
 const EXPECTED_ORDER = ORDER.split(',').filter(id => id !== ID.sleeping).flatMap(id => id === ID.kill ? [id, ID.sleeping] : [id]).join(',');
 
-// Desktop Teams lists team rosters before Projects (Needs you hoisted, then payload order); phone Teams puts the chosen lead first (#28179).
-const DESKTOP_ORDER = [ID.waiterAsks, ID.turnMember, ID.turnOrch, ID.taskIdle, ID.waiter, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
-const PHONE_ORDER = [ID.turnOrch, ID.waiterAsks, ID.turnMember, ID.taskIdle, ID.waiter, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
+// Desktop Teams lists team rosters before Projects (payload order: a team has no Needs you group that hoists an asking agent, #28567); phone Teams puts the chosen lead first (#28179).
+const DESKTOP_ORDER = [ID.turnMember, ID.turnOrch, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
+const PHONE_ORDER = [ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere, ...EXPECTED_ORDER.split(',').filter(id => ![ID.turnOrch, ID.turnMember, ID.taskIdle, ID.waiter, ID.waiterAsks, ID.twinHere, ID.twinThere].includes(id))].join(',');
 
 const STUB = `
   window.__fixture = ${JSON.stringify(SESSIONS)}; window.__posts = [];

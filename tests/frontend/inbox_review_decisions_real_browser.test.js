@@ -65,6 +65,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`document.querySelector('dialog.inbox-deny-dialog[open]')`, at + 'the Refuse dialog', 4000);
             await ev(`const t = document.querySelector('dialog.inbox-deny-dialog textarea'); t.value = 'not what we asked for'; t.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('dialog.inbox-deny-dialog button')].find(b => b.textContent === 'Refuse').click(); true`);
             await waitFor(rowGone(names.deny), at + 'the refused row leaves', 15000).catch(() => {});
+            await waitFor(`[...document.querySelectorAll('.toast')].some(t => /Refused/.test(t.textContent))`, at + 'the notice of the refusal (the row leaves as it is sent, #28607, before the route answers)', 15000).catch(() => {});
             await closeViewer();
             const toastText = await ev(`[...document.querySelectorAll('.toast')].map(t => t.textContent).join(' | ')`);
             check(new RegExp('Refused ' + names.deny.replace(/[.]/g, '[.]') + '[.] Sent to ').test(toastText), at + 'the real route said the uploader was sent it (delivered): ' + toastText);
