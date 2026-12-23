@@ -36,14 +36,20 @@ coral_test_sandbox() {
     local _cli
     for _cli in $CORAL_TEST_STUB_CLIS; do
         # The stub answers nothing: any call means a test tried the PATH CLI instead of its mock.
-        # One call is allowed: the Antigravity quota card's read-only `agy usage --json` (a dashboard page load runs it; it makes no model call and the stub still fails it), so a page load is not a bypassed mock (#28744).
-        printf '#!/bin/sh\n[ "$*" = "usage --json" ] && exit 1\nprintf "%%s %%s\\n" "%s" "$*" >> "%s"\nexit 1\n' \
-            "$_cli" "$CORAL_TEST_STUB_MARKER" > "$CORAL_TEST_STUB_BIN/$_cli"
+        # One call is allowed, for agy only: the Antigravity quota card's read-only `agy usage --json` (a dashboard page load runs it; it makes no model call and the stub still fails it), so a page load is not a bypassed mock (#28744).
+        # Every other CLI, and every other agy call, is still flagged.
+        local _allow=""
+        [ "$_cli" = agy ] && _allow='[ "$*" = "usage --json" ] && exit 1
+'
+        printf '#!/bin/sh\n%sprintf "%%s %%s\\n" "%s" "$*" >> "%s"\nexit 1\n' \
+            "$_allow" "$_cli" "$CORAL_TEST_STUB_MARKER" > "$CORAL_TEST_STUB_BIN/$_cli"
         chmod +x "$CORAL_TEST_STUB_BIN/$_cli"
         # Windows finds a command on PATH only with an extension (PATHEXT), never the
         # extensionless script above, so a server on Windows gets a .cmd stub as well.
         case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*)
-            printf '@if "%%1 %%2"=="usage --json" exit /b 1\r\n@echo %s %%* >> "%s"\r\n@exit /b 1\r\n' "$_cli" "$(cygpath -w "$CORAL_TEST_STUB_MARKER")" \
+            local _allowcmd=""
+            [ "$_cli" = agy ] && _allowcmd='@if "%*"=="usage --json" exit /b 1'$'\r\n'
+            printf '%s@echo %s %%* >> "%s"\r\n@exit /b 1\r\n' "$_allowcmd" "$_cli" "$(cygpath -w "$CORAL_TEST_STUB_MARKER")" \
                 > "$CORAL_TEST_STUB_BIN/$_cli.cmd" ;;
         esac
     done

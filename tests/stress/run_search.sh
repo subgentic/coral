@@ -99,9 +99,8 @@ done
 [[ -n "$signin" ]] && curl -s -m 10 -c "$JAR" -o /dev/null "$signin"
 grep -q coral_session "$JAR" 2>/dev/null && COOKIE_ARGS="-b $JAR" || { fail "could not sign in"; exit 1; }
 api PUT /api/settings -d "{\"cli_path_claude\": \"$(NP "$BIN/mock-agent$EXE")\"}" >/dev/null
-# A dashboard launch needs the owner's launch-notice ack (409 launch_disclosure_required otherwise): ack it once for this throwaway data dir.
-_notice=$(api GET /api/launch-disclosure); _nid=$(echo "$_notice" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("" if d.get("seen") else d.get("id",""))' 2>/dev/null || true)
-[[ -n "$_nid" ]] && api POST /api/launch-disclosure/ack -d "{\"id\": \"$_nid\"}" >/dev/null
+# The signed-in harness is the dashboard: its launches need the owner's launch-notice ack.
+coral_test_ack_launch_disclosure "$BASE" "$JAR" || { fail "could not answer the first-launch notice"; exit 1; }
 
 # ── Setup: three teams of two, the Operator's board, two boards with one label ──────────────────────────
 for t in 1 2 3; do
@@ -142,11 +141,14 @@ if [[ "$out" == *"$CAN1"* ]] && no_foreign "$out" $ALLCAN; then pass "own: an ag
 out=$(as_agent "$S1" search "CANARY") || true
 if [[ "$out" == *"$CAN1"* ]] && no_foreign "$out" $ALLCAN; then pass "own: a search for every canary returns only its own team's"; else fail "own: CANARY search: ${out:0:300}"; fi
 seen=0; cursor=""; dupes=0; : > "$TMP/seen_ids"
+# --json --source messages: the ids and the next cursor are fields, not words the printed list happens to use (its layout changed with the tasks-and-goals search).
 for page in 1 2 3 4 5 6 7 8; do
-    if [[ -n "$cursor" ]]; then out=$(as_agent "$S1" search "PAGEWORD" --limit 5 --sort oldest --cursor "$cursor") || true; else out=$(as_agent "$S1" search "PAGEWORD" --limit 5 --sort oldest) || true; fi
-    ids=$(grep -o '^  #[0-9]*' <<<"$out" | tr -d ' #' || true)
+    if [[ -n "$cursor" ]]; then out=$(as_agent "$S1" search "PAGEWORD" --source messages --json --limit 5 --sort oldest --cursor "$cursor") || true; else out=$(as_agent "$S1" search "PAGEWORD" --source messages --json --limit 5 --sort oldest) || true; fi
+    ids=$(python3 -c 'import sys,json
+d=json.loads(sys.stdin.read() or "{}")
+for m in (d.get("messages") or d.get("results") or []): print(m.get("id", ""))' <<<"$out" 2>/dev/null || true)
     for id in $ids; do grep -qx "$id" "$TMP/seen_ids" && dupes=$((dupes + 1)); echo "$id" >> "$TMP/seen_ids"; done
-    cursor=$(sed -n 's/^More: .*--cursor \(.*\)$/\1/p' <<<"$out" | head -1)
+    cursor=$(python3 -c 'import sys,json; print(json.loads(sys.stdin.read() or "{}").get("next_cursor",""))' <<<"$out" 2>/dev/null || true)
     [[ -z "$cursor" ]] && break
 done
 seen=$(sort -u "$TMP/seen_ids" | grep -c . || true)

@@ -62,9 +62,6 @@ wait_until 30 "the server" curl -fsS -m 2 "$BASE/api/health" -o /dev/null || exi
 # the stand-in in ready mode: a real agent that runs hooks and takes typed commands
 printf '#!/bin/sh\nMOCK_AGENT_READY=1 exec "%s" "$@"\n' "$BIN/mock-agent" > "$TMP/claude"; chmod 755 "$TMP/claude"
 api PUT /api/settings -d "{\"cli_path_claude\": \"$TMP/claude\"}" >/dev/null
-# A dashboard launch needs the owner's launch-notice ack (409 launch_disclosure_required otherwise): ack it once for this throwaway data dir.
-_notice=$(api GET /api/launch-disclosure); _nid=$(echo "$_notice" | python3 -c 'import sys,json; d=json.load(sys.stdin); print("" if d.get("seen") else d.get("id",""))' 2>/dev/null || true)
-[[ -n "$_nid" ]] && api POST /api/launch-disclosure/ack -d "{\"id\": \"$_nid\"}" >/dev/null
 
 # ── the resource and two agents ───────────────────────────────────────
 operator resource define mac-heavy --description "a stress fixture: nothing real runs on it" --slots 1 --machine test --lease 60s --match "sleep 7" --match "sleep 40" >/dev/null && pass "the Operator defined mac-heavy with two matches" || fail "define"
@@ -127,7 +124,8 @@ send "$ann_name" "$ann_sid" "MOCK_BASH wait $BIN/coral-board resource claim mac-
 wait_until 20 "Ann's hand claim to be granted" holder_is Ann && pass "Ann's coral-board claim held the slot while her call ran" || fail "no hand claim: holders=$(holders)"
 wait_until 40 "the hand claim to go back with its call" nobody && pass "the hand claim went back when its call ended, with no release command" || fail "the hand claim stayed after its call: holders=$(holders)"
 # background: the claim is made by a shell that outlives the call; the slot stays while that shell runs, then goes back
-send "$ann_name" "$ann_sid" "MOCK_BASH nowait $BIN/coral-board resource claim mac-heavy --note bg-hand; sleep 30"
+# The stand-in's turn ends the instant its call returns, and the hook's turn-end sweep reads the process list then: a claim made in the same moment (a few ms after the call) can be swept before its shell's work shows (seen as "released: turn ended" 70 ms after the claim, in 2 of 5 full runs). A real agent's turn takes seconds, and a background job claims later than its call: so the job here claims 2 s after the call returned.
+send "$ann_name" "$ann_sid" "MOCK_BASH nowait sleep 2; $BIN/coral-board resource claim mac-heavy --note bg-hand; sleep 30"
 wait_until 20 "Ann's background hand claim" holder_is Ann || fail "no background hand claim"
 wait_until 20 "the call to have returned" captured "$ann_name" "$ann_sid" "bash DONE (nowait)" || true
 sleep 12
@@ -136,7 +134,7 @@ wait_until 60 "the job to end and the slot to go back" nobody && pass "the hand 
 
 # idle (#14079): a hand claim whose shell only waits (sleep: no CPU, not a test runner) loses the slot after the grace (15 s here, 3 min by default), well before its 60 s lease would end it; the list says it is idle
 # meanwhile, the release is recorded as why=idle, and the notice for the Orchestrator is logged
-send "$ann_name" "$ann_sid" "MOCK_BASH nowait $BIN/coral-board resource claim mac-heavy --note idle-hand; sleep 300"
+send "$ann_name" "$ann_sid" "MOCK_BASH nowait sleep 2; $BIN/coral-board resource claim mac-heavy --note idle-hand; sleep 300"
 wait_until 20 "Ann's idle hand claim" holder_is Ann || fail "no idle hand claim"
 idle_at=$SECONDS
 list_says_idle() { operator resource status mac-heavy | grep -q "idle for"; }
@@ -149,14 +147,19 @@ grep -q "nothing of it had been running" "$TMP/server.log" && pass "the notice f
 sleep 1
 
 # ── a pool (#13751): a match on the pool claims it; a grant on the other machine is not run here and the agent is told how ──
-operator resource define pm --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mac >/dev/null && operator resource define pmini --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mini >/dev/null && operator resource define ph --description "a stress fixture: nothing real runs on it" --pool pm,pmini --match "sleep 11" >/dev/null && pass "a pool with a match is defined (ph = pm + pmini)" || fail "pool define"
+operator resource define pm --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mac --here >/dev/null && operator resource define pmini --description "a stress fixture: nothing real runs on it" --slots 1 --machine Mini --remote >/dev/null && operator resource define ph --description "a stress fixture: nothing real runs on it" --pool pm,pmini --match "sleep 11" >/dev/null && pass "a pool with a match is defined (ph = pm + pmini)" || fail "pool define"
 send "$ann_name" "$ann_sid" "MOCK_BASH wait sleep 11"
 wait_until 20 "Ann's pooled command to claim the Mac member" holder_is_pool Ann pm && pass "Ann's matching command claimed the pool's first free slot (the Mac)" || fail "pool claim: $(operator resource status ph)"
 send "$bob_name" "$bob_sid" "MOCK_BASH wait sleep 11"
 wait_until 20 "Bob's command to be redirected" captured "$bob_name" "$bob_sid" "bash REFUSED" && pass "Bob's command was not run here" || fail "no refusal for Bob"
-msg=$(capture "$bob_name" "$bob_sid" | tr -d '\n')   # the terminal wraps long lines: join them whole
-[[ "$msg" == *"coral-board heavy run --"* && "$msg" == *"Mini"* ]] && pass "Bob is told to run it with coral-board heavy run, on the Mini" || fail "the redirect message: ${msg:0:300}"
-operator resource status ph | grep -q "Bob.*on Mini" && pass "Bob's slot on the Mini is kept for the follow-up" || fail "Bob holds nothing: $(operator resource status ph)"
+msg=$(capture "$bob_name" "$bob_sid" | tr -d '\n')
+if [[ "$msg" == *"is busy and you are number"* ]]; then
+    # The pool takes no new run on a member whose last sample says it is unreachable (#17586): the Mini is not a machine this box can ssh to, so Bob waits in line instead of being sent there.
+    log "SKIP: the pool's remote member (Mini) is not reachable from this box, so it is closed to new runs (#17586) and Bob waits; the redirect to the Mini is checked only where the Mini answers"
+else
+    [[ "$msg" == *"coral-board heavy run --"* && "$msg" == *"Mini"* ]] && pass "Bob is told to run it with coral-board heavy run, on the Mini" || fail "the redirect message: ${msg:0:300}"
+    operator resource status ph | grep -q "Bob.*on Mini" && pass "Bob's slot on the Mini is kept for the follow-up" || fail "Bob holds nothing: $(operator resource status ph)"
+fi
 
 # ── the server log: the pattern, never the command ────────────────────
 if grep -q "shell hook" "$TMP/server.log" && ! grep -q "MOCK_BASH\|sleep 7 \|sleep 40 " "$TMP/server.log"; then pass "the server log names the resource and the pattern, not the command ($(grep -c 'shell hook' "$TMP/server.log") lines)"; else fail "the server log: $(grep -n 'shell hook\|MOCK_BASH' "$TMP/server.log" | head -3)"; fi
