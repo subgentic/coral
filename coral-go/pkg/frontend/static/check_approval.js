@@ -52,7 +52,7 @@ export function addCheckButtons(a, box) {
     });
     box.prepend(...made);
     if (!address) box.append(...scriptToggle(a, check.approve.arg));
-    foldRow(a, box); // a closed row is one compact line like every Inbox row: its words, script and buttons show once it is opened (task #28842)
+    foldCheckRow(a, box); // a closed row is one compact line like every Inbox row: its words, script and buttons show once it is opened (task #28842)
 }
 
 /** A "Script" button and the script text beside the hash (#20220): fetched when opened, shown escaped by the server, in a box that scrolls. It shows nothing if the check is no longer the one asked about. */
@@ -79,7 +79,7 @@ function scriptToggle(a, arg) {
 }
 
 /** Waits for the row the check's buttons were drawn in, and gives it the Show details button in its meta line (the v19 Needs you row; the older table row keeps what it had). */
-async function foldRow(a, box) {
+async function foldCheckRow(a, box) {
     for (let i = 0; i < 20 && !box.closest('tr, .nl-row'); i++) await new Promise(r => setTimeout(r, 25));
     const row = box.closest('.nl-row'), meta = row && row.querySelector('.nl-meta'); if (!meta) return;
     const body = row.querySelector('.nl-body-extra') || box; if (!body.id) body.id = 'chk-' + String(a.id ?? a.key ?? '').replace(/[^a-z0-9]+/gi, '-');
