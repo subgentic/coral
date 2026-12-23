@@ -128,8 +128,8 @@ func TestARevokedBrowserGetsAccessChangedWhenAMachineFrameIsHeld(t *testing.T) {
 	defer cancel()
 	browser := rig.dial(ctx, t)
 	rig.machineSend <- "secret-machine-frame"
-	<-hold.holding // the frame is held in the hook
-	start := time.Now()
+	<-hold.holding                          // the frame is held in the hook
+	deadline := time.After(2 * time.Second) // runs from the revocation: the machine stream must end inside it
 	close(closed)
 	// the release follows the revocation: the pump then sees the withdrawal on the frame it held
 	close(hold.release)
@@ -144,9 +144,8 @@ func TestARevokedBrowserGetsAccessChangedWhenAMachineFrameIsHeld(t *testing.T) {
 	}
 	select {
 	case <-rig.machineGone:
-		assert.Less(t, time.Since(start), 2*time.Second, "the machine stream ended inside the revocation deadline")
-	case <-time.After(4 * time.Second):
-		t.Fatal("the machine stream stayed open")
+	case <-deadline:
+		t.Fatal("the machine stream did not end inside the 2 s revocation deadline")
 	}
 }
 
@@ -161,7 +160,7 @@ func TestARevokedBrowserGetsAccessChangedWhenAClientFrameIsHeld(t *testing.T) {
 	browser := rig.dial(ctx, t)
 	require.NoError(t, browser.Write(ctx, websocket.MessageText, []byte("secret-client-frame")))
 	<-hold.holding
-	start := time.Now()
+	deadline := time.After(2 * time.Second)
 	close(closed)
 	close(hold.release)
 
@@ -175,9 +174,8 @@ func TestARevokedBrowserGetsAccessChangedWhenAClientFrameIsHeld(t *testing.T) {
 	}
 	select {
 	case <-rig.machineGone:
-		assert.Less(t, time.Since(start), 2*time.Second)
-	case <-time.After(4 * time.Second):
-		t.Fatal("the machine stream stayed open")
+	case <-deadline:
+		t.Fatal("the machine stream did not end inside the 2 s revocation deadline")
 	}
 	select {
 	case got := <-rig.machineGot:
@@ -195,13 +193,11 @@ func TestAStalledRevokedBrowserIsCleanedUpWithinTheCloseWait(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_ = rig.dial(ctx, t) // never read from again: it cannot answer the close frame
-	start := time.Now()
 	close(closed)
 	select {
 	case <-rig.served:
-		assert.Less(t, time.Since(start), 8*time.Second)
-	case <-time.After(10 * time.Second):
-		t.Fatal("the bridge was not cleaned up")
+	case <-time.After(8 * time.Second): // the close wait is 6 s
+		t.Fatal("the bridge was not cleaned up inside the 8 s bound")
 	}
 	<-rig.machineGone
 }
