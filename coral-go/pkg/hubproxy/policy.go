@@ -24,7 +24,26 @@ type StreamPolicy struct {
 	ReadOnlyNotice func() map[string]any
 	// Closed, when closed, ends the bridge with StatusAccessChanged.
 	Closed <-chan struct{}
+	// ClientFrame, when set, is asked for every application frame (a whole text or binary message; ping, pong and close are the library's and never reach it) the browser sends, before it is forwarded, and
+	// REPLACES AllowClientFrame. FrameDrop suppresses the frame and keeps the stream (the ReadOnlyNotice answer still applies); FrameClose suppresses it and ends both directions with StatusAccessChanged. The
+	// payload is valid only during the call: do not keep, change or log it. It runs on the pump's goroutine and must not block. A panic or an unknown verdict is FrameClose. Nil: unchanged.
+	ClientFrame func(typ websocket.MessageType, payload []byte) FrameVerdict
+	// MachineFrame, when set, is asked for every application frame the machine sends, before it reaches the browser, with the type and the length only: never the payload. Only FrameAllow and FrameClose
+	// are verdicts here: FrameDrop, an unknown verdict and a panic are FrameClose. It runs on the pump's goroutine and must not block. Nil: unchanged.
+	MachineFrame func(typ websocket.MessageType, n int) FrameVerdict
 }
+
+// FrameVerdict is a frame hook's answer.
+type FrameVerdict int
+
+const (
+	// FrameAllow forwards the frame (the zero value).
+	FrameAllow FrameVerdict = iota
+	// FrameDrop suppresses the frame and keeps the stream (browser frames only).
+	FrameDrop
+	// FrameClose suppresses the frame and ends both directions: the machine side at once, the browser with StatusAccessChanged.
+	FrameClose
+)
 
 type policyKey struct{}
 
