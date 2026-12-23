@@ -1,0 +1,79 @@
+package tunnel
+
+import (
+	"context"
+	"net/http"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// collabHubAt is collabHub with the computer's own maximum mode chosen by the test.
+func collabHubAt(t *testing.T, mode Mode) (*Session, *[]http.Header, *sync.Mutex) {
+	t.Helper()
+	var mu sync.Mutex
+	var got []http.Header
+	local := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		got = append(got, r.Header.Clone())
+		mu.Unlock()
+		w.WriteHeader(200)
+	})
+	cfg := fastCfg()
+	cfg.Capabilities = func(any) []string { return []string{CapServerCollab} }
+	hub := newHub(t, cfg)
+	max := func() Mode { return mode }
+	sess, _ := connect(t, hub, local, func(l *LocalHandler) {
+		l.MaxMode = max
+		l.AllowPath = nil
+		l.AllowRequest = AllowRequest(max)
+	})
+	return sess, &got, &mu
+}
+
+// Task #28585 (Security's stage 2c): a collaborator is held to the computer's own maximum mode like any person: with the computer at Interact or View, the owner-sees launch, kill, team delete and pin routes
+// are refused before the computer's API is asked, the same stream passes with the computer at Launch, and nothing the computer's mode refuses reaches the local server.
+func TestACollaboratorIsHeldToTheComputersMaximumMode(t *testing.T) {
+	launchRoutes := []struct{ method, path string }{
+		{http.MethodPost, "/api/sessions/launch"},
+		{http.MethodPost, "/api/sessions/launch-team"},
+		{http.MethodDelete, "/api/teams/detail/alpha"},
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	collab := WithHubUser(WithHubCollab(WithHubTier(ctx, "launch"), HubCollab{ID: collabA, Epoch: "3"}), "hub-user-1234abcd")
+
+	for _, tc := range []struct {
+		name string
+		mode Mode
+		pass bool
+	}{{"view", TierView, false}, {"interact", TierInteract, false}, {"launch", TierLaunch, true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			sess, got, mu := collabHubAt(t, tc.mode)
+			svc := WithHubService(ctx, HubAsker{Board: "hub-collab"})
+			st, err := rt(svc, sess, http.MethodPost, CollabSyncPath, `{"floors":{"`+collabA+`":"3"}}`)
+			require.NoError(t, err)
+			require.Equal(t, http.StatusOK, st)
+			for _, r := range launchRoutes {
+				st, err := rt(collab, sess, r.method, r.path, `{}`)
+				if tc.pass {
+					require.NoError(t, err, r.path)
+					assert.Equal(t, http.StatusOK, st, r.path)
+					continue
+				}
+				var se *StreamError
+				require.ErrorAs(t, err, &se, "%s at %s", r.path, tc.name)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if tc.pass {
+				assert.Len(t, *got, len(launchRoutes))
+			} else {
+				assert.Empty(t, *got, "a refused route never reaches the local server")
+			}
+		})
+	}
+}
