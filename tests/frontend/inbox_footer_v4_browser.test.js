@@ -5,6 +5,7 @@
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const { openFolded } = require('./helpers/needs_ledger');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 
@@ -48,6 +49,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             const ROW = `${T} .nl-row`;
             await waitFor(`document.querySelectorAll('${ROW}').length >= 7 && !!document.querySelector('${T} .inbox-answer') && [...document.querySelectorAll('${ROW}')].some(r=>r.textContent.includes('Footer goal'))`, at + 'the review rows, the questions, the permission and the goal row', 15000);
             await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // a group with no question starts folded (v19): opened, as the person would
+            await openFolded(ev, waitFor); // a closed permission row is one compact line (task #28842): its command and Yes/No show once it is opened
             await ev(framesJs(4));
             await ev(`(() => { const st = document.createElement('style'); st.textContent = '*, *::before, *::after { transition: none !important; }'; document.head.append(st); return true; })()`);
             for (const theme of ['dark', 'light']) {

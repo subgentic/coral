@@ -13,6 +13,7 @@ const { connect } = require('./agent_view_harness');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const { openFolded } = require('./helpers/needs_ledger');
 const { removeBoards } = require('./helpers/board_cleanup');
 
 (async () => {
