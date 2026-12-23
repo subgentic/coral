@@ -1142,13 +1142,13 @@ run_cli() {
 run_cli "cli-orch" join "$CLI_BOARD" --as "Orchestrator" >/dev/null
 run_cli "cli-dev" join "$CLI_BOARD" --as "Dev" >/dev/null
 
-# Post untagged message from orch
-run_cli "cli-orch" post "Untagged message for all to see in backlog" >/dev/null
+# A post must name someone (@Name, --to or --task: a post that notifies nobody is refused, #11441), so the message Dev must NOT see by default is one that names only the orchestrator's own seat, "@Orchestrator".
+run_cli "cli-orch" post "@Orchestrator note for the backlog, not for Dev" >/dev/null
 
 # Dev read default -> No new messages.
 dev_out=$(run_cli "cli-dev" read 2>&1 || true)
 
-# Dev read --all -> Should display the untagged message
+# Dev read --all -> Should display the message that was not for Dev
 dev_all_out=$(run_cli "cli-dev" read --all 2>&1 || true)
 
 # Post tagged message for dev
@@ -1157,8 +1157,8 @@ run_cli "cli-orch" post "@Dev urgent task assigned" >/dev/null
 # Dev read default -> Should display "@Dev urgent task assigned"
 dev_tagged_out=$(run_cli "cli-dev" read 2>&1 || true)
 
-# Dev posts untagged response, orch reads default -> Should display because orch gets all messages
-run_cli "cli-dev" post "Untagged response from dev" >/dev/null
+# Dev posts to the orchestrator; the orchestrator reads default and it shows
+run_cli "cli-dev" post "@Orchestrator response from dev" >/dev/null
 orch_out=$(run_cli "cli-orch" read 2>&1 || true)
 
 cli_pass=true
@@ -1166,21 +1166,21 @@ if [[ "$dev_out" != *"No new messages."* ]]; then
     cli_pass=false
     log "CLI Test 30: expected dev_out to have 'No new messages.', got: $dev_out"
 fi
-if [[ "$dev_all_out" != *"Untagged message for all to see in backlog"* ]]; then
+if [[ "$dev_all_out" != *"note for the backlog, not for Dev"* ]]; then
     cli_pass=false
-    log "CLI Test 30: expected dev_all_out to have untagged message, got: $dev_all_out"
+    log "CLI Test 30: expected dev_all_out to have the message not for Dev, got: $dev_all_out"
 fi
 if [[ "$dev_tagged_out" != *"urgent task assigned"* ]]; then
     cli_pass=false
     log "CLI Test 30: expected dev_tagged_out to have urgent task, got: $dev_tagged_out"
 fi
-if [[ "$orch_out" != *"Untagged response from dev"* ]]; then
+if [[ "$orch_out" != *"response from dev"* ]]; then
     cli_pass=false
-    log "CLI Test 30: expected orch_out to have untagged response, got: $orch_out"
+    log "CLI Test 30: expected orch_out to have the response from dev, got: $orch_out"
 fi
 
 if [[ "$cli_pass" == "true" ]]; then
-    pass "CLI: coral-board read defaults to tagged-only, --all reads untagged, orchestrator reads all"
+    pass "CLI: coral-board read defaults to tagged-only, --all reads messages not for you, the orchestrator reads what names it"
 else
     fail "CLI: coral-board read validation failed"
 fi

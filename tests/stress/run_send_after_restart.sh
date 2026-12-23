@@ -92,6 +92,7 @@ env -u CORAL_PORT -u CORAL_URL -u CLAUDE_PROJECTS_DIR -u GEMINI_TMP_DIR -u ANTIG
         | sed -n 's/^ *\(http[^ ]*login_token=[^ ]*\).*/\1/p' | head -1)
     [[ -n "$link" ]] || { log "Private server supplied no login link"; exit 1; }
     command curl -sS --max-time 10 -o /dev/null -c "$TMPDIR_SR/cookies.txt" "$link"
+    coral_test_ack_launch_disclosure "$BASE_URL" "$TMPDIR_SR/cookies.txt" || { log "Could not answer the first-launch notice"; exit 1; }
 }
 stop_server() {
     kill "$SERVER_PID" 2>/dev/null || true

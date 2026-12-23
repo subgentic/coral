@@ -207,15 +207,15 @@ try:
     api("PUT", base + "/settings", {"subscriber_id": "Operator", "require_goal": False})
     check("turning requirement off allows plain tasks", task("Unlinked after off") > plain)
 
-    warning = cli("Orchestrator", "goal", "close", g1, "--reason", "delivered with follow-up")
+    warning = cli("Orchestrator", "goal", "close", g1, "--reason", "delivered with follow-up", "--no-result", "a stress goal: nothing to show")
     check("close warns about the open task", "1 task of this goal is still open" in warning)
     check("closing preserves the open task", api("GET", base + f"/tasks/{linked}")["status"] == "pending")
     check("default list excludes closed goal", g1 not in [g["id"] for g in json.loads(cli("Orchestrator", "goal", "list", "--json"))])
     check("all-state list includes closed goal", g1 in [g["id"] for g in json.loads(cli("Orchestrator", "goal", "list", "--state", "all", "--json"))])
-    refused_close = cli("Orchestrator", "goal", "close", g1, "--reason", "second close", ok=False)
+    refused_close = cli("Orchestrator", "goal", "close", g1, "--reason", "second close", "--no-result", "a stress goal: nothing to show", ok=False)
     check("separate second close is refused", refused_close.returncode != 0
           and "goal_already_closed" in refused_close.stderr
-          and show(g1)["closed_reason"] == "delivered with follow-up")
+          and show(g1)["closed_reason"].startswith("delivered with follow-up"))  # a close with --no-result keeps the reason and adds why there is no result
     cli("Orchestrator", "goal", "update", g1, "--state", "active")
     check("reopen clears closed metadata", show(g1)["state"] == "active" and not show(g1).get("closed_at"))
 
@@ -231,19 +231,19 @@ try:
         changed = show(gid)
         check(f"20 concurrent updates preserve every field of goal {gid}",
               all(changed[k.replace("-", "_")] == v for k, v in updates))
-    closes = race([lambda i=i: cli("Orchestrator", "goal", "close", concurrent_goal, "--reason", f"winner-{i}", ok=False)
+    closes = race([lambda i=i: cli("Orchestrator", "goal", "close", concurrent_goal, "--reason", f"winner-{i}", "--no-result", "a stress goal: nothing to show", ok=False)
                    for i in range(10)])
     winners = [i for i, result in enumerate(closes) if result.returncode == 0]
     check("exactly one concurrent close wins", len(winners) == 1)
     check("other closes report already closed", all(result.returncode == 0 or "goal_already_closed" in result.stderr for result in closes))
-    check("stored close reason belongs to winner", show(concurrent_goal)["closed_reason"] == f"winner-{winners[0]}")
+    check("stored close reason belongs to winner", show(concurrent_goal)["closed_reason"].startswith(f"winner-{winners[0]}"))
 
     # Race an edit with a close too: text and the terminal state must both survive.
     mixed = goal("Edit and close together")
     race([lambda: cli("Orchestrator", "goal", "update", mixed, "--outcome", "kept edit"),
-          lambda: cli("Orchestrator", "goal", "close", mixed, "--reason", "kept close")])
+          lambda: cli("Orchestrator", "goal", "close", mixed, "--reason", "kept close", "--no-result", "a stress goal: nothing to show")])
     check("concurrent edit and close keep both effects", show(mixed)["outcome"] == "kept edit"
-          and show(mixed)["state"] == "done" and show(mixed)["closed_reason"] == "kept close")
+          and show(mixed)["state"] == "done" and show(mixed)["closed_reason"].startswith("kept close"))
 
     def brief():
         return next(p for p in api("GET", "/api/board/projects") if p["project"] == board)["goals_brief"]
@@ -257,7 +257,7 @@ try:
     bt = task("Brief task", "--goal", fresh)
     check("linking a task moves goals_brief seq", brief()["seq"] > new["seq"])
     seq = brief()["seq"]
-    cli("Orchestrator", "goal", "close", fresh, "--reason", "brief closed")
+    cli("Orchestrator", "goal", "close", fresh, "--reason", "brief closed", "--no-result", "a stress goal: nothing to show")
     check("closing moves goals_brief count and seq", brief()["open"] == new["open"] - 1 and brief()["seq"] > seq)
 
     paged_goal = goal("120 paged tasks")
@@ -326,7 +326,7 @@ try:
         check(f"closing '{title}' posts exactly one line saying {noun} are left",
               len(found) == 1 and found[0]["content"] == text and found[0]["subscriber_id"] == "Operator")
     closed_by_agent = goal("Closed by the orchestrator")
-    cli("Orchestrator", "goal", "close", closed_by_agent, "--reason", "agent close")
+    cli("Orchestrator", "goal", "close", closed_by_agent, "--reason", "agent close", "--no-result", "a stress goal: nothing to show")
     found = lines_with(f'Goal #{closed_by_agent} "Closed by the orchestrator" is closed')
     check("an orchestrator's close posts its line as the orchestrator",
           len(found) == 1 and found[0]["subscriber_id"] == "Orchestrator")
@@ -488,7 +488,7 @@ try:
     check("goal create leaves driver asleep", asleep())
     cli("Orchestrator", "goal", "update", sleeping_goal, "--outcome", "no wake", "--done-when", "still sleeping")
     check("goal update leaves driver asleep", asleep())
-    cli("Orchestrator", "goal", "close", sleeping_goal, "--reason", "no wake on close")
+    cli("Orchestrator", "goal", "close", sleeping_goal, "--reason", "no wake on close", "--no-result", "a stress goal: nothing to show")
     check("goal close leaves driver asleep", asleep())
     cli("Orchestrator", "goal", "list", "--state", "all", "--json")
     check("goal create/update/close never wake sleeping driver", asleep())

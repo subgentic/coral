@@ -168,7 +168,7 @@ kill_round() {  # label, group-by-team on|off, layout desktop|phone (the window 
         fail "[$label] dashboard Kill all did not run"; return
     fi
     log "[$label] confirm: $(echo "$out" | python3 -c 'import json,sys; print(json.load(sys.stdin)["confirm"])')"
-    if echo "$out" | grep -q 'Kill all 2 agent'; then pass "[$label] confirm counts the 2 solo agents"; else fail "[$label] confirm text: $out"; fi
+    if echo "$out" | grep -q 'Stop all 2 agents in'; then pass "[$label] confirm counts the 2 solo agents"; else fail "[$label] confirm text: $out"; fi
     sleep 2
     for s in "$a" "$b"; do
         if [[ -z "$(row_of "$s")" ]]; then pass "[$label] solo $s gone from the API"; else fail "[$label] solo $s still listed: $(row_of "$s")"; fi

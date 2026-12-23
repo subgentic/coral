@@ -87,6 +87,7 @@ LINK=$("$TMPDIR_GOALS/coral${CORAL_TEST_EXE}" open --print --url "$BASE_URL" --h
 [[ -n "$LINK" ]] || { log "Private server supplied no login link"; exit 1; }
 command curl -sS --max-time 10 -o /dev/null -c "$JAR" "$LINK"
 unset LINK
+coral_test_ack_launch_disclosure "$BASE_URL" "$JAR" || { log "Could not answer the first-launch notice"; exit 1; }
 log "Running goals integration on $BASE_URL ($CORAL_TEST_BACKEND)..."
 for round in $(seq 1 "$REPEAT"); do
     (( REPEAT == 1 )) || log "Round $round/$REPEAT"
