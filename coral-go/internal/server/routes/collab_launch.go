@@ -15,7 +15,7 @@ import (
 //
 //  1. A launch gets the computer's own default permission mode and nothing more: no flags, no capabilities, no tools or hooks, no Full access, no trusting a folder, no home-folder or branch
 //     confirmation, no other computer, no workers or review settings, no custom mode. A body that asks for any of it is refused whole, before anything is written.
-//  2. A launch leaves a record (the board's collab_launch row); a kill or a delete of anything a different collaborator, the owner or an agent started is refused 403 collab_not_yours.
+//  2. A launch leaves a record (the board's collab_launch row); a kill or a delete is server-wide control (Operator decisions #183 and #189): a collaborator may do it to anything, and the Activity row names the actor and, in the note, who created the item.
 //  3. Each of these writes is a row of the Operator's Activity: actor "collab:<id>", never the owner's and never hub:unknown.
 
 // collabCaller is the collaborator's id when the request is a server collaborator's.
