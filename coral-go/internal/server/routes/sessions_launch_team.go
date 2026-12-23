@@ -123,6 +123,9 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
+	if refuseCollabOverrides(w, r, collabTeamOverrides(body)) {
+		return // a server collaborator's team is the computer's default and nothing more (#28585)
+	}
 	body.WorkingDir = expandLaunchHome(body.WorkingDir) // ~ is this computer's home, whichever computer's dashboard sent it (task #25983)
 	for i := range body.Workers {
 		body.Workers[i].WorkingDir = expandLaunchHome(body.Workers[i].WorkingDir)
@@ -468,6 +471,13 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := map[string]any{"ok": true, "board": body.BoardName, "board_id": body.BoardName, "board_label": h.boardLabel(body.BoardName), "agents": launched}
+	h.collabRecordLaunch(r, "team", body.BoardName) // a collaborator may end or delete only what they started (#28585)
+	for _, m := range launched {
+		if sid, _ := m["session_id"].(string); sid != "" {
+			h.collabRecordLaunch(r, "session", sid)
+		}
+	}
+	noteCollabAction("launch_team", body.BoardName, body.BoardName, body.BoardName, "", r)
 	h.addLaunchNotice(ctx, resp)
 	if teamID > 0 {
 		resp["team_id"] = teamID

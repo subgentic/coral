@@ -589,7 +589,8 @@ var routeTable = cat(
 	// Killing every agent of a team at once ends all their work in progress: Launch (#3433), and
 	// so does killing one agent (coral-hub's tiers, #4274): what ends a session is Launch, like what
 	// starts it again.
-	rules(http.MethodPost, TierLaunch, "/api/sessions/live/team/{board}/kill", "/api/sessions/live/{name}/kill"),
+	// OwnerSees (task #28585): the owner marker is stamped, and for a server collaborator the collaborator stamp, so the handler can attribute the action; nobody else's reach changes.
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch, "/api/sessions/live/team/{board}/kill", "/api/sessions/live/{name}/kill")),
 	// Sleeping one agent, a whole team or every agent, pausing a board and deleting a board message
 	// are Launch, like what undoes them (wake, wake-all, resume) (#3942 and #4274, coral-hub's
 	// tiers; Security's #3901 item 2).
@@ -617,13 +618,15 @@ var routeTable = cat(
 	// The Coral Hub OWNER turns "Allow Hub auto-accept" on or off (#5840, the Operator's decision): the machine refuses anyone else (403 owner_only) and a request that did
 	// not come through Coral Hub; a person here uses the Settings switch (PUT /api/cloud/allow-auto-accept, never in this table). The body is closed: {"allow": bool}; no query.
 	owner(OwnerHubOnly, rules(http.MethodPost, TierLaunch, "/api/hub-auto-accept")),
+	// Launching one agent or a team (task #28585): OwnerSees, as the kill above, so a server collaborator's launch is capped at the server's own default mode by the handler.
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch, "/api/sessions/launch", "/api/sessions/launch-team")),
+	// Deleting a team's definition (task #28585, Hub contract): a server collaborator's alone at Launch, with the server's confirmation; the handler refuses every other Hub caller.
+	owner(OwnerSees, rules(http.MethodDelete, TierLaunch, "/api/teams/detail/{name}")),
 	rules(http.MethodPost, TierLaunch,
 		// Auto-accept lets the agent run tools without asking, as much as launching one
 		// with permissions bypassed (#3182, Coral Hub review). The owner's local switch
 		// /api/cloud/allow-auto-accept is never in this table.
 		"/api/sessions/live/{name}/auto-accept/enable",
-		"/api/sessions/launch",
-		"/api/sessions/launch-team",
 		"/api/sessions/live/{name}/resume",
 		"/api/sessions/live/{name}/restart",
 		"/api/sessions/live/{name}/model", // the live model and thinking-level switch (#4969): as restarting, a launch-tier action
@@ -706,8 +709,8 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodPost, TierLaunch, UpdateCheckPath)),    // ask this computer to check for and stage an update (never installs): no body, no query, the owner's alone and only with the person's switch on (#13258)
 	// Pinning a folder to the Agents list names a folder to launch into (#3630): Launch, like
 	// browsing for one. Reading the pins is View (above).
-	rules(http.MethodPost, TierLaunch, "/api/pinned-folders"),
-	rules(http.MethodDelete, TierLaunch, "/api/pinned-folders"),
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch, "/api/pinned-folders")),
+	owner(OwnerSees, rules(http.MethodDelete, TierLaunch, "/api/pinned-folders")),
 	// File writes on the host are launch-tier (operator decision): they change what
 	// runs next on that machine as surely as starting an agent does.
 	rules(http.MethodPut, TierLaunch, "/api/sessions/live/{name}/file-content"),

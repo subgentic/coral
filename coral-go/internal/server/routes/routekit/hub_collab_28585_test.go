@@ -3,10 +3,12 @@ package routekit
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -68,4 +70,28 @@ func TestIsActualOwnerExcludesACollaboratorOnly(t *testing.T) {
 	require.True(t, CallerIdentity{Owner: true, Team: true}.IsActualOwner())
 	require.False(t, CallerIdentity{Owner: true, Collab: true}.IsActualOwner())
 	require.False(t, CallerIdentity{}.IsActualOwner())
+}
+
+// Task #28585 (coral-hub #368556): through IdentifyOwner, a collaborator stamp with a missing, malformed or repeated HubUser label is no collaborator and no owner; a good label is a collaborator.
+func TestACollaboratorNeedsAValidHubUserLabelThroughIdentifyOwner(t *testing.T) {
+	ident := func(mod func(h http.Header)) CallerIdentity {
+		r := collabReq(mod)
+		r.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
+		return IdentifyOwner(r, nil, nil, &sync.Once{})
+	}
+	good := ident(nil)
+	require.True(t, good.Collab)
+	require.True(t, good.Owner)
+	require.False(t, good.IsActualOwner())
+	for name, mod := range map[string]func(http.Header){
+		"label missing":   func(h http.Header) { h.Del(tunnel.HubUserHeader) },
+		"label empty":     func(h http.Header) { h.Set(tunnel.HubUserHeader, "") },
+		"label malformed": func(h http.Header) { h.Set(tunnel.HubUserHeader, "not a label") },
+		"label repeated":  func(h http.Header) { h.Add(tunnel.HubUserHeader, "hub-user-1234abcd") },
+	} {
+		got := ident(mod)
+		require.False(t, got.Collab, name)
+		require.False(t, got.Owner, name)
+		require.Empty(t, got.HubUserID, name)
+	}
 }

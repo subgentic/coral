@@ -92,6 +92,9 @@ func (h *SystemHandler) PinFolder(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
+	if refuseCollabOverrides(w, r, map[string]bool{"create": body.Create}) { // a server collaborator pins a folder that is already there and passes the launch check, never makes one (#28585)
+		return
+	}
 	p, msg := pinnedPath(body.Path, false)
 	if msg == "" && pinFolderMissing(p) {
 		if refusal := pinCreateRefusal(r, body.Path, p); refusal != "" {
@@ -120,6 +123,7 @@ func (h *SystemHandler) PinFolder(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "could not pin the folder")
 		return
 	}
+	noteCollabAction("pin_folder", p, "", p, "", r)
 	writeJSON(w, http.StatusOK, pinnedFolderView(p))
 }
 
@@ -187,5 +191,6 @@ func (h *SystemHandler) UnpinFolder(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, "could not unpin the folder")
 		return
 	}
+	noteCollabAction("unpin_folder", p, "", p, "", r)
 	writeJSON(w, http.StatusOK, map[string]any{"path": p, "unpinned": removed})
 }

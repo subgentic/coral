@@ -26,6 +26,7 @@ func (h *SessionsHandler) KillTeam(w http.ResponseWriter, r *http.Request) {
 	boardName := urlParam(r, "boardName")
 	ctx := r.Context()
 	bgCtx := context.Background()
+	noteCollabAction("kill_team", boardName, boardName, boardName, collabCreator(r, h.bs, "team", boardName, ""), r) // a server collaborator may end any team (#28585)
 
 	// Get all sessions on this board
 	sessions, err := h.ss.GetBoardSessions(ctx, boardName)
