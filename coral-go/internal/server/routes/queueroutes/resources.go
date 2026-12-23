@@ -346,12 +346,13 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	name := chi.URLParam(r, "name")
 	if body.PollEntry > 0 {
-		h.reapForRead() // a claim --wait looking again: ended leases still end, but no ps and no renewal per poll; the 15 s sweep does those (#27814)
+		h.M.Queue().TouchPoll(name, who, body.PollEntry) // the ask is counted before the sweep looks for silent places: a late poll is not an abandoned one (#28726)
+		h.reapForRead()                                  // a claim --wait looking again: ended leases still end, but no ps and no renewal per poll; the 15 s sweep does those (#27814)
 	} else {
 		h.reap()
 	}
-	name := chi.URLParam(r, "name")
 	if body.PollEntry > 0 && !h.M.Queue().HasEntry(name, who, body.PollEntry) {
 		routekit.WriteError(w, http.StatusGone, "cancelled", "your place in line for "+cleanText(name, 80)+" was cancelled (released or removed): nothing was claimed")
 		return
