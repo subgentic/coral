@@ -169,7 +169,8 @@ export function needsLedger(cfg) {
         const keys = new Set(chosen().map(keyOf)), shown = [...root.querySelectorAll('.nl-row')].filter(n => n.getClientRects().length), at = shown.map(n => keys.has(n.dataset.needsKey)), last = at.lastIndexOf(true);
         const near = last < 0 ? '' : (shown.slice(last + 1).find(n => !keys.has(n.dataset.needsKey)) || [...shown.slice(0, last)].reverse().find(n => !keys.has(n.dataset.needsKey)))?.dataset.needsKey || '';
         await run();
-        for (let k = 0; near && k < 60; k++) { const a = document.activeElement; if (!a || a === document.body || !a.isConnected) document.querySelector(`.nl-row[data-needs-key="${CSS.escape(near)}"]`)?.focus({ preventScroll: true }); await new Promise(r => requestAnimationFrame(r)); }
+        let placed = false; // the rows leave as the action is sent (#28607), so the list is drawn again before this runs and may have given the keyboard to a row of its own: the first time, the neighbour takes it
+        for (let k = 0; near && k < 60; k++) { const a = document.activeElement, n = document.querySelector(`.nl-row[data-needs-key="${CSS.escape(near)}"]`); if (n && (!a || a === document.body || !a.isConnected || !placed && a !== n && a.closest('.nl-row'))) { n.focus({ preventScroll: true }); placed = true; } await new Promise(r => requestAnimationFrame(r)); }
     }
     function sync() {
         const selected = chosen(); root.classList.toggle('nl-has-selection', !!selected.length); root.classList.toggle('nl-selection-active', selecting || !!selected.length); state.select = selecting;

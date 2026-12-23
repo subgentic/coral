@@ -20,14 +20,14 @@ const BASE = require('./test_base').BASE;
     if(width===390)await ev(`import((window.__coralStatic||'/static/')+'mobile.js').then(m=>m.syncMobileAgentList())`);
     await waitFor(`!!document.querySelector('${root} .desktop-team-fold')`,width+' team row');
     await ev(`(()=>{const b=document.querySelector('${root} .desktop-team-fold');if(b&&b.getAttribute('aria-expanded')!=='true')b.click();return true;})()`);
-    // Both desktop (#27886) and phone (#28179) use the shared Teams view: the agent waiting on the person (review) shows once, under Needs you, not again under No task (task #27984).
-    const heads=[['Needs you',1],['No task',3]];
+    // Both desktop (#27886) and phone (#28179) use the shared Teams view: the agent waiting on the person (review) shows once, under No task with the others: a team has no Needs you group any more (#28567; it was once under Needs you and not again under No task, task #27984).
+    const heads=[['No task',4]];
     await waitFor(`document.querySelectorAll('${root} .session-group-item').length===4&&JSON.stringify([...document.querySelectorAll('${root} .status-sub')].map(e=>[e.querySelector('.status-name').textContent,Number(e.querySelector('.session-group-count')?.textContent)]))===${JSON.stringify(JSON.stringify(heads))}`,'four taskless awake agents under '+JSON.stringify(heads));
     const got=await ev(`(()=>{const root=document.querySelector('${root}');return{ids:[...root.querySelectorAll('.session-group-item')].map(e=>e.dataset.sessionId),heads:[...root.querySelectorAll('.status-sub')].map(e=>[e.querySelector('.status-name').textContent,Number(e.querySelector('.session-group-count').textContent)])}})()`);
     assert.equal(new Set(got.ids).size,4,width+' every agent appears once');
     assert.deepEqual(got.heads,heads,width+' count matches every awake row');
    }
   }
-  console.log('PASS taskless idle, board wait, Operator review and off-task work appear once with matching Needs you and No task counts at 1280 and 390');
+  console.log('PASS taskless idle, board wait, Operator review and off-task work appear once with a matching No task count at 1280 and 390');
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exit(1)});
