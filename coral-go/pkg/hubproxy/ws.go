@@ -205,7 +205,7 @@ func (h *Handler) bridgeWS(w http.ResponseWriter, r *http.Request, id string, t 
 			}
 		}()
 	}
-	clientGate := clientGate{allow: pol.AllowClientFrame, notice: pol.ReadOnlyNotice, end: endAccess}
+	clientGate := clientGate{allow: pol.AllowClientFrame, notice: pol.ReadOnlyNotice, end: endAccess, closed: pol.Closed}
 	machineGate := clientGate
 	machineGate.allow, machineGate.notice = nil, nil
 	if pol.ClientFrame != nil {
@@ -240,6 +240,23 @@ type clientGate struct {
 	hook    func(websocket.MessageType, []byte) FrameVerdict
 	machine bool
 	end     func()
+	// closed is StreamPolicy.Closed itself: a frame read after it closes is withdrawn at once, without waiting for the goroutine that runs endAccess (task #28656, Security's MUST).
+	closed <-chan struct{}
+}
+
+// withdrawn says whether access has been withdrawn: the policy's Closed channel or endAccess's gone channel is closed. Both are checked so no frame slips through between the two.
+func (g clientGate) withdrawn(gone <-chan struct{}) bool {
+	for _, ch := range [2]<-chan struct{}{g.closed, gone} {
+		if ch == nil {
+			continue
+		}
+		select {
+		case <-ch:
+			return true
+		default:
+		}
+	}
+	return false
 }
 
 // readOnlyNoticeEvery bounds the notices for dropped frames without an id (keystrokes).
@@ -311,12 +328,8 @@ func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, l
 			}
 			return
 		}
-		if withdrawn != nil {
-			select {
-			case <-withdrawn:
-				return // access was withdrawn: no frame reaches that person any more, not even while a close is pending (#28585)
-			default:
-			}
+		if gate.withdrawn(withdrawn) {
+			return // access was withdrawn: no frame reaches that person any more, not even while a close is pending (#28585)
 		}
 		drop := gate.allow != nil && !gate.allow()
 		if gate.hook != nil {
@@ -350,12 +363,8 @@ func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, l
 			}
 			continue
 		}
-		if withdrawn != nil { // again before forwarding: a revocation during the hook still stops this frame
-			select {
-			case <-withdrawn:
-				return
-			default:
-			}
+		if gate.withdrawn(withdrawn) { // again before forwarding: a revocation during the hook still stops this frame
+			return
 		}
 		if err := writeTimed(ctx, dst, typ, data); err != nil {
 			return
