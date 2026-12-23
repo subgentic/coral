@@ -347,7 +347,7 @@ func (s *Store) answeredBy(ctx context.Context, project string, a askRow, member
 func (s *Store) answerOf(ctx context.Context, project string, a askRow, member string, subs map[string]Subscriber) (int64, error) {
 	var replied int64
 	if err := s.reader().GetContext(ctx, &replied, `SELECT COALESCE(MIN(m.id), 0) FROM board_messages m JOIN board_replies r ON r.message_id = m.id
-		WHERE m.project = ? AND m.id > ? AND m.subscriber_id = ? AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0 AND r.reply_to = ?`, project, a.floor(), member, a.MessageID); err != nil {
+		WHERE m.project = ? AND m.id > ? AND `+askSenderSQL+` = ? AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0 AND r.reply_to = ?`, project, a.floor(), member, a.MessageID); err != nil {
 		return 0, err
 	}
 	if replied > 0 {
@@ -1186,7 +1186,7 @@ func (s *Store) prefetchAsks(ctx context.Context, project string, asks []askRow)
 }
 
 // askRepliesSQL reads the replies to a chunk of questions. r.project = ? matters: without it the planner, told by sqlite_stat1 that a board has a few hundred messages, scans every message of a big board once the list holds 10 or more ids (about 95 ms on a 300k-message board, 1.5 ms with it; task #26722).
-const askRepliesSQL = `SELECT r.reply_to AS reply_to, m.subscriber_id AS subscriber_id, m.id AS id FROM board_messages m JOIN board_replies r ON r.message_id = m.id
+const askRepliesSQL = `SELECT r.reply_to AS reply_to, ` + askSenderSQL + ` AS subscriber_id, m.id AS id FROM board_messages m JOIN board_replies r ON r.message_id = m.id
 			WHERE m.project = ? AND r.project = ? AND r.reply_to IN (?) AND COALESCE(m.is_system, 0) = 0 AND COALESCE(m.no_answer, 0) = 0`
 
 // inSelect runs a read with one IN (?) list.
@@ -1295,3 +1295,13 @@ func (s *Store) answerOfPre(ctx context.Context, project string, a askRow, membe
 	}
 	return 0, nil
 }
+
+// askSenderSQL is who a reply counts as, for a question (m a message, r its board_replies row): its sender, except that a server collaborator's recorded answer (a decision of kind ask, provenance
+// hub_collaborator, for this very question) counts as the Operator's. Through Coral Hub it is posted by the collaborator's Hub user, never as the Operator, so matching the sender alone left the
+// question open in every read for ever (task #28835, Hub #488). The decision stays a collaborator's: verified_operator is false. A question about a task in review is an owner-only signoff (the
+// approval is its answer): a collaborator's reply to it never counts.
+const askSenderSQL = `(CASE WHEN EXISTS (SELECT 1 FROM operator_decision_messages dm JOIN operator_decisions d ON d.id = dm.decision_id
+			WHERE dm.message_id = m.id AND d.board_id = m.project AND d.kind = 'ask' AND d.provenance = 'hub_collaborator' AND d.subject = CAST(r.reply_to AS TEXT))
+		AND NOT EXISTS (SELECT 1 FROM board_ask_subjects sj JOIN board_tasks t ON t.board_id = sj.project AND t.id = sj.task_id
+			WHERE sj.project = m.project AND sj.message_id = r.reply_to AND t.status = 'review_pending')
+	THEN 'Operator' ELSE m.subscriber_id END)`
