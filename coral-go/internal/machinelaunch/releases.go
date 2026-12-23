@@ -172,6 +172,11 @@ var releaseDigests = map[string]ReleaseDigests{
 		AMD64: "adc16a1d097fe1d6b473c6522f0fa815467d128cf2dcb4000b2ff9cf7bc6893e",
 		ARM64: "22ba7492e393720290eaed1838d5543fcdf3ee35a5afe05d29b70e1dec51cb9e",
 	},
+	// 2.1.60: the two Linux lines of the v2.1.60 release's SHA256SUMS.txt, cosign-verified by tools/pin-release-digests.sh against https://github.com/subgentic/coral/.github/workflows/release.yml@refs/tags/v2.1.60 at commit 3904e7cca435c963b90fe62d33e67d2cb6d21dc5 (an immutable release).
+	"2.1.60": {
+		AMD64: "4aabc5b3bb83de4458fd9b9c0f9b36e7d22a278ee1b6f085c98271b04bce31d3",
+		ARM64: "6448931b3976c29e4e1038245bc309de619daca5a07cafc3a3c69b078512e64c",
+	},
 }
 
 var sha256HexRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
