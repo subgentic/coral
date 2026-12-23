@@ -159,6 +159,7 @@ var pairRecordedRoutes = routes.PairRecorded{
 	"POST /api/scheduled/runs/{runID}/seen":                   true,
 	"POST /api/scheduled/validate-cron":                       true,
 	"POST /api/tasks/run":                                     true,
+	"DELETE /api/teams/detail/{name}":                         true, // a team's deletion (#28585 stage 2d): refused or done, the row carries the pair; the body (confirm_server, confirm_team) is never stored
 	"POST /api/teams/detail/{name}/daily-knowledge/accept":    true,
 	"POST /api/teams/detail/{name}/daily-knowledge/revert":    true,
 	"POST /api/teams/detail/{name}/distill-knowledge":         true,
