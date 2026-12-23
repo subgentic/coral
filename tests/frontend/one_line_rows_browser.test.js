@@ -13,6 +13,7 @@ const GOALS = [
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
+const { openFolded } = require('./helpers/needs_ledger');
     const shot = require('./helpers/scene_shots')(Page, 'one-line-rows');
     const B = 'rw-' + Date.now().toString(36);
     const api = (method, path, body) => ev(`fetch(${JSON.stringify(path)}, { method: ${JSON.stringify(method)}, headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, body: await r.json().catch(() => ({})) }))`);
@@ -38,6 +39,7 @@ const GOALS = [
             // #22094: Needs you is the approved ledger (article.nl-row): each row's title sits above its details, its side column (New, when, More) stays inside the row, the question reads in full and the command is one cut line.
             await waitFor(`document.querySelectorAll('#group-table-view .nl-row').length>=2`,label+': Needs you rows',10000);
             // the shared row library (task #22474, mock v4): the side slots (.nl-side is display: contents, so each slot is measured; the agent by its avatar, whose 44 px tap area may reach past the row's edge) stay inside the row; a prompt's title says who asks and its command is the line under it, shown in full inside the row
+            await openFolded(ev, waitFor); await settle(400); // a closed permission row is one compact line (task #28842): its command shows once the row is opened
             const cards = await ev(`(() => [...document.querySelectorAll('#group-table-view .nl-row')].filter(row=>row.getClientRects().length).map(row=>{const heading=row.querySelector('.nl-title'),meta=row.querySelector('.nl-body > .nl-meta'),side=row.querySelector('.nl-side'),cmd=row.querySelector('.nl-command'),r=row.getBoundingClientRect(),inRow=b=>b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1,slots=side?[...side.children].map(k=>(k.querySelector('.ir-agent-dot')||k).getBoundingClientRect()).filter(b=>b.width&&b.height):[];return {kind:row.classList.contains('nl-question')?'question':row.classList.contains('nl-permission')?'permission':'',heading:!!heading,side:slots.length>0,afterHeading:!meta||meta.getBoundingClientRect().top>=heading.getBoundingClientRect().bottom-1,inside:slots.every(inRow),title:heading?.textContent||'',cmd:cmd?{inside:[...cmd.getClientRects()].every(inRow),below:cmd.getBoundingClientRect().top>=heading.getBoundingClientRect().bottom-1,text:cmd.textContent}:null};}))()`);
             await shot(`${label}-needs`);
             assert.ok(cards.length>=2&&cards.every(r=>r.heading&&r.side&&r.afterHeading&&r.inside),label+': ledger rows keep the title above the details and the side slots in bounds: '+JSON.stringify(cards));
