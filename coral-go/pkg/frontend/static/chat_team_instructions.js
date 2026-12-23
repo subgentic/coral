@@ -9,23 +9,26 @@ import { renderMessage } from './chat_messages.js';
 await loadStyles('chat_team_instructions.css');
 // The notices Coral types as one fixed line (routes/typed_notices.go) and the person's lines after them are one user turn when the agent was busy (#19534, #28728; the same split as agent.SplitNudge): the notices, then
 // their lines as their own turn. Each notice line is matched whole, so a notice with a body (a task with its description, a stop-hook block) is never taken apart.
+// The sentence the nudge ends with when the newest unread message is from another board (background/notifier.go, #9054): Coral's, so it stays in the Coral reminder (task #28760; agent.crossBoardNudgeTail).
+const CROSS_BOARD_TAIL = String.raw`(?: Message #\d+ is from another board; 'coral-board read' shows how to answer it\.)?`;
 const DELIVERY_LINES = [
-    /^You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.)?$/,
+    new RegExp(String.raw`^You have (?:\d+ )?unread messages? on the message board\.(?: Run 'coral-board read' to see them\.` + CROSS_BOARD_TAIL + ')?$'),
     /^\[Task #\d+ completed by [^\]\r\n]+\] Outcome: [a-z]+\. Run 'coral-board task detail \d+' to see the message\.$/,
     /^\[Wait resolved\] [^\r\n]+ Run 'coral-board (?:read|task detail \d+)' to (?:see the message|review)\.$/,
     /^\[Task #\d+ (?:reminder|stalled)\] [^\r\n]+\.$/,
     /^\[Coral review pool\] A review is waiting\. [^\r\n]+$/,
 ];
-const GLUED_NUDGE = /^(You have (?:\d+ )?unread messages? on the message board\. Run 'coral-board read' to see them\.)[ \t]*(\S.*)$/;
+const GLUED_NUDGE = new RegExp(String.raw`^(You have (?:\d+ )?unread messages? on the message board\. Run 'coral-board read' to see them\.` + CROSS_BOARD_TAIL + String.raw`)[ \t]*(\S.*)$`);
 /** Puts the line break back between a leading nudge and the words typed right after it on the same line (#28737; the same as agent.unglueNudge). */
 export function unglueNudge(text) {
     const lines = String(text || '').split('\n');
     const out = [];
     for (let i = 0; i < lines.length; i++) {
-        const t = lines[i].trim(), m = GLUED_NUDGE.exec(t);
+        const t = lines[i].trim();
+        if (!t || DELIVERY_LINES.some(re => re.test(t))) { out.push(lines[i]); continue; } // a whole notice first: the cross-board sentence is optional in GLUED_NUDGE (task #28760)
+        const m = GLUED_NUDGE.exec(t);
         if (m) return out.concat([m[1]], unglueNudge(m[2]).split('\n'), lines.slice(i + 1)).join('\n');
-        if (t && !DELIVERY_LINES.some(re => re.test(t))) break;
-        out.push(lines[i]);
+        break;
     }
     return String(text || '');
 }
