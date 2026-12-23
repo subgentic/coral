@@ -1,5 +1,44 @@
 # Release Notes
 
+## v2.1.59 — Codex on the Subscriptions tab, the right nudge wording in chat, and task authors woken on review
+
+Task numbers in brackets. Built on v2.1.58. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Usage limits
+
+- **Codex shows on the Analytics Subscriptions tab** (#28758): a "prolite" plan is recognised, and when no Coral agent is running Codex, the account's limits are read from its most recent session files.
+
+#### Chat and notifications
+
+- **The "see them" sentence of a cross-board nudge stays inside the Coral reminder** instead of showing as a message from the person (#28760).
+- **A wait-resolved notice for a message from another board is split out of the chat correctly** (#28778).
+- **An urgent nudge gets through the all-messages floor, and a wait-resolved notice stands for the unread-messages notice** (#28774), so an agent is not nudged twice for one message.
+- **A message that an Antigravity agent queued behind its turn is no longer shown as "The agent did not confirm your message"** (#28771).
+
+#### Tasks and reviews
+
+- **The task's author is woken when a reviewer rejects the task** (#28780).
+- **The author is also woken when every reviewer approves a task that continues after review** (#28796).
+
+### Test and gate fixes in this release
+
+- The stress runners are brought up to the current Coral (#28754, #28755, #28744): resources are defined with a description, the first-launch notice is answered, and the identity, search and resource-hook runners match today's behaviour. The Codex quota test no longer reads the real `~/.codex` and the launch-notice helper refuses ports 8420 and 8450 (#28768).
+- Two census lists were brought up to date for the Codex quota code, and a test helper's comments no longer read as a server launch.
+- Gate: gofmt, go-tests, go-race and the browser gate (cdp-gate) are green on the gated commit.
+
+### Known issues
+
+- **Coral Live needs a compatible Coral Hub.** This release still sends the team name and each agent's display name in every Live frame (#28207, #28244). A Hub that does not accept those fields cannot read Live from this release. The minimum Hub version is not yet named; it will be named once coral-hub reports the tested revision (#28208). Do not promote this release to Latest until then.
+- Share to Google is experimental and off by default.
+- Downgrading to v2.1.38 is not clean (the stored times are in one format since v2.1.39, #25671); stay on v2.1.59 or restore the data folder from before the upgrade.
+
+### Not in this release
+
+- The Agents sidebar horizontal-scrollbar fix (#28759) was held back: its first version clipped sidebar buttons at tablet width and 200% text. A fixed version follows.
+- The Hub changes for v2.2.0 and the Live cutoff and privacy alignment changes wait for coral-hub's compatibility confirmation (#28208).
+
 ## v2.1.58 — A restarted Orchestrator keeps its launch grant, queue waiters survive a sleep, and chat fixes
 
 Task numbers in brackets. Built on v2.1.57. A prerelease until the Operator promotes it.
