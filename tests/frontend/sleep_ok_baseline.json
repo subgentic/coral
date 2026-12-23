@@ -555,6 +555,7 @@
   "queue_group_line_browser.test.js": 2,
   "queue_hidden_poll_browser.test.js": 5,
   "queue_merges_scroll_browser.test.js": 1,
+  "quota_card_browser.test.js": 2,
   "ready_signals_browser.test.js": 1,
   "received_cap_settings_browser.test.js": 11,
   "reduced_motion_browser.test.js": 3,

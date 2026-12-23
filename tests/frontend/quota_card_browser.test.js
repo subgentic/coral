@@ -44,9 +44,9 @@ const doc = (over = {}) => ({
     // The Analytics list's Subscriptions entry: on a computer width the list is the sidebar, on a phone it is the screen before the page.
     const openSubs = async () => {
         await ev(`switchNavTab('tokens'); true`);
-        await until(`!!document.querySelector('#cost-nav-list [data-view="subscriptions"]') || [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].some(x => x.textContent.trim() === 'Subscriptions')`, 'the Subscriptions entry');
-        await ev(`(() => { const b = document.querySelector('#cost-nav-list [data-view="subscriptions"]') || [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'Subscriptions'); b.click(); return true; })()`);
-        await until(`document.getElementById('cost-dashboard-view').dataset.view === 'subscriptions' && document.querySelector('${HOST}') && document.getElementById('cost-subscriptions-section').getClientRects().length > 0`, 'the Subscriptions tab shown');
+        await until(`!!document.querySelector('#cost-nav-list [data-view="plan-limits"]') || [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].some(x => x.textContent.trim() === 'Subscriptions')`, 'the Subscriptions entry');
+        await ev(`(() => { const b = document.querySelector('#cost-nav-list [data-view="plan-limits"]') || [...document.querySelectorAll('.sidebar-pane[data-pane="tokens"] li .row-btn')].find(x => x.textContent.trim() === 'Subscriptions'); b.click(); return true; })()`);
+        await until(`document.getElementById('cost-dashboard-view').dataset.view === 'plan-limits' && document.querySelector('${HOST}') && document.getElementById('cost-subscriptions-section').getClientRects().length > 0`, 'the Subscriptions tab shown');
     };
     try {
         await Page.enable();
@@ -82,7 +82,7 @@ const doc = (over = {}) => ({
         await openSubs();
         await until(`!!document.querySelector('${HOST} .quota-prov')`, 'the card on the Subscriptions tab');
         const full = await ev(`(() => { const h = document.querySelector('${HOST}'), sec = document.getElementById('cost-subscriptions-section');
-            return { hidden: h.hidden, inTab: sec.dataset.cview === 'subscriptions' && sec.contains(h), tiles: !!document.getElementById('cost-summary-cards').closest('[data-cview="subscriptions"]'), provs: [...h.querySelectorAll('.quota-ph b')].map(b => b.textContent),
+            return { hidden: h.hidden, inTab: sec.dataset.cview === 'plan-limits' && sec.contains(h), tiles: !!document.getElementById('cost-summary-cards').closest('[data-cview="subscriptions"]'), provs: [...h.querySelectorAll('.quota-ph b')].map(b => b.textContent),
             groups: [...h.querySelectorAll('.quota-gn')].map(g => g.textContent), title: h.querySelector('.quota-t').textContent, note: h.querySelector('.quota-note').textContent,
             refresh: [...h.querySelectorAll('[data-quota-refresh]')].map(b => b.getAttribute('aria-label')), bars: h.querySelectorAll('[role=progressbar]').length,
             now: [...h.querySelectorAll('.quota-prov')[0].querySelectorAll('[role=progressbar]')].map(p => p.getAttribute('aria-valuenow')), src: h.querySelector('.quota-ph small').textContent }; })()`);
