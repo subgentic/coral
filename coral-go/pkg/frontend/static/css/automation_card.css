@@ -36,3 +36,8 @@
 }
 .autoc-msg { display: block; max-height: none; overflow: visible; white-space: normal; }
 .autoc-title { display: block; font-size: var(--fs-lg); }
+
+/* A closed approval row is one compact line (task #28842): only its Show details button, the card and the buttons are drawn when it is opened. */
+.autoc-folded .autoc-msg, .autoc-folded [data-automation-action], .autoc-folded [data-automation-hint] { display: none; }
+.autoc-toggle { margin-left: 4px; }
+.autoc-folded .inbox-yesno-actions:has([data-automation-hint]) { display: none; }
