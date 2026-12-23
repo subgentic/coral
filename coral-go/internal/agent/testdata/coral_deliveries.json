@@ -1,6 +1,8 @@
 {
  "_about": "What Coral types into an agent (a nudge, a task notice, a health check, a wait notice, a stop-hook block) and what a person types that only looks like one. Both sides read this file: Go's agent.IsCoralDelivery (coral_delivery_test.go) and the dashboard's isCoralNudge (tests/frontend/coral_notice_fixture.test.mjs). A new notice wording is added here once and both must agree.",
  "notices": [
+    "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Task #28725 completed by Security Reviewer] Outcome: success. Run 'coral-board task detail 28725' to see the message.",
+    "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Task #7 (high) available] build it\nmore",
   "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Coral Task Queue: @QA Engineer 4 [Task #1 (high)] Review #2 of something]",
   "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Task #19548 available] Run 'coral-board task claim 19548' to claim it when your current task is done.",
   "You have 1 unread message on the message board. Run 'coral-board read' to see them.",
@@ -39,6 +41,14 @@
  ],
  "mixed": [
   {"text": "You have unread messages on the message board. Run 'coral-board read' to see them.\n1. lets just finish the work in progress there is no rush\n2. close", "typed": "1. lets just finish the work in progress there is no rush\n2. close"},
-  {"text": "You have 2 unread messages on the message board.\nship it", "typed": "ship it"}
+  {"text": "You have 2 unread messages on the message board.\nship it", "typed": "ship it"},
+    {
+      "text": "You have unread messages on the message board. Run 'coral-board read' to see them.\n[Task #28725 completed by Security Reviewer] Outcome: success. Run 'coral-board task detail 28725' to see the message.\nYou have unread messages on the message board. Run 'coral-board read' to see them.\nI just upgraded us to .57, I'm not seeing the subscription usage\nwe should have the mini and frontier back online now for testing",
+      "typed": "I just upgraded us to .57, I'm not seeing the subscription usage\nwe should have the mini and frontier back online now for testing"
+    },
+    {
+      "text": "[Wait resolved] Security Reviewer posted on coral-go-team. Run 'coral-board read' to see the message.\n\nwhat is blocking the release?",
+      "typed": "what is blocking the release?"
+    }
  ]
 }
