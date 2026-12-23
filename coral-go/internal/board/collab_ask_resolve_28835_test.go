@@ -82,3 +82,52 @@ func TestAnOwnersAnswerStillResolvesAndAnotherMembersDoesNot(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, openOperator(t, s))
 }
+
+// Task #28838: the playbook's operator.approve question (task_operator_asks) is an owner-only signoff whatever the task's status is. A refused completion asks it with no review step, so the task is
+// pending or in progress, never review_pending; and when the owner answers, the task moves on, so a guard on the live status would let an earlier collaborator reply claim the answer after the fact.
+func TestAPlaybookSignOffQuestionIsNeverResolvedByACollaborator(t *testing.T) {
+	s, ctx := askBoard(t)
+	task, err := s.CreateTask(ctx, "alpha", "Ship the app", "", "medium", "Lead", "Dev A")
+	require.NoError(t, err)
+	_, err = s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'in_progress' WHERE id = ? AND board_id = 'alpha'`, task.ID)
+	require.NoError(t, err)
+	s.AskOperatorSignOff(ctx, "alpha", task.ID)
+	var q int64
+	require.NoError(t, s.db.GetContext(ctx, &q, `SELECT message_id FROM task_operator_asks WHERE board_id = 'alpha' AND task_id = ?`, task.ID))
+	require.NotZero(t, q)
+	require.Len(t, openOperator(t, s), 1, "the signoff is listed to start with")
+
+	collabAnswer(t, s, q, "Yes")
+	assert.Len(t, openOperator(t, s), 1, "an in-progress task's signoff stays listed in the batched read after a collaborator's Yes")
+	got, err := s.GetMessageByID(ctx, "alpha", q)
+	require.NoError(t, err)
+	require.NotNil(t, got.Ask)
+	assert.False(t, got.Ask.Answered, "and in the single read")
+	assert.Equal(t, "waiting", s.OperatorSignOffAnswer(ctx, "alpha", task.ID), "nothing was signed off")
+
+	// The owner answers (a person's reply, as the route records it) and the task moves on: the answer is the owner's, not the earlier collaborator reply.
+	own, err := s.PostMessage(ctx, "alpha", "Operator", "Yes", nil)
+	require.NoError(t, err)
+	require.NoError(t, s.RecordReply(ctx, "alpha", own.ID, q))
+	s.RecordOperatorAnswer(ctx, "alpha", q, "Yes")
+	// Read by message id, before the task completes: ask.answer is the owner's post (a nonzero message_id), the stable owner attribution.
+	before, err := s.GetMessageByID(ctx, "alpha", q)
+	require.NoError(t, err)
+	require.NotNil(t, before.Ask)
+	require.NotNil(t, before.Ask.Answer)
+	assert.NotZero(t, before.Ask.Answer.MessageID)
+	assert.Equal(t, own.ID, before.Ask.Answer.MessageID, "before completion it names the owner's answer")
+	_, err = s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'completed' WHERE id = ? AND board_id = 'alpha'`, task.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "approved", s.OperatorSignOffAnswer(ctx, "alpha", task.ID))
+	assert.Empty(t, openOperator(t, s), "the owner's answer resolves it")
+	got, err = s.GetMessageByID(ctx, "alpha", q)
+	require.NoError(t, err)
+	require.NotNil(t, got.Ask)
+	assert.True(t, got.Ask.Answered)
+	require.NotNil(t, got.Ask.Answer)
+	assert.NotZero(t, got.Ask.Answer.MessageID)
+	assert.Equal(t, before.Ask.Answer.MessageID, got.Ask.Answer.MessageID, "the same nonzero ask.answer.message_id after completion")
+	assert.Equal(t, own.ID, got.Ask.Answer.MessageID, "it names the owner's answer")
+	assert.Equal(t, "Operator", got.Ask.Answer.From)
+}
