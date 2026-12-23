@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/subgentic/coral/internal/fsreplace"
 )
 
 const (
@@ -81,7 +83,7 @@ func CaptureClaude(in io.Reader, dir string, now time.Time) error {
 		os.Remove(name)
 		return err
 	}
-	if err := os.Rename(name, filepath.Join(dir, claudeFile)); err != nil {
+	if err := fsreplace.Rename(name, filepath.Join(dir, claudeFile)); err != nil {
 		os.Remove(name)
 		return err
 	}
