@@ -26,6 +26,7 @@ import (
 
 // Store provides message board operations with its own SQLite database.
 type Store struct {
+	waitTold                sync.Map // "project\x00subscriber" -> int64: the newest message a typed wait-resolved notice told the agent of (wait_told.go, #28774)
 	artifactsRevision       artifactRevisions
 	messagesRevision        messageRevisions            // board_msgs_rev on the live feed (task #25540, message_revisions.go)
 	people                  peopleKey                   // the install's secret for person keys (hub_people.go)

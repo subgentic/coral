@@ -552,10 +552,16 @@ func (n *BoardNotifier) nudgeAgent(ctx context.Context, pass *notifyPass, a Agen
 	prevHeld, wasHeld := n.heldNudge[sessName]
 	delete(n.heldNudge, sessName)
 	last, notified := n.notified[sessName]
+	if wt := n.boardStore.WaitToldThrough(sub.Project, subscriberID); wt > 0 && wt >= latestID { // a wait-resolved notice already told the agent of the newest message: no second line for it (#28774)
+		if !notified || last.latestID < wt {
+			last, notified = notifyState{count: unread, latestID: latestID, at: n.now()}, true
+			n.notified[sessName] = last
+		}
+	}
 	n.notifiedMu.Unlock()
 	urgent := true // a nudge held to the all-messages floor (#19622) goes at once for a mention of the agent or the Operator's message; decided only when the floor would hold it
 	if sub.ReceiveMode == "all" && notified && n.now().Sub(last.at) < allModeNudgeFloor {
-		urgent = n.nudgeUrgent(ctx, sub.Project, subscriberID)
+		urgent = n.nudgeUrgent(ctx, sub.Project, subscriberID, last.latestID)
 	}
 	if !nudgeDue(last, notified, sub, unread, latestID, n.now(), ptymanager.JitterAround(n.remindAfter, sessName), urgent) {
 		n.logger.Debug("already notified", "subscriber_id", subscriberID, "session", sessName, "unread", unread, "notified_unread", last.count)
@@ -714,12 +720,14 @@ func (n *BoardNotifier) nudgeDeliverer() nudgeDeliverFn {
 // nudge a few minutes covers. A message that @mentions it, or the Operator's, is not held by it.
 const allModeNudgeFloor = 5 * time.Minute
 
-// nudgeUrgent says whether the subscriber's unread messages include a same-board mention of it or an Operator message. A check that fails counts as urgent (today's behaviour).
-func (n *BoardNotifier) nudgeUrgent(ctx context.Context, project, subscriberID string) bool {
-	if local, err := n.boardStore.HasUnreadLocalMention(ctx, project, subscriberID); err != nil || local {
+// nudgeUrgent says whether the subscriber's unread messages newer than after (the newest the last nudge covered) include a same-board mention of it or an Operator message. A mention that was already
+// unread when the last nudge went is not new: counting it made every later routine post urgent too, and the floor held nothing while the agent worked a long turn (#28774). A check that fails counts as
+// urgent (today's behaviour).
+func (n *BoardNotifier) nudgeUrgent(ctx context.Context, project, subscriberID string, after int64) bool {
+	if local, err := n.boardStore.HasUnreadLocalMentionAfter(ctx, project, subscriberID, after); err != nil || local {
 		return true
 	}
-	op, err := n.boardStore.HasUnreadOperatorMessage(ctx, project, subscriberID)
+	op, err := n.boardStore.HasUnreadOperatorMessageAfter(ctx, project, subscriberID, after)
 	return err != nil || op
 }
 
