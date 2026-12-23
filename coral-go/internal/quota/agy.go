@@ -154,11 +154,15 @@ func (a Agy) Read(ctx context.Context, now time.Time) ([]Provider, error) {
 			if name == "" || b.RemainingFraction == nil {
 				continue
 			}
-			reset, err := time.Parse(time.RFC3339, b.ResetTime)
-			if err != nil || !plausibleReset(reset, now) {
-				continue
-			}
-			w := Window{Window: name, UsedFraction: clamp01(1 - *b.RemainingFraction), ResetsAt: reset.UTC().Format(time.RFC3339)}
+			resetsAt := ""
+			if b.ResetTime != "" || *b.RemainingFraction < 1 {
+				reset, err := time.Parse(time.RFC3339, b.ResetTime)
+				if err != nil || !plausibleReset(reset, now) {
+					continue
+				}
+				resetsAt = reset.UTC().Format(time.RFC3339)
+			} // else: a bucket that is whole (nothing used) names no reset time, as agy 1.6.3 answers for the Claude and GPT models group; it is shown as unused, with no reset line
+			w := Window{Window: name, UsedFraction: clamp01(1 - *b.RemainingFraction), ResetsAt: resetsAt}
 			if l := g.label(); l != "" {
 				w.Group = &l
 			}
