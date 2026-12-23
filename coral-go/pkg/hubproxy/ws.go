@@ -173,41 +173,60 @@ func (h *Handler) bridgeWS(w http.ResponseWriter, r *http.Request, id string, t 
 	ctx, cancel := context.WithCancel(context.WithoutCancel(r.Context()))
 	defer cancel()
 	pol := PolicyFrom(r.Context())
+	// endAccess ends the stream because access was withdrawn, from the Closed channel or from a frame hook that answered FrameClose (task #28656). It runs once. The pumps drop every frame from the moment
+	// gone is closed. The machine side closes at once and does not wait for the browser: the browser's close handshake can take seconds (a client that never answers), so it runs on its own (#28585); the
+	// bridge context is cancelled only after that close has run (the library bounds it at 5 s), because a cancelled context during a write tears the browser's connection down with no close frame.
+	gone := make(chan struct{})
+	var endOnce sync.Once
+	endAccess := func() {
+		endOnce.Do(func() {
+			close(gone)
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				defer safego.Recover("hubproxy/ws:revoke-down")
+				downC.Close(StatusAccessChanged, "access changed")
+			}()
+			upC.Close(websocket.StatusGoingAway, "")
+			select {
+			case <-done:
+			case <-time.After(6 * time.Second):
+			}
+			cancel()
+		})
+	}
 	if pol.Closed != nil {
 		go func() {
 			defer safego.Recover("hubproxy/ws:174")
 			select {
 			case <-pol.Closed:
-				// Access was withdrawn: end both sides with a code the UI can recognise. The machine side is closed at once and does not wait for the browser: the browser's close handshake can take
-				// seconds (a client that never answers), so it runs on its own (#28585). The bridge context is cancelled only after that close has run (the library bounds it at 5 s): a cancelled context during a
-				// write tears the browser's connection down with no close frame, so the code would be lost. No frame flows meanwhile: the pumps drop every frame once pol.Closed is closed.
-				done := make(chan struct{})
-				go func() {
-					defer close(done)
-					defer safego.Recover("hubproxy/ws:revoke-down")
-					downC.Close(StatusAccessChanged, "access changed")
-				}()
-				upC.Close(websocket.StatusGoingAway, "")
-				select {
-				case <-done:
-				case <-time.After(6 * time.Second):
-				}
-				cancel()
+				endAccess()
 			case <-ctx.Done():
 			}
 		}()
+	}
+	clientGate := clientGate{allow: pol.AllowClientFrame, notice: pol.ReadOnlyNotice, end: endAccess}
+	machineGate := clientGate
+	machineGate.allow, machineGate.notice = nil, nil
+	if pol.ClientFrame != nil {
+		clientGate.hook = func(t websocket.MessageType, p []byte) FrameVerdict { return pol.ClientFrame(t, p) }
+		clientGate.allow = nil // the hook replaces the legacy gate
+	}
+	if pol.MachineFrame != nil {
+		machineGate.hook = func(t websocket.MessageType, p []byte) FrameVerdict { return pol.MachineFrame(t, len(p)) }
+		machineGate.machine = true
 	}
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() {
 		defer safego.Recover("hubproxy/ws:187")
 		defer wg.Done()
-		pumpFrom(ctx, cancel, downC, upC, "remote connection lost", clientGate{pol.AllowClientFrame, pol.ReadOnlyNotice}, pol.Closed)
+		pumpFrom(ctx, cancel, downC, upC, "remote connection lost", clientGate, gone)
 	}()
 	go func() {
 		defer safego.Recover("hubproxy/ws:191")
 		defer wg.Done()
-		pumpFrom(ctx, cancel, upC, downC, "browser connection lost", clientGate{}, pol.Closed)
+		pumpFrom(ctx, cancel, upC, downC, "browser connection lost", machineGate, gone)
 	}()
 	wg.Wait()
 }
@@ -216,6 +235,11 @@ func (h *Handler) bridgeWS(w http.ResponseWriter, r *http.Request, id string, t 
 type clientGate struct {
 	allow  func() bool
 	notice func() map[string]any
+	// hook, when set, is asked for every application frame this pump carries (StreamPolicy.ClientFrame / MachineFrame); machine says FrameDrop is not a verdict this direction may give. end ends the
+	// stream for lost access (it runs once).
+	hook    func(websocket.MessageType, []byte) FrameVerdict
+	machine bool
+	end     func()
 }
 
 // readOnlyNoticeEvery bounds the notices for dropped frames without an id (keystrokes).
@@ -294,7 +318,20 @@ func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, l
 			default:
 			}
 		}
-		if gate.allow != nil && !gate.allow() {
+		drop := gate.allow != nil && !gate.allow()
+		if gate.hook != nil {
+			switch frameVerdict(gate.hook, typ, data, gate.machine) {
+			case FrameAllow:
+			case FrameDrop:
+				drop = true
+			default: // FrameClose, an unknown verdict, a panic: the refused frame is not delivered in either direction and both are closed
+				if gate.end != nil {
+					gate.end()
+				}
+				return
+			}
+		}
+		if drop {
 			if gate.notice != nil && typ == websocket.MessageText {
 				id, hasID := frameID(typ, data)
 				if hasID || time.Since(lastNotice) >= readOnlyNoticeEvery {
@@ -312,6 +349,13 @@ func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, l
 				}
 			}
 			continue
+		}
+		if withdrawn != nil { // again before forwarding: a revocation during the hook still stops this frame
+			select {
+			case <-withdrawn:
+				return
+			default:
+			}
 		}
 		if err := writeTimed(ctx, dst, typ, data); err != nil {
 			return
@@ -406,4 +450,23 @@ func normalizeCloseReason(reason string) string {
 		reason = reason[:len(reason)-size]
 	}
 	return reason
+}
+
+// frameVerdict runs a frame hook and normalises its answer: a machine-side hook may only allow or close, an unknown verdict closes, and a hook that panics closes (fail closed). Nothing about the frame is
+// logged here.
+func frameVerdict(hook func(websocket.MessageType, []byte) FrameVerdict, typ websocket.MessageType, data []byte, machine bool) (v FrameVerdict) {
+	v = FrameClose
+	defer func() {
+		if recover() != nil {
+			v = FrameClose
+		}
+	}()
+	v = hook(typ, data)
+	if v != FrameAllow && v != FrameDrop && v != FrameClose {
+		return FrameClose
+	}
+	if machine && v == FrameDrop {
+		return FrameClose
+	}
+	return v
 }
