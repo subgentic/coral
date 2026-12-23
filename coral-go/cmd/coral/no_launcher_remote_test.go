@@ -75,10 +75,30 @@ var otherRemoteFlags = map[string]bool{filepath.Join("coral-go", "cmd", "coral-b
 
 var flagTableList = regexp.MustCompile(`Bools:\s*\[\]string\{[^}]*\}`)
 
+// A script under tests/ may define a stress fixture with coral-board's 'resource define ... --remote' (the member runs on another machine over ssh; #28832): a line that says "resource define" and does not also start
+// Coral (the word coral as a command) is blanked before the scan. A line that starts Coral as well, and any other line, is still read.
+var (
+	resourceDefineLine = regexp.MustCompile(`resource define\b`)
+	startsCoral        = regexp.MustCompile(`(^|[\s;&|(/"'])coral(\s|["']|$)`)
+)
+
+func stripResourceDefineLines(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if resourceDefineLine.MatchString(l) && !startsCoral.MatchString(l) {
+			lines[i] = ""
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // passesRemoteFlag is whether the file (rel, its extension, its text) passes the server's --remote: in Go the literal "--remote" as an argument (the flag in a comment or a log line is prose), in other files the flag as a word.
 func passesRemoteFlag(rel, ext, s string, flagRe *regexp.Regexp) bool {
 	if ext == ".go" && otherRemoteFlags[rel] {
 		s = flagTableList.ReplaceAllString(s, "")
+	}
+	if ext != ".go" && strings.HasPrefix(rel, "tests"+string(filepath.Separator)) {
+		s = stripResourceDefineLines(s)
 	}
 	return (ext == ".go" && strings.Contains(s, `"--remote"`)) || (ext != ".go" && flagRe.MatchString(s))
 }
@@ -101,5 +121,21 @@ func TestOtherProgramsRemoteFlagIsToldApartFromTheServers(t *testing.T) {
 	}
 	if !passesRemoteFlag(table, ".sh", "coral --remote", flagRe) {
 		t.Error("a script that passes --remote is caught whatever its folder")
+	}
+	script := filepath.Join("tests", "stress", "run_resource_hook.sh")
+	if passesRemoteFlag(script, ".sh", "operator resource define pmini --slots 1 --machine Mini --remote >/dev/null", flagRe) {
+		t.Error("a stress script defining a resource with --remote is not a launcher")
+	}
+	if !passesRemoteFlag(script, ".sh", "operator resource define x --remote\ncoral --remote", flagRe) {
+		t.Error("coral --remote on another line of the same script is still caught")
+	}
+	if !passesRemoteFlag(script, ".sh", "operator resource define x --remote; coral --remote", flagRe) {
+		t.Error("a line that defines a resource and starts coral --remote is still caught")
+	}
+	if !passesRemoteFlag(script, ".sh", "coral --remote", flagRe) {
+		t.Error("coral --remote in a script under tests/ is caught")
+	}
+	if !passesRemoteFlag(filepath.Join("installers", "x.sh"), ".sh", "operator resource define x --remote", flagRe) {
+		t.Error("the exemption is for scripts under tests/ only")
 	}
 }
