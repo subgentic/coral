@@ -284,6 +284,9 @@ func (h *SessionsHandler) loadBoardStatus(r *http.Request, trace *phaseTrace, na
 	waits, _ := h.bs.ListActiveWaits(ctx, name)
 	snap.waitsBySubscriber = make(map[string]*board.RegisteredWait)
 	for i := range waits {
+		if prev := snap.waitsBySubscriber[waits[i].SubscriberID]; prev != nil && !prev.Bare() && waits[i].Bare() {
+			continue // a wait on a sender, a task or a commit says what the agent waits on; a bare one beside it does not hide it (task #28729)
+		}
 		snap.waitsBySubscriber[waits[i].SubscriberID] = &waits[i]
 	}
 	// Every listed agent's personal tasks in one query, not one per agent (#4154).
@@ -402,13 +405,22 @@ func (h *SessionsHandler) liveAgentStatus(ctx context.Context, snap *boardStatus
 	if a.SubscriberID != "" {
 		activeWait = snap.waitsBySubscriber[a.SubscriberID]
 	}
+	parked := activeWait != nil
+	bareParked := activeWait != nil && activeWait.Bare()
+	if bareParked {
+		activeWait = nil // a live agent parked on a bare wait is idle at its prompt: not "Waiting · a board message" (the Operator, task #28729); its task still counts it parked below
+	}
 	applyAvailabilityResources(&a, snap, name, s, sub, subscribed, time.Now())
 	a.TaskState = taskStateOf(a.Tasks, a.SubscriberID, personal, snap.underReview)
 	state := DeriveSessionState(input)
-	classifyAvailability(&a, s, snap.live[s.SessionID], subscribed && sub.IsActive != 0, state, len(input.Events) > 0, activeWait)
+	known := len(input.Events) > 0
+	if bareParked && !state.Working {
+		known, state.AwaitingUser = true, true // the agent ran "coral-board wait" and stopped its turn: that is the idle signal (task #28729)
+	}
+	classifyAvailability(&a, s, snap.live[s.SessionID], subscribed && sub.IsActive != 0, state, known, activeWait)
 	// An agent parked on a wait, holding a live resource, queued on a resource, or on an active
 	// scheduled wait while its task is in progress isn't idle (#28383).
-	if a.TaskState == "active" && activeWait == nil && !state.Working && len(a.ResourceHolds) == 0 && len(a.ResourceWaits) == 0 && a.ScheduledWaitUntil == "" {
+	if a.TaskState == "active" && !parked && !state.Working && len(a.ResourceHolds) == 0 && len(a.ResourceWaits) == 0 && a.ScheduledWaitUntil == "" {
 		a.TaskState = "idle"
 	}
 	return a
