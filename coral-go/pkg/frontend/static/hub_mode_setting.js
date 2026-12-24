@@ -1,3 +1,4 @@
+import { apiRead } from './server_base.js';
 /* Settings > Run as a hub (#3460): turns this Coral into a multi-server hub (--hub) at its
  * next start. The setting is saved at once through /api/system/hub-mode, which answers only
  * the dashboard on this computer (never Coral Hub, never another local user). Where the
@@ -56,12 +57,9 @@ async function waitForRestart(wantHub) {
     let wentDown = false;
     while (Date.now() < end) {
         await new Promise(res => setTimeout(res, 1000)); // sleep-ok: polling a restarting server
-        try {
-            const r = await fetch('/api/health', { cache: 'no-store' });
-            const h = r.ok ? await r.json() : null;
-            if (h && wentDown && !!h.hub === wantHub) { location.reload(); return; }
-            if (!h) wentDown = true;
-        } catch { wentDown = true; }
+        const h = await apiRead('/api/health', { cache: 'no-store' });
+        if (h && wentDown && !!h.hub === wantHub) { location.reload(); return; }
+        if (!h) wentDown = true;
     }
     if (status) status.textContent = 'Coral has not come back yet. If it does not, start it again.';
 }

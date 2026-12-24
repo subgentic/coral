@@ -1,7 +1,7 @@
 /* "Private: hide from guides" (#11457, the guide role): a switch in an artifact's Details, for the Operator on this computer (the owner through Coral Hub). A guide is a person with a guide grant on one board; an artifact
  * marked private is not in a guide's list, and its bytes, meta and comments answer a guide as a missing artifact does. Agents and the owner still read it. The route is GET and PUT /api/artifacts/{id}/private, body exactly
  * {"private": true|false}, answer {id, private}; owner only (a guide gets 404, an agent is refused), so a refusal or no answer draws nothing. Every word from the page is ours; nothing from the server is shown but the boolean. */
-import { serverUrl } from './server_base.js';
+import { serverUrl, apiRead } from './server_base.js';
 
 const HEX_RE = /^[a-f0-9]{64}$/;
 const URL_OF = (hex, server) => serverUrl(`/api/artifacts/${hex}/private`, server);
@@ -26,8 +26,7 @@ export function privateBlock(hex, server, details) {
         if (loaded) return;
         loaded = true;
         try {
-            const r = await fetch(URL_OF(hex, server), { cache: 'no-store' });
-            const j = r.ok ? await r.json().catch(() => null) : null;
+            const j = await apiRead(URL_OF(hex, server), { cache: 'no-store' });
             if (!j || typeof j.private !== 'boolean') { details.remove(block); return; } // refused, or no answer: nothing is drawn
             box.checked = j.private; box.disabled = false;
         } catch { details.remove(block); }

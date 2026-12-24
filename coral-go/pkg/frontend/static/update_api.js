@@ -9,7 +9,7 @@
  *     checked_at?, install_kind? (homebrew|unsupported), upgrade_command?, auto? }
  * The fields marked ? are not in the design yet; the UI treats each as absent when it is not sent. */
 
-import { serverBase, isLocalServer } from './server_base.js';
+import { serverBase, isLocalServer, apiRead } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { setUpdatesEnabled } from './update_flag.js';
 const { noteRelaunchSent } = await importOnce('./relaunch_badge.js'); // lazy modules load the others they need through importOnce
@@ -301,10 +301,8 @@ export const ageTier = (days) => (days >= 7 ? 'stale' : days >= 2 ? 'warm' : 'fr
 /** A computer's update status through Coral Hub (its own proxy), or null when it did not answer. Never touches this page's own updates-enabled flag. */
 export async function fetchUpdateStatusOf(server) {
     if (isLocalServer(server)) return fetchUpdateStatus();
-    try {
-        const resp = await fetch(serverBase(server) + ROUTES.status, { headers: { Accept: 'application/json' } });
-        return resp.ok ? normalizeStatus(await resp.json()) : null;
-    } catch { return null; }
+    const data = await apiRead(ROUTES.status, { server, headers: { Accept: 'application/json' } });
+    return data ? normalizeStatus(data) : null;
 }
 
 /** Ask a computer behind the hub to check for an update and stage it (POST /api/system/update/check-hub, no body: the computer's own updater decides what to fetch, #13258). Resolves { ok, status, code }. */

@@ -1,7 +1,7 @@
 /* A computer's "Require a trusted device for Hub actions" switch (Settings › Coral Hub on that computer, #21883) on the Computers list and on a computer's page (task #25487, coral-hub #21947).
  * The state is the computer's own GET /api/device-keys/list require_trusted_device. On or Off only when it is a real boolean; anything else (the field missing or not a boolean, a refusal, an error,
  * an offline computer) is Unavailable, never Off. Every row kind uses this one cell: this computer, a remote one and a Hub-linked one. */
-import { serverFetch } from './server_base.js';
+import { apiRead } from './server_base.js';
 
 /** The column's and the fact's label: the switch's own name, shortened. */
 export const SIGNED_LABEL = 'Trusted device required';
@@ -23,8 +23,7 @@ function read(id, online) {
     const had = reads.get(id);
     if (had && (!had.done || Date.now() - had.at < FRESH_MS)) return had;
     const r = { at: Date.now(), state: had ? had.state : 'checking', done: false };
-    r.promise = serverFetch(id, '/api/device-keys/list', { cache: 'no-store' })
-        .then(res => (res.ok ? res.json() : null))
+    r.promise = apiRead('/api/device-keys/list', { server: id, cache: 'no-store' })
         .then(signedState, () => 'unavailable')
         .then(s => { r.state = s; r.done = true; return s; });
     reads.set(id, r);

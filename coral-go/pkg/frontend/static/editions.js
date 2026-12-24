@@ -15,7 +15,7 @@
    Neither appears in the Coral Hub itself or in an agent popout. */
 
 import { state } from './state.js';
-import { isCloud, isHub } from './server_base.js';
+import { isCloud, isHub, apiRead } from './server_base.js';
 import { isPopout } from './popout.js';
 import { escapeAttr, escapeHtml, showToast } from './utils.js';
 import { switchRow } from './switch_row.js';
@@ -59,8 +59,7 @@ async function offerAtLaunch() {
     try {
         // The connector may still be loading its stored enrollment (#3285): ask again briefly.
         for (let i = 0; i < LOADING_TRIES; i++) {
-            const r = await fetch('/api/cloud/status', { cache: 'no-store' }); // a poll waiting for a change asks fresh: a shared read (fetch_share.js) would answer within a second with the one before
-            st = r.ok ? await r.json() : null;
+            st = await apiRead('/api/cloud/status', { cache: 'no-store' }); // a poll waiting for a change asks fresh: a shared read (fetch_share.js) would answer within a second with the one before
             if (!st || !st.loading) break;
             await new Promise(res => setTimeout(res, loadingWaitMs()));
         }

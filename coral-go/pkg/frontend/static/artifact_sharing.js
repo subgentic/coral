@@ -1,7 +1,7 @@
 // #23712: sharing has one home on every file viewer, beside its name.
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
-import { isCloud, serverUrl, isLocalServer } from './server_base.js';
+import { isCloud, serverUrl, apiRead, isLocalServer } from './server_base.js';
 import { showToast } from './notifications.js';
 import { loadStyles } from './lazy_styles.js';
 import { escapeAttr, copyText } from './utils.js';
@@ -73,8 +73,7 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
             const valid = () => gen === generation && wrap.isConnected;
             const draw = () => { if (valid()) wrap.hidden = !footer && !download && [dropbox, finder, google, inDropbox].every(el => el.hidden); };
             try {
-                const r = await fetch(serverUrl(`/api/artifacts/${hex}/reveal`, 'local'), { cache: 'no-store' });
-                const capability = r.ok ? await r.json() : null;
+                const capability = await apiRead(`/api/artifacts/${hex}/reveal`, { server: 'local', cache: 'no-store' });
                 if (!valid() || !capability?.local_operator) return;
                 current = { ...opts, hex, filename: opts.filename || '' };
                 finder.hidden = !capability.finder;
@@ -82,7 +81,7 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
                 draw();
                 const offers = footer ? [] : [importOnce('./dropbox_connected.js').then(m => m.dropboxConnected()).then(on => { if (valid()) { dropbox.hidden = !on; draw(); } }).catch(() => {})];
                 if (/^text\/markdown/.test(String(opts.mediaType || '')) || /\.md$/i.test(String(opts.filename || ''))) offers.push(importOnce('./gdoc_share.js').then(m => m.gdocOffered()).then(on => { if (valid()) { google.hidden = !on; draw(); } }).catch(() => {}));
-                offers.push(fetch(serverUrl(`/api/dropbox/artifact/${hex}`, 'local'), { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(st => { const u = String(st?.dropbox_url || ''); if (valid() && u.startsWith('https://www.dropbox.com/')) { inDropbox.dataset.url = u; inDropboxLabel(u === DROPBOX_APPS); inDropbox.hidden = false; draw(); } }).catch(() => {})); // task #26181: Open in Dropbox, only for a file the backup holds
+                offers.push(apiRead(`/api/dropbox/artifact/${hex}`, { server: 'local', cache: 'no-store' }).then(st => { const u = String(st?.dropbox_url || ''); if (valid() && u.startsWith('https://www.dropbox.com/')) { inDropbox.dataset.url = u; inDropboxLabel(u === DROPBOX_APPS); inDropbox.hidden = false; draw(); } })); // task #26181: Open in Dropbox, only for a file the backup holds
                 await Promise.all(offers);
             } catch { /* refusal or offline: no action is offered */ }
         }

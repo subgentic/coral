@@ -4,7 +4,7 @@
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
-import { serverFetch, sessionServer } from './server_base.js';
+import { apiRead, sessionServer } from './server_base.js';
 import { promptOptionsBySession, pendingToolBySession, setPrompt, syncNeedsInputCard, announcePrompt } from './needs_input_card.js';
 import { blockedReason } from './hub_access.js';
 import { prepareImage } from './image_attach.js';
@@ -122,11 +122,8 @@ function checkAgain(card, sid) {
     if (!session || !container) return;
     const b = document.createElement('button'); b.type = 'button'; b.className = 'cni-link cni-reread'; b.textContent = 'Check again';
     const read = async () => {
-        try {
-            const resp = await serverFetch(sessionServer(session), `/api/sessions/live/${encodeURIComponent(session.name)}/chat?${new URLSearchParams({ after: '0', limit: '1', session_id: sid, agent_type: session.agent_type || '' })}`);
-            const po = resp.ok ? (await resp.json().catch(() => null) || {}).prompt_options : null;
-            if (po && (po.options || []).length) { setPrompt(sid, po); return true; }
-        } catch { /* nothing was read */ }
+        const po = (await apiRead(`/api/sessions/live/${encodeURIComponent(session.name)}/chat?${new URLSearchParams({ after: '0', limit: '1', session_id: sid, agent_type: session.agent_type || '' })}`, { server: sessionServer(session) }))?.prompt_options || null;
+        if (po && (po.options || []).length) { setPrompt(sid, po); return true; }
         return false;
     };
     b.addEventListener('click', async () => {

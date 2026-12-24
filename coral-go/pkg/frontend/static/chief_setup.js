@@ -4,7 +4,7 @@
  * the way to change it where every agent's is changed (its own page); a launch is not made here. Every name that comes from an agent or a team is set as text, never as HTML. Machine-only: nothing of it exists through Coral Hub. */
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
-import { isCloud } from './server_base.js';
+import { isCloud, apiRead } from './server_base.js';
 import { showConfirmModal } from './confirm_dialog.js';
 const { mountSettingsView } = await importOnce('./settings_view.js');
 const { COLORS, avatarNode, lookOf } = await importOnce('./chief_look.js');
@@ -13,7 +13,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const NAME_MAX = 40;
 const KEYS = ['chief_actions', 'chief_page', 'chief_name', 'chief_avatar', 'chief_avatar_letter', 'chief_fronts', 'chief_session', 'chief_team'];
 
-async function json(url) { const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); return r.ok ? r.json() : null; }
+const json = url => apiRead(url, { credentials: 'same-origin', cache: 'no-store' });
 const ACTIONS = [{ value: 'ask_first', label: 'Ask first' }, { value: 'act', label: 'Act' }]; // Chief's two levels (#11798): the mode its restart runs in; Ask first is Default, Act is Accept edits (a shell command still asks)
 const yes = v => /^(1|true|yes|on)$/i.test(String(v || '').trim());
 
