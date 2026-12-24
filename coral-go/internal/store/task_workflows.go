@@ -3,6 +3,7 @@ package store
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -88,6 +89,29 @@ func (s *TaskStore) hydrateAgentTask(ctx context.Context, t *AgentTask) error {
 	t.Status = b.Status
 	t.Workflow = b.Workflow
 	t.BlockedBy = b.BlockedBy
+	return nil
+}
+
+// hydrateAgentTasks is hydrateAgentTask for a list: the three fields of every task from one batched read of the board (#28935). A task with no board task behind it is the error hydrateAgentTask gives.
+func (s *TaskStore) hydrateAgentTasks(ctx context.Context, tasks []AgentTask) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+	ids := make([]int64, len(tasks))
+	for i := range tasks {
+		ids[i] = tasks[i].ID
+	}
+	got, err := s.db.TaskEngine.HydrateTasks(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range tasks {
+		h, ok := got[tasks[i].ID]
+		if !ok {
+			return sql.ErrNoRows
+		}
+		tasks[i].Status, tasks[i].Workflow, tasks[i].BlockedBy = h.Status, h.Workflow, h.BlockedBy
+	}
 	return nil
 }
 

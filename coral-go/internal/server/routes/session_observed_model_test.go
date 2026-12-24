@@ -85,17 +85,17 @@ func TestAddTranscriptModel_HookModelBeatsLaunchAndLosesToTranscript(t *testing.
 	hook := "gemini-3.8-flash-high"
 
 	entry := map[string]any{"model": "launch-model"}
-	h.addTranscriptModel(entry, sid, &hook)
+	h.addTranscriptModel(entry, sid, &hook, nil)
 	assert.Equal(t, map[string]any{"model": hook, "model_source": "hook"}, entry)
 
 	empty := ""
 	entry = map[string]any{"model": "launch-model"}
-	h.addTranscriptModel(entry, sid, &empty)
+	h.addTranscriptModel(entry, sid, &empty, nil)
 	assert.Equal(t, "launch", entry["model_source"], "an empty observed model is no model")
 
 	require.NoError(t, os.WriteFile(path, []byte(`{"sessionId":"`+sid+`","type":"assistant","message":{"model":"claude-sonnet-5-5","content":[]},"timestamp":"2026-10-16T00:00:00Z"}`+"\n"), 0o600))
 	h.jsonl.ReadClaudeTurnEvent(sid, "")
-	h.addTranscriptModel(entry, sid, &hook)
+	h.addTranscriptModel(entry, sid, &hook, nil)
 	assert.Equal(t, "claude-sonnet-5-5", entry["model"])
 	assert.Equal(t, "transcript", entry["model_source"])
 }

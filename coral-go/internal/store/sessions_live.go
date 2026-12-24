@@ -890,6 +890,31 @@ func (s *SessionStore) SessionSettingsStamp(ctx context.Context, sessionID strin
 	return t, err == nil
 }
 
+// SessionSettingsStamps is SessionSettingsStamp for many sessions in one read: the sessions that have a stamp, by id (#28935: the live list asked once per awake agent).
+func (s *SessionStore) SessionSettingsStamps(ctx context.Context, sessionIDs []string) (map[string]time.Time, error) {
+	out := make(map[string]time.Time, len(sessionIDs))
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
+	ids, err := sessionIDsJSON(sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ID string `db:"session_id"`
+		At string `db:"set_at"`
+	}
+	if err := s.reader().SelectContext(ctx, &rows, `SELECT session_id, set_at FROM live_session_settings WHERE session_id IN (SELECT value FROM json_each(?))`, ids); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if t, err := time.Parse(time.RFC3339Nano, r.At); err == nil {
+			out[r.ID] = t
+		}
+	}
+	return out, nil
+}
+
 // SetSessionFlags replaces the CLI flags an agent is started with again (a wake, a restart): none when flags is empty.
 func (s *SessionStore) SetSessionFlags(ctx context.Context, sessionID string, flags []string) error {
 	_, err := s.db.ExecContext(ctx, "UPDATE live_sessions SET flags = ? WHERE session_id = ?", MarshalFlags(flags), sessionID)

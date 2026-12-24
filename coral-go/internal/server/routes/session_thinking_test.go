@@ -32,7 +32,7 @@ func TestSessionThinkingActualFollowsTheTranscript(t *testing.T) {
 	h := NewSessionsHandler(db, &config.Config{LogDir: t.TempDir()}, nil, newMockTerminal(), nil)
 
 	entry := map[string]any{"model": "opus"}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.NotContains(t, entry, "thinking_actual", "nothing read yet")
 
 	write := func(effort string) {
@@ -41,14 +41,14 @@ func TestSessionThinkingActualFollowsTheTranscript(t *testing.T) {
 	}
 	write(`"effort":"high",`)
 	entry = map[string]any{}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.Equal(t, "high", entry["thinking_actual"])
 	assert.Equal(t, "claude-sonnet-5-5", entry["model"])
 
 	os.Remove(path)
 	h.jsonl = nil // a handler with no reader adds nothing and does not panic
 	entry = map[string]any{}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.NotContains(t, entry, "thinking_actual")
 }
 

@@ -470,7 +470,8 @@ func (h *SessionsHandler) chatHistoryPage(r *http.Request, tv *jsonl.Transcript,
 // one was read (#4065): the model the agent actually runs, after a /model switch too. Without
 // one, "model" is the model a hook last reported (agy, which has no transcript model), then
 // the model it was launched or started with, if any. model_source says which.
-func (h *SessionsHandler) addTranscriptModel(entry map[string]any, sessionID string, observed *string) {
+// stamps is the settings stamps of the whole list, read once (#28935); nil reads the session's own.
+func (h *SessionsHandler) addTranscriptModel(entry map[string]any, sessionID string, observed *string, stamps map[string]time.Time) {
 	if sessionID == "" {
 		return
 	}
@@ -482,7 +483,14 @@ func (h *SessionsHandler) addTranscriptModel(entry map[string]any, sessionID str
 	}
 	// What the CLI was last given or confirmed (a /model or /effort Claude took, a wake that started it with the stored ones) is the agent's own until the transcript records a turn written after it (#6225):
 	// the chip no longer says "not confirmed yet" after a confirmed switch, nor after a restart or wake.
-	if stamp, ok := h.ss.SessionSettingsStamp(context.Background(), sessionID); ok && hermesM == "" && (h.jsonl == nil || h.jsonl.TranscriptTurnAt(sessionID).Before(stamp)) {
+	var stamp time.Time
+	var stamped bool
+	if stamps != nil {
+		stamp, stamped = stamps[sessionID]
+	} else {
+		stamp, stamped = h.ss.SessionSettingsStamp(context.Background(), sessionID)
+	}
+	if stamped && hermesM == "" && (h.jsonl == nil || h.jsonl.TranscriptTurnAt(sessionID).Before(stamp)) {
 		if stored, _ := entry["thinking"].(string); stored != "" {
 			t = stored
 		}
@@ -551,7 +559,7 @@ func (h *SessionsHandler) Info(w http.ResponseWriter, r *http.Request) {
 			}
 			observed = ls.ObservedModel
 		}
-		h.addTranscriptModel(result, sessionID, observed)
+		h.addTranscriptModel(result, sessionID, observed, nil)
 	}
 
 	// Look up git state by session_id first, then by name

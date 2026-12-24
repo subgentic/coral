@@ -26,7 +26,7 @@ func TestHermesModelChipFollowsItsSession(t *testing.T) {
 	w := writeHermesState(t, agent.HermesAgentHome(h.cfg.CoralDir(), team, sid))
 
 	entry := map[string]any{"agent_type": "hermes", "model": "typed-model", "thinking": "low"}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.Equal(t, "launch", entry["model_source"], "nothing bound yet: the launch's model")
 	assert.Equal(t, "typed-model", entry["model"])
 
@@ -35,7 +35,7 @@ func TestHermesModelChipFollowsItsSession(t *testing.T) {
 	require.NoError(t, err)
 
 	entry = map[string]any{"agent_type": "hermes", "model": "typed-model", "thinking": "low"}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.Equal(t, "provider/real-model", entry["model"], "the model Hermes runs, not the one asked for")
 	assert.Equal(t, "transcript", entry["model_source"])
 	assert.Equal(t, "low", entry["thinking"], "Hermes's state.db records no reasoning level: the one it was started with stays")
@@ -44,11 +44,11 @@ func TestHermesModelChipFollowsItsSession(t *testing.T) {
 	_, err = w.Exec(`UPDATE sessions SET model = 'other/model' WHERE id = ?`, hermesID)
 	require.NoError(t, err)
 	entry = map[string]any{"agent_type": "hermes", "model": "typed-model"}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.Equal(t, "other/model", entry["model"], "a change in the database shows (the cache is by the database's state)")
 
 	other := map[string]any{"agent_type": "claude", "model": "claude-x"}
-	h.addTranscriptModel(other, sid, nil)
+	h.addTranscriptModel(other, sid, nil, nil)
 	assert.Equal(t, "claude-x", other["model"], "another agent type never reads a Hermes home")
 }
 
@@ -65,12 +65,12 @@ func TestHermesModelChipTextIsBounded(t *testing.T) {
 	require.NoError(t, err)
 
 	entry := map[string]any{"agent_type": "hermes"}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.NotEqual(t, "transcript", entry["model_source"], "text that is not a model name is not shown as one")
 	shown, _ := entry["model"].(string)
 	assert.NotContains(t, shown, "\x1b")
 	entry = map[string]any{"agent_type": "hermes", "model": "typed-model"}
-	h.addTranscriptModel(entry, sid, nil)
+	h.addTranscriptModel(entry, sid, nil, nil)
 	assert.Equal(t, "typed-model", entry["model"], "the launch's model stays")
 	assert.Equal(t, "launch", entry["model_source"])
 }

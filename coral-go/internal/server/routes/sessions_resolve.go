@@ -192,13 +192,7 @@ func (h *SessionsHandler) validateExactLiveTarget(ctx context.Context, name, age
 	if ls == nil {
 		return nil, http.StatusNotFound, "live session not found"
 	}
-	var status string
-	if err := h.db.Reader().GetContext(ctx, &status,
-		"SELECT status FROM live_sessions WHERE session_id = ?", sessionID); err != nil {
-		slog.Warn("failed to validate live session metadata", "session_id", sessionID, "error", err)
-		return nil, http.StatusServiceUnavailable, "Agent metadata is temporarily unavailable; try again."
-	}
-	if status != "active" {
+	if ls.Status != "active" { // GetLiveSession reads the status with the row: no second query for it (#28935)
 		return nil, http.StatusNotFound, "live session not found"
 	}
 	if ls.IsArchived == 1 {
