@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihttp"
-	"github.com/subgentic/coral/internal/clitext"
 	"net/http"
 	"net/url"
 	"os"
@@ -235,9 +234,13 @@ func blockUntilResolved(project, subscriberID string) {
 			fmt.Fprintln(os.Stderr, "Poll error:", err)
 			clierr.Exit1()
 		}
-		respBytes, _ := clitext.ReadReply(resp.Body, rawOutput)
+		respBytes, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
 		status := resp.StatusCode
 		resp.Body.Close()
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "Poll error:", err)
+			clierr.Exit1()
+		}
 		var pollResult map[string]any
 		json.Unmarshal(respBytes, &pollResult)
 		if e := serverError(status, pollResult); e != nil {

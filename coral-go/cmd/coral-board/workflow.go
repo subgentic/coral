@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihttp"
-	"github.com/subgentic/coral/internal/clitext"
 	"net/http"
 	"net/url"
 	"os"
@@ -28,8 +27,8 @@ func workflowAPICall(method, path string, body any) ([]byte, int, error) {
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
-	respData, _ := clitext.ReadReply(resp.Body, rawOutput)
-	return respData, resp.StatusCode, nil
+	respData, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	return respData, resp.StatusCode, err
 }
 
 func cmdWorkflow() {

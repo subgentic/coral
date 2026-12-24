@@ -188,8 +188,8 @@ func apiCall(method, path string, body any, timeout time.Duration) ([]byte, int,
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
 
-	respData, _ := clitext.ReadReply(resp.Body, rawOutput)
-	return respData, resp.StatusCode, nil
+	respData, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	return respData, resp.StatusCode, err
 }
 
 // rawOutput is --raw: print what the server sent byte for byte. Otherwise every reply is cleaned

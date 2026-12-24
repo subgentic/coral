@@ -5,6 +5,7 @@ package hooks
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/subgentic/coral/internal/config"
@@ -157,7 +158,18 @@ func CoralPost(base, path string, data any) error {
 	return err
 }
 
-// CoralAPITimeout is CoralAPI with its own wait.
+// StatusError is Coral's answer to a request it did not take: a status outside 2xx (a session token it refuses after a restart, a failed write), with the body it sent.
+type StatusError struct {
+	Code int
+	Body []byte
+}
+
+func (e *StatusError) Error() string { return fmt.Sprintf("POST_REFUSED status=%d", e.Code) }
+
+// coralClient sends every hook request; each one carries its own wait.
+var coralClient = &http.Client{}
+
+// CoralAPITimeout is CoralAPI with its own wait. A status outside 2xx is a *StatusError (and a log line), never a reply: the body of a refusal must not be read as an answer.
 func CoralAPITimeout(base, method, path string, data any, timeout time.Duration) (json.RawMessage, error) {
 	var body io.Reader
 	if data != nil {
@@ -168,7 +180,9 @@ func CoralAPITimeout(base, method, path string, data any, timeout time.Duration)
 		body = bytes.NewReader(b)
 	}
 
-	req, err := http.NewRequest(method, base+path, body)
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, base+path, body)
 	if err != nil {
 		return nil, err
 	}
@@ -176,8 +190,7 @@ func CoralAPITimeout(base, method, path string, data any, timeout time.Duration)
 		req.Header.Set("Content-Type", "application/json")
 	}
 
-	client := &http.Client{Timeout: timeout}
-	resp, err := client.Do(req)
+	resp, err := coralClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -186,6 +199,10 @@ func CoralAPITimeout(base, method, path string, data any, timeout time.Duration)
 	result, err := io.ReadAll(io.LimitReader(resp.Body, maxCoralReply))
 	if err != nil {
 		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		DebugLog(fmt.Sprintf("POST_REFUSED status=%d %s %s", resp.StatusCode, method, Truncate(path, 160))) // here, for the callers that drop the error
+		return nil, &StatusError{Code: resp.StatusCode, Body: result}
 	}
 	return json.RawMessage(result), nil
 }

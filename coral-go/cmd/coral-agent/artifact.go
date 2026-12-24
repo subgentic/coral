@@ -376,7 +376,10 @@ func uploadArtifactBody(serverURL string, content io.Reader, name, mediaType, si
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
-	body, _ := clitext.ReadReply(resp.Body, rawOutput)
+	body, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		return err
+	}
 	var reply struct {
 		URI      string `json:"uri"`
 		Line     string `json:"version_line"`
@@ -513,7 +516,10 @@ func replyToCommentFlagged(serverURL, ref, commentID, text string, needsYou bool
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
-	body, _ := clitext.ReadReply(resp.Body, rawOutput)
+	body, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		return err
+	}
 	var reply struct {
 		ID    int64  `json:"id"`
 		Error string `json:"error"`
@@ -635,7 +641,10 @@ func sendForReview(serverURL, ref, question, sid string, stdout io.Writer) error
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
-	body, _ := clitext.ReadReply(resp.Body, rawOutput)
+	body, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		return err
+	}
 	var reply struct {
 		URI    string `json:"uri"`
 		Inbox  string `json:"inbox"`

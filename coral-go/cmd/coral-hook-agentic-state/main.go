@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -147,7 +148,7 @@ func handle(d map[string]any, opts hookArgs, agyModel, agyConversation string) {
 	if mode := claudePermissionMode(d); mode != "" && agyEvent == "" && strings.HasPrefix(os.Getenv("CORAL_SESSION_NAME"), "claude-") {
 		event["permission_mode"] = mode // the CLI's mode now (it follows Shift+Tab): the dashboard's Mode button reads it
 	}
-	if !postEvent(base, agentName, hookType, event) {
+	if _, goOn := postEvent(base, agentName, hookType, event); !goOn {
 		return
 	}
 
@@ -335,7 +336,8 @@ func preToolDeny(reason string) []byte {
 
 // postEvent posts the activity event and reports whether it was sent. A tool call that ended (PostToolUse) is recorded without the agent waiting for Coral's answer; the Stop event
 // keeps the full wait (its turn end is what the dashboard turns on, and the token count follows it).
-func postEvent(base, agentName, hookType string, event map[string]any) bool {
+// ok: Coral took it. goOn: the rest of the hook still runs: after a sent event, and after a Stop whose event Coral refused, so one failed write does not also hold back the agent's board messages.
+func postEvent(base, agentName, hookType string, event map[string]any) (ok, goOn bool) {
 	post := func() error {
 		_, err := hooks.CoralAPI(base, "POST", hooks.LivePath(agentName, "/events"), event)
 		return err
@@ -345,9 +347,10 @@ func postEvent(base, agentName, hookType string, event map[string]any) bool {
 	}
 	if err := post(); err != nil {
 		hooks.DebugLog(fmt.Sprintf("POST_FAILED: base=%s agent=%s event_type=%s err=%v", hooks.RedactedURL(base), agentName, event["event_type"], err))
-		return false
+		var refused *hooks.StatusError
+		return false, hookType == "Stop" && errors.As(err, &refused)
 	}
-	return true
+	return true, true
 }
 
 // forwardTokenUsage sends the token usage a Stop payload carries (when it carries any).

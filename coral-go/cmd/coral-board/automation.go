@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/subgentic/coral/internal/clihttp"
 	"io"
 	"net"
 	"net/http"
@@ -60,7 +61,11 @@ func runAutomationCommand(args []string, stdin io.Reader, stdout, stderr io.Writ
 		return 1
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	body, err := clihttp.ReadJSON(resp, true, 1<<20)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
 	var out map[string]any
 	_ = json.Unmarshal(body, &out)
 	if resp.StatusCode != http.StatusOK {

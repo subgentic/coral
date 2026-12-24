@@ -83,8 +83,8 @@ var (
 // releaseRunSlot gives the run's slot back and says whether the server heard it.
 func releaseRunSlot(name string, body map[string]any) bool {
 	for try := 1; ; try++ {
-		_, status, err := resourceCall("POST", "/"+name+"/release", body)
-		if err == nil && status < 500 {
+		_, status, _ := resourceCall("POST", "/"+name+"/release", body)
+		if status > 0 && status < 500 { // the server answered: a 2xx whose body was cut (#28932) has released the slot all the same
 			return true
 		}
 		if try >= releaseTries {
