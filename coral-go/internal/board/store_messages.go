@@ -245,25 +245,22 @@ func (s *Store) readMessages(ctx context.Context, project, subscriberID string, 
 	if rule == nil || rule.none {
 		return nil, nil
 	}
-	messages, _, _, err := s.selectRead(ctx, project, rule, rule.lastReadID, limit)
+	messages, scanned, more, err := s.selectRead(ctx, project, rule, rule.lastReadID, limit)
 	if err != nil {
 		return nil, err
 	}
-	// Advance cursor past returned messages and own messages
+	// The cursor follows what was looked at, never past it (#28929): up to the last message delivered, or, on the tagged path, the last candidate checked (a window of near-miss tags delivers nothing but is
+	// done with, so the next read reaches what is behind it). Only when this read drained the window (nothing more waits for it) does it skip on past the member's own newest post; with a page of
+	// messages still unread, that jump would mark them read without ever showing them.
 	newCursor := rule.lastReadID
-	if len(messages) > 0 {
-		for _, m := range messages {
-			if m.ID > newCursor {
-				newCursor = m.ID
-			}
-		}
+	for _, m := range messages {
+		newCursor = max(newCursor, m.ID)
 	}
-
-	// Skip past own messages
-	var ownMax int64
-	getHot(ctx, s.hot().ownMaxMessageID, s.reader(), &ownMax, sqlOwnMaxMessageID, project, subscriberID)
-	if ownMax > newCursor {
-		newCursor = ownMax
+	newCursor = max(newCursor, scanned)
+	if !more {
+		var ownMax int64
+		getHot(ctx, s.hot().ownMaxMessageID, s.reader(), &ownMax, sqlOwnMaxMessageID, project, subscriberID)
+		newCursor = max(newCursor, ownMax)
 	}
 
 	if advance && newCursor > rule.lastReadID {
