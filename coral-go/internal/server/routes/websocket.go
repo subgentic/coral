@@ -1232,7 +1232,12 @@ func fieldDelta(prev, curr map[string]any) map[string]any {
 }
 
 // sameJSON reports whether a and b encode to the same JSON (the feed's own notion of equal).
+// The common values (strings, numbers, bools, nil, maps, slices) are compared without allocating by
+// sameJSONValue; only a value of a type it does not know, or one that differs, costs the two Marshals.
 func sameJSON(a, b any) bool {
+	if sameJSONValue(a, b) {
+		return true
+	}
 	ja, errA := json.Marshal(a)
 	jb, errB := json.Marshal(b)
 	return errA == nil && errB == nil && bytes.Equal(ja, jb)
