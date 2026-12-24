@@ -15,7 +15,7 @@ import { note, go, currentRoute } from './nav.js';
 import { keyRoute, routeKey, parse, TEAM_TABS, BOARDS_FOLDER } from './routes.js';
 import { importOnce } from './import_once.js';
 import { scrollBehavior } from './motion.js';
-import { refreshTeamAvailability } from './team_availability.js';
+import { refreshTeamAvailability, pollTeamAvailability } from './team_availability.js';
 import { pollEvery } from './overload.js';
 import { onViewShown } from './view_switch.js';
 import { setPreviewSession } from './preview_pane.js';
@@ -398,7 +398,7 @@ function setNeeds(text) {
 }
 /** The counts on the tabs and the header's status: three light reads, repeated while the page is on screen.
  * Consume failed JSON replies too: discarding a Response leaves its stream alive across page visits (#8169). */
-async function readCounts() {
+async function readCounts(poll = false) { // poll: the timer's read, which shares one /status with the sidebar and the Agents tab; opening the page and a sleep or wake read fresh
     const team = S.team, seq = ++S.countSeq;
     if (!team) return;
     S.counts.needs ??= '…';
@@ -411,7 +411,7 @@ async function readCounts() {
     const [goals, tasks, avail, kn] = await Promise.allSettled([
         openGoalCount(team),
         boardFetch(team, '/tasks?counts=1').then(async r => { const data = await r.json(); return r.ok ? data : null; }),
-        refreshTeamAvailability(team, true),
+        poll ? pollTeamAvailability(team) : refreshTeamAvailability(team, true),
         knowledge,
     ]);
     if (seq !== S.countSeq || team !== S.team) return;
@@ -445,7 +445,7 @@ function startCounts() {
     if (S.timer) return;
     // The status is read every 30 s, and every 3 s for the first two minutes while an agent has not sent its first message, so the header follows the posts of a team that is starting (#10589: it said "2 of 3 waiting" 15 s after the third had posted)
     let tick = 0;
-    S.timer = pollEvery(() => { const v = $('team-page-view'); if (!v || v.style.display === 'none' || !S.team) return; tick++; if (tick % 10 === 0 || (S.unknown && Date.now() < S.fastUntil)) readCounts(); }, 3000);
+    S.timer = pollEvery(() => { const v = $('team-page-view'); if (!v || v.style.display === 'none' || !S.team) return; tick++; if (tick % 10 === 0 || (S.unknown && Date.now() < S.fastUntil)) readCounts(true); }, 3000);
 }
 
 // ── tabs ─────────────────────────────────────────────────────────────────

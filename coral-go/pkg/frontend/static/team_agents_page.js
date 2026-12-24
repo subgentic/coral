@@ -16,7 +16,7 @@ import { pollEvery } from './overload.js';
 import { OPERATOR_ID } from './utils.js';
 import { isPhoneLayout } from './phone_layout.js';
 const { taskLabel, taskText } = await importOnce('./task_label.js');
-import { refreshTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
+import { refreshTeamAvailability, pollTeamAvailability, remindAgent, stopAgentReminder } from './team_availability.js';
 const { openRemindDialog, REPEATS } = await importOnce('./team_remind_dialog.js');
 const { searchChip, readSearchLevels, readBoardLevels, openSearchAccess } = await importOnce('./search_access.js'); // how far an agent's chat search reaches (#11048)
 const { isArchivedAgent, shownAgentCount, teamIsArchived } = await importOnce('./archived_teams.js'); // the tab's count and this list use one rule (tasks #27884, #27929)
@@ -95,11 +95,11 @@ function chipCounts(agents) {
 // ── the tab ──────────────────────────────────────────────────────────────
 
 window.addEventListener('kill', () => { if (model.team) load(); }); // a kill from the sidebar or an agent's own page: the rows read the change at once
-async function load() {
+async function load(poll = false) { // poll: the timer, focus and tab-visible reads (one /status shared with the sidebar and the header); every other caller is a user action and reads fresh
     const team = model.team; if (!team) return;
     if (!model.data) { model.loading = true; draw(); }
     try {
-        const data = await refreshTeamAvailability(team, true);
+        const data = await (poll ? pollTeamAvailability(team) : refreshTeamAvailability(team, true));
         if (team !== model.team) return;
         if (!data || !Array.isArray(data.agents)) throw new Error('no answer');
         model.data = data; model.failed = '';
@@ -307,7 +307,7 @@ function draw() {
 let watching = false;
 function refresh() {
     if (!root || !root.isConnected || root.closest('[hidden]') || document.hidden || model.loading) return;
-    load();
+    load(true);
 }
 function watch() {
     if (watching) return;
