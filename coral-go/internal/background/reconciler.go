@@ -45,6 +45,9 @@ type SessionReconciler struct {
 	// for the exit notice (#3613). Unset: nothing is told.
 	onSlept func(ctx context.Context, sessionIDs []string)
 	slept   []string // this pass's
+	// onCodexUpdated relaunches a Codex agent whose CLI updated itself and exited (#28979); codexRelaunched is when each was last handed to it.
+	onCodexUpdated  func(ctx context.Context, sessionID string)
+	codexRelaunched map[string]time.Time
 	// The watch for the terminal server going away (#12592), for a runtime that can be asked (ServerWatcher).
 	onServerLost func(ctx context.Context, loss ServerLoss)
 	serverUp     bool // the server was seen up and has not been reported lost since
@@ -121,6 +124,41 @@ func (r *SessionReconciler) watchServer(ctx context.Context, live []store.LiveSe
 // SetOnSlept registers f to hear, once per pass, the agents that pass found dead.
 func (r *SessionReconciler) SetOnSlept(f func(ctx context.Context, sessionIDs []string)) {
 	r.onSlept = f
+}
+
+// SetOnCodexUpdated registers f to relaunch a Codex agent whose CLI updated itself and exited to its shell (#28979). The agent is already marked ended when f is called.
+func (r *SessionReconciler) SetOnCodexUpdated(f func(ctx context.Context, sessionID string)) {
+	r.onCodexUpdated = f
+}
+
+// codexRelaunchCooldown is the least time between two relaunches of one agent after an update (#28979): an update that leaves the same message again is not followed by another relaunch, so it cannot loop.
+const codexRelaunchCooldown = 10 * time.Minute
+
+// codexUpdated handles a Codex agent at its shell under the update's "Please restart Codex." (#28979): it is marked ended (so a relaunch that fails leaves it visible and wakeable) and handed to
+// onCodexUpdated, once per codexRelaunchCooldown. It reports whether it did; the caller has checked that the CLI has exited. The mark sends no exit notice and no auto-resume.
+func (r *SessionReconciler) codexUpdated(ctx context.Context, ls store.LiveSession, name string) bool {
+	sr, ok := r.runtime.(ptymanager.ScreenReader)
+	if ls.AgentType != at.Codex || r.onCodexUpdated == nil || !ok {
+		return false
+	}
+	if last, ok := r.codexRelaunched[ls.SessionID]; ok && r.now().Sub(last) < codexRelaunchCooldown {
+		return false
+	}
+	screen, err := sr.AgentScreen(ctx, name, ls.AgentType, ls.SessionID)
+	if err != nil || !agent.CodexUpdatedAtBottom(screen) {
+		return false
+	}
+	if err := r.sessionStore.SetSessionSleepingFor(ctx, ls.SessionID, store.SleepReasonAgentExited); err != nil {
+		r.logger.Error("failed to mark an updated Codex agent", "session_id", ls.SessionID, "error", err)
+		return false
+	}
+	if r.codexRelaunched == nil {
+		r.codexRelaunched = map[string]time.Time{}
+	}
+	r.codexRelaunched[ls.SessionID] = r.now()
+	r.logger.Info("Codex updated itself and exited; relaunching it", "session_id", ls.SessionID, "agent_name", ls.AgentName)
+	r.onCodexUpdated(ctx, ls.SessionID)
+	return true
 }
 
 // exitedLaunchGrace is how long after launch a pane showing a shell is not yet
@@ -285,7 +323,7 @@ func (r *SessionReconciler) checkExited(ctx context.Context, ls store.LiveSessio
 	if !exited {
 		return
 	}
-	if r.cliMissing(ctx, ls, name) || r.hermesGatewayRefused(ctx, ls, name) {
+	if r.codexUpdated(ctx, ls, name) || r.cliMissing(ctx, ls, name) || r.hermesGatewayRefused(ctx, ls, name) {
 		return
 	}
 	// The grace runs from the last launch line Coral typed: a wake reuses its row, so created_at is long past and a wake's shell would be taken for an exit (#18988).
@@ -318,6 +356,12 @@ func (r *SessionReconciler) checkResumed(ctx context.Context, ls store.LiveSessi
 		return
 	}
 	name := FormatSessionName(ls.AgentType, ls.SessionID)
+	// A send to the agent may have marked it ended before this pass saw the update's message (#28979).
+	if ls.AgentType == at.Codex && !ptymanager.StartPending(name) {
+		if exited, _, _ := ptymanager.AgentExitedForLaunch(ctx, r.runtime, name, ls.AgentType, ls.SessionID); exited && r.codexUpdated(ctx, ls, name) {
+			return
+		}
+	}
 	info := agent.GetCLIInfo(ls.AgentType)
 	if info == nil || !ptymanager.AgentCLIRunning(ctx, r.runtime, name, ls.AgentType, ls.SessionID, info.Binary) {
 		return
