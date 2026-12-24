@@ -25,6 +25,7 @@ const rel = f => path.relative(st, f);
 
 // name -> reason. Add a name only with the reason it is used in a way this scan cannot see.
 export const ALLOW = new Map([
+    ['scannedControls', 'hub_blocked_controls.js counts the controls its scans look at; hub_blocked_controls_browser reads it by URL to check that a redraw scans what it added, not the page (task #28955)'],
     ['taskFacts', 'the shared Inbox row library (goal #347, task #22404) lands alone before its views (spec v5 section 17): Needs you (the second commit of task #22404), Activity and Saved (#22405), Artifacts (#22406) and Goals (#22407) import it; inbox_row.test.mjs drives it. Remove this entry when the first view imports it.'],
     ['forgetTasks', 'the shared Inbox row library (goal #347, task #22404) lands alone before its views (spec v5 section 17): Needs you (the second commit of task #22404), Activity and Saved (#22405), Artifacts (#22406) and Goals (#22407) import it; inbox_row.test.mjs drives it. Remove this entry when the first view imports it.'],
     ['forgetReads', 'analytics_servers.js (#16017) remembers the last figures read from each computer in memory and in this browser; analytics_by_computer.test.mjs forgets them between its cases'],

@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -47,7 +47,7 @@ const { coralReady } = require('./helpers/wait');
         const resizeBase = await listeners('resize');
         for (let i = 0; i < 10; i++) {
             await ev(`window.selectDoc(${JSON.stringify(i % 2 ? 'README' : (names.find(n => n !== 'README') || 'README'))}); true`);
-            await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+            await ev(framesJs(2));
         }
         const tables = await ev(`document.querySelectorAll('#docs-content .docs-table-wrap').length`);
         const resizeAfter = await listeners('resize');

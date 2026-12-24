@@ -239,6 +239,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line, place = 
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
     place(wrapper, frame); // artifact_preview.js placeFrame: in its zoom box before it loads: moved there later, the host frame loaded twice (task #26132)
+    if (frame.isConnected) frame.coralSeen = true; // on the page now: when it is off the page, its listener goes (a frame that never sent a word would otherwise stay)
     if (h && h.top != null) { // one press allows (task #24409): what stood there (the notice line or the offer row) is the height the bar keeps, so the page does not move under the pointer
         const shorten = () => { if (strip.classList.contains('artifact-scripts-bar-short')) return; strip.firstChild.nodeValue = SHORT_WORDS; strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); };
         const lowered = () => h.top - frame.getBoundingClientRect().top; // the frame's place on screen before the press, less where it is now (the header's Scripts on chip counts too)
