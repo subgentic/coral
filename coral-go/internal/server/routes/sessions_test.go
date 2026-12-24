@@ -2242,7 +2242,7 @@ func TestSessionsOpenInEditor(t *testing.T) {
 	ss.RegisterLiveSession(context.Background(), &store.LiveSession{AgentName: "claude-editor", AgentType: "claude", WorkingDir: root, SessionID: "editor-1"})
 
 	post := func(body string) int {
-		resp, err := http.Post(server.URL+"/api/sessions/live/claude-editor/open-in-editor", "application/json", bytes.NewBufferString(body))
+		resp, err := dashboardClient(server.URL).Post(server.URL+"/api/sessions/live/claude-editor/open-in-editor", "application/json", bytes.NewBufferString(body))
 		require.NoError(t, err)
 		resp.Body.Close()
 		return resp.StatusCode
@@ -2257,7 +2257,7 @@ func TestSessionsOpenInEditor(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, post(`{"filepath": "main.go", "session_id": "editor-1"}`), "editor required")
 	assert.Len(t, calls, 1, "nothing outside the repo is opened")
 
-	resp, err := http.Get(server.URL + "/api/system/editors")
+	resp, err := dashboardClient(server.URL).Get(server.URL + "/api/system/editors")
 	require.NoError(t, err)
 	defer resp.Body.Close()
 	var body struct{ Editors []map[string]string }
