@@ -28,6 +28,24 @@ import (
 // were 1.5, 3 and 5 s, and agy's permission prompts were recorded at the last of them, 4.2 to 4.5 s from the send (#4874).
 var promptWatchDelays = promptLooks(500*time.Millisecond, 6*time.Second)
 
+// promptWatchLate are the looks after the first ones, counted from the pending tool too (a var for the tests): every 2 s up to a minute, then every 5 s for as long as a pending tool is remembered
+// (task #29249). The watcher used to stop after 6 s, and a prompt agy drew later than that was never recorded: Coral showed the agent as working, and a chat message typed then went into the prompt
+// and approved the command. A tool that finishes still ends its watcher at the next look, so only a tool that really is slow, or waits on a prompt, is looked at this long.
+var promptWatchLate = promptLooksFrom(6*time.Second, 2*time.Second, time.Minute, 5*time.Second, pendingToolTTL)
+
+// promptLooksFrom are the times after start: every first up to mid, then every then up to end.
+func promptLooksFrom(start, first, mid, then, end time.Duration) []time.Duration {
+	var out []time.Duration
+	d := start + first
+	for ; d <= mid; d += first {
+		out = append(out, d)
+	}
+	for d = mid + then; d <= end; d += then {
+		out = append(out, d)
+	}
+	return out
+}
+
 // promptLooks are the times every, 2*every, ... up to total.
 func promptLooks(every, total time.Duration) []time.Duration {
 	var out []time.Duration
@@ -51,6 +69,20 @@ func promptLooksFor(active int32) []time.Duration {
 		return promptWatchCoarse
 	}
 	return promptWatchDelays
+}
+
+// promptLateAfter are the late looks that come after the last of first.
+func promptLateAfter(first []time.Duration) []time.Duration {
+	var last time.Duration
+	if len(first) > 0 {
+		last = first[len(first)-1]
+	}
+	for i, d := range promptWatchLate {
+		if d > last {
+			return promptWatchLate[i:]
+		}
+	}
+	return nil
 }
 
 var promptWatchActive atomic.Int32
@@ -101,7 +133,7 @@ func (h *SessionsHandler) watchForPrompt(sessionID, sessionName string, t pendin
 		return
 	}
 	name, agentType, agentName := sessionName, ls.AgentType, ls.AgentName
-	delays := promptLooksFor(active)
+	delays := append(append([]time.Duration(nil), promptLooksFor(active)...), promptLateAfter(promptLooksFor(active))...)
 	safego.Go("server/routes/agy_prompt_watch", func() {
 		defer promptWatches.Delete(key)
 		defer promptWatchActive.Add(-1)
@@ -159,6 +191,24 @@ func (h *SessionsHandler) confirmPromptWait(sessionID, name, agentType, agentNam
 	h.notePendingToolEvent(sessionID, "permission_request", t.ToolUseID)
 	h.autoAccept.Kick() // an auto-accept session's prompt is answered now, not on the next sweep
 	return true
+}
+
+// lookForPromptBeforeSend is one look at the screen of an agent that reports no permission hook, made just before a person's chat message is typed into it (task #29249): with a tool pending and a
+// prompt with options on the screen, the request is recorded now, so the message is held as for any open request and cannot go into the prompt as its answer. It is the same look the watcher makes,
+// under the same rules (the pending tool, a prompt with options, no request already open); it covers the moment between two of the watcher's looks, and a tool nobody watches (the watcher cap).
+func (h *SessionsHandler) lookForPromptBeforeSend(name, agentType, sessionID string) {
+	if !watchesPrompts(agentType) || sessionID == "" || h.ss == nil || h.ts == nil || h.terminal == nil {
+		return
+	}
+	t, ok := h.pending.get(sessionID, time.Now())
+	if !ok || t.ToolUseID == "" {
+		return
+	}
+	ls, err := h.ss.GetLiveSession(context.Background(), sessionID)
+	if err != nil || ls == nil {
+		return
+	}
+	h.confirmPromptWait(sessionID, name, agentType, ls.AgentName, t, 0)
 }
 
 // resolveDeclinedPrompt closes the wait Coral recorded from agy's screen once a decline made from Coral is confirmed (#26422). agy fires no hook

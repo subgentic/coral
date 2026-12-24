@@ -129,6 +129,7 @@ func (h *SessionsHandler) promptOnScreen(ctx context.Context, name, agentType, s
 func (h *SessionsHandler) deliverPersonSend(ctx context.Context, name, agentType, sessionID, text string, viaHub bool, done func(error)) (heldID string, err error) {
 	key := personKey(name, sessionID)
 	starting := h.agentStarting(ctx, name, agentType, sessionID)
+	h.lookForPromptBeforeSend(name, agentType, sessionID)                                    // an agent with no permission hook: a prompt its watcher has not recorded yet is recorded now, and then holds this message (task #29249)
 	if starting || h.holds.waiting(key) || h.blockedOnBox(ctx, name, agentType, sessionID) { // behind an earlier held message, or a box is open now. A FRESH send is typed as before even with a menu on the screen: a person typing may be answering it (the Orchestrator's ruling on #14357)
 		m := &personHeld{id: newHeldID(), name: name, agentType: agentType, sessionID: sessionID, text: text, heldAt: time.Now().UTC(), viaHub: viaHub, done: done, starting: starting}
 		if err := h.holdPerson(m); err != nil {
