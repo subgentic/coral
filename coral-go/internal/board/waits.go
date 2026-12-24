@@ -212,6 +212,10 @@ func (s *Store) RegisterWait(ctx context.Context, project, subscriberID, session
 		return nil, fmt.Errorf("cancel prior wait: %w", err)
 	}
 
+	if err := waitCycleCheck(ctx, tx, project, nowStr, subscriberID, waitType, targetID); err != nil {
+		return nil, err
+	}
+
 	var active int
 	if err := tx.GetContext(ctx, &active, "SELECT COUNT(*) FROM board_waits WHERE subscriber_id = ? AND status = 'active' AND expires_at > ?", subscriberID, nowStr); err != nil {
 		return nil, fmt.Errorf("count waits: %w", err)
