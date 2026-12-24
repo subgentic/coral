@@ -27,6 +27,7 @@ var artifactReadableCallers = map[string]struct {
 	"artifact_series_routes.go":  {2, "GET /api/artifacts/series/{series_id} and its versions"},
 	"artifact_short_refs.go":     {1, "the short reference of an artifact (a prefix of its digest) is resolved only among the artifacts the caller reads"},
 	"artifacts_read.go":          {1, "GET /api/artifacts/{id}"},
+	"sessions_files_artifact.go": {1, "GET /api/sessions/live/{name}/resolve-path: a missing chat file link is answered with the id and name of the team's uploaded file of that name, for the Operator's dashboard, the signed command line and a self-hosted Hub's owner only, never a stream of the Coral Hub tunnel (task #29013)"},
 }
 
 func TestEveryCallerOfArtifactReadableIsReviewed(t *testing.T) {
