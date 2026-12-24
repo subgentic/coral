@@ -214,14 +214,14 @@ export async function unsaveRow(team, row) { const h = begin(); const out = awai
 const sayOne = (words, opts) => importOnce('./needs_toast.js').then(m => m.needsToast(words, false, undefined, opts), () => showToast(words, false, undefined, opts));
 export function saySaved(team, row, out) {
     const words = `Saved for later: ${shown(row.name)}.${quietEarlier(out)}`;
-    sayOne(words, { action: { label: 'Undo', onClick: () => unsaveRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
+    sayOne(words, { action: { label: 'Undo', onClick: () => unsaveRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(`Undo did not work: ${e.message}`, true)) } });
     announceNotice(`${words} Undo is in the notice.`);
 }
 
 /** Say what an Dismiss did: a toast with Undo (30 s, the notices' rule for a toast with an action) and the same words read out politely. */
 export function sayIgnored(team, row, out) {
     const words = `Dismissed: ${shown(row.name)}.${quietEarlier(out)}`;
-    sayOne(words, { action: { label: 'Undo', onClick: () => unignoreRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(e.message)) } });
+    sayOne(words, { action: { label: 'Undo', onClick: () => unignoreRow(team, row).then(() => announceNotice(`${shown(row.name)} is back in Needs you.`)).catch(e => showToast(`Undo did not work: ${e.message}`, true)) } });
     announceNotice(`${words} Undo is in the notice.`);
 }
 export function sayDenied(name, out) { showToast(savedWords(out, `Denied ${shown(name)}. ${fromWords(out)}${quietEarlier(out)}`.trim()), !!out.pictures_not_saved); }

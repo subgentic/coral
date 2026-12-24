@@ -218,7 +218,8 @@ export function attachComments(dialog, body, host, opts = {}) {
             st.composeLater = null;
             if (e.status === 401 || e.status === 403) {
                 st.gone = false; st.data = { comments: [], canComment: false, canLock: false, locked: false, reason: e.message || 'You cannot read comments through this Hub.' };
-            } else { st.gone = true; st.data = null; } // an older computer without comments keeps its existing viewer
+            } else if (e.status === 404 || e.status === 405) { st.gone = true; st.data = null; } // an older computer without comments keeps its existing viewer
+            else if (!st.data) { st.gone = false; st.data = { comments: [], canComment: false, canLock: false, locked: false, loadFailed: true, reason: `Comments could not be loaded (${e.message || 'no answer'}). Trying again while this panel is open.` }; } // said, not hidden (task #28945); comments already on show stay
         }
         render(); paint();
     }
@@ -232,6 +233,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     let liveTimer = 0, ctxGen = 0, liveBusyGen = -1;
     async function liveTick() {
         if (liveBusyGen === ctxGen || !st.hex || !st.data || (!st.text && !st.whole) || !panel.getClientRects().length) return;
+        if (st.data.loadFailed) { await refresh(); return; } // the first read failed: the whole read again, drafts included (task #28945)
         const gen = ctxGen, hex = st.hex, server = st.server, board = st.board, series = st.series; liveBusyGen = gen;
         try {
             const data = sourcePolicy(await api.listComments(hex, server, board, series));
