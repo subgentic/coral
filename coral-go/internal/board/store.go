@@ -289,6 +289,10 @@ func UseDatabasePrepared(db *sqlx.DB) *Store {
 	return &Store{db: db, completionCheckRunner: NewLocalRegisteredCheckRunner(os.Getenv("CORAL_CHECK_WORKDIR")), completionChecksEnabled: completionChecksEnabledFromEnv()}
 }
 
+// UseReadDatabase gives a Store made by UseDatabase a read-only connection pool of its own (task #29008): its reads then run beside the one writer connection instead of queueing behind it.
+// The caller owns db and closes it; a Store made by UseDatabase does not. A nil db keeps reads on the writer connection.
+func (s *Store) UseReadDatabase(db *sqlx.DB) { s.readDB = db }
+
 func (s *Store) RecoverTaskReadiness(ctx context.Context) error { return s.recoverTaskReadiness(ctx) }
 
 func nowUTC() string {

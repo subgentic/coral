@@ -146,6 +146,9 @@ func openWithDriver(ctx context.Context, dbPath, key string, schemaDone bool) (*
 		readDB.SetMaxOpenConns(4)
 		readDB.SetMaxIdleConns(4)
 		d.readDB = readDB
+		if d.TaskEngine != nil {
+			d.TaskEngine.UseReadDatabase(readDB) // the personal task engine's reads no longer wait behind the writer's one connection (task #29008)
+		}
 	}
 
 	return d, nil
