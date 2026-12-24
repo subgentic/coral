@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/auth"
+	"github.com/subgentic/coral/internal/executil"
 	"github.com/subgentic/coral/internal/safego"
 )
 
@@ -100,7 +101,7 @@ var ioregUUID = regexp.MustCompile(`"IOPlatformUUID"\s*=\s*"([0-9A-Fa-f-]{36})"`
 func MachineID() (string, error) {
 	switch runtime.GOOS {
 	case "darwin":
-		out, err := exec.Command("/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice").Output()
+		out, err := exec.Command("/usr/sbin/ioreg", "-rd1", "-c", "IOPlatformExpertDevice").Output() // consoletest:allow macOS only: there is no console window to hide
 		if err != nil {
 			return "", err
 		}
@@ -118,7 +119,9 @@ func MachineID() (string, error) {
 		if root == "" {
 			root = `C:\Windows`
 		}
-		out, err := exec.Command(filepath.Join(root, "System32", "reg.exe"), "query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid").Output()
+		// executil.Command hides reg.exe's console window: a Coral with no console of its own (the tray's server) gave it a visible one, which took the focus and minimised a
+		// full-screen program each time this ran (task #28962). The command and the reading of its output are unchanged, so a stored fingerprint still matches.
+		out, err := executil.Command(context.Background(), filepath.Join(root, "System32", "reg.exe"), "query", `HKLM\SOFTWARE\Microsoft\Cryptography`, "/v", "MachineGuid").Output()
 		if err != nil {
 			return "", err
 		}
