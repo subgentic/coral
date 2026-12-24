@@ -38,9 +38,10 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		Veto: func(m resourcequeue.Resource, c resourcequeue.Entry) bool {
 			return stats.ClosedBelow(m.SSHHost(), m.Where, resources.MinMemFloor(c.Resource, c.MinMemMB))
 		}, // a pool takes no new run on a box that is unreachable or out of memory or disk (#17586)
-		Path:        filepath.Join(s.cfg.CoralDir(), "resources.json"),
-		HistoryPath: filepath.Join(s.cfg.CoralDir(), "resource_history.db"), // the record of the queue's use (#13671): its own small file, so a file that fails loses analytics only
-		Priorities:  resources.BoardPriorities{Store: s.boardStore},
+		Path:         filepath.Join(s.cfg.CoralDir(), "resources.json"),
+		SettingsPath: filepath.Join(s.cfg.CoralDir(), "resource_settings.json"), // the queue's timing (task #29236): none means today's values
+		HistoryPath:  filepath.Join(s.cfg.CoralDir(), "resource_history.db"),    // the record of the queue's use (#13671): its own small file, so a file that fails loses analytics only
+		Priorities:   resources.BoardPriorities{Store: s.boardStore},
 		Tell: func(agent, text string) { // a cleanup failed: the Orchestrator of the holder's team is told (task #24838)
 			sub, err := s.boardStore.GetSubscription(context.Background(), agent)
 			if err != nil || sub == nil {

@@ -52,6 +52,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
   resource move <entry-id> first|up|down          The Operator or an Orchestrator: reorder the line
   resource kick <entry-id>                        The Operator or an Orchestrator: drop a holder or a waiting entry
   resource spread [--since 4h] [--json]            Where the test commands ran, waits over 5 minutes while a capable box was free, and fallbacks after a setup fault
+` + resourceConfigUsage + `
   resource route [--usual | -- <command>]          Dry run, nothing is claimed or run: which resource the shell hook would claim for a command (or for the usual test commands), and why`
 
 // resourcePoll is how often a waiting claim looks again; a test shortens it.
@@ -151,6 +152,10 @@ func cmdResource() {
 		resourceRoute(rest)
 	case "spread":
 		resourceSpread(rest)
+	case "import":
+		resourceImport(rest)
+	case "settings":
+		resourceSettings(rest)
 	default:
 		fmt.Fprintln(os.Stderr, "Unknown resource command: "+sub)
 		fmt.Fprintln(os.Stderr, resourceUsageText)
@@ -870,6 +875,7 @@ func resourceDefine(rest []string) {
 	here := fs.Bool("here", false, "a run through it happens on the machine this Coral is on (coral-board heavy run)")
 	remote := fs.Bool("remote", false, "a run through it happens on another machine, through the ssh alias coral-heavy-<host> (coral-board heavy run)")
 	lease := fs.Duration("lease", 0, "how long a claim lasts unless renewed (default 30m)")
+	idleGrace := fs.Duration("idle-grace", 0, "how long a held claim may have nothing running before the slot goes back (this resource's own; default the queue settings', 3m)")
 	pool := fs.String("pool", "", "a pool: comma-separated resources whose slots it hands out, the least used box that meets --needs first (no --slots)")
 	allow := fs.String("allow", "", `comma-separated agents that may claim it (default: everyone; "none" clears it)`)
 	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh buildbox) and its rules: a few lines of plain text; required for a new resource")
@@ -916,6 +922,9 @@ func resourceDefine(rest []string) {
 	}
 	if len(refuse) > 0 {
 		body["refuse"] = []string(refuse)
+	}
+	if *idleGrace != 0 {
+		body["idle_grace_seconds"] = int(idleGrace.Seconds())
 	}
 	if *drain || *undrain {
 		body["drained"] = *drain

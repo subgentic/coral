@@ -1,0 +1,15 @@
+# Coral's own setup as an example: one config, not behaviour in code.
+resources:
+  - name: mac-heavy
+    slots: 1
+    machine: "this Mac"
+    where: here
+    match: ["go test ./...", "npm --prefix tests/frontend run test:cloud"]
+    lease: 30m
+    description: "The Mac Coral runs on: one heavy run at a time."
+  - name: mini
+    slots: 1
+    machine: "Mac mini"
+    where: remote
+    match: ["node run_cdp_suites.mjs"]
+    description: "The Mac mini: claim it, then run over ssh mini."

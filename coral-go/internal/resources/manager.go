@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/subgentic/coral/internal/fsreplace"
@@ -49,7 +50,9 @@ type Options struct {
 	Cleanup     func(ctx context.Context, j resourcequeue.CleanupJob) error         // nil: RunCleanup, the line on this computer; tests give their own
 	Veto        func(member resourcequeue.Resource, claim resourcequeue.Entry) bool // see resourcequeue.Config.Veto (#17586)
 	Skipped     func(agent, session, resource string)                               // told once when a waiting place begins to be skipped because its command ended (#27099); nil: nobody
-	HistoryPath string                                                              // the file that keeps the record of the queue's use (#13671; "": none). A file that cannot be opened loses the record only.
+	// SettingsPath is the file that keeps the queue settings (task #29236; "": the defaults, kept in memory). AgeStep and MaxPerAgent above, when given, win over the file: they are what a test sets.
+	SettingsPath string
+	HistoryPath  string // the file that keeps the record of the queue's use (#13671; "": none). A file that cannot be opened loses the record only.
 }
 
 // Manager is the queue plus the board's ranking.
@@ -60,12 +63,28 @@ type Manager struct {
 	// tell and runner are the cleanup's (task #24838): who hears of a failure and how a line is run.
 	tell   func(agent, text string)
 	runner func(ctx context.Context, j resourcequeue.CleanupJob) error
+	// settings are the queue's timing (task #29236), kept in settingsPath; setMu orders a change.
+	setMu        sync.RWMutex
+	settings     QueueSettings
+	settingsPath string
 }
 
 // Open makes the Manager, loading the state file when there is one. A file that cannot be read is an error, never an empty queue: an agent holding the Mac would be forgotten.
 func Open(o Options) (*Manager, error) {
-	cfg := resourcequeue.Config{Now: o.Now, Alive: o.Alive, PidAlive: pidAliveOr(o.PidAlive), OnGrant: o.OnGrant, AgeStep: o.AgeStep, MaxPerAgent: o.MaxPerAgent, WaitStale: resourcequeue.WaitStale, Veto: o.Veto}
-	m := &Manager{pri: o.Priorities, tell: o.Tell, runner: o.Cleanup}
+	settings, err := LoadQueueSettings(o.SettingsPath)
+	if err != nil {
+		slog.Warn("resource queue settings not read, the defaults are used: " + err.Error()) // a bad settings file never stops the queue
+		settings = DefaultQueueSettings()
+	}
+	t := settings.timing()
+	cfg := resourcequeue.Config{Now: o.Now, Alive: o.Alive, PidAlive: pidAliveOr(o.PidAlive), OnGrant: o.OnGrant, AgeStep: t.AgeStep, AgeCap: t.AgeCap, MaxPerAgent: t.MaxPerAgent, DefaultLease: t.DefaultLease, WaitStale: t.WaitStale, Veto: o.Veto}
+	if o.AgeStep != 0 {
+		cfg.AgeStep = o.AgeStep
+	}
+	if o.MaxPerAgent > 0 {
+		cfg.MaxPerAgent = o.MaxPerAgent
+	}
+	m := &Manager{pri: o.Priorities, tell: o.Tell, runner: o.Cleanup, settings: settings, settingsPath: o.SettingsPath}
 	cfg.OnCleanup = m.startCleanup
 	var hist *History
 	if o.HistoryPath != "" {
@@ -236,4 +255,26 @@ func pidAliveOr(f func(int) bool) func(int) bool {
 		return f
 	}
 	return processAlive
+}
+
+// Settings is the queue's timing now.
+func (m *Manager) Settings() QueueSettings {
+	m.setMu.RLock()
+	defer m.setMu.RUnlock()
+	return m.settings
+}
+
+// SetSettings validates s, saves it and applies it to the queue at once. A refused value changes nothing. What is held keeps its lease; the next grant, claim window and reap use the new values.
+func (m *Manager) SetSettings(s QueueSettings) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	m.setMu.Lock()
+	defer m.setMu.Unlock()
+	if err := saveQueueSettings(m.settingsPath, s); err != nil {
+		return err
+	}
+	m.settings = s
+	m.q.SetTiming(s.timing())
+	return nil
 }

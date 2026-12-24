@@ -128,6 +128,44 @@ Do not post "starting a heavy run" and "run finished" notes for a resource you c
 - Free a slot: `coral-board resource kick <entry-id>` drops a holder or a waiting entry. `resource remove <name>` deletes a resource.
 - Only the Operator and a registered Orchestrator (the launch record, not a name or title) can define, remove, move or kick; an ordinary agent gets `manager_only` (403).
 
+## Configuring the queue: timing settings and a resources.yml (task #29236)
+
+Nothing here is needed: with no settings and no file the queue behaves as it always did. The Operator or an Orchestrator can change two things.
+
+**The queue's timing** (`coral-board resource settings`, `GET` and `PUT /api/resource-settings`), kept in `resource_settings.json` in Coral's data folder. A field left out keeps its value.
+
+| Setting | What it is | Default |
+|---|---|---|
+| `default_lease` | the lease of a resource that sets none | 30m |
+| `wait_stale` | a waiting place nobody has asked about for this long is not waited on (the waiting CLI asks every 3 s) | 30s |
+| `claim_window` | how long a slot granted to a waiting auto-claim waits for its agent to run something | 2m |
+| `idle_grace` | how long a held claim may have nothing running before the slot goes back | 3m |
+| `entries_per_agent` | entries one agent may have waiting per resource | 3 |
+| `aging_step` | every step spent waiting is worth one point of priority; `off` for none | 3m |
+| `aging_cap` | the most points aging adds | 30 |
+
+A resource may override two of them for itself: `--lease` (its lease) and `--idle-grace` (`resource define`, or `lease` and `idle_grace` in a file). `coral-board resource settings --default-lease 45m --aging-step off` changes the ones named; `resource settings` alone shows them.
+
+**A declarative file.** A repository can carry the machines it needs in a `resources.yml`, and `coral-board resource import resources.yml` defines them as `resource define` would (`--dry-run` changes nothing and says what would happen; `POST /api/resource-import` with `{"yaml": "..."}` does the same, `?check=1` for the dry run). The file is checked whole on a copy of the queue first: if one resource or setting is refused, nothing is applied. A field a resource leaves out keeps its current value; a new resource needs a `description` (or `how_to`, the same thing). A pool lists its `members`; the boxes it names may be in the same file, in any order.
+
+```yaml
+resources:
+  - name: build-box
+    slots: 2
+    machine: "Build server"
+    where: remote            # here or remote
+    match: ["cargo test", "pytest -m slow"]
+    lease: 30m
+    idle_grace: 5m
+    how_to: "Linux, 16 cores. Claim it, then run tests over ssh buildbox."
+settings:
+  queue:
+    default_lease: 45m
+    entries_per_agent: 5
+```
+
+The file reads only what a resource already has (`name`, `slots`, `members`, `machine`, `where`, `lease`, `idle_grace`, `allowed`, `match`, `description`, `facts`, `weight`, `needs`, `overflow_for`). A key it does not know is an error, not skipped, so a file written for a newer Coral never half applies. Shell the Operator alone sets, a box's `prelude` and `cleanup` and the `runner` fact, is not read from a file. Coral's own setup is an example file (`internal/resources/testdata/coral-own.resources.yml`), checked by the same tests as one for any other project.
+
 ## The shell hook (a Claude agent's heavy commands claim by themselves)
 
 A resource defined with `--match` claims itself when a Claude agent's Bash command matches: `resource define mac-heavy --slots 1 --match "go test ./..." --match "node run_cdp_suites.mjs" --match "npm run test:cloud"`. A match is plain words that must appear in order in ONE command (flags between are fine): `go test ./...` matches `cd coral-go && go test -count=1 ./... | tail` and `bash -c 'go test ./...'`, not `go test -run X ./one/pkg`, `echo "go test ./..."` or a commit message. A resource with no match is never touched.
@@ -140,7 +178,7 @@ A resource defined with `--match` claims itself when a Claude agent's Bash comma
 
 ## The HTTP API
 
-`GET /api/resources`, `GET /api/resources/{name}`, `GET /api/resource-spread`, `POST /api/resources/{name}/claim|release|renew` (body `{"subscriber_id": "...", "note": "..."}`; `claim` answers 200 when granted and 202 with the place in line when not), `PUT` and `DELETE /api/resources/{name}`, `POST /api/resources/entries/{id}/move` (`{"how": "first|up|down"}`), `DELETE /api/resources/entries/{id}`. Through Coral Hub, `GET /api/resources` and `GET /api/resources/{name}` are served read-only (View tier) to the computer's linked owner only; all write routes are local to this computer only.
+`GET /api/resources`, `GET /api/resources/{name}`, `GET /api/resource-spread`, `GET` and `PUT /api/resource-settings`, `POST /api/resource-import`, `POST /api/resources/{name}/claim|release|renew` (body `{"subscriber_id": "...", "note": "..."}`; `claim` answers 200 when granted and 202 with the place in line when not), `PUT` and `DELETE /api/resources/{name}`, `POST /api/resources/entries/{id}/move` (`{"how": "first|up|down"}`), `DELETE /api/resources/entries/{id}`. Through Coral Hub, `GET /api/resources` and `GET /api/resources/{name}` are served read-only (View tier) to the computer's linked owner only; all write routes are local to this computer only.
 
 **Steps a move needs, holds and the Operator's OK.** A Deploys stage may say what a move into it waits on: `needs: [ { gate: batch }, { ok: operator } ]`. `gate: batch` means the change is in a batch whose test record says passed; `ok: operator` means the Operator said yes for that batch at that stage. A step moves nothing: the view shows it under "Waiting on" and you read it before you act; a stage is still reached only when its own check says so, so an OK followed by no deploy stays "OK given, not there yet". A mover asks with `coral-board queues ask "Shop web" production --batch 12`: one yes or no appears in the Operator's Needs you (Approve and Deny, answered by the Operator's own click, never by an agent). Asking is refused when the stage needs no OK, or needs a gate run the batch has not passed. The OK is for the batch as it was asked about: add or remove a change and it is pending again. A mover stops one item with `coral-board queues hold "Shop web" 5004 --reason "wait for the legal note"` (the item is a task number) and lifts it with `coral-board queues release "Shop web" 5004`; the row then reads "On hold" with the reason and who held it. The same people may mark, ask, hold and release as may record a batch. None of this goes through Coral Hub. A queue stored without `needs` reads as before; a stage list file takes `needs` and `marker` like any other check.
 

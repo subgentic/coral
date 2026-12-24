@@ -1,0 +1,26 @@
+# A project that is not Coral: names that appear nowhere in Coral's code.
+resources:
+  - name: box9
+    slots: 2
+    machine: "Build server"
+    where: remote
+    match: ["cargo test", "gradle test"]
+    lease: 20m
+    idle_grace: 5m
+    how_to: |
+      Linux, 16 cores. Claim it, then run tests over ssh box9.
+  - name: ci-farm
+    members: [box9, box10]
+    needs: ["os=linux"]
+    description: "Whichever build box is free."
+  - name: box10
+    slots: 1
+    facts:
+      os: linux
+      cores: "8"
+    description: "The small build box."
+settings:
+  queue:
+    default_lease: 45m
+    entries_per_agent: 5
+    aging_step: off

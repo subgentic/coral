@@ -27,13 +27,14 @@ type HookOptions struct {
 	// Commands are the command lines of the processes the session's agent has started that are still running; nil: not known, so a slot is given back when the call ends.
 	Commands func(name string) []string
 	Now      func() time.Time
-	// ClaimWindow is how long a slot granted to a waiting auto-claim waits for its agent to run something before it passes to the next in line (default 2 minutes).
+	// ClaimWindow is how long a slot granted to a waiting auto-claim waits for its agent to run something before it passes to the next in line. 0: the queue settings' (default 2 minutes, task #29236).
 	ClaimWindow time.Duration
 	// Event is told of each auto-claim, refusal and release (the Operator's Activity); nil: nothing is told.
 	Event func(HookEvent)
 	// Procs lists the machine's processes (ps), for a hand claim's work (#13718); ok false: not known, and a claim then follows its tool call alone. nil: the claim follows its call alone.
 	Procs func() ([]proctree.Proc, bool)
-	// IdleGrace is how long a held hand claim may have no working process under it before the slot goes back (#14079; default 3 minutes). Only a claim whose shell is known is judged.
+	// IdleGrace is how long a held hand claim may have no working process under it before the slot goes back (#14079). Only a claim whose shell is known is judged. 0: the resource's own, else the queue
+	// settings' (default 3 minutes, task #29236). A value here is an override for every resource (an isolated run that tests the idle release).
 	IdleGrace time.Duration
 	// Notify is told when an idle holder loses its slot (the board gets a notice); nil: nothing is told.
 	Notify func(agent, text string)
@@ -329,6 +330,7 @@ func (h *Hook) sweepHands() {
 	now := h.o.Now()
 	h.mu.Lock()
 	var gone, idle []holdKey
+	graces := map[holdKey]time.Duration{} // the grace each idle hold was judged by (its resource's own, or the settings')
 	for k, b := range h.hand {
 		if b.ended && !(known && b.workRuns(procs)) {
 			gone = append(gone, k)
@@ -370,8 +372,9 @@ func (h *Hook) sweepHands() {
 				}
 				h.hand[k] = b
 			}
-			if now.Sub(b.idleSince) >= h.idleGrace() {
+			if grace := h.idleGrace(st.Resource); now.Sub(b.idleSince) >= grace {
 				idle = append(idle, k)
+				graces[k] = grace
 				delete(h.hand, k)
 			}
 		}
@@ -381,16 +384,28 @@ func (h *Hook) sweepHands() {
 	h.giveBack(idle, "idle")
 	for _, k := range idle {
 		if h.o.Notify != nil {
-			h.o.Notify(k.agent, fmt.Sprintf("%s's hold of %s was taken back: nothing of it had been running for %s (a claim is kept only while a test runs; claim and run in one command).", k.agent, k.resource, graceWords(h.idleGrace())))
+			h.o.Notify(k.agent, fmt.Sprintf("%s's hold of %s was taken back: nothing of it had been running for %s (a claim is kept only while a test runs; claim and run in one command).", k.agent, k.resource, graceWords(graces[k])))
 		}
 	}
 }
 
-func (h *Hook) idleGrace() time.Duration {
-	if h.o.IdleGrace > 0 {
+// idleGrace is how long a hold of r may have nothing running: the option when one is given (an override for every resource), else the resource's own, else the queue settings'.
+func (h *Hook) idleGrace(r resourcequeue.Resource) time.Duration {
+	switch {
+	case h.o.IdleGrace > 0:
 		return h.o.IdleGrace
+	case r.IdleGrace > 0:
+		return r.IdleGrace
 	}
-	return DefaultIdleGrace
+	return h.m.Settings().IdleGrace
+}
+
+// claimWindow is how long a slot granted to a waiting auto-claim waits for its agent to run something.
+func (h *Hook) claimWindow() time.Duration {
+	if h.o.ClaimWindow > 0 {
+		return h.o.ClaimWindow
+	}
+	return h.m.Settings().ClaimWindow
 }
 
 // IdleFor is how long the hand claim of agent on resource has had nothing running under it (0, false: it is working, not looked at, or not a bound claim). The list shows it as "idle for N min".
@@ -492,9 +507,6 @@ func NewHook(m *Manager, o HookOptions) *Hook {
 	if o.Now == nil {
 		o.Now = time.Now
 	}
-	if o.ClaimWindow <= 0 {
-		o.ClaimWindow = 2 * time.Minute
-	}
 	return &Hook{m: m, o: o, hold: map[holdKey]*autoHold{}, hand: map[holdKey]handBind{}, procs: map[string]*procEntry{}}
 }
 
@@ -584,18 +596,18 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 		if machine, where := h.slotWhere(res, mine); where == whereRemote || where == whereUnknown { // the pool's slot is on a remote machine, or on one that does not say: not run here (#13751, #14354)
 			if ah := h.hold[key]; ah != nil {
 				ah.session = session
-				ah.window = h.o.Now().Add(h.o.ClaimWindow)
+				ah.window = h.o.Now().Add(h.claimWindow())
 			}
 			if where == whereUnknown {
 				h.event(HookEvent{Kind: "refused", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-				return unplaced(res.Key, machine, h.o.ClaimWindow), ""
+				return unplaced(res.Key, machine, h.claimWindow()), ""
 			}
 			if ah := h.hold[key]; ah != nil && canRewrite {
 				h.runThereLocked(res, ah, agent, session, toolUseID, pattern)
 				return "", remotePoolCommand(res.Key, command)
 			}
 			h.event(HookEvent{Kind: "redirected", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-			return redirection(res.Key, machine, h.o.ClaimWindow), ""
+			return redirection(res.Key, machine, h.claimWindow()), ""
 		}
 		if ah := h.hold[key]; ah != nil {
 			ah.calls[toolUseID] = true
@@ -619,17 +631,17 @@ func (h *Hook) before(ctx context.Context, session, name, toolUseID, command str
 		if r.Granted {
 			if machine, where := h.slotWhere(res, &r.Entry); where == whereRemote || where == whereUnknown { // granted a slot on a remote machine, or on one that does not say where it runs: not run here; the agent is told, and keeps the slot a moment
 				ah.granted = h.o.Now()
-				ah.window = ah.granted.Add(h.o.ClaimWindow)
+				ah.window = ah.granted.Add(h.claimWindow())
 				if where == whereUnknown {
 					h.event(HookEvent{Kind: "refused", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-					return unplaced(res.Key, machine, h.o.ClaimWindow), ""
+					return unplaced(res.Key, machine, h.claimWindow()), ""
 				}
 				if canRewrite && where == whereRemote {
 					h.runThereLocked(res, ah, agent, session, toolUseID, pattern)
 					return "", remotePoolCommand(res.Key, command)
 				}
 				h.event(HookEvent{Kind: "redirected", Resource: res.Key, Pattern: pattern, Agent: agent, Session: session})
-				return redirection(res.Key, machine, h.o.ClaimWindow), ""
+				return redirection(res.Key, machine, h.claimWindow()), ""
 			}
 			ah.calls[toolUseID] = true
 			ah.granted = h.o.Now()
@@ -934,11 +946,11 @@ func (h *Hook) sweepLocked(snap map[string][]string) {
 		}
 		if ah.granted.IsZero() { // granted to a waiter since: it has the claim window, from the moment the slot came up, to run something
 			ah.granted = e.Granted
-			ah.window = e.Granted.Add(h.o.ClaimWindow)
+			ah.window = e.Granted.Add(h.claimWindow())
 		}
 		lease := st.Resource.MaxLease
 		if lease <= 0 {
-			lease = resourcequeue.DefaultLease
+			lease = h.m.Queue().DefaultLease()
 		}
 		capAt := 2 * lease
 		if ah.remote && capAt < remoteCap {
@@ -1039,7 +1051,7 @@ func (h *Hook) pastFirstLeaseLocked(k holdKey, ah *autoHold) bool {
 	}
 	lease := st.Resource.MaxLease
 	if lease <= 0 {
-		lease = resourcequeue.DefaultLease
+		lease = h.m.Queue().DefaultLease()
 	}
 	return h.o.Now().Sub(ah.granted) > lease
 }
