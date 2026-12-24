@@ -30,6 +30,7 @@ import { toggleAllGroupFolds } from './sidebar_groups.js';
 import { toggleDisplayPanel, displayPanelKey } from './display_panel.js';
 import { registerActions, tokenOf } from './actions.js';
 import { lazyWindowFns, loadModals } from './lazy_panels.js';
+import { installTestHooks } from './test_hooks.js';
 import { _handleTeamFolderImport, _importTeamFromFolder } from './team_folder_import.js';
 import { closeSidebarKebabs, closeTopBarSettings, toggleSidebarKebab, toggleTopBarSettings } from './sidebar_menus.js';
 import { loadHistoryPage } from './history_filters.js';
@@ -279,6 +280,8 @@ registerActions({
 });
 
 Object.assign(window, lazyWindowFns(loadModals, ['_selectLaunchType', '_showMobileConnectModal']));
+
+installTestHooks();
 
 Object.assign(window, {
     // api

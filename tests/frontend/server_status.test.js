@@ -14,6 +14,8 @@ const { pathToFileURL } = require('url');
     state.hub = false;
     state.servers = [{ id: 'ws1', label: 'WS', status: 'unreachable' }];
     assert.strictEqual(m.showServerLabels(), false);
+    assert.strictEqual(m.serverBadgeHtml('ws1'), '');
+    assert.strictEqual(m.serverStripHtml(), '');
     const ents = [['b', 1], ['@ws1/a', 2]];
     assert.strictEqual(m.localFirst(ents), ents);
 
@@ -21,20 +23,24 @@ const { pathToFileURL } = require('url');
     state.hub = true;
     state.servers = [];
     assert.strictEqual(m.showServerLabels(), false);
+    assert.strictEqual(m.serverBadgeHtml('local'), '');
+    assert.strictEqual(m.serverStripHtml(), '');
     state.servers = [{ id: 'local', label: 'Local', status: 'online' }];
     assert.strictEqual(m.showServerLabels(), false);
 
     // Hub on with remotes.
     state.servers = [{ id: 'ws1', label: 'Work <b>', status: 'online' }, { id: 'ws2', label: 'Cloud', status: 'unreachable' }, { id: 'ws3', label: 'Old', status: 'unauthorized' }];
     assert.strictEqual(m.showServerLabels(), true);
-    assert.strictEqual(m.serverEntry('ws2').status, 'unreachable');
-    assert.strictEqual(m.serverEntry('local').status, 'online');
-    assert.strictEqual(m.serverEntry('nope').status, 'unknown');
-    const headers = m.serversShown().map(s => m.serverGroupHeaderHtml(s, 0, false)).join('');
-    assert.ok(headers.includes('Work &lt;b&gt;') && !headers.includes('<b>'));
-    assert.ok(headers.indexOf('This computer') >= 0 && headers.indexOf('This computer') < headers.indexOf('Cloud'));
-    assert.match(headers, /unreachable/i);
-    assert.match(headers, /key rejected/i);
+    assert.strictEqual(m.serverStatus('ws2'), 'unreachable');
+    assert.strictEqual(m.serverStatus('local'), 'online');
+    assert.strictEqual(m.serverStatus('nope'), 'unknown');
+    const badge = m.serverBadgeHtml('ws1');
+    assert.ok(badge.includes('server-online') && badge.includes('Work &lt;b&gt;') && !badge.includes('<b>'));
+    assert.ok(m.serverBadgeHtml('local').includes('This computer'));
+    assert.notStrictEqual(m.serverBadgeHtml('ws1'), m.serverBadgeHtml('ws2'));
+    const strip = m.serverStripHtml();
+    assert.ok(strip.indexOf('This computer') < strip.indexOf('Cloud'));
+    assert.ok(strip.includes('Unreachable') && strip.includes('Key rejected'));
     assert.deepStrictEqual(m.localFirst([['@ws1/a', 1], ['b', 2], ['@ws2/c', 3], ['d', 4]]).map(e => e[0]), ['b', 'd', '@ws1/a', '@ws2/c']);
 
     // Hover text: status, address, agent count, last seen, error when down.
@@ -70,7 +76,7 @@ const { pathToFileURL } = require('url');
     state.servers = [{ id: 'ws1', label: 'Work', status: 'online', update: 'available', latest_coral: '1.4.4' }, { id: 'ws2', label: 'Cloud', status: 'online', update: 'current' }];
     assert.ok(/Update available: 1\.4\.4/.test(m.serverHoverText('ws1')));
     assert.ok(!/Update/.test(m.serverHoverText('ws2')));
-    const us = state.servers.map(s => m.serverGroupHeaderHtml(s, 0, false)).join('');
+    const us = m.serverStripHtml();
     assert.strictEqual((us.match(/server-update-badge/g) || []).length, 1, 'one badge, on ws1 only');
     state.servers = prevServers;
 

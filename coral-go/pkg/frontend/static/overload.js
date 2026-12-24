@@ -107,6 +107,11 @@ export function overloadScope(path, status, hubOverload = false) {
     return status === 502 ? '' : 'machine';
 }
 
+/** Kept for callers and tests: whether the answer counts toward any pause. */
+export function countsAsOverload(path, status, hubOverload = false) {
+    return overloadScope(path, status, hubOverload) !== '';
+}
+
 /** Record one answer. machine: the remote machine it is for ('' = Coral itself). An overload
  *  pauses its scope for pauseMs, counting as the next in a row only once the running pause has
  *  run out: during it, it is an answer to a request already in flight, and only a longer

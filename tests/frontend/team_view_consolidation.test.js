@@ -68,6 +68,7 @@ const BASE = require('./test_base').BASE;
           role: 'Developer'
         }
       ];
+      const availModule = await import((window.__coralStatic||'/static/')+'team_availability.js');
       window.originalFetch = window.fetch;
       window.fetch = async (url, opts) => {
         if (typeof url === 'string' && url.includes('/api/sessions/live')) {
@@ -113,13 +114,44 @@ const BASE = require('./test_base').BASE;
         }
         return window.originalFetch(url, opts);
       };
+      availModule.showTeamAvailability('test-team');
     })()`);
-    await require('./helpers/agents_tab').openAgents(ev, 'test-team');
-    const { waitFor } = require('./helpers/wait').bind(ev);
-    await waitFor(`document.querySelectorAll('.team-agents-body .agents-row').length === 2`, 'Agents tab rows');
-    const agents = await ev(`document.querySelector('.team-agents-body').textContent`);
-    for (const text of ['Worker 1', 'Worker 2', 'Verify UI']) assert.ok(agents.includes(text), text);
-    await ev(`window.fetch = window.originalFetch; true`);
+
+    await ev(`new Promise(r => setTimeout(r, 100))`);
+
+    const dialogText = await ev(`document.querySelector('#team-availability-dialog').textContent`);
+    assert.ok(dialogText.includes('Team view'), 'Dialog title should be Team view');
+    assert.ok(dialogText.includes('Directory'), 'Dialog should contain Directory metadata');
+    assert.ok(dialogText.includes('Branch'), 'Dialog should contain Branch metadata');
+    assert.ok(dialogText.includes('Agents'), 'Dialog should contain Agents count');
+    assert.ok(dialogText.includes('Worker 1'), 'Dialog should display agent Worker 1');
+    assert.ok(dialogText.includes('Worker 2'), 'Dialog should display agent Worker 2');
+    assert.ok(dialogText.includes('Verify UI'), 'Dialog should display assigned task');
+    assert.ok(dialogText.includes('Unassigned work'), 'Dialog should display unassigned work section');
+    console.log('✓ Team view content and metadata display verified');
+
+    // 3. Verify compact agent row layout
+    const agentGridStyle = await ev(`(() => {
+      const agent = document.querySelector('.availability-agent');
+      const style = window.getComputedStyle(agent);
+      return { display: style.display, gridTemplateColumns: style.gridTemplateColumns };
+    })()`);
+    assert.equal(agentGridStyle.display, 'grid', 'Agent row should use grid layout');
+    console.log('✓ Compact agent row grid layout verified');
+
+    // 4. Verify mobile responsiveness at 390px
+    await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    const mobileFits = await ev(`(() => {
+      const d = document.querySelector('#team-availability-dialog');
+      return d.scrollWidth <= d.clientWidth + 1 && d.getBoundingClientRect().width <= innerWidth;
+    })()`);
+    assert.ok(mobileFits, 'Dialog must fit mobile screen without overflowing');
+    console.log('✓ Mobile responsive layout verified (390px)');
+    await Emulation.clearDeviceMetricsOverride();
+
+    // Close Team view
+    await ev(`document.querySelector('#team-availability-dialog [data-dialog-close]').click()`);
+    await ev(`new Promise(r => setTimeout(r, 50))`);
 
     // The team's working mode starts from none, so the Save below always has something to save: a repeat on the same server (--stress) saw the last run's saved mode and answered "Nothing to save".
     await ev(`fetch('/api/board/test-team/working-mode', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'none', dependency_guidance: false, custom_instructions: '' }) }).then(r => r.status)`);

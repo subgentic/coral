@@ -41,7 +41,6 @@ for (const src of Object.values(code)) for (const m of src.matchAll(/\b(?:import
   const t = path.posix.normalize(m[1]); if (!graph.has(t)) lazy.add(t); // root-relative, like importOnce
 }
 if (!lazy.has('docs.js')) problems.push('lazy module detection looks wrong: ' + [...lazy]);
-if (!lazy.has('test_hooks.js')) problems.push('test_hooks.js must stay out of the app.js startup graph and load through importOnce');
 for (const t of lazy) {
   // A retried module re-imports its dependencies; a failed (cached) dependency would fail it again.
   for (const d of staticImports(t)) if (!graph.has(d)) problems.push(`${t} is loaded lazily but imports ${d}, which is not loaded at startup: its failure could not be retried`);

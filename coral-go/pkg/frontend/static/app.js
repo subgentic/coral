@@ -86,14 +86,12 @@ import './actions.js';
 import { markReady } from './ready.js';
 import './lazy_panels.js';
 import { initCloud } from './cloud.js';
-import { isCloud, testHooksOn } from './server_base.js';
+import { isCloud } from './server_base.js';
 import { installOverloadWatch } from './overload.js';
 import './auth_redirect.js';
 import './safe_storage.js';
 import './lazy_dom.js';
-// Shared by several lazy panels. Keep their common dependencies in the startup graph for import retries.
-import './board_search.js';
-import './desktop_notify.js';
+import './test_hooks.js';
 import './team_folder_import.js';
 import './sidebar_menus.js';
 import './startup_status.js';
@@ -119,7 +117,6 @@ startChatPrefetch({ cloud: isCloud() });
 // Started on DOMContentLoaded, or at once when that has already fired: a module graph with a top-level await finishes evaluating after the browser fired it, and a listener added then never ran, so no
 // startup ran and a pop-out never took its mode (#8538). A deferred module runs while readyState is "interactive", before DOMContentLoaded, so the state alone does not say it has fired: the page's navigation timing does.
 async function startDashboard() {
-    if (testHooksOn()) (await importOnce('./test_hooks.js')).installTestHooks();
     beginDashboardAnalytics();
     if (!isPhoneLayout()) buildWelcome(); // a phone starts on the agent list and builds the welcome screen only if it is shown (#4497)
     try {

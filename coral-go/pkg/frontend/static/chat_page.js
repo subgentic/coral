@@ -54,3 +54,6 @@ export function takeChatPrefetch(session, params, { local = true, cloud = false 
     early = null;
     return { promise: e.promise, abort: () => e.controller.abort() };
 }
+
+/** Forget any early request (aborting it): the page is not going to ask for it. */
+export function dropChatPrefetch() { drop(); }

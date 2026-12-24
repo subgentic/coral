@@ -1,6 +1,9 @@
 import { publishArtifactsRev } from './artifacts_feed.js';
 import { importOnce } from './import_once.js';
-import { boardFetch, dropBody, fetchValidated, sessionTeamKey } from './server_base.js';
+import { bindNativeDialog } from './modal_chrome.js';
+import { escapeHtml } from './utils.js';
+import { state } from './state.js';
+import { boardFetch, dropBody, fetchValidated, inTeam, keyLabel, sessionTeamKey } from './server_base.js';
 import { platform } from './platform/detect.js';
 
 const availabilityCache = new Map();
@@ -106,6 +109,77 @@ export async function refreshTeamAvailabilityIfChanged(team) {
     const before = availabilitySignature(availabilityCache.get(team));
     const snapshot = await refreshTeamAvailability(team);
     return !!snapshot && availabilitySignature(snapshot) !== before;
+}
+
+// What "Not reported" waits for (#6382); a remote agent's own reason (it is not observed here) is kept.
+const NO_SIGNAL_REASON = "Waiting for this agent's first message to Coral.";
+
+export function showTeamAvailability(team) {
+    document.getElementById('team-availability-dialog')?.close();
+    document.getElementById('team-availability-dialog')?.remove();
+    const dialog = document.createElement('dialog');
+    dialog.id = 'team-availability-dialog';
+    dialog.className = 'dlg-flow team-availability-dialog';
+    dialog.setAttribute('aria-labelledby', 'availability-title');
+    dialog.innerHTML = `<header><div><h2 id="availability-title">Team view</h2><p>${escapeHtml(keyLabel(team))}</p></div></header>
+        <div class="availability-toolbar"><button type="button" class="btn btn-small">Refresh</button></div>
+        <p class="sr-only availability-status" role="status"></p>
+        <div class="availability-content"></div>
+        <div class="modal-actions"><button type="button" class="btn" data-dialog-close>Close</button></div>`; // the live region is the one line above, not the whole view: a Refresh says what changed, it does not read every card again
+    document.body.append(dialog);
+    const refresh = dialog.querySelector('.availability-toolbar button');
+    const content = dialog.querySelector('.availability-content');
+    const status = dialog.querySelector('.availability-status');
+    bindNativeDialog(dialog);
+    async function load(manual = false) {
+        const hadFocus = document.activeElement === refresh;   // a disabled button loses the keyboard focus: give it back afterwards
+        refresh.disabled = true;
+        content.textContent = 'Checking agents…';
+        try {
+            const data = await refreshTeamAvailability(team, true);
+            if (!data) throw new Error('Availability could not be loaded.');
+            if (!dialog.isConnected) return;
+            const labels = {available:'Free',busy:'Working',task_idle:'Task assigned · idle',queued:'Queued',waiting:'Waiting for work',needs_input:'Needs input',sleeping:'Sleeping',offline:'Offline',unknown:'Not reported',unavailable:'Unavailable'};
+            const tasks = items => items.map(t => `<li><span>${escapeHtml(t.scope)} #${Number(t.id)} · ${escapeHtml(t.status.replaceAll('_',' '))}</span>${escapeHtml(t.title)}</li>`).join('');
+            const teamAgents = (state.liveSessions || []).filter(s => inTeam(s, team));
+            const directory = teamAgents.find(s => s.working_directory)?.working_directory || '';
+            const branchSession = teamAgents.find(s => s.branch);
+            const branch = branchSession?.branch || '';
+            content.innerHTML = `<section class="team-view-details"><div><span>Agents</span><strong>${teamAgents.length || data.agents.length}</strong></div><div><span>Directory</span><strong title="${escapeHtml(directory)}">${escapeHtml(directory || '—')}</strong></div><div><span>Branch</span><strong>${escapeHtml(branch || '—')}</strong></div></section>
+                <div class="availability-summary">${Object.entries(labels).filter(([key]) => data.summary[key] || key === 'available').map(([key,label]) => `<div class="availability-summary-${key}"><strong>${Number(data.summary[key] || 0)}</strong><span>${label}</span></div>`).join('')}<details class="availability-help"><summary aria-label="What these counts mean" title="What these counts mean">?</summary><p class="availability-note">Free means idle, with no active or ready task. Not reported means the agent has not sent its first message to Coral. A snapshot: it does not reserve an agent.${data.agents.length && !data.agents.some(a => a.tasks.length) ? ' No open assigned tasks.' : ''}</p></details></div>
+                <div class="availability-agents">${data.agents.map((a, i) => { const every = a.reminder_interval_seconds ? ` every ${Math.round(a.reminder_interval_seconds / 60)} min` : ''; const title = a.reminder ? `Periodic reminder${every}` : ''; return `<article class="availability-agent availability-${escapeHtml(a.availability)}" aria-labelledby="availability-agent-${Number(i)}"><div class="availability-agent-heading"><div><strong id="availability-agent-${Number(i)}">${escapeHtml(a.name)}</strong>${a.reminder ? `<span class="agent-reminder-icon" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">⏰</span>` : ''}<small>${escapeHtml([a.agent_type, a.role && a.role.trim().toLowerCase() !== String(a.name || '').trim().toLowerCase() ? a.role : ''].filter(Boolean).join(' · '))}</small></div><span class="chip chip-tag availability-badge ${a.available ? 'is-free' : ''}">${escapeHtml(labels[a.availability] || 'Unknown')}</span></div><p>${escapeHtml(a.availability === 'unknown' && !/^Remote/.test(a.reason || '') ? NO_SIGNAL_REASON : a.reason)}</p>${a.tasks.length ? `<ul>${tasks(a.tasks)}</ul>` : ''}</article>`; }).join('') || '<p>No agents found for this team.</p>'}</div>
+                ${data.unassigned_tasks.length ? `<section class="availability-unassigned"><h3>Unassigned work</h3><ul>${tasks(data.unassigned_tasks)}</ul></section>` : ''}
+                <section class="availability-health"><h3>Board health</h3><ul>${(data.health_report || []).map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></section>
+                <p class="availability-note">Updated ${escapeHtml(new Date(data.observed_at).toLocaleTimeString())}</p>`;
+            if (manual) { const free = data.summary.available || 0, busy = data.summary.busy || 0; status.textContent = `Team view updated: ${data.agents.length} agent${data.agents.length === 1 ? '' : 's'}, ${free} free, ${busy} working.`; }
+            content.querySelectorAll('.availability-agent').forEach((card, index) => {
+                const agent = data.agents[index];
+                if (!agent) return;
+                if (agent.agent_type === 'terminal' && !agent.reminder) return; // a terminal is not an agent: a reminder to it does nothing (UI audit #5589)
+                const button = document.createElement('button');
+                button.type = 'button'; button.className = 'btn'; button.textContent = agent.reminder ? 'Edit reminder' : 'Remind agent';
+                button.setAttribute('aria-label', `${button.textContent} for ${agent.name}`); // three cards, three buttons of the same words: each says whose
+                button.onclick = () => remindAgent(team, agent.subscriber_id || agent.name, agent, load);
+                card.append(button);
+                if (agent.reminder) {
+                    const stop = document.createElement('button');
+                    stop.type = 'button'; stop.className = 'btn availability-stop-reminder'; stop.textContent = 'Remove reminder';
+                    stop.setAttribute('aria-label', `Remove the reminder for ${agent.name}`);
+                    stop.onclick = () => stopAgentReminder(team, agent.subscriber_id || agent.name, load);
+                    card.append(stop);
+                }
+            });
+        } catch (error) {
+            content.textContent = `${error.message} Use Refresh to try again.`;
+            status.textContent = content.textContent;
+        } finally {
+            refresh.disabled = false;
+            if (hadFocus && dialog.isConnected) refresh.focus();
+        }
+    }
+    refresh.onclick = () => load(true);
+    dialog.showModal();
+    load();
 }
 
 /** Open the team page on its Agents tab (the Team view, #7453). */

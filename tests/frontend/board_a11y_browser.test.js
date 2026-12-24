@@ -1,6 +1,7 @@
 // The Board and the Team view for a screen reader and in both themes (#5791): a message that arrives while the board is at the bottom is announced once (who and the start of it;
 // not the task queue's lines, not when read higher up, where the pill speaks); a message's delete button names the message; the Team view does not make the whole view a live
-// region. Check contrast in the Board and Agents tab in both themes using a real board and a stubbed team status.
+// region (a Refresh says what changed in one line) and its Remind buttons say whose; and what the audit found failing 4.5:1 in the real light theme holds: the board's Delete,
+// a high-priority task's chip, the Free badge. Real board over the API, the Team view from a stubbed status. Drives Chrome over CDP against the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -113,22 +114,27 @@ const { coralReady } = require('./helpers/wait');
         }
         await setTheme(ev, 'dark');
 
-        console.log('5. the Team view: one status line, status and contrast in both themes');
+        console.log('5. the Team view: one status line, named Remind buttons, the Free badge in light');
         await ev(`(async () => {
             document.body.innerHTML = '<main id="agentic-state" class="agentic-state"><div class="agentic-block"></div></main>'; const st = document.getElementById('agentic-state'); st.style.cssText = 'display:flex!important;position:fixed;left:0;top:0;height:100vh;width:760px';
             const real = window.fetch; const agents = [
               { name: 'Frontend Developer', agent_type: 'codex', role: 'Frontend Developer', availability: 'busy', available: false, reason: 'Working through the task list', tasks: [{ scope: 'board', id: 11, status: 'in_progress', title: 'Build the queue view' }] },
               { name: 'QA Engineer', agent_type: 'claude', role: 'QA', availability: 'available', available: true, reason: 'Nothing assigned', tasks: [] }];
             window.fetch = (u, o) => String(u).includes('/status') ? Promise.resolve(new Response(JSON.stringify({ summary: { busy: 1, available: 1 }, observed_at: new Date().toISOString(), agents, unassigned_tasks: [], health_report: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })) : real(u, o);
-            const m = await import((window.__coralStatic || '/static/') + 'team_agents_page.js');
-            await m.showAgents(st.querySelector('.agentic-block'), 'qa-team'); return true; })()`);
-        await waitFor(`document.querySelectorAll('.team-agents-body .agents-row').length === 2`, 'agent rows', 10000);
-        assert.equal(await ev(`document.querySelector('.team-agents-body').hasAttribute('aria-live')`), false);
-        assert.equal(await ev(`document.querySelectorAll('.team-agents-status[role=status][aria-live=polite]').length`), 1);
+            const m = await import((window.__coralStatic || '/static/') + 'team_availability.js'); await m.showTeamAvailability('qa-team'); return true; })()`);
+        await waitFor(`document.querySelectorAll('#team-availability-dialog .availability-agent').length === 2`, 'the cards', 10000);
+        const tv = await ev(`(() => { const p = document.getElementById('team-availability-dialog'); return { liveOnContent: p.querySelector('.availability-content').hasAttribute('aria-live'), liveRegions: p.querySelectorAll('[aria-live], [role=status]').length, status: p.querySelector('.availability-status').getAttribute('role'), remind: [...p.querySelectorAll('.availability-agent > button')].map(b => b.getAttribute('aria-label')) }; })()`);
+        assert.equal(tv.liveOnContent, false, 'the whole view is not a live region');
+        assert.equal(tv.liveRegions, 1, 'one status line is: ' + JSON.stringify(tv));
+        const names = await ev(`[...document.querySelectorAll('#team-availability-dialog .availability-agent')].map(c => { const id = c.getAttribute('aria-labelledby'); return [c.tagName, (document.getElementById(id) || {}).textContent]; })`);
+        assert.deepEqual(names, [['ARTICLE', 'Frontend Developer'], ['ARTICLE', 'QA Engineer']], 'each card is named by its agent');
+        assert.deepEqual(tv.remind, ['Remind agent for Frontend Developer', 'Remind agent for QA Engineer']);
+        await ev(`document.querySelector('#team-availability-dialog .availability-toolbar button').click(); true`);
+        await waitFor(`/Team view updated: 2 agents, 1 free, 1 working\\./.test(document.querySelector('#team-availability-dialog .availability-status').textContent)`, 'a Refresh says what changed', 8000);
         await installAudit(ev);
         for (const theme of ['dark', 'light']) {
             await setTheme(ev, theme);
-            const a = await auditRegion(ev, ['.team-agents-body']);
+            const a = await auditRegion(ev, ['#team-availability-dialog']);
             assert.ok(a.checked > 0 && !a.fails.length, `${theme}: the Team view holds 4.5:1: ` + JSON.stringify(a.fails).slice(0, 400));
             await shot(`team-${theme}`);
         }

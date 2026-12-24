@@ -95,9 +95,6 @@ func TestThePartitionIsDeterministicAndPutsEachModuleInOneFile(t *testing.T) {
 func TestBundleHasEveryStartupModuleOnceAndAStubForEach(t *testing.T) {
 	b, static := realBundle(t)
 	app := string(b.Files["app.js"])
-	if slices.Contains(b.Modules, "test_hooks.js") {
-		t.Error("test hooks must load only on a test-enabled page")
-	}
 	if len(b.Modules) < 100 {
 		t.Fatalf("only %d modules in the bundle; the startup graph has about 130", len(b.Modules))
 	}

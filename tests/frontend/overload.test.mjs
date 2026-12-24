@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { retryAfterMs, pauseMs, noteResponse, isPaused, pausedForMs, overloadHooks, _resetOverloadForTests, overloadScope, machineOf, afterPause, isBusyStatus, isActionLimit, pollEvery } from '../../coral-go/pkg/frontend/static/overload.js';
+import { retryAfterMs, pauseMs, noteResponse, isPaused, pausedForMs, overloadHooks, _resetOverloadForTests, countsAsOverload, overloadScope, machineOf, afterPause, isBusyStatus, isActionLimit, pollEvery } from '../../coral-go/pkg/frontend/static/overload.js';
 import { agentViewVisible } from '../../coral-go/pkg/frontend/static/agent_view.js';
 import { platform } from '../../coral-go/pkg/frontend/static/platform/detect.js';
 
@@ -113,6 +113,7 @@ assert.equal(overloadScope('/api/remote/box-b/api/x', 502), '', 'one remote down
 assert.equal(overloadScope('/api/remote/box-b/api/x', 503, true), 'global', "the hub's own congestion");
 assert.equal(overloadScope('/api/remote/box-b/api/x', 502, true), 'global');
 assert.equal(overloadScope('/api/sessions/live', 500), '', 'a 500 is a bug, not load');
+assert.equal(countsAsOverload('/api/remote/box-b/api/x', 502), false);
 _resetOverloadForTests();
 noteResponse(503, '3', { machine: 'box-b' });
 assert.equal(isPaused('box-b'), true, 'that machine pauses');

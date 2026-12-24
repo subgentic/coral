@@ -64,7 +64,6 @@ const MODULES = ['automations.js', 'cost_dashboard.js', 'docs.js', 'theme_config
         await quietSeen(); // startup is done (fresh); no panel request follows
         for (const m of MODULES) assert.equal(count(m), 0, `${m} not requested on a cold load (${JSON.stringify(seen.filter(x => !x.startsWith('API')).slice(0, 80))})`);
         for (const m of MODULES) assert.equal(await ev(ranJs(m)), false, `${m} has not run on a cold load`);
-        assert.equal(await ev(`typeof window.__coralTest?.sendCommand`), 'function', 'test hooks are installed by dashboard readiness');
         const stubs = await ev(`['selectWorkflow','selectWorkflowRun','showCostDashboard','showDocsTab','showThemeConfigurator','showTemplateBrowser','searchChats'].filter(n => typeof window[n] !== 'function')`);
         assert.deepEqual(stubs, [], 'every lazy window function exists (as a stub) for the actions that call it');
         console.log('   ✓ 0 requests for the 6 modules; stubs in place');

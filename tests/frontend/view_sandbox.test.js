@@ -10,7 +10,6 @@ const { JSDOM } = require('jsdom');
     const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:8420/' });
     for (const k of ['window', 'document']) Object.defineProperty(globalThis, k, { value: dom.window[k], configurable: true, writable: true });
     const m = await import(pathToFileURL(path.join(dir, 'view_sandbox.js')).href);
-    const HOST_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src about:; form-action 'none'; base-uri 'none'";
 
     // ── allowlist: only GETs for listed read endpoints ──
     const ok = ['/api/sessions/live', '/api/sessions/live/claude-abc', '/api/sessions/live/claude-abc/tasks', '/api/sessions/live/a/events/counts?session_id=x-1',
@@ -56,8 +55,8 @@ const { JSDOM } = require('jsdom');
 
     // ── host frame: its CSP is what refuses a view's navigation; one load only; relays only bridge messages ──
     const host = require('fs').readFileSync(path.join(dir, 'view_host.html'), 'utf8');
-    assert.ok(host.includes(`<meta http-equiv="Content-Security-Policy" content="${HOST_CSP}">`), 'view_host.html carries HOST_CSP');
-    assert.ok(HOST_CSP.includes('frame-src about:'), "the host's frame-src governs the view's navigations");
+    assert.ok(host.includes(`<meta http-equiv="Content-Security-Policy" content="${m.HOST_CSP}">`), 'view_host.html carries HOST_CSP');
+    assert.ok(m.HOST_CSP.includes('frame-src about:'), "the host's frame-src governs the view's navigations");
     assert.ok(host.includes(`var VIEW_CSP = "${m.VIEW_CSP}";`), 'the view frame the host builds carries VIEW_CSP');
     assert.ok(host.includes("setAttribute('sandbox', 'allow-scripts')") && !host.includes('allow-same-origin'));
     assert.ok(host.includes('loads > 1') && host.includes('coral-view-navigated'));

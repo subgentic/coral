@@ -64,6 +64,10 @@ export function teamLabel(key, named = '') { // named: the words the row itself 
     return `${label} · ${server === LOCAL_SERVER ? 'This computer' : serverLabel(server)}`;
 }
 
+export function serverStatus(id) {
+    return serverEntry(id).status || 'unknown';
+}
+
 /** A session is stale when its remote is not online (last-known data). */
 export function isStaleSession(s) {
     return !!(s && s.stale === true);
@@ -137,6 +141,16 @@ export function serverHoverText(id) {
     const notice = local ? null : updateNotice(e);
     if (notice) lines.push(notice.text);
     return lines.join('\n');
+}
+
+/** Small "server name + status dot" badge. '' when labels are not shown. */
+export function serverBadgeHtml(id, extraClass) {
+    if (!showServerLabels()) return '';
+    const e = serverEntry(id);
+    const m = statusMeta(e.status);
+    return `<span class="chip chip-tag server-badge server-${m.cls}${extraClass ? ' ' + extraClass : ''}" data-server="${escapeHtml(e.id)}" title="${escapeHtml(serverHoverText(e.id))}">`
+        + `<span class="server-dot" aria-hidden="true"></span>${escapeHtml(e.label || e.id)}`
+        + `<span class="sr-only"> (${escapeHtml(m.label)})</span></span>`;
 }
 
 // ── Agent list servers UI (#3085): short names, the search-row server button
@@ -269,6 +283,28 @@ export function serverGroupHeaderHtml(e, count, collapsed, detailsOpen = false) 
         + `<summary class="btn btn-quiet btn-icon btn-xs server-group-more-btn sidebar-kebab-btn group-kebab-btn" aria-label="${escapeHtml(`Details for ${e.label || e.id}`)}" title="${escapeHtml(serverHoverText(e.id))}">${MORE_DOTS_SVG}</summary>`
         + `<div class="server-switcher-panel">${serverLaunchActionsHtml(e)}${state.computerOrder?.menuItems(e.id) ?? ''}${serverDetailsHtml(e)}</div></details>`
         + `</li>`;
+}
+
+/** Strip listing every server (local first) with its status. '' without remotes.
+ *  (Replaced in the agent list by the server group headers, #3085.) */
+export function serverStripHtml() {
+    if (!showServerLabels()) return '';
+    const rows = [...(state.cloud === true ? [] : [serverEntry(LOCAL_SERVER)]), ...remoteServers()].map(e => {
+        const m = statusMeta(e.status);
+        const down = e.status !== 'online' && e.id !== LOCAL_SERVER;
+        // A button: its details (status, version, last contact) are in the Servers
+        // tab it opens, so they reach touch and keyboard users, not only a hover title.
+        return `<li class="server-strip-item server-${m.cls}" data-server="${escapeHtml(e.id)}" title="${escapeHtml(serverHoverText(e.id))}">`
+            + `<button type="button" class="server-strip-btn" data-server-open="${escapeHtml(e.id)}"`
+            + ` aria-label="${escapeHtml(`${e.label || e.id}: ${m.label}. Open in Computers`)}">`
+            + `<span class="server-dot" aria-hidden="true"></span>`
+            + `<span class="server-strip-name">${escapeHtml(e.label || e.id)}</span>`
+            + (down ? `<span class="server-strip-state">${escapeHtml(m.label)}</span>` : '')
+            + `</button>`
+            + (e.id === LOCAL_SERVER ? '' : updateBadgeHtml(e))
+            + `</li>`;
+    }).join('');
+    return `<li class="server-strip-row" aria-label="Computers"><ul class="server-strip">${rows}</ul></li>`;
 }
 
 /** Stable partition: local-server group keys first (keeps relative order). */
