@@ -387,6 +387,7 @@ func TestAutoAcceptNeverAnswersQuestionsPlansOrRisks(t *testing.T) {
 		{"question", "AskUserQuestion", autoAcceptScreen(t, "claude_question"), "Not auto-accepted: a question waits for your answer", nil},
 		{"plan", "ExitPlanMode", screenPlan, "Not auto-accepted: plan approval waits for you", nil},
 		// The approval screen itself is never answered for a question tool.
+		{"codex async question tool", "request_user_input_async", autoAcceptScreen(t, "claude_bash"), "Not auto-accepted: a question waits for your answer", nil},
 		{"question tool with a yes-no screen", "AskUserQuestion", autoAcceptScreen(t, "claude_bash"), "Not auto-accepted: a question waits for your answer", nil},
 		{"unknown prompt", "Bash", "Pick a mode\n❯ 1. Fast\n  2. Careful\n", "Not auto-accepted: unrecognised prompt", nil},
 		{"shell write outside", "Bash", autoAcceptScreen(t, "claude_bash"), "Not auto-accepted (high-risk): it writes outside the working directory (~/.zshrc)", map[string]any{"command": "echo x >> ~/.zshrc"}},

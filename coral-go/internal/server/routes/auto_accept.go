@@ -71,10 +71,11 @@ func AutoAcceptSupported(agentType string) bool { return autoAcceptSupported[age
 
 // Tools whose prompt is a question or a plan for the user, never an approval.
 var autoAcceptBlockingTools = map[string]string{
-	"AskUserQuestion":    "a question waits for your answer",
-	"ExitPlanMode":       "plan approval waits for you",
-	"ask_question":       "a question waits for your answer",
-	"request_user_input": "a question waits for your answer",
+	"AskUserQuestion":          "a question waits for your answer",
+	"ExitPlanMode":             "plan approval waits for you",
+	"ask_question":             "a question waits for your answer",
+	"request_user_input":       "a question waits for your answer",
+	"request_user_input_async": "a question waits for your answer", // Codex 0.180 (#29250)
 }
 
 const (

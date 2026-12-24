@@ -290,7 +290,7 @@ func codexFunctionCall(name, callID, args string) map[string]any {
 		tool["command"] = cmd
 		tool["input_summary"] = truncate(cmd, 200)
 	}
-	if strings.HasSuffix(name, "request_user_input") {
+	if strings.HasSuffix(name, "request_user_input") || strings.HasSuffix(name, "request_user_input_async") { // Codex 0.180 asks with the _async name (#29250)
 		if questions, ok := argMap["questions"]; ok {
 			tool["questions"] = questions
 		}
