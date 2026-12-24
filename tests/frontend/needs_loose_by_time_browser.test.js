@@ -3,6 +3,7 @@
 // by its newest item: a question asked a minute ago sits above goals whose items are hours old, and a days-old loose question sits below them. At 1280 and 390, on the stubbed
 // /api/operator-asks route (as in needs_ledger_browser). CORAL_SCREENSHOT_DIR=<dir> saves a shot of each width.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -12,7 +13,7 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             const at = `${w}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

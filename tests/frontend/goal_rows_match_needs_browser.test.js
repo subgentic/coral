@@ -3,6 +3,7 @@
 // in light and dark. The header's count counts what the list shows: with Active picked, "N active" is the active rows drawn, not every computer's total (it said "19 goals · 54 active" over 15).
 // The goals are stood in at GET /api/goals (with a state_counts total larger than the list), the questions that make the Needs you heads at /api/operator-asks. CORAL_SCREENSHOT_DIR keeps a shot of each.
 const fs = require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
@@ -32,7 +33,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         for (const r of after) { if (!r.getClientRects().length) continue; if (r.matches('.ir-brief') && brief == null) { const s = r.querySelector('strong'); brief = L(s || r); } if (!q && r.matches('.ir-row') && /^Question/.test((r.querySelector('.ir-title')?.textContent || '').trim())) q = r; }
         return { flag, title, qIcon: q ? L(q.querySelector('.ir-kind svg, .ir-kind .material-icons, .ir-kind')) : null, qTitle: q ? L(q.querySelector('.ir-title > .ir-name, .ir-title > .ir-mode-namecell > .ir-name')) : null, brief, depth: q ? q.dataset.depth : null, step: q ? getComputedStyle(q).getPropertyValue('--ir-step') : null, pad: q ? getComputedStyle(q).paddingLeft : null, cls: q ? q.className : null, hpad: getComputedStyle(h).paddingLeft, hgrid: getComputedStyle(h).gridTemplateColumns, qgrid: q ? getComputedStyle(q).gridTemplateColumns : null, hkind: (k => k ? [Math.round(k.getBoundingClientRect().left), Math.round(k.getBoundingClientRect().width)] : null)(h.querySelector('.ir-kind')), qkind: q ? (k => k ? [Math.round(k.getBoundingClientRect().left), Math.round(k.getBoundingClientRect().width)] : null)(q.querySelector('.ir-kind')) : null, hsel: (k => k ? [Math.round(k.getBoundingClientRect().left), Math.round(k.getBoundingClientRect().width)] : null)(h.querySelector('.ir-sel')) }; })()`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         await Page.addScriptToEvaluateOnNewDocument({ source: `['coral.inbox.tab', 'coral-inbox-group-mode', 'coral-inbox-needs-filters', 'coral-inbox-goals-filters'].forEach(k => localStorage.removeItem(k));` });
         for (const [label, w, h, mobile, mode, theme] of [['1280 Normal dark', 1280, 900, false, 'normal', 'dark'], ['1280 Compact dark', 1280, 900, false, 'compact', 'dark'], ['1280 Normal light', 1280, 900, false, 'normal', 'light'], ['1280 Compact light', 1280, 900, false, 'compact', 'light'], ['390 dark', 390, 844, true, 'normal', 'dark'], ['390 light', 390, 844, true, 'normal', 'light']]) {
             const slug = label.replace(/\s+/g, '-').toLowerCase();

@@ -2,6 +2,7 @@
 // Global Needs uses goal headings: real pointer/remount, drag/cancel, keyboard and bulk fold checks remain there.
 // Task #22535 (mock v4): a global goal heading is the shared row; it is found by its ledger key (no #N on a goal head since #23846).
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -15,7 +16,7 @@ const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_not
     const failures = [];
     const check = require('./helpers/browser_check')(failures);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-task-open');" });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page); await Page.addScriptToEvaluateOnNewDocument({ source: "localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-task-open');" });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             const at = `${w}: `;
             const snap = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/group-tap-${name}-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };

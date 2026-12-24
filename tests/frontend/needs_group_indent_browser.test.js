@@ -3,6 +3,7 @@
 // left with goal heads and Select all; Compact indents checkbox+icon+title while right columns
 // stay locked; phone keeps >= 44 px tap targets and avoids squeezing titles.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -16,7 +17,7 @@ const team = 'indent-' + Date.now().toString(36);
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         await Page.addScriptToEvaluateOnNewDocument({
             source: `localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.setItem('coral-inbox-needs-show-tasks', 'off'); localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1');`,
         });

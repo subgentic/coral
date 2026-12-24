@@ -3,6 +3,7 @@
 // 44 px strip with the fold icon at its right; a question's Answer and a file's Review are compact 28 px pills at the right of the row's last line (not their own block), a question laid out as the other rows (task #27128); the bottom nav is 56 px.
 // Desktop (>= 640 px) keeps its layout. Real goals and tasks on an isolated dev server, the ask and the file for review stubbed (mock agents only).
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -16,7 +17,7 @@ const team = 'mobile-audit-' + Date.now().toString(36);
     const api = async (method, path, body) => ev(`fetch('/api/board/${team}${path}', { method: '${method}', headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }))`);
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.removeItem('coral-inbox-needs-show-tasks'); localStorage.setItem('coral-alerts-offered', '1'); true` });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();

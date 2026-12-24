@@ -5,6 +5,7 @@
 // Needs you on the row library (#22245, task #22474): the goal is the row's group head (its Open goal hover button opens the goal in the Inbox; the title expands the group); with
 // Show tasks Off (set for this suite; On draws the task as its own row) the task is the "task #N Title" link on the row's context line (it opens the task in the Inbox).
 const assert=require('node:assert/strict');const fs=require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const {connect}=require('./agent_view_harness');const {removeBoards}=require('./helpers/board_cleanup');
 const {setupHubWorld}=require('./helpers/hub_world');
 const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').BASE;
@@ -30,7 +31,7 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
   assert.equal(await ev(`window.__subjectGoalAnchor===document.querySelector(${JSON.stringify(TASK)})`),true,'deferred counts preserve the same subject link node');
  };
  try{
-  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:"window.__subjectDirectFetch=window.fetch.bind(window);try{localStorage.setItem('coral-inbox-needs-show-tasks','off');}catch{}"});await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await load();
+  await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:"window.__subjectDirectFetch=window.fetch.bind(window);try{localStorage.setItem('coral-inbox-needs-show-tasks','off');}catch{}"});await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);await load();
   assert.equal((await api('POST',`/api/board/${board}/subscribe`,{subscriber_id:'orch',job_title:'Orchestrator',session_name:board})).status,200);
   const g=await api('POST',`/api/board/${board}/goals`,{subscriber_id:'Operator',title:'Actual subject goal',outcome:'Read the correct goal',done_when:'Opened without answering'});assert.equal(g.status,201);goal=g.data.id;
   const t=await api('POST',`/api/board/${board}/tasks`,{created_by:'orch',title:longTitle,body:'Target body for the real team task',priority:'medium',goal_id:goal});assert.equal(t.status,201);task=t.data.id;

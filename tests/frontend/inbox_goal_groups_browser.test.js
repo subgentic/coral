@@ -2,11 +2,12 @@
 // Retain source-qualified goal groups, producer overflow, versions/opened writes, sent-back state on Waiting on an agent (its card star retired with the cards, mock v3, task #23162) and viewport coverage.
 // #13888/#13889: real Needs you table, grouping, source identity and accessible pin control.
 const assert=require('node:assert/strict');const fs=require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const {connect}=require('./agent_view_harness');const {coralReady,framesJs}=require('./helpers/wait');
 const {setupHubWorld}=require('./helpers/hub_world');
 const {removeBoards}=require('./helpers/board_cleanup');const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const team='goal-groups-'+Date.now().toString(36);
-try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-needs-tab');"});
+try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-needs-tab');"});
 for(const [width,theme] of [[1280,'light'],[390,'light'],[320,'light'],[1280,'dark'],[390,'dark'],[320,'dark']]){
  await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width<=760});await Emulation.setTouchEmulationEnabled({enabled:width<=760});
  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');await ev(`document.documentElement.setAttribute('data-theme',${JSON.stringify(theme)});true`);

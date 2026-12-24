@@ -3,6 +3,7 @@
 // ("#7 Ship the beta"); with Show tasks Off the row's context line names the asker and then "task #12 Fix the login page" as a link, and with Show tasks On (the default) the question sits under
 // task #12's row instead; a question about neither shows no task. A question from another computer shows the words without a link. 1280 and 390 px; the question route is stubbed (as in operator_asks_browser).
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -14,7 +15,7 @@ const OPERATOR_TEXT = '@Operator TEST ITEM, safe to answer any way: this is a te
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         for (const [w, h, mobile, what] of [[1280, 800, false, 'task'], [1280, 800, false, 'goal'], [1280, 800, false, 'none'], [390, 844, true, 'task'], [390, 844, true, 'goal'], [390, 844, true, 'none']]) { // one scenario a fresh page: an in-place route leaves the page
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); const tasksOn = what === 'none'; await ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem('coral-inbox-needs-show-tasks', '${tasksOn ? 'on' : 'off'}'); true`); // each scenario starts clean: the last one's in-place route is remembered; Show tasks On for the question about neither, Off for the others

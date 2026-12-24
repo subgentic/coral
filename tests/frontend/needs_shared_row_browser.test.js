@@ -4,6 +4,7 @@
 // paint, keeps them between draws, and Off draws no task rows and asks nothing. At 390: Group by and Show tasks said as two chips under the header (a tap opens the toolbar), the title beside ⋯ or ▾, and one strip under the lines, the time at its end, no sideways scroll.
 // The prompts sit under their goal and the goal's head carries no task progress (the Orchestrator's decisions A-C on task #22404). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -17,7 +18,7 @@ const team = 'row-' + Date.now().toString(36);
     const shot = require('./helpers/scene_shots')(Page);
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.removeItem('coral-inbox-needs-show-tasks'); localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1');` }); // the alerts strip drops in once the pointer is still, which would move every row under a hover
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page); await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.removeItem('coral-inbox-needs-show-tasks'); localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1');` }); // the alerts strip drops in once the pointer is still, which would move every row under a hover
         let goals = null;
         for (const [w, h, mobile] of [[1280, 1300, false], [390, 2400, true]]) {
             const at = `${w} px: `;

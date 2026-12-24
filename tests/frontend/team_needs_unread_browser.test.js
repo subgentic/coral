@@ -1,5 +1,6 @@
 // #27119. The oldest of thirteen files is the only unread one.
 const fs = require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTeam, seed } = require('./helpers/team_page');
@@ -11,7 +12,7 @@ const BASE = require('./test_base').BASE;
     const team = 'team-needs-' + Date.now().toString(36);
     const failures = [];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         for (const width of [1280, 390]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installTeam(ev);

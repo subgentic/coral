@@ -1,4 +1,5 @@
 const { setNeedsToggle } = require('./helpers/needs_toggle');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 // #22094 approved v19, on the shared row library since task #22474 (mock v4): real Inbox mounts; invented sources, asks and files. One list with no sections or subheads: goal heads newest first
 // (an item with no goal a row of its own among them by time, task #23894), each folding its rows; the permission prompts sit under their goal, with a task's items under its row (Show tasks On). Kind icons, New, source links, bulk read,
 // fold all, Group by None (flat, newest first), the library's ⋯ menu on a phone, both themes and 200% text.
@@ -8,7 +9,7 @@ const BASE=require('./test_base').BASE;
 const {TOUCH_AREA}=require('./helpers/touch_area'); // a phone's Answer is a 28 px pill with a 44 px ::after (task #26221): its touch area is measured
 const settledTheme=`document.getAnimations().filter(a=>a instanceof CSSTransition).forEach(a=>a.finish())`;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const {Input}=client;const waitsOnLibrary=[];try{
-const errors=[];client.Runtime.exceptionThrown(e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+const errors=[];client.Runtime.exceptionThrown(e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);
 const capture=async(name,width)=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);await ev(settledTheme);fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/'+name+'-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}};
 for(const width of [1280,390]){
  await Emulation.setDeviceMetricsOverride({width,height:1500,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});

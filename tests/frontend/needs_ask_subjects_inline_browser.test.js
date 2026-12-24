@@ -5,6 +5,7 @@ const __boardRun = '-' + Date.now().toString(36) + Math.random().toString(36).sl
 // #19812 (the approved Inbox list, which replaces #19425's placement): a question's "Goal #N · Task #N" links are chips in the meta line UNDER the question, after the word "Question", left-aligned with the question's text.
 // A computer at 1440 and 1280: the chips are under the question, inside the row, after "Question", the same left edge on every row, and 20px high.
 const { connect } = require('./agent_view_harness');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
@@ -16,7 +17,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     try {
         await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 1, y: 1 });
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await Emulation.setTouchEmulationEnabled({ enabled: false });
         await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
         await ev(`fetch('/api/board/qn${__boardRun}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Writer', job_title: 'W' }) }).then(r => r.status)`);

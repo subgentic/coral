@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
 const {openBoardPage}=require('./helpers/team_board');
@@ -9,7 +10,7 @@ const BASE=require('./test_base').BASE;
  const board='glossary-'+Date.now().toString(36), S="(window.__coralStatic||'/static/')";
  const api=(method,path,body)=>ev(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},${body?'body:'+JSON.stringify(JSON.stringify(body)):''}}).then(async r=>({status:r.status,body:await r.json().catch(()=>({}))}))`);
  try{
-  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);
   await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','settings');
   assert.equal((await api('POST',`/api/board/${board}/subscribe`,{subscriber_id:'glossary-writer',job_title:'Glossary Writer'})).status,200);

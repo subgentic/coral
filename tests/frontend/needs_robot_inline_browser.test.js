@@ -4,13 +4,14 @@
 // On the ledger (#22094): Coral's own row (Launch your first team, task #24471) is a ledger row (.nl-row; no other rows are drawn here), and the robot sat in the toolbar's tools after Filters (.nl-toolbar-actions).
 // Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no robot. The control is now "Kind: All". Since #22925 the shared Inbox bar puts Filters last: Kind stays before it on the same line, with no extra white space.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         for (const [label, w, h, mobile] of [['1440', 1440, 900, false], ['390', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);

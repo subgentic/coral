@@ -2,6 +2,7 @@
 // no field and no question. The provider answers are the page's stubs; the launch in the last pass is real, against the isolated server and its stand-in CLI: one click, nothing typed, the Orchestrator's chat
 // with the three suggestions, and the guide as the one item left. At 1280 and 390 px.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
@@ -20,7 +21,7 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
     const text = () => ev(`(${card})?.innerText || ''`);
     let started = [], mockPath, introDir;
     try {
-        await Page.enable(); const preload = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); const preload = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

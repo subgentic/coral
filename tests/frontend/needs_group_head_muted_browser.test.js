@@ -1,5 +1,6 @@
 // Task #23203 adds the task row over its items (.nl-task, Show tasks On): it is organization too, so its title is muted like a goal head's. Task #23171 (the Operator: mute the group titles so the items stand out): in Needs you a goal (or not-tied) group head's title and count are the muted secondary colour, not bold, no underline at rest, contrast 4.5:1, 1280 and 390, light and dark, while a file row's title stays strong. Drives Chrome over CDP through agent_view_harness.js.
 const fs = require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
@@ -16,7 +17,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
     const rowsOf = () => ev(`[...document.querySelectorAll('${T} .nl-row.nl-file')].map(r => { const who = [...r.querySelectorAll('.ir-agent')].filter(e => e.getBoundingClientRect().width > 0); return { text: r.textContent.replace(/\\s+/g, ' ').trim(), sub: who.map(e => e.title).join('|'), label: who.map(e => e.getAttribute('aria-label') || '').join('|'), visible: who.length === 1 }; })`);
     const expand = () => ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // files under a closed goal head; a file with no goal is its own row (task #23894)
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         for (const [w, h, mobile, theme] of [[1280, 800, false, 'light'], [1280, 800, false, 'dark'], [390, 800, true, 'light'], [390, 800, true, 'dark']]) {
             const at = `${w} px ${theme}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });

@@ -1,0 +1,4 @@
+// Task #28914: a fresh Needs you starts with Group by goal and Show tasks off. Suites that exercise the grouped list ask for it here: on every new page, if this browser has made no choice (and the test is not carrying its own keys over a reload), Group by is Goal and Show tasks is On.
+const SEED = "try { if (!sessionStorage.getItem('keep-group-keys') && localStorage.getItem('coral-inbox-group-mode') === null && localStorage.getItem('coral-inbox-group-review-goal') === null) localStorage.setItem('coral-inbox-group-mode', 'goal'); if (localStorage.getItem('coral-inbox-needs-show-tasks') === null) localStorage.setItem('coral-inbox-needs-show-tasks', 'on'); } catch (_) { }";
+async function seedNeedsDefaults(Page) { await Page.addScriptToEvaluateOnNewDocument({ source: SEED }); }
+module.exports = { seedNeedsDefaults };

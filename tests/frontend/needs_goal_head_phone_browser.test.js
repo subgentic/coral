@@ -2,11 +2,12 @@
 // [New] [Active] harbor-web (O) ............ 14m ago: the state pill first, the driver's avatar between the team link and the time,
 // and the team link at its natural width (ellipsized only when the strip really has no room). Checked with a long and a short team name.
 const assert=require('node:assert/strict');const fs=require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const {connect}=require('./agent_view_harness');const {coralReady}=require('./helpers/wait');
 const {removeBoards}=require('./helpers/board_cleanup');const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const sfx=Date.now().toString(36).slice(-4);
 const teams={long:'harbor-web-'+sfx,short:'hw'+sfx};
-try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-needs-tab');"});
+try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-needs-tab');"});
 let goals=null;
 for(const [label,width,theme] of [['390-dark',390,'dark'],['390-light',390,'light'],['1280-dark',1280,'dark']]){
  await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width<=760});await Emulation.setTouchEmulationEnabled({enabled:width<=760});

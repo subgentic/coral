@@ -3,6 +3,7 @@
 // Each view at 1280 and 390: Needs you grouped by goal, Waiting on an agent, Activity by Goal, Goals, Files by goal. Every fold head's aria-expanded and its group's hidden are checked after each press,
 // and the button keeps a 44 px target on a phone. Invented data (fetch stubs), TZ=UTC; CORAL_SCREENSHOT_DIR saves each view before and after, dark and light.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -51,7 +52,7 @@ const TEAM = 'fold-' + Date.now().toString(36);
     };
     const select = v => ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(v)})).then(() => true)`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1'); } catch (_) { }` });
         let seeded = false;
         const runs = SHOTS ? [[1280, 900, false, 'dark'], [1280, 900, false, 'light'], [390, 844, true, 'dark'], [390, 844, true, 'light']] : [[1280, 900, false, 'dark'], [390, 844, true, 'dark']];

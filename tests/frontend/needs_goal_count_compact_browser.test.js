@@ -1,6 +1,7 @@
 // task #24519 (the Operator, 12-05): Needs you grouped by goal says how many items are to review inside each goal in Compact too, muted on the goal's one line after its title, in the words
 // Normal puts under the title ("2 to review"); Normal keeps the count on the context line, and the phone (mock c504dec0, task #26221) only in the name's label. No count when zero.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -13,7 +14,7 @@ const team = 'gcount-' + Date.now().toString(36);
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
         let goals = null;
         for (const [w, h, mobile, size] of [[1280, 1200, false, 'compact'], [1280, 1200, false, 'normal'], [390, 844, true, 'compact']]) {
             const at = `${w} px ${size}: `;
