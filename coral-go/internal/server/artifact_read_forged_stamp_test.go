@@ -63,4 +63,30 @@ func TestEveryArtifactReadRouteRefusesAForgedTunnelStamp(t *testing.T) {
 			assert.NotContains(t, rec.Body.String(), content, "%s got the artifact's content from %s", who, route)
 		}
 	}
+
+	// A chat file link the agent's folder has no file for (task #29013): the answer names the team's uploaded file of
+	// that name to the Operator's own dashboard, and to no stream of the Coral Hub tunnel: not its owner's either, which
+	// is no caller the artifact routes serve everything to (operatorFetchCaller). It is never the file's content, so the
+	// id and the name are the leak to look for.
+	const sid = "29013000-aaaa-0000-0000-000000000001"
+	team := "alpha"
+	work := t.TempDir()
+	require.NoError(t, store.NewSessionStore(r.db).RegisterLiveSession(ctx, &store.LiveSession{SessionID: sid, AgentType: "claude", AgentName: "claude-stamp", WorkingDir: work, BoardName: &team}))
+	_, err = r.srv.boardStore.Subscribe(ctx, team, "Alice", "Alice", "claude-"+sid, nil, "all")
+	require.NoError(t, err)
+	uploads := filepath.Join(r.cfg.CoralDir(), "artifacts", "uploads", sid)
+	require.NoError(t, os.MkdirAll(uploads, 0o700))
+	record, _ := json.Marshal(map[string]any{"name": "note.txt", "media_type": "text/plain", "size": len(content), "digest": "sha256:" + id, "created_at": "2026-12-21T10:00:00Z"})
+	require.NoError(t, os.WriteFile(filepath.Join(uploads, id+".json"), record, 0o600))
+	missing := "/api/sessions/live/claude-stamp/resolve-path?filepath=note.txt&session_id=" + sid
+	rec := call(h, "GET", missing, "", map[string]string{"Sec-Fetch-Site": "same-origin"})
+	assert.Equal(t, 404, rec.Code, "the folder has no such file: %s", rec.Body.String())
+	assert.Contains(t, rec.Body.String(), "coral://artifacts/"+id, "the Operator's own dashboard is offered the uploaded file")
+	refused["the tunnel's owner"] = owner
+	for who, hdr := range refused {
+		rec := call(h, "GET", missing, "", hdr)
+		assert.Contains(t, []int{401, 403, 404}, rec.Code, "%s: %d %s", who, rec.Code, rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), id, "%s was told of the uploaded file", who)
+		assert.NotContains(t, rec.Body.String(), "note.txt", "%s was told the file's name", who)
+	}
 }

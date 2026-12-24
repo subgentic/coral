@@ -150,6 +150,20 @@ func TestAFileInTheFolderWinsOverAnUploadedFileOfItsName(t *testing.T) {
 	assert.Equal(t, float64(7), body["line"])
 }
 
+// In a repository the git list stays the only search by name: a file git does not list (ignored, or in a folder
+// that only looks like a repository) is not found by walking the folder (task #29130).
+func TestAFolderWithARepositoryIsNotSearchedByWalking(t *testing.T) {
+	g := newMissingRefRig(t)
+	require.NoError(t, os.Mkdir(filepath.Join(g.work, ".git"), 0o755))
+	code, body := g.resolve("plan.md", ownDashboard29013)
+	assert.Equal(t, http.StatusNotFound, code)
+	assert.Nil(t, body["filepath"])
+	// The file's own path still opens.
+	code, body = g.resolve("notes/deep/plan.md", ownDashboard29013)
+	assert.Equal(t, http.StatusOK, code)
+	assert.Equal(t, "notes/deep/plan.md", body["filepath"])
+}
+
 func TestTheFallbacksNeverLeaveTheAgentsFolder(t *testing.T) {
 	g := newMissingRefRig(t)
 	// A link inside the folder to a file and to a folder outside it, both under names the search would match.

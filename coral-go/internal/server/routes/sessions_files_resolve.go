@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/subgentic/coral/internal/gitutil"
 	"github.com/subgentic/coral/internal/safefs"
 )
 
@@ -110,7 +111,10 @@ func (h *SessionsHandler) resolveFileRefPolicy(ctx context.Context, name, sessio
 	}
 
 	root := h.resolveGitRoot(ctx, name, "", sessionID)
-	inRepo := root != ""
+	// resolveGitRoot answers the folder itself when it is no repository, so a non-empty root says nothing: the folder
+	// is taken for no repository only when the file system says so (no .git in it, above it, or one level down).
+	// A folder it cannot say that of (too many entries, unreadable) keeps the git search alone.
+	inRepo := root != "" && !gitutil.NoRepoMarkerFor(root)
 	if root == "" {
 		root = h.resolveWorkdir(ctx, name, "", sessionID)
 	}
