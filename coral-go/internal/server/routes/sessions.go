@@ -339,9 +339,9 @@ func NewSessionsHandler(db *store.DB, cfg *config.Config, backend ptymanager.Ter
 		},
 	}
 	if bs != nil { // a file another team just shared moves the Inbox count now, not at the feed's next 5 s tick (#15645)
-		bs.OnArtifactsChanged(h.kickWS)
-		bs.OnInboxChanged(h.kickWS)    // a question, an Operator wait or a proposal: the feed carries the Inbox's new signatures now (task #24634)
-		bs.OnMessagesChanged(h.kickWS) // a post or a delete: an open Board panel reads its board now, not at the feed's next tick (task #25540)
+		bs.OnArtifactsChanged(h.kickWSPaced) // an ordinary change: it may wait for the gap after a rebuild (#29007)
+		bs.OnInboxChanged(h.kickWS)          // a question, an Operator wait or a proposal: the feed carries the Inbox's new signatures now (task #24634)
+		bs.OnMessagesChanged(h.kickWSBadges) // a post or a delete: an open Board panel reads its board within 100 ms, not at the feed's next tick, and no row is rebuilt for it (tasks #25540, #29007)
 	}
 	return h
 }

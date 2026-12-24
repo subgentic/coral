@@ -123,6 +123,7 @@ type wsTickCache struct {
 	tickFrom [2]any        // the parts tick was assembled from
 	building chan struct{} // closed when the build in progress finishes
 	kickGen  uint64        // bumped by kickWS: a local part from before it is stale
+	gapUntil time.Time     // a paced kick waits until this: the end of the last local rebuild plus as long as it took (#29007)
 }
 
 // remoteGeneration reports the remote hub's change counter, if it has one.
@@ -180,6 +181,7 @@ func (h *SessionsHandler) sharedWSTick(r *http.Request) (*wsTick, error) {
 func (h *SessionsHandler) buildSharedWSTick(r *http.Request, done chan struct{}, local *wsLocalPart, remote *wsRemotePart, localStale, remoteStale bool, gen uint64, genOK bool, kickGen uint64) (tick *wsTick, err error) {
 	c := &h.wsList
 	published := false
+	rebuilt, tookFor := false, time.Duration(0)
 	defer func() {
 		if p := recover(); p != nil {
 			slog.Error("ws/coral session list build panicked", "panic", p, "stack", string(debug.Stack()))
@@ -202,11 +204,17 @@ func (h *SessionsHandler) buildSharedWSTick(r *http.Request, done chan struct{},
 		// The server's first build (no part yet: the page that opened at start, or the first after a relaunch) takes the HTTP list's fast path: cold rows'
 		// log, transcript and screen reads are warmed in the background, and their full rows follow as a coral_diff when the warm-up ends (kickIfWarm). Built
 		// in full, the first message waited on every agent's reads: 430 ms with 30 awake agents, 3.3 s with 150 (task #26922).
+		buildStart := time.Now()
 		local = h.buildWSLocalPartMode(r, remote.snap.Configured(), local, local == nil)
 		local.kickGen = kickGen // a kick during this build leaves it stale for the next request
+		rebuilt, tookFor = true, time.Since(buildStart)
 	}
+	local = h.withCurrentMessageCounters(local)
 
 	c.mu.Lock()
+	if rebuilt {
+		c.gapUntil = time.Now().Add(min(tookFor, wsKickMaxGap))
+	}
 	c.local, c.remote, c.building = local, remote, nil
 	c.tick = assembleWSTick(local, remote)
 	c.tickFrom = [2]any{local, remote}
@@ -461,4 +469,46 @@ func sameJSONValue(a, b any) bool {
 		return true
 	}
 	return false
+}
+
+// withCurrentMessageCounters is local with the boards' message counters as they are now: local itself when they have not moved, else a copy that shares every row
+// (a published part is never modified). A build reads the counters while it runs; a post that lands after that read, and whose badge-only frame found no part yet, is caught here (#29007).
+func (h *SessionsHandler) withCurrentMessageCounters(local *wsLocalPart) *wsLocalPart {
+	if h.bs == nil || local == nil {
+		return local
+	}
+	rev := h.bs.MessageRevisions()
+	b, _ := json.Marshal(rev)
+	if string(b) == local.msgsJSON {
+		return local
+	}
+	nl := *local
+	nl.msgsRev, nl.msgsJSON = rev, string(b)
+	return &nl
+}
+
+// sharedWSBadgeTick is the tick a board post asks for: the last published tick with the message counters as they are now, and no row rebuilt (#29007). ok is false when no
+// tick was published yet, or a build is under way (it carries the counters itself), and the caller takes the ordinary path.
+func (h *SessionsHandler) sharedWSBadgeTick() (*wsTick, bool) {
+	c := &h.wsList
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.local == nil || c.remote == nil || c.building != nil {
+		return nil, false
+	}
+	if nl := h.withCurrentMessageCounters(c.local); nl != c.local {
+		c.local = nl
+	}
+	if c.tick == nil || c.tickFrom != [2]any{c.local, c.remote} {
+		c.tick = assembleWSTick(c.local, c.remote)
+		c.tickFrom = [2]any{c.local, c.remote}
+	}
+	return c.tick, true
+}
+
+// pacedGap is how long a paced kick still has to wait for the gap after the last rebuild to pass.
+func (c *wsTickCache) pacedGap() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return time.Until(c.gapUntil)
 }

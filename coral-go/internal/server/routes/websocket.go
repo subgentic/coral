@@ -190,9 +190,13 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 	}
 	var debounce <-chan time.Time
 	// A kick (a state change on this server) rebuilds after wsKickCoalesce.
-	kicked, cancelKick := h.wsKick.subscribe()
+	kickSub, cancelKick := h.wsKick.subscribeKinds()
 	defer cancelKick()
+	kicked := kickSub.full
 	var kickWait <-chan time.Time
+	kickWaitPaced := false // kickWait is the gap after a rebuild, which an urgent kick ends early (#29007)
+	var badgeWait <-chan time.Time
+	badgeOnly := false             // this pass sends the message counters alone (#29007)
 	lastRemoteBuild := time.Time{} // last build that carried a remote change
 	remotePending := false         // a remote change not yet in a build
 
@@ -231,12 +235,27 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 			if feed.firstMessage {
 				continue // the first coral_update is built fresh anyway
 			}
-			if kickWait == nil {
-				kickWait = time.After(wsKickCoalesce)
+			if h.wsKick.takeUrgent(kickSub) {
+				if kickWait == nil || kickWaitPaced {
+					kickWait, kickWaitPaced = time.After(wsKickCoalesce), false
+				}
+			} else if kickWait == nil {
+				// An ordinary change waits for a gap as long as the last rebuild took, so a stream of them never uses more than half a core (#29007).
+				kickWait, kickWaitPaced = time.After(max(wsKickCoalesce, h.wsList.pacedGap())), true
 			}
 			continue
 		case <-kickWait:
-			kickWait = nil
+			kickWait, kickWaitPaced = nil, false
+		case <-kickSub.badge:
+			if feed.firstMessage {
+				continue
+			}
+			if badgeWait == nil {
+				badgeWait = time.After(wsBadgeCoalesce)
+			}
+			continue
+		case <-badgeWait:
+			badgeWait, badgeOnly = nil, true
 		}
 		if remotePending {
 			// This build carries the remote change, whatever triggered it.
@@ -245,7 +264,16 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 			debounce = nil
 		}
 
-		tick, err := h.sharedWSTick(r)
+		var tick *wsTick
+		var err error
+		ok := false
+		if badgeOnly {
+			badgeOnly = false
+			tick, ok = h.sharedWSBadgeTick()
+		}
+		if !ok {
+			tick, err = h.sharedWSTick(r)
+		}
 		if err != nil {
 			slog.Warn("ws/coral build session list failed", "error", err)
 			continue
