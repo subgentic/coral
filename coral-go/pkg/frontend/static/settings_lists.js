@@ -44,6 +44,11 @@ export async function updateSettingList(key, change, { fallback = [], local = nu
     if (!list) list = Array.isArray(local) ? [...local] : [...fallback];
     const next = change(list);
     const raw = JSON.stringify(next);
-    await apiFetch('/api/settings', { method: 'PUT', json: { [key]: raw } });
+    try {
+        await apiFetch('/api/settings', { method: 'PUT', json: { [key]: raw } });
+    } catch (e) {
+        if (e && e.status) throw new Error(`saving ${key} failed (${e.status})`);
+        throw e;
+    }
     return { list: next, raw };
 }
