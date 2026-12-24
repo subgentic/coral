@@ -79,8 +79,8 @@ func (l *askSubjectLinks) goalTitle(ctx context.Context, id int64) string {
 		return t
 	}
 	title := ""
-	if g, err := l.h.bs.GetGoal(ctx, l.project, id); err == nil && g != nil {
-		title = clitext.CleanName(g.Title)
+	if titles, err := l.h.bs.GoalTitlesOf(ctx, l.project, []int64{id}); err == nil { // the title alone, not a whole goal with its rollups (task #28924)
+		title = clitext.CleanName(titles[id])
 	}
 	l.goals[id] = title
 	return title
@@ -94,8 +94,8 @@ func (l *askSubjectLinks) taskTitle(ctx context.Context, id int64) string {
 		return t
 	}
 	title := ""
-	if tk, err := l.h.bs.GetTask(ctx, l.project, id); err == nil && tk != nil {
-		title = clitext.CleanName(tk.Title)
+	if titles, err := l.h.bs.TaskTitlesOf(ctx, l.project, []int64{id}); err == nil {
+		title = clitext.CleanName(titles[id])
 	}
 	l.tasks[id] = title
 	return title

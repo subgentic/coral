@@ -137,7 +137,11 @@ func FetchFromDB(dbPath, board string) ([]Task, []Message, *BoardStatus, error) 
 					t.BlockedBy = append(t.BlockedBy, dep)
 				}
 			}
+			depErr := depRows.Err()
 			depRows.Close()
+			if depErr != nil {
+				return nil, nil, nil, fmt.Errorf("failed to read dependencies: %w", depErr)
+			}
 		}
 
 		// Read workflow if available
@@ -150,6 +154,9 @@ func FetchFromDB(dbPath, board string) ([]Task, []Message, *BoardStatus, error) 
 		}
 
 		tasks = append(tasks, t)
+	}
+	if err := taskRows.Err(); err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to read tasks: %w", err)
 	}
 
 	// 2. Query Messages
@@ -170,6 +177,9 @@ func FetchFromDB(dbPath, board string) ([]Task, []Message, *BoardStatus, error) 
 			m.SubscriberID = subID.String
 		}
 		messages = append(messages, m)
+	}
+	if err := msgRows.Err(); err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to read messages: %w", err)
 	}
 
 	// 3. Query Subscribers for Status
@@ -193,6 +203,9 @@ func FetchFromDB(dbPath, board string) ([]Task, []Message, *BoardStatus, error) 
 					Available:    isActive == 1,
 				})
 			}
+		}
+		if err := subRows.Err(); err != nil {
+			return nil, nil, nil, fmt.Errorf("failed to read subscribers: %w", err)
 		}
 	}
 
