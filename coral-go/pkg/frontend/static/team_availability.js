@@ -4,7 +4,7 @@ import { bindNativeDialog } from './modal_chrome.js';
 import { escapeHtml } from './utils.js';
 import { state } from './state.js';
 import { boardFetch, dropBody, fetchValidated, inTeam, keyLabel, sessionTeamKey } from './server_base.js';
-import { platform } from './platform/detect.js';
+import { platform, pageHidden } from './platform/detect.js';
 
 const availabilityCache = new Map();
 // Polling state per team: when the next background refresh is allowed and the
@@ -86,7 +86,7 @@ function fetchTeamAvailability(team, validated = false) {
 export async function refreshTeamAvailability(team, force = false) {
     if (!team) return null;
     if (!force) {
-        if (!platform.isNative && document.hidden) return null;
+        if (pageHidden()) return null;
         if (availabilityInFlight.has(team) || Date.now() < (availabilityNextAt.get(team) || 0)) return null;
     }
     try {

@@ -6,7 +6,7 @@ import { getRenderer } from './renderers.js';
 import { renderTaskList } from './tasks.js';
 import { renderEventTimeline } from './agentic_state.js';
 import { getTerminalCols, isTerminalWsOpen, mayResizePane, isFollowingPane } from './xterm_renderer.js';
-import { platform } from './platform/detect.js';
+import { platform, pageHidden } from './platform/detect.js';
 import { serverFetch, currentServer, isCloud, dropBody } from './server_base.js';
 import { sessionUnreachable, liveViewShown, backoffBlocked, backoffRecord } from './remote_health.js';
 import { pollEvery } from './overload.js';
@@ -121,7 +121,7 @@ async function pollCaptureOnce() {
     // Skip this check in native apps — WKWebView can report document.hidden=true
     // permanently due to NSWindowStyleMaskFullSizeContentView, which blocks all
     // subsequent polls and leaves the agentic state panel blank.
-    if (!platform.isNative && document.hidden && _refreshCaptureHasRun) return;
+    if (pageHidden() && _refreshCaptureHasRun) return;
     _refreshCaptureHasRun = true;
     // Nothing to poll while the agent's server is unreachable or the agent view is not
     // on screen; after gateway errors, back off (#3151). The feed says when it is back.

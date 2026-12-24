@@ -3,7 +3,7 @@ import { importOnce } from './import_once.js';
 /* Live history controller: polling, page cursors, cancellation, kept pages and reset. Moved from live_chat.js (#8353). */
 
 import { state } from './state.js';
-import { platform } from './platform/detect.js';
+import { platform, pageHidden } from './platform/detect.js';
 import { agentViewVisible } from './agent_view.js';
 import { serverFetch, sessionServer, isCloud } from './server_base.js';
 import { pollEvery, isPaused, afterPause, isBusyStatus, busyRetryingText } from './overload.js';
@@ -239,7 +239,7 @@ export function refreshLiveHistory() {
 }
 async function refreshHistory() {
     if (!state.currentSession || state.currentSession.type !== "live") return;
-    if (!platform.isNative && document.hidden) return;
+    if (pageHidden()) return;
 
     const session = state.currentSession;
     if (!session.session_id) return;
