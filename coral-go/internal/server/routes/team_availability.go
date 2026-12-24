@@ -400,7 +400,13 @@ func (h *SessionsHandler) liveAgentStatus(ctx context.Context, snap *boardStatus
 	for _, e := range snap.events[s.SessionID] {
 		input.Events = append(input.Events, e.StateEvent())
 	}
-	h.applyTranscriptState(&input, snap.events[s.SessionID], s.AgentType, naming.SessionName(s.AgentType, s.SessionID), s.SessionID, s.WorkingDir)
+	// A sleeping or archived agent has no process: no turn is going on and nothing in its transcript can change what status says of it (its availability is decided
+	// before the state is read, and a question it left is not raised for it). Its transcript is not opened: that read was 4.5 s of a cold first status at 1,000 agents,
+	// most of them asleep (goal #501, N2). Its hook events still decide its task state; a turn they left open is over.
+	asleep := (s.IsSleeping != 0 || s.IsArchived != 0) && !h.statusReadsAsleepTranscripts
+	if !asleep {
+		h.applyTranscriptState(&input, snap.events[s.SessionID], s.AgentType, naming.SessionName(s.AgentType, s.SessionID), s.SessionID, s.WorkingDir)
+	}
 	var activeWait *board.RegisteredWait
 	if a.SubscriberID != "" {
 		activeWait = snap.waitsBySubscriber[a.SubscriberID]
@@ -413,6 +419,9 @@ func (h *SessionsHandler) liveAgentStatus(ctx context.Context, snap *boardStatus
 	applyAvailabilityResources(&a, snap, name, s, sub, subscribed, time.Now())
 	a.TaskState = taskStateOf(a.Tasks, a.SubscriberID, personal, snap.underReview)
 	state := DeriveSessionState(input)
+	if asleep {
+		state.Working = false
+	}
 	known := len(input.Events) > 0
 	if bareParked && !state.Working {
 		known, state.AwaitingUser = true, true // the agent ran "coral-board wait" and stopped its turn: that is the idle signal (task #28729)
