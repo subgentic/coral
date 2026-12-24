@@ -7,7 +7,6 @@ import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
-import { apiRead } from './server_base.js';
 
 const KEY = 'coral-inbox-signin-dismissed', DAY = 24 * 60 * 60 * 1000;
 // A sign-in can redraw and detach the notice before its mount listener runs.
@@ -40,10 +39,12 @@ export function mountInboxSigninNotice(slot) {
     });
     again.addEventListener('click', async () => {
         again.disabled = true; said.textContent = 'Checking…';
-        const d = await apiRead('/api/system/cli-check?type=claude&signin=1&source=cli_recheck', { cache: 'no-store' });
-        const v = d && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
-        if (typeof v === 'boolean') setClaudeSignedIn(v);
-        said.textContent = v === true ? 'Claude is signed in.' : v === false ? 'Claude is still not signed in.' : 'Could not tell whether Claude is signed in.';
+        try {
+            const r = await fetch('/api/system/cli-check?type=claude&signin=1&source=cli_recheck', { cache: 'no-store' });
+            const d = r.ok ? await r.json() : null, v = d && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
+            if (typeof v === 'boolean') setClaudeSignedIn(v);
+            said.textContent = v === true ? 'Claude is signed in.' : v === false ? 'Claude is still not signed in.' : 'Could not tell whether Claude is signed in.';
+        } catch { said.textContent = 'Could not tell whether Claude is signed in.'; }
         again.disabled = false;
     });
     later.addEventListener('click', () => {

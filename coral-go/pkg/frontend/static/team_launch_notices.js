@@ -1,5 +1,5 @@
 // A team an Orchestrator's seat started and linked (task #27315): one Needs you notice for a day, from the server's needs-you list, shown only to the person here. It is not a question: Open or Dismiss.
-import { isCloud, apiFetch, LOCAL_SERVER } from './server_base.js';
+import { isCloud, serverFetch, LOCAL_SERVER } from './server_base.js';
 import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { el } from './dom_el.js';
@@ -21,7 +21,9 @@ export function refresh(force = false) {
     at = Date.now();
     pending = (async () => {
         try {
-            const items = (await apiFetch('/api/needs-you?kind=team_launch&limit=50', { server: LOCAL_SERVER })).items;
+            const r = await serverFetch(LOCAL_SERVER, '/api/needs-you?kind=team_launch&limit=50');
+            if (!r.ok) throw Error('Notice read failed');
+            const items = (await r.json()).items;
             if (!Array.isArray(items)) throw Error('Invalid notice list');
             readOutcome('new team notices', 'local', true);
             const next = items.filter(n => n?.kind === 'team_launch' && typeof n.id === 'string' && typeof n.line === 'string');

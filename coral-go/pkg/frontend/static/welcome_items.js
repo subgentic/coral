@@ -3,7 +3,7 @@
  * make this not coral"): the first team's Orchestrator sends the guide for review under its own goal (first_team.js ORCHESTRATOR_PROMPT). The settings the checklist kept on an older
  * install (inbox_welcome, inbox_welcome_done, inbox_welcome_dismissed, inbox_welcome_setup) are left as they are: never read, changed or deleted here. */
 import { state } from './state.js';
-import { apiRead, currentServer, isCloud } from './server_base.js';
+import { serverFetch, currentServer, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { browserSession } from './safe_storage.js';
 let _shown = -1; // the open items drawn last: Needs you redraws when their number changes (they are listed, not counted: #19274)
@@ -24,10 +24,10 @@ let _teams = null, _teamsAt = 0; // the teams on this Coral (GET /api/board/proj
 function readTeams() {
     if (Date.now() - _teamsAt < 5000) return;
     _teamsAt = Date.now();
-    apiRead('/api/board/projects', { server: currentServer() }).then(rows => {
+    serverFetch(currentServer(), '/api/board/projects').then(r => r.ok ? r.json() : null).then(rows => {
         const had = _teams; _teams = Array.isArray(rows) ? rows.length : null;
         if (_teams !== had) document.dispatchEvent(new CustomEvent('coral:welcome-changed'));
-    });
+    }).catch(() => {});
 }
 
 /** The rows of Needs you that Coral makes: Launch your first team while it is due, else none. */

@@ -34,16 +34,35 @@ import { historyFetch, historyServer } from './history_source.js';
 import { state, loadSessionDrafts } from './state.js';
 import { renderLiveSessions, renderHistorySessions, liveListFailed } from './render.js';
 import { buildApiParams } from './search_filters.js';
-import { initHub, fetchValidated, isCloud } from './server_base.js';
+import { serverUrl, initHub, fetchValidated, isCloud } from './server_base.js';
 import { updateServersTabVisibility } from './servers_tab.js';
 import { updateInboxTab } from './inbox_tab.js';
 import { ageOutStored } from './local_store.js';
 
 export {
     LOCAL_SERVER, initHub, isHub, normServer, isLocalServer, serverBase, serverWsBase, serverUrl,
-    serverFetch, apiFetch, apiRead, sessionServer, identityKey, identityDomId, agentPath, parseAgentPath,
+    serverFetch, sessionServer, identityKey, identityDomId, agentPath, parseAgentPath,
     currentServer, boardServer, serverForSession,
 } from './server_base.js';
+
+/**
+ * Thin wrapper around fetch that checks resp.ok and parses JSON.
+ * Throws on non-2xx responses so callers get consistent error handling.
+ * Use for all internal API calls. `options.server` routes the call to a
+ * registered remote through the hub proxy (default: the hub itself).
+ */
+export async function apiFetch(url, options) {
+    let init = options;
+    let target = url;
+    if (options && 'server' in options) {
+        const { server, ...rest } = options;
+        init = rest;
+        target = serverUrl(url, server);
+    }
+    const resp = await fetch(target, init);
+    if (!resp.ok) throw await httpError(resp, options?.server);
+    return resp.json();
+}
 
 // The error for a refused answer: the server's own reason when it gives one ({"error": "..."}),
 // e.g. a per-action limit's "too many workflow runs, try again in 30 s" (#3435); otherwise the

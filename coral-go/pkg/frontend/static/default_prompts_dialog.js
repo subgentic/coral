@@ -3,7 +3,6 @@ import { state } from './state.js';
 import { showToast } from './utils.js';
 import { NOTHING_TO_SAVE } from './settings_diff.js';
 import { ensureBuilt } from './lazy_dom.js';
-import { apiFetch } from './server_base.js';
 
 ensureBuilt('default-prompts-modal'); // built on this module's first load, its first use (#4500)
 
@@ -106,7 +105,12 @@ export async function saveDefaultPrompts() {
 
     try {
         if (Object.keys(payload).length > 0) {
-            await apiFetch("/api/settings", { method: "PUT", json: payload });
+            const res = await fetch("/api/settings", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload),
+            });
+            if (!res.ok) throw new Error(`save failed (${res.status})`);
             state.settings = { ...state.settings, ...payload };
             if (_openedPrompts) for (const key of Object.keys(payload)) _openedPrompts[key] = document.getElementById(PROMPT_FIELDS[key])?.value ?? "";
         }

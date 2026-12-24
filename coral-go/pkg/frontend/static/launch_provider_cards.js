@@ -3,7 +3,7 @@
  * selectable. The form's own agent select stays the one value (everything that reads it is unchanged: the missing-CLI line, the model list, the permission mode, Launch), and the two Model and Thinking rows are the form's
  * own rows, moved into the open card. Restart keeps launch_agent_pick.js's group. The answers of the CLI checks arrive up to PROBE_MS after the cards are drawn: until then all four are cards, and the missing ones move
  * to "Not installed" and an installed one is selected when nothing was chosen and Claude is missing: none of it while a person is on the group or has chosen (the order and the selection never move under them, #8024). */
-import { serverFetch, apiRead, normServer, LOCAL_SERVER, isLocalServer, isCloud } from './server_base.js';
+import { serverFetch, normServer, LOCAL_SERVER, isLocalServer, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { modelName } from './model_labels.js';
 import { copyText } from './utils.js';
@@ -67,7 +67,8 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
     const signin = { type: 'opencode', label: 'OpenCode', signedIn: undefined, command: '' };
     async function askSignin() {
         try {
-            const d = await apiRead(`/api/system/cli-check?type=${signin.type}&signin=1`, { server, cache: 'no-store' });
+            const r = await serverFetch(server, `/api/system/cli-check?type=${signin.type}&signin=1`, { cache: 'no-store' });
+            const d = r.ok ? await r.json() : null;
             signin.signedIn = d && d.found !== false && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
             signin.command = signin.signedIn === false && isLocalServer(server) && !isCloud() && signinCommandIsSafe(d.signin_command) ? d.signin_command : ''; // only this computer's own Coral, and only the exact shape
         } catch { signin.signedIn = undefined; signin.command = ''; }
@@ -93,7 +94,8 @@ export async function buildProviderCards({ group, form, server, implicitDefault 
         go.addEventListener('click', async () => {
             go.disabled = true; status.textContent = 'Opening a terminal\u2026';
             try {
-                const j = (await apiRead(`/api/system/cli-signin?type=${signin.type}`, { server, method: 'POST', cache: 'no-store' })) || {};
+                const r = await serverFetch(server, `/api/system/cli-signin?type=${signin.type}`, { method: 'POST', cache: 'no-store' });
+                const j = r.ok ? await r.json() : {};
                 status.textContent = j.started ? 'Finish signing in in the terminal that opened, then press Check again.' : j.message || 'Could not open a terminal.';
                 if (j.started && j.session_name) (await importOnce('./sessions.js')).selectLiveSession(j.session_name, 'terminal', j.session_id, server).catch(() => {}); // the terminal is open either way; the line above says so
             } catch { status.textContent = 'Could not open a terminal.'; }

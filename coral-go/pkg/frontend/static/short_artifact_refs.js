@@ -2,7 +2,7 @@
  * still carry them. Here a short ref in a board message's text (not in a link, code or a code block) is asked of the server, which answers the one artifact the person may read that it
  * means; it becomes the same link a full reference is (the board's artifact pass then binds it). One that matches none or several stays the text it was.
  * Only this computer's messages are asked: another Coral's artifacts are not ours to look up. */
-import { apiRead, normServer } from './server_base.js';
+import { serverUrl, normServer } from './server_base.js';
 
 // 8 to 63 hex digits after the scheme, then optionally an ellipsis (… or ...) and the end of the id; the same shape the server reads.
 const SHORT_REF = /(^|[^A-Za-z0-9/])coral:\/\/artifacts\/([a-f0-9]{8,63})(?:(?:…|\.\.\.)([a-f0-9]{1,63}))?(?![A-Za-z0-9])/g;
@@ -36,7 +36,9 @@ async function ask(refs, server) {
     const todo = [...new Set(refs)].filter(r => !answers.has(r));
     for (let i = 0; i < todo.length; i += MAX_PER_ASK) {
         const chunk = todo.slice(i, i + MAX_PER_ASK);
-        const data = await apiRead('/api/artifacts/resolve?' + chunk.map(r => 'link=' + encodeURIComponent(r)).join('&'), { server });
+        const url = serverUrl('/api/artifacts/resolve?' + chunk.map(r => 'link=' + encodeURIComponent(r)).join('&'), server);
+        let data = null;
+        try { const r = await fetch(url); data = r.ok ? await r.json() : null; } catch { data = null; }
         if (!data || !Array.isArray(data.refs)) continue; // not answered (offline, refused): asked again on the next draw
         for (const row of data.refs) answers.set(String(row.ref), row.id && /^[a-f0-9]{64}$/.test(row.id) ? row.id : '');
     }

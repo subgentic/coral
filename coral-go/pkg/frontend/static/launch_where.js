@@ -4,7 +4,7 @@ import { debounce } from './debounce.js';
  * computer the launch is for (through the per-computer routes: GET /api/launch/where and /api/launch/check, and cli-check for the agent's CLI), never of this one. Words from a computer are text, never markup.
  * What the person chose goes to the launch as wherePayload(kind): new_worktree {name, base, path} or checkout_branch, which the server turns into a worktree or a switch before the agent starts. */
 import { importOnce } from './import_once.js';
-import { apiFetch, apiRead, isLocalServer, isCloud } from './server_base.js';
+import { serverFetch, isLocalServer, isCloud } from './server_base.js';
 import { serverLabel } from './launch_server.js';
 import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
@@ -45,7 +45,11 @@ export function stateTags(w) {
 
 const tagNode = ([text, tone]) => node('span', `chip chip-tag launch-where-tag-${tone}`, text);
 
-const ask = (server, path, query) => apiFetch(`${path}?${new URLSearchParams(query)}`, { server });
+async function ask(server, path, query) {
+    const r = await serverFetch(server, `${path}?${new URLSearchParams(query)}`);
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+}
 
 /** Mount the where panel for kind ('agent' | 'team' | 'terminal'); idempotent. Returns { refresh } or null when the step's field is not built yet. */
 export async function mountLaunchWhere(kind) {
@@ -374,7 +378,8 @@ function fixButton(p, fix) {
         if (!fix.signin) { fix.run(); return; }
         b.disabled = true; b.textContent = 'Opening a terminal…';
         try {
-            const j = (await apiRead(`/api/system/cli-signin?type=${encodeURIComponent(fix.signin)}`, { server: _effectiveServer(launch.server), method: 'POST', cache: 'no-store' })) || {};
+            const r = await serverFetch(_effectiveServer(launch.server), `/api/system/cli-signin?type=${encodeURIComponent(fix.signin)}`, { method: 'POST', cache: 'no-store' });
+            const j = r.ok ? await r.json() : {};
             b.textContent = j.started ? 'Finish in the terminal, then check again' : (j.message || 'Could not open a terminal');
             if (j.started && j.session_name) (await importOnce('./sessions.js')).selectLiveSession(j.session_name, 'terminal', j.session_id, _effectiveServer(launch.server)).catch(() => {});
         } catch { b.textContent = 'Could not open a terminal'; }

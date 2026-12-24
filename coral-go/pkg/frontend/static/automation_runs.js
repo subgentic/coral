@@ -5,7 +5,6 @@
 import { lastWords } from './job_words.js';
 import { state } from './state.js';
 import { compactDuration } from './format.js';
-import { apiRead, LOCAL_SERVER } from './server_base.js';
 
 const FRESH_MS = 30000, LIMIT = 100;
 let runs = [], pending = null, lastRead = 0, activated = false;
@@ -102,7 +101,7 @@ function readPage(more) {
     if (page.result) params.set('result', page.result);
     if (more && page.cursor) params.set('cursor', page.cursor);
     page.loading = true; page.failed = false; page.failedMore = false; fire();
-    return apiRead(`/api/automations/runs?${params}`, { server: LOCAL_SERVER }).then(d => {
+    return fetch(`/api/automations/runs?${params}`).then(r => (r.ok ? r.json() : null)).catch(() => null).then(d => {
         if (mySeq !== page.seq) return; // a newer search is on its way (or has come): this answer is for one nobody is looking at
         page.loading = false;
         if (!d || !Array.isArray(d.runs)) {
@@ -148,7 +147,7 @@ export function refreshRuns(force = false) {
     if (pending) return pending;
     if (!force && state.inboxFresh('runs', lastRead, FRESH_MS)) return null;
     lastRead = Date.now();
-    const read = url => apiRead(url, { server: LOCAL_SERVER }).then(d => (d && Array.isArray(d.runs) ? d.runs : null));
+    const read = url => fetch(url).then(r => (r.ok ? r.json() : null)).then(d => (d && Array.isArray(d.runs) ? d.runs : null)).catch(() => null);
     pending = Promise.all([read(`/api/scheduled/runs/recent?limit=${LIMIT}`), read(`/api/workflows/runs/recent?limit=${LIMIT}`)]).then(([jobRuns, wfRuns]) => {
         if (jobRuns === null || wfRuns === null) state.inboxFailed?.('runs'); // retried on the list's own time (task #24634)
         if (jobRuns === null && wfRuns === null) return; // neither answered: keep what is drawn

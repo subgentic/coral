@@ -7,7 +7,7 @@ import { responseUpdateError } from './server_base.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
 import { setHidden, setText } from './dom_write.js';
-import { serverFetch, apiRead, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
+import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { keepInfo, keepEventMatches, modeLine } from './codex_mode.js';
 import { revealTab } from './tab_customize.js';
@@ -31,7 +31,7 @@ const ROWS = { mcp: ['info-mcp-label', 'info-mcp'], skills: ['info-skills-label'
 const $ = id => document.getElementById(id);
 let backgroundJobs = null;
 let tabGen = 0, focusRemindersFor = null, remindersOpener = null;
-const getJson = (server, path) => apiRead(path, { server });
+const getJson = async (server, path) => { try { const r = await serverFetch(server, path); return r.ok ? await r.json() : null; } catch { return null; } };
 
 const FIELD_IDS = ['info-agent-name', 'info-agent-type', 'info-state', 'info-tmux-session', 'info-tmux-command', 'info-working-dir', 'info-folder', 'info-log-path', 'info-pane-title', 'info-git-branch', 'info-git-hash', 'info-git-commit', 'info-prompt', 'info-prompt-meta', 'info-mode', 'info-keep-text', 'info-reminders-count', 'info-reminders-action', 'info-instr-sub'];
 const ROW_IDS = ['info-row-board', 'info-row-task', 'info-row-folder', 'info-row-branch', 'info-row-commit', 'info-row-perm', 'info-row-search', 'info-prompt-block', 'info-memory-block', 'info-memory-more', 'info-keep', 'info-keep-off', 'info-attach-note'];

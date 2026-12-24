@@ -1,3 +1,4 @@
+import { responseUpdateError } from './server_base.js';
 import { refreshAgentUI } from './agent_ui.js';
 /* Agentic State — event loading, timeline rendering, tab switching, filtering */
 
@@ -10,7 +11,7 @@ import { startBoardTaskPoll, stopBoardTaskPoll } from './tasks.js';
 import { morphHtml } from './dom_morph.js';
 import { eventRowHtml, renderActivityChart } from './event_row.js';
 import { syncActivitySearch } from './activity_search.js';
-import { apiFetch, serverForSession, sessionServer } from './server_base.js';
+import { serverFetch, serverForSession, sessionServer } from './server_base.js';
 import { FILTER_GROUPS, eventVisible } from './event_icons.js';
 import { openableTab } from './tab_customize.js';
 import { browserLocal } from './safe_storage.js';
@@ -38,7 +39,9 @@ export async function loadAgentEvents(agentName, sessionId, options) {
     try {
         const params = new URLSearchParams({ limit: 50 });
         if (sid) params.set("session_id", sid);
-        const events = await apiFetch(`/api/sessions/live/${encodeURIComponent(agentName)}/events?${params}`, { ...options, server });
+        const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(agentName)}/events?${params}`, options);
+        if (!resp.ok) throw (await responseUpdateError(resp, server)) || new Error(`events fetch failed: ${resp.status}`);
+        const events = await resp.json();
         if (sid && (state.currentSession?.session_id !== sid || sessionServer(state.currentSession) !== server)) return;
         eventUpdate = ''; eventUpdateSession = sid; eventUpdateServer = server; state.currentAgentEvents = events;
     } catch (e) {

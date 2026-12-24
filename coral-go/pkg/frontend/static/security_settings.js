@@ -5,7 +5,7 @@
 
 import { showToast } from './utils.js';
 import { showConfirmModal } from './confirm_dialog.js';
-import { isCloud, apiRead } from './server_base.js';
+import { isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { signOutThisBrowser } from './local_store.js';
 import { el } from './dom_el.js';
@@ -15,7 +15,10 @@ const { passwordProblem, timeMs, timeLeft, ageText } = await importOnce('./passw
 const { postJson, sendJson, passwordField, usernameStub, strengthMeter, errorText, showSetPasswordModal } = await importOnce('./password_ui.js');
 
 
-const getJson = url => apiRead(url, { credentials: 'same-origin', cache: 'no-store' });
+async function getJson(url) {
+    const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+    return r.ok ? r.json() : null;
+}
 
 /** The signed-in browsers list. A caller with no browser sign-in at all gets 403 password_session_required: shown inline as a
  *  note, never as "signed out" (any sign-in, a link, the app, the tray or the password, can list the browsers). */
@@ -159,7 +162,9 @@ function sessionsBlock(data) {
 // The switch writes only through PUT /api/auth/hub-signin, at once (it is not part of the dialog's Apply, so a stale form can
 // never turn it on); every state shown is read back from the server after a change.
 
-const hubGet = getJson;
+async function hubGet(url) {
+    try { const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; }
+}
 
 async function appendHub(root, sessions) {
     const st = await hubGet('/api/auth/hub-signin');

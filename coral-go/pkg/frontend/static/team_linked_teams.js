@@ -1,7 +1,7 @@
 const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Team',width:'minmax(12rem,1fr)'},'status','updated']);
 /* Linked teams tab (#21597): lazy content, scoped to the selected team. Hub-only availability, owner checks and safe text/link rendering remain unchanged. */
-import { splitKey, boardFetch, isCloud, apiRead } from './server_base.js';
+import { splitKey, boardFetch, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { isPhoneLayout } from './phone_layout.js';
@@ -17,7 +17,7 @@ let seq = 0; // the latest draw wins: a slow answer for the team left behind dra
 // null when no Hub is linked; else { url }: the Team links page of the linked Hub, or '' when its address is not a usable http(s) one (the rows still show, the link out does not)
 async function hubLinked() {
     try {
-        const st = await apiRead('/api/cloud/status'); if (!st) return null;
+        const r = await fetch('/api/cloud/status'); if (!r.ok) return null; const st = await r.json();
         if (!['connecting', 'connected', 'retrying'].includes(st && st.state)) return null;
         let url = ''; try { const u = new URL(String(st.hub_url || '')); if (u.protocol === 'https:' || u.protocol === 'http:') url = u.origin + LINKS_PATH; } catch { /* no usable address */ }
         return { url, serverId: typeof st.server_id === 'string' ? st.server_id : '' };

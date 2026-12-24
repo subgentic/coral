@@ -2,7 +2,6 @@
 // are authoritative. No remote URL, automatic confirm, storage, or retry of writes.
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
-import { apiFetch } from './server_base.js';
 const { answeredLocally } = await importOnce('./owner_refusal.js');
 const { createLiveControlsShell } = await importOnce('./live_controls.js');
 const { localLiveLinks, liveChatRole, liveRenewalCopy, liveRenewalNotice } = await importOnce('./live_links.js');
@@ -173,7 +172,9 @@ export function mountLiveControls(host, { team, teamLabel, links }) {
     root.querySelector('[data-stop]').onclick = stop;
     field('needs-open').onclick = () => field('state').scrollIntoView({ block: 'center', behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     field('status-line').textContent = ''; renderControls();
-    apiFetch('/api/cloud/links', { signal: life.signal }).then(data => {
+    fetch('/api/cloud/links', { signal: life.signal }).then(async response => {
+        if (!response.ok) throw new Error();
+        const data = await response.json();
         if (!alive()) return;
         hubLinks = Array.isArray(data.links) ? data.links.filter(item => item.state === 'active' && /^lnk-[0-9a-f]{8}$/.test(item.link_id)) : [];
         if (!link && hubLinks.length === 1) chosenVia = hubLinks[0].link_id;

@@ -2,7 +2,7 @@
 import { fetchMessages, mergeMessages } from './board_fetch.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
-import { isCloud, identityKey, noteBoardLabels, serverFetch, apiFetch, sessionServer, responseUpdateError } from './server_base.js';
+import { isCloud, identityKey, noteBoardLabels, serverFetch, sessionServer, responseUpdateError } from './server_base.js';
 const { noteArchivedRows } = await importOnce('./archived_teams.js'); // which teams are archived (#21850)
 // The export reads whole boards and transcripts in pages (#3718): through Coral Hub a JSON reply
 // is held whole to be checked for secrets and refused over 2 MiB, so it never asks for all of one
@@ -32,7 +32,9 @@ export async function fetchAllLiveChat(live) {
             working_directory: live.working_directory || '', after: '0',
             limit: String(EXPORT_CHAT_PAGE), offset: String(offset),
         });
-        const data = await apiFetch(`/api/sessions/live/${encodeURIComponent(live.name)}/chat?${params}`, { server: sessionServer(live) });
+        const resp = await serverFetch(sessionServer(live), `/api/sessions/live/${encodeURIComponent(live.name)}/chat?${params}`);
+        if (!resp.ok) throw (await responseUpdateError(resp, sessionServer(live))) || new Error(`chat: HTTP ${resp.status}`);
+        const data = await resp.json();
         const page = Array.isArray(data.messages) ? data.messages : [];
         messages.unshift(...page);
         if (!page.length || messages.length >= data.total) break;
@@ -43,7 +45,9 @@ export async function fetchAllLiveChat(live) {
 export async function fetchAllHistory(sessionId, server) { // server: the computer the session is on (the board's); a bare path through the Hub is the Hub's own (#12617)
     const messages = [];
     for (let offset = 0; ; offset += EXPORT_CHAT_PAGE) {
-        const data = await apiFetch(`/api/sessions/history/${encodeURIComponent(sessionId)}?limit=${EXPORT_CHAT_PAGE}&offset=${offset}`, { server });
+        const resp = await serverFetch(server, `/api/sessions/history/${encodeURIComponent(sessionId)}?limit=${EXPORT_CHAT_PAGE}&offset=${offset}`);
+        if (!resp.ok) throw (await responseUpdateError(resp, server)) || new Error(`history: HTTP ${resp.status}`);
+        const data = await resp.json();
         const page = Array.isArray(data.messages) ? data.messages : [];
         messages.unshift(...page);
         if (!page.length || !data.start) break;

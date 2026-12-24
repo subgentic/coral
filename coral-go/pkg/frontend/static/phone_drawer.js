@@ -4,7 +4,7 @@
 import { state } from './state.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { inboxCountsNow } from './inbox_tab.js';
-import { identityKey, sessionServer, apiRead } from './server_base.js';
+import { identityKey, sessionServer, serverFetch } from './server_base.js';
 import { teamLabel } from './server_status.js';
 import { el } from './dom_el.js';
 import { inView } from './session_rows.js';
@@ -63,8 +63,11 @@ function readTeamKeys() {
     const servers = ['local', ...(state.hub ? (state.servers || []).filter(x => x && x.id && x.id !== 'local' && x.status === 'online').map(x => x.id) : [])], sig = servers.join();
     if (boards.reading || (sig === boards.sig && Date.now() - boards.at < 30000)) return boards.reading || Promise.resolve(false);
     boards.reading = Promise.all(servers.map(async server => {
-        const rows = await apiRead('/api/board/projects', { server });
-        return Array.isArray(rows) ? rows.filter(x => x && x.board_id).map(x => identityKey(server, x.board_id)) : [];
+        try {
+            const r = await serverFetch(server, '/api/board/projects');
+            const rows = r.ok ? await r.json() : [];
+            return Array.isArray(rows) ? rows.filter(x => x && x.board_id).map(x => identityKey(server, x.board_id)) : [];
+        } catch { return []; }
     })).then(lists => { boards.keys = [...new Set(lists.flat())].sort(); boards.at = Date.now(); boards.sig = sig; boards.reading = null; return true; });
     return boards.reading;
 }

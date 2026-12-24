@@ -1,6 +1,6 @@
 /* Local human-only grant notices (#20909). The server enforces both read and revoke;
  * never ask a Hub or another computer for this feed. Dismiss is this browser only. */
-import { isCloud, apiFetch, LOCAL_SERVER } from './server_base.js';
+import { isCloud, serverFetch, LOCAL_SERVER } from './server_base.js';
 import { state } from './state.js';
 import { serverLabel } from './server_status.js';
 import { browserLocal } from './safe_storage.js';
@@ -29,7 +29,9 @@ export function refresh(force = false) {
     at = Date.now();
     pending = (async () => {
         try {
-            const body = await apiFetch('/api/relayed-grant-notices', { server: LOCAL_SERVER, signal: AbortSignal.timeout(15000) }), next = Array.isArray(body.notices) ? body.notices.slice(0, 50).filter(n => n && typeof n.grant_id === 'string' && ['live', 'revoked', 'expired'].includes(n.state)) : [];
+            const r = await serverFetch(LOCAL_SERVER, '/api/relayed-grant-notices', { signal: AbortSignal.timeout(15000) });
+            if (!r.ok) throw Error('Feed unavailable');
+            const body = await r.json(), next = Array.isArray(body.notices) ? body.notices.slice(0, 50).filter(n => n && typeof n.grant_id === 'string' && ['live', 'revoked', 'expired'].includes(n.state)) : [];
             if (JSON.stringify(next) !== JSON.stringify(notices)) { notices = next; for (const id of views.keys()) if (!next.some(n => n.grant_id === id)) views.delete(id); changed(); }
         } catch { state.inboxFailed?.('grants'); if (notices.length) { notices = []; changed(); } }
         finally { pending = null; }
@@ -65,7 +67,9 @@ export function card(n) {
                 if (!local() || view.busy) { draw(); return; }
                 view.busy = true; view.error = ''; draw();
                 try {
-                    const body = await apiFetch(`/api/relayed-grant-notices/${encodeURIComponent(n.grant_id)}/revoke`, { server: LOCAL_SERVER, method: 'POST' }); if (!['revoked', 'expired'].includes(body.state)) throw Error('Unexpected reply');
+                    const r = await serverFetch(LOCAL_SERVER, `/api/relayed-grant-notices/${encodeURIComponent(n.grant_id)}/revoke`, { method: 'POST' });
+                    if (!r.ok) throw Error('Revoke failed');
+                    const body = await r.json(); if (!['revoked', 'expired'].includes(body.state)) throw Error('Unexpected reply');
                     n.state = body.state; n.revoked_at ||= new Date().toISOString(); const current = notices.find(row => row.grant_id === n.grant_id); if (current) Object.assign(current, { state: n.state, revoked_at: n.revoked_at }); view.confirm = false;
                 } catch { view.confirm = false; view.error = 'Access could not be revoked. The grant is still active. Try again.'; }
                 finally { view.busy = false; changed(); draw(); focusTitle(); }

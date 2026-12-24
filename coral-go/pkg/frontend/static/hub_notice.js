@@ -4,7 +4,7 @@
  * it on. The switch is written only through PUT /api/auth/hub-signin, as in Settings. Never shown through Coral Hub. */
 
 import { showToast } from './utils.js';
-import { isCloud, apiRead } from './server_base.js';
+import { isCloud } from './server_base.js';
 import { sendJson } from './api.js';
 import { el } from './dom_el.js';
 import { importOnce } from './import_once.js';
@@ -18,7 +18,8 @@ async function hubSigninState(fresh) {
         const { readAuthStatus } = await importOnce('./auth_status_read.js');
         const st = await readAuthStatus({ fresh });
         if (!st || st.method !== 'session') return null;
-        return apiRead('/api/auth/hub-signin', { credentials: 'same-origin', cache: 'no-store' });
+        const r = await fetch('/api/auth/hub-signin', { credentials: 'same-origin', cache: 'no-store' });
+        return r.ok ? await r.json() : null;
     } catch { return null; }
 }
 

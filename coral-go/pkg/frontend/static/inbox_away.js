@@ -5,7 +5,7 @@ const modeRows = withRowModes(['name','status','team','agent','updated']);
  * minutes the input before the gap is when they went away. It asks the server once for what happened since then (GET /api/away, this computer's, the person's alone), says it, and keeps it until Dismiss or the next gap.
  * Switched off in Settings > Inbox (inbox_away). It is no item of Needs you and changes no count. Built with textContent only. */
 import { state } from './state.js';
-import { apiRead, isCloud, LOCAL_SERVER, personalInboxSources, personalInboxAllowed, boardTeamKey } from './server_base.js';
+import { serverFetch, isCloud, LOCAL_SERVER, personalInboxSources, personalInboxAllowed, boardTeamKey } from './server_base.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 import { settingBool } from './settings_core.js';
@@ -76,7 +76,7 @@ function fill(slot) {
     // (as the rest of Needs you does, personalInboxAllowed) and the counts are added (#19645).
     const servers = isCloud() ? personalInboxSources().map(x => x.id).filter(id => personalInboxAllowed(id)) : [LOCAL_SERVER];
     const since = encodeURIComponent(new Date(from).toISOString());
-    Promise.all(servers.map(sv => apiRead(`/api/away?since=${since}`, { server: sv }).then(data => data && ({ ...data, server: sv })))).then(async all => {
+    Promise.all(servers.map(sv => serverFetch(sv, `/api/away?since=${since}`).then(r => (r.ok ? r.json() : null)).then(data => data && ({ ...data, server: sv })).catch(() => null))).then(async all => {
         const got = all.filter(a => a && typeof a.tasks_done === 'number');
         if (!got.length) { asking = 0; return; }
         const a = { tasks_done: got.reduce((n, x) => n + x.tasks_done, 0), goals_done: got.reduce((n, x) => n + (Number(x.goals_done) || 0), 0) };

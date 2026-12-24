@@ -3,7 +3,7 @@
 import { state } from './state.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 import { registerActions, idOf, tokenOf } from './actions.js';
-import { isCloud, serverFetch, apiFetch, contextServer } from './server_base.js';
+import { isCloud, serverFetch, contextServer } from './server_base.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
 import { lockViewFrame, viewDocument, attachViewBridge, API_VIEW_SEES } from './view_sandbox.js';
 import { loadCodeMirror } from './vendor_loader.js';
@@ -25,8 +25,10 @@ export async function loadCustomViews() {
     }
     if (isCloud() && server === 'local') return;
     try {
+        const resp = await serverFetch(server, '/api/views');
         // A refusal is not an empty list: the views shown stay until a load succeeds.
-        const data = await apiFetch('/api/views', { server });
+        if (!resp.ok) throw new Error(`views: HTTP ${resp.status}`);
+        const data = await resp.json();
         if (generation !== _loadGeneration || server !== contextServer()) return;
         _views = Array.isArray(data) ? data : [];
     } catch (e) {
