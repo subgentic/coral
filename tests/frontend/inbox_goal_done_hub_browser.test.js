@@ -73,7 +73,7 @@ const { coralReady } = require('./helpers/wait');
             assert.deepEqual(posts.filter(p => p[1] === 'listed').map(p => p[0]).sort(), ['m1', 'm2'], 'each computer is told once that its goal row was drawn (#21470), and no more');
             assert.deepEqual(posts.filter(p => p[1] !== 'listed'),[['m2','not_yet'],['m2','show'],['m2','dismiss'],['m2','show']]);
             await ev(`window.__goalOwner=false;true`); await action('Not yet');
-            await waitFor(`/403/.test(document.body.textContent)`,'non-owner refusal is stated');
+            await waitFor(`/Only the account that computer is linked to can do this/.test(document.body.textContent)`,'non-owner refusal is stated');
             assert.equal(await ev(`!!(${row('m2')}) && !!(${row('m1')})`),true,'refused write does not hide either goal');
             await ev(`window.__goalOwner=true;true`);
             const reloadNeeds = async () => {

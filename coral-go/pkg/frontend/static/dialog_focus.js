@@ -14,9 +14,9 @@ const isShown = el => !!el && !el.hidden && getComputedStyle(el).display !== 'no
 // visibility: hidden keeps a box (a client rect) but cannot take focus: counting it made the trap's wrap-around focus() a no-op (task #25001)
 const visible = el => !!el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 
-/** The dialog's focusable controls that can be reached now (visible ones only). */
+/** The dialog's focusable controls that can be reached now: visible, and not in an inert part (a shut comments panel keeps its boxes, so counting its buttons let Tab walk out past the real last control, task #29153). */
 function focusables(dialog) {
-    return [...dialog.querySelectorAll(FOCUSABLE)].filter(visible);
+    return [...dialog.querySelectorAll(FOCUSABLE)].filter(el => visible(el) && !el.closest('[inert]'));
 }
 
 // Where focus goes back to: the opener, or the control of the hidden menu it sits in. An opener that a redraw replaced while the dialog was open (the goal's heading on the Goals
