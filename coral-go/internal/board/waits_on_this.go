@@ -4,6 +4,7 @@ import (
 	"context"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/subgentic/coral/internal/sqlmarks"
 )
@@ -186,7 +187,27 @@ func (s *Store) WaitsOnSessions(ctx context.Context, owners []WaitOwner) (map[st
 	if err := chunkStrings(subIDs, func(marks string, args []any) error { return collect(marks, args, "assigned_to") }); err != nil {
 		return nil, err
 	}
-	// each task is one task, however it matched
+	// each task is one task, however it matched. Owners are indexed once, so a task finds its owners without a scan of every owner and subscription (#29018): by the session that claimed it, and by the
+	// board and subscriber id it is assigned to. An owner matches by its FIRST subscription only, as the scan did (bySub).
+	first := map[string]waitSub{} // owner key -> its first subscription, in the order the rows came
+	for _, sb := range subs {
+		if w, ok := byName[sb.Name]; ok {
+			if _, had := first[w.Key]; !had {
+				first[w.Key] = sb
+			}
+		}
+	}
+	bySession := map[string][]string{} // session id -> owner keys
+	bySubscriber := map[waitSubKey][]string{}
+	for _, o := range owners {
+		if o.SessionID != "" {
+			bySession[o.SessionID] = append(bySession[o.SessionID], o.Key)
+		}
+		if sb, ok := first[o.Key]; ok {
+			k := waitSubKey{sb.Project, foldKey(sb.Subscriber)}
+			bySubscriber[k] = append(bySubscriber[k], o.Key)
+		}
+	}
 	seen := map[int64]bool{}
 	mine := map[string][]own{} // owner key -> its in-progress tasks
 	for _, t := range tasks {
@@ -194,16 +215,17 @@ func (s *Store) WaitsOnSessions(ctx context.Context, owners []WaitOwner) (map[st
 			continue
 		}
 		seen[t.ID] = true
-		for _, o := range owners {
-			match := o.SessionID != "" && t.SessionID == o.SessionID
-			if !match {
-				if sb, ok := bySub(subs, byName, o); ok && t.Board == sb.Project && strings.EqualFold(t.Assigned, sb.Subscriber) {
-					match = true
-				}
+		got := map[string]bool{}
+		if t.SessionID != "" {
+			for _, key := range bySession[t.SessionID] {
+				got[key] = true
 			}
-			if match {
-				mine[o.Key] = append(mine[o.Key], t)
-			}
+		}
+		for _, key := range bySubscriber[waitSubKey{t.Board, foldKey(t.Assigned)}] {
+			got[key] = true
+		}
+		for key := range got {
+			mine[key] = append(mine[key], t)
 		}
 	}
 	var ids []int64
@@ -238,13 +260,21 @@ func (s *Store) WaitsOnSessions(ctx context.Context, owners []WaitOwner) (map[st
 // waitSub is a session's board subscription: the board and the subscriber id it holds there.
 type waitSub struct{ Project, Subscriber, Name string }
 
-func bySub(subs []waitSub, byName map[string]WaitOwner, o WaitOwner) (waitSub, bool) {
-	for _, sb := range subs {
-		if w, ok := byName[sb.Name]; ok && w.Key == o.Key {
-			return sb, true
+type waitSubKey struct{ Project, Subscriber string }
+
+// foldKey is a string reduced so that two strings are strings.EqualFold exactly when their keys are equal: each rune becomes the smallest of its case-folding orbit.
+func foldKey(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		m := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			if f < m {
+				m = f
+			}
 		}
+		b.WriteRune(m)
 	}
-	return waitSub{}, false
+	return b.String()
 }
 
 // WaitsOnTasks says, for each task id of a board that has any, what waits on it: the open tasks of every board that list it as a blocker, and the goal it would close (it is open and the last open task
