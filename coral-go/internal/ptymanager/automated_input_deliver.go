@@ -335,8 +335,8 @@ func (g *inputGate) typeNow(ctx context.Context, in AutomatedInput) (enterWithhe
 			return true
 		}
 		screen, err := r.AgentScreen(ctx, in.Name, agentType, sessionID)
-		if err != nil {
-			return false // cannot look: the Enter is not pressed
+		if err != nil || strings.TrimSpace(screen) == "" {
+			return false // cannot look: the Enter is not pressed. An empty screen is a failed read as much as an error is (a tmux capture that fails answers "", nil, #28933): no prompt can be ruled out on it.
 		}
 		open, why := PromptOnScreen(screen)
 		return !(open && in.blocks(why, agentType, screen))
