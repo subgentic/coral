@@ -40,7 +40,7 @@ export const FAMILIES = [
  },
  {
   "name": "F2",
-  "at": "tr, .inbox-answers, .inbox-answers-with-more, .inbox-review-item, .inbox-v4-row, .inbox-review-actions, .inbox-review-name, .dt-row, .dt-mail-line, .dt-mail-cell, .dt-title-cell, .dt-box, .inbox-actions-hover, .nl-question, .nl-body-extra",
+  "at": "tr, .inbox-answers, .inbox-answers-with-more, .inbox-review-item, .inbox-v4-row, .inbox-review-actions, .inbox-review-name, .dt-row, .dt-mail-line, .dt-mail-cell, .dt-title-cell, .dt-box, .inbox-actions-hover, .nl-question, .nl-permission, .nl-body-extra",
   "roots": "#group-table-view, .team-needs-list, .team-panel, #inbox-view",
   "kids": {
    "k-dt-title-snippet": ".dt-title-snippet",

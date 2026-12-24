@@ -69,7 +69,7 @@
 .needs-ledger :is(.nl-question, .nl-waiting-agent) > .ir-main > .ir-title { display: flex; align-items: center; } /* its New chip stays on the title line */ /* a question, and a row waiting on an agent, is one title line and one quote line at every width; the rest is in what it opens (task #27128) */
 
 /* Keep the summary as a fallback until the answer cell has its own command preview. */
-.needs-ledger .nl-permission:has(.inbox-cmd-block) :is(.nl-command, .inbox-agent-ask) { display: none; }
+.needs-ledger .nl-permission[data-deep~="d-inbox-cmd-block"] :is(.nl-command, .inbox-agent-ask) { display: none; }
 .nl-command {
     display: block;
     margin-top: 6px;
