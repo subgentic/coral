@@ -87,7 +87,7 @@ const fixture = [
         assert.equal(pills.length, 5, 'five notices in groups: ' + JSON.stringify(pills));
         assert.ok(pills.every(p => p.radius && p.border && p.visible), 'each is a visible bordered pill: ' + JSON.stringify(pills));
         assert.deepEqual(pills.map(p => [p.icon, p.label]), [['notifications', 'Coral reminder'], ['health_and_safety', 'Coral · Health check'], ['notifications', 'Coral reminder'], ['notifications', 'Coral reminder'], ['notifications', 'Coral reminder']], 'the bell pill and the shield health-check pill');
-        // #7419: a Codex agent's chat (the operator's screenshot): the replies the agent gives to board notices are on the page; its commentary (progress) and its tool steps are what fold.
+        // #7419 / #28879: a Codex agent's chat: standalone assistant responses (both final_answer and phase: "commentary") stay visible outside .work-group and split consecutive work groups; only notices, tool calls, and preambles carrying tool_uses on the same message fold.
         const codex = [
             { type: 'user', content: 'Introduce yourself to the team' },
             { type: 'assistant', text: 'Posted my introduction. Awaiting Orchestrator instructions.', phase: 'final_answer' },
@@ -100,7 +100,12 @@ const fixture = [
             ...call('c3', 'exec_command', 'Post the findings'),
             { type: 'assistant', text: 'Posted 11 UX/accessibility findings to the Orchestrator.', phase: 'final_answer' },
             { type: 'user', content: NOTICE },
+            { type: 'assistant', text: "I'll check the latest release handoff and see whether we can start CI.", phase: 'commentary' },
+            ...call('c4', 'exec_command', 'Check the release handoff'),
             { type: 'assistant', text: "I've reviewed the Artifacts screenshot.", phase: 'final_answer' },
+            { type: 'assistant', text: 'Checking preamble with tool call.', phase: 'commentary', tool_uses: [{ name: 'exec_command', tool_use_id: 'c5', input_summary: 'Run check', description: 'Run check' }] },
+            { type: 'tool_result', tool_use_id: 'c5', tool_name: 'exec_command', content: 'ok' },
+            { type: 'assistant', text: 'Checks finished.', phase: 'final_answer' },
         ];
         await ev(`import((window.__coralStatic || '/static/') + 'live_chat.js').then(m => {
             const box = document.createElement('div'); box.id = 'codex-box'; box.className = 'chat-messages chat-prose';
@@ -108,17 +113,33 @@ const fixture = [
             document.body.appendChild(box); m.renderTranscript(${JSON.stringify(codex)}, box, 'codex'); return true; })`);
         const ctop = await ev(`(() => { const box = document.getElementById('codex-box'); const vis = el => el.checkVisibility({ checkVisibilityCSS: true });
             return [...box.children].map(el => el.classList.contains('work-group')
-                ? { kind: 'group', count: el.querySelector('.work-group-count').textContent, inside: [...el.querySelectorAll(':scope > .work-group-body > *')].map(c => c.classList.contains('chat-system') ? 'notice' : c.classList.contains('tool-call') ? 'tool' : c.classList.contains('chat-bubble') ? 'commentary' : c.className) }
-                : { kind: el.classList.contains('human') ? 'user' : 'reply', text: (el.querySelector('.message-text') || el).innerText.trim(), visible: vis(el) }); })()`);
-        assert.equal(ctop.map(x => x.kind).join(','), 'user,reply,group,reply,group,reply,group,reply', JSON.stringify(ctop, null, 1));
+                ? { kind: 'group', open: el.open, count: el.querySelector('.work-group-count').textContent, inside: [...el.querySelectorAll(':scope > .work-group-body > *')].map(c => c.classList.contains('chat-system') ? 'notice' : c.classList.contains('tool-call') ? 'tool' : c.classList.contains('chat-bubble') ? 'preamble' : c.className) }
+                : { kind: el.classList.contains('human') ? 'user' : 'reply', commentary: el.classList.contains('commentary'), final: el.classList.contains('turn-final'), opacity: getComputedStyle(el).opacity, textColor: getComputedStyle(el.querySelector('.message-text') || el).color, text: (el.querySelector('.message-text') || el).innerText.trim(), visible: vis(el) }); })()`);
+        assert.equal(ctop.map(x => x.kind).join(','), 'user,reply,group,reply,group,reply,group,reply,group,reply,group,reply,group,reply', JSON.stringify(ctop, null, 1));
         const creplies = ctop.filter(x => x.kind === 'reply');
-        assert.ok(creplies.every(r => r.visible), 'every Codex reply is visible');
-        assert.deepEqual(creplies.map(r => r.text), ['Posted my introduction. Awaiting Orchestrator instructions.', 'Recorded the Coral design guidelines.', 'Posted 11 UX/accessibility findings to the Orchestrator.', "I've reviewed the Artifacts screenshot."]);
+        assert.ok(creplies.every(r => r.visible && r.final), 'every standalone Codex reply (including commentary) is visible as a top-level reply: ' + JSON.stringify(creplies));
+        assert.deepEqual(creplies.map(r => r.text), [
+            'Posted my introduction. Awaiting Orchestrator instructions.',
+            'Reading the design guidelines now.',
+            'Recorded the Coral design guidelines.',
+            'Posted 11 UX/accessibility findings to the Orchestrator.',
+            "I'll check the latest release handoff and see whether we can start CI.",
+            "I've reviewed the Artifacts screenshot.",
+            'Checks finished.',
+        ]);
+        const cCommentary = creplies.filter(r => r.commentary);
+        const cNormal = creplies.find(r => !r.commentary);
+        assert.equal(cCommentary.length, 2, 'two standalone Codex commentary replies rendered outside work groups');
+        assert.ok(cCommentary.every(r => r.opacity === '1' && r.textColor === cNormal.textColor), 'standalone Codex commentary replies are not dimmed and match normal assistant reply styling: ' + JSON.stringify({ cCommentary, cNormal }));
         const cg = ctop.filter(x => x.kind === 'group');
-        assert.deepEqual(cg[0].inside, ['notice', 'tool', 'commentary', 'tool'], 'the commentary and the steps are folded, in order'); assert.equal(cg[0].count, '4 steps');
-        assert.deepEqual(cg[1].inside, ['notice', 'tool']);
-        assert.deepEqual(cg[2].inside, ['notice'], 'a notice with only a reply after it is a group of one step');
-        console.log('   ✓ a Codex agent: every reply on the page, commentary and steps folded');
+        assert.deepEqual(cg[0].inside, ['notice', 'tool'], 'work before commentary is its own group'); assert.equal(cg[0].count, '2 steps');
+        assert.deepEqual(cg[1].inside, ['tool'], 'work after commentary starts a new group'); assert.equal(cg[1].count, '1 step');
+        assert.deepEqual(cg[2].inside, ['notice', 'tool']);
+        assert.deepEqual(cg[3].inside, ['notice'], 'notice before standalone commentary stays a separate Coral reminder group'); assert.equal(cg[3].count, 'Coral reminder');
+        assert.deepEqual(cg[4].inside, ['tool'], 'tool call after standalone commentary starts a new group'); assert.equal(cg[4].count, '1 step');
+        assert.deepEqual(cg[5].inside, ['preamble', 'tool'], 'commentary carrying tool_uses on the same message still folds as a preamble'); assert.equal(cg[5].count, '2 steps');
+        assert.equal(await ev(`document.getElementById('codex-box').innerText.includes('Checking preamble with tool call.')`), false, 'preamble with tool_uses stays hidden while collapsed');
+        console.log('   ✓ a Codex agent: standalone commentary and final replies stay visible outside work groups; preambles with tool_uses still fold');
         console.log('   ✓ expanded groups keep the Coral pill styling');
         console.log('   ✓ ' + kinds);
         console.log('\nPASS notices fold into steps and every reply stays on the page');
