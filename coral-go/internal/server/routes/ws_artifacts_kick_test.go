@@ -44,6 +44,16 @@ func TestWSCoral_ArtifactRevisionReachesTheFeedAtOnce(t *testing.T) {
 	require.NoError(t, wsjson.Read(ctx, conn, &first))
 	clearOfTick(cfg.WSPollInterval, 3*time.Second)
 
+	// A shared file is an ordinary change, so its rebuild waits for the gap after the last one, as long as that rebuild took (#29007). The first
+	// build is slow under -race on a busy box (over a second), so the gap is cleared: the test is about the kick, not the first build's length.
+	require.Eventually(t, func() bool {
+		handler.wsList.mu.Lock()
+		defer handler.wsList.mu.Unlock()
+		return handler.wsList.building == nil
+	}, 10*time.Second, 5*time.Millisecond)
+	handler.wsList.mu.Lock()
+	handler.wsList.gapUntil = time.Time{}
+	handler.wsList.mu.Unlock()
 	before := bs.ArtifactsRevision("team-a")
 	bs.NoteArtifactsChanged("team-a")
 	start := time.Now()

@@ -138,11 +138,13 @@ func TestWSCoral_TheGapIsAsLongAsTheRebuildTook(t *testing.T) {
 	_, h, _ := paceRig(t)
 	h.wsBuildHook = func() { time.Sleep(150 * time.Millisecond) }
 	req := httptest.NewRequest("GET", "/ws/coral", nil)
+	start := time.Now()
 	_, err := h.sharedWSTick(req)
 	require.NoError(t, err)
+	took := time.Since(start) // the build itself is slow under -race on a busy box: the gap is measured against it, not a fixed second
 	gap := h.wsList.pacedGap()
 	assert.Greater(t, gap, 50*time.Millisecond, "a 150 ms rebuild leaves a gap behind it")
-	assert.LessOrEqual(t, gap, time.Second, "about as long as the rebuild took (150 ms of sleep and the build itself)")
+	assert.LessOrEqual(t, gap, min(took, wsKickMaxGap), "no longer than the rebuild took, and never past the cap")
 }
 
 // #29007 differential: the tick a post asks for (counters refreshed on the last published parts) says what a full rebuild says, field by field.
