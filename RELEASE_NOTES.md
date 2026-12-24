@@ -1,5 +1,27 @@
 # Release Notes
 
+## v2.2.1 — Collaborators get equal in-server authority, and Codex replies stay readable
+
+Task numbers in brackets. Built on v2.2.0. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Equal in-server authority for server collaborators** (#28860): a collaborator a Hub has granted access to a Coral server acts with the same authority as the Operator inside that server, and every action is recorded as the collaborator, never as the Operator. A collaborator can toggle the team settings `roles_only`, `goals_need_approval` and `tasks_need_approval`. A collaborator's answer to a sign-off question is never recorded as a verified Operator answer, and access that is revoked before an action is applied stops that action.
+- **Codex replies are not folded away** (#28879, goal #493): a Codex agent's responses written outside tool-call blocks now show in the chat, not inside a collapsed work group.
+
+### Test and gate fixes in this release
+
+- tests/stress identity, search and resource_hook suites pass on a Linux pool box, and the launcher census accepts `--remote` in a tests/ resource definition (#28788, #28833).
+- A test pins that a collaborator's message on the regular board has the collaborator as its sender (#28864).
+- The v2.2.0 release digests are pinned for `coral machine launch`.
+- Gate: gofmt, go-tests, go-race, cross-build and the browser gate are green on the gated commit.
+
+### Not in this release
+
+- #28842 is held for v2.2.2.
+
 ## v2.2.0 — Server collaboration: a Coral server can be shared with a collaborator through a Hub
 
 Task numbers in brackets. Built on v2.1.60. A prerelease until the Operator promotes it.
