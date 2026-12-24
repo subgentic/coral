@@ -226,6 +226,7 @@ func readAgyTurnEventIncremental(path string, state *agyTurnCache) (string, time
 	if sameTranscriptSnapshot(state.info, info) {
 		return state.event, state.at, state.summary
 	}
+	transcriptOpens.Add(1)
 	f, err := os.Open(path)
 	if err != nil {
 		return "", time.Time{}, ""

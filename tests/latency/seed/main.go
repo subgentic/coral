@@ -71,6 +71,9 @@ func main() {
 		socket   = flag.String("socket", "", "tmux socket path (default <datadir>/tmux.sock)")
 		tmuxBin  = flag.String("tmux", "tmux", "tmux binary")
 		out      = flag.String("out", "", "targets JSON output path")
+		profile  = flag.String("profile", "", "the 1,000-agent scale profile: small, medium or large (see scale.go); the flags above that size the old dataset are then ignored")
+		seed     = flag.Int64("seed", 1, "random seed of a -profile: the same seed gives the same data")
+		useTmux  = flag.Bool("usetmux", true, "with -profile: give each awake agent a real tmux session")
 	)
 	flag.Parse()
 	if *dataDir == "" || *projects == "" || *out == "" {
@@ -95,6 +98,11 @@ func main() {
 	bs, err := board.NewStoreWithKey(filepath.Join(*dataDir, "messageboard.db"), "")
 	must(err)
 	defer bs.Close()
+
+	if *profile != "" {
+		seedScale(ctx, ss, store.NewTaskStore(db), bs, scaleOpts{name: *profile, seed: *seed, dataDir: *dataDir, projects: *projects, socket: *socket, tmux: *tmuxBin, useTmux: *useTmux, bigMB: *bigMB, out: *out})
+		return
+	}
 
 	b, err := bs.CreateBoard(ctx, *label, "Operator")
 	must(err)

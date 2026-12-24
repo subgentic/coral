@@ -42,6 +42,7 @@ func (r *SessionReader) ReadClaudeLocalCommands(sessionID, workingDir string, si
 	if path == "" {
 		return nil
 	}
+	transcriptOpens.Add(1)
 	f, err := os.Open(path)
 	if err != nil {
 		return nil

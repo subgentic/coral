@@ -39,3 +39,35 @@ server, the hogs, the tmux socket and the seeder copy.
 
 Set from the #3740 after-numbers run on main `296439a2` with headroom. Update the `BUD` map in
 `run_all.sh` (and this table) when the budgets change.
+
+## The 1,000-agent load test, simple form (goal #501, N12, task #29004)
+
+`scale.sh` seeds a fixed-seed fleet into its own temp data folder and port (`--cloud-url off`; never `~/.coral` or `:8420`), starts a server cold, and measures it.
+Run it on `mini` or a Linux box, never on the Operator's Mac:
+
+```bash
+PROFILE=small|medium|large SECONDS_STEADY=60 bash tests/latency/scale.sh
+# on mini: coral-board resource claim mini --wait --run -- env SCALE_ALLOW_MAC=1 PROFILE=medium bash tests/latency/scale.sh
+```
+
+| Profile | Registered | Awake | Notes |
+|---|---|---|---|
+| small | 94 | 33 | the shape of 2026-12-23 |
+| medium | 1,000 | 100 | the target; must pass |
+| large | 5,000 | 100 | finds sudden drops; reported only |
+
+Per agent: 30 board tasks, 370 messages, 100 events, 10 personal tasks (Large keeps Medium's totals). One big team (a fifth of the agents, at most 200), the rest in teams of 20.
+Transcripts run 100 KB to 80 MB. `SEED=<n>` changes the data; the same seed gives the same agents, ids and sizes.
+Without tmux the awake agents are seeded asleep, and the run reports `awake = 0` (a server resumes an awake agent that has no terminal by starting its CLI).
+
+It prints the Medium pass marks (status and live-list p95, server CPU and peak RSS, timeouts and 5xx, the first status after a cold start) and writes `scale-metrics.json`
+(`/tmp/scale-metrics-<profile>.json` when the run's folder is removed). A before and after run are compared by diffing two such files. It then runs the work-count checks with
+`CORAL_SCALE_CHECKS=1`, so a check that main fails today prints its failure as the baseline.
+
+Not in this simple form yet: the 100 `mock-agent` processes in real terminals (tmux and built-in), the 100 events/s, 2 posts/s and sleep/wake churn, the browser pages, the 1,000 events/s burst and the 2 s write pause.
+
+### Work-count checks (run on every change)
+
+`internal/server/routes/scale_work_count_test.go` counts work, not time, so it cannot flake: statements per status at 10 and 150 agents; transcripts opened by a status; transcripts
+opened by an unchanged list rebuild; 100 state changes collapsing to one wake; 100 reads of an unchanged list costing one build. The check main fails today
+(a status opens every sleeping agent's transcript) is held with `scaleKnownRed` until N2 lands, and runs under `CORAL_SCALE_CHECKS=1`.
