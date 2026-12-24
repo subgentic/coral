@@ -116,3 +116,37 @@
 /* Finished tagged releases stay available without filling the current queue (#25341). */
 .queue-merges-shipped { margin-top: 16px; }
 .queue-merges-shipped > summary { display: list-item; cursor: pointer; padding: 12px; }
+
+/* Task pools (task #29055): a pool's summary tiles, its members with their states, and the ready tasks that wait for a free member. */
+.queue-pool-link { background: none; border: 0; padding: 0; color: var(--link-text, var(--accent)); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.queue-pool-chip { display: inline-block; padding: 1px 8px; border-radius: var(--radius-lg); background: rgba(var(--accent-rgb), 0.18); color: var(--link-text, var(--accent)); font-size: var(--fs-sm); }
+.queue-pool-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.queue-pool-tile { display: flex; flex-direction: column; gap: 2px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 12px; min-width: 0; }
+.queue-pool-tile b { font-size: var(--fs-xl); font-weight: var(--fw-title); }
+.queue-pool-tile span { color: var(--text-secondary); font-size: var(--fs-base); }
+.queue-pool-section { margin: 0 0 18px; }
+.queue-pool-h { margin: 0 0 8px; font-size: var(--fs-lg); font-weight: var(--fw-title); line-height: var(--lh-label); }
+.queue-pool-members { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; }
+.queue-pool-member { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 8px 0; border-bottom: 1px solid var(--border); min-width: 0; }
+.queue-pool-who { min-width: 8rem; overflow-wrap: anywhere; font-weight: var(--fw-strong); }
+.queue-pool-doing { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); font-size: var(--fs-base); }
+.queue-pool-state { display: inline-block; padding: 1px 8px; border-radius: var(--radius-lg); font-size: var(--fs-sm); white-space: nowrap; background: var(--bg-tertiary); color: var(--text-secondary); }
+.queue-pool-state-working { background: rgba(var(--accent-rgb), 0.18); color: var(--link-text, var(--accent)); }
+.queue-pool-state-idle { background: rgba(var(--success-rgb), 0.18); color: var(--success-text); }
+.queue-pool-state-sleeping, .queue-pool-state-offline { background: var(--bg-tertiary); color: var(--text-secondary); }
+.queue-pool-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.queue-pool-add select { min-width: 14rem; max-width: 100%; }
+.queue-pool-tablewrap { overflow-x: auto; }
+.queue-pool-tasks { width: 100%; border-collapse: collapse; font-size: var(--fs-md); }
+.queue-pool-tasks th { text-align: left; color: var(--text-secondary); font-weight: var(--fw-regular); font-size: var(--fs-base); padding: 4px 10px 6px 0; border-bottom: 1px solid var(--border); }
+.queue-pool-tasks td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+.queue-pool-task { overflow-wrap: anywhere; }
+.queue-pool-priority-critical, .queue-pool-priority-high { color: var(--warning-text); font-weight: var(--fw-strong); }
+.queue-pool-parked { margin-top: 10px; }
+@media (max-width: 700px) {
+    .queue-pool-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .queue-pool-tasks thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .queue-pool-tasks, .queue-pool-tasks tbody, .queue-pool-tasks tr, .queue-pool-tasks td { display: block; }
+    .queue-pool-tasks tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+    .queue-pool-tasks td { border: 0; padding: 2px 0; }
+}
