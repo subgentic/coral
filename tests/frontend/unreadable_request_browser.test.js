@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { INBOX_WORLD } = require('./helpers/inbox_world');
 const BASE = require('./test_base').BASE;
+const { openFolded } = require('./helpers/needs_ledger');
 const { coralReady, framesJs } = require('./helpers/wait');
 
 (async () => {
@@ -46,6 +47,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
             check(/could not read this request in full/i.test(row.text) && /answer it in the agent.s terminal/i.test(row.text), at + 'the row says it and where to answer: ' + row.text);
             check(!!row.open && row.open.text === 'Open agent' && row.open.primary, at + 'Open agent is the main button on the row: ' + JSON.stringify(row.open));
             check(!/can only be rejected/i.test(row.text), at + 'the old wording is gone from the row');
+            await openFolded(ev, waitFor); // task #28842: the closed row keeps the words and Open agent inside Show details
             const seen = await ev(`(() => { const r = document.querySelector('${T} :is(.nl-row,tbody tr)'), n = r.querySelector('.inbox-unread'), o = r.querySelector('button.inbox-open-agent'), vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; return { note: vis(n), open: vis(o), touch: !${mobile} || (!!o && o.getBoundingClientRect().height >= 40) }; })()`);
             check(seen.note && seen.open && seen.touch, at + 'the words and Open agent are on screen on the row (a phone too), as a touch target: ' + JSON.stringify(seen));
             await shot(`unreadable-row-${w}`);
