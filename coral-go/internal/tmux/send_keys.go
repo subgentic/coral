@@ -200,14 +200,10 @@ func (c *Client) typeCommand(ctx context.Context, o terminalinput.Origin, target
 		return ErrEnterWithheld
 	}
 
-	// The line is typed: a launch command's Enter finishes whatever became of the request (its context ended, the client went away), as the
-	// PTY path's does, or the shell is left with a typed line and no script (#5171).
-	enterCtx := ctx
-	if launch {
-		var cancel context.CancelFunc
-		enterCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), launchEnterTimeout)
-		defer cancel()
-	}
+	// The text is typed: its Enter finishes whatever became of the request (its context ended, the websocket closed, the client went away), for every origin, as the PTY path's does (#28933). Else the text stays
+	// typed in the pane with no Enter: a person's message sits unsent and the next send is appended to it, a launch command leaves a typed line in the shell with no script (#5171).
+	enterCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), launchEnterTimeout)
+	defer cancel()
 	if _, err := c.sendKeys(enterCtx, terminalinput.Internal, "-t", target, "Enter"); err != nil {
 		abandon()
 		return fmt.Errorf("send Enter failed: %w", err)
@@ -215,7 +211,7 @@ func (c *Client) typeCommand(ctx context.Context, o terminalinput.Origin, target
 	return nil
 }
 
-// launchEnterTimeout bounds the Enter of a launch command typed into a shell, which no request context can cut short.
+// launchEnterTimeout bounds the Enter of typed text, which no request context can cut short.
 const launchEnterTimeout = 5 * time.Second
 
 // clearInputLine empties the shell's input line on target (Ctrl-U kills the line in bash, zsh and fish), best effort, on a context of its own.

@@ -506,3 +506,28 @@ const agyQuotaSurveyScreen = `● Ran (coral-board read && echo "=== TASK 22386 
 
 ? for shortcuts                                                           Gemini 4 Neon · xhigh
 `
+
+// #28933: the look just before the Enter cannot rule a prompt out on an empty screen (a failed tmux capture answers ""), so the Enter is not pressed.
+func TestAnEmptyScreenBeforeTheEnterWithholdsIt(t *testing.T) {
+	n := "claude-t-enter-empty"
+	defer ForgetSession(n)
+	a := &fakeAgent{screen: idleInputBox}
+	in := AutomatedInput{Term: a, Name: n, Text: "hello", What: "test",
+		Send: func(ctx context.Context) error {
+			a.mu.Lock()
+			a.typed = append(a.typed, "hello")
+			a.mu.Unlock()
+			a.showSequence("") // the screen read right before the Enter comes back empty
+			if !tmux.EnterAllowed(ctx) {
+				return tmux.ErrEnterWithheld
+			}
+			a.mu.Lock()
+			a.typed = append(a.typed, "<Enter>")
+			a.mu.Unlock()
+			return nil
+		}}
+	d, err := DeliverAutomated(context.Background(), in)
+	require.NoError(t, err)
+	assert.Equal(t, Skipped, d)
+	assert.Equal(t, []string{"hello"}, a.sent(), "no Enter on a screen that could not be read")
+}
