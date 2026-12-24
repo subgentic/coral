@@ -76,8 +76,9 @@ function landing(a) {
 /** Draw the area's line and name along its top. One fixed overlay, so it is the same on a table, a list and a pane. */
 function paintMark() {
     if (!mark) { mark = document.createElement('div'); mark.id = 'kbd-area-mark'; mark.setAttribute('aria-hidden', 'true'); mark.appendChild(document.createElement('span')); document.body.appendChild(mark); }
+    if (!document.documentElement.dataset.kbd) { if (!mark.hidden) mark.hidden = true; return; } // keyboard marks off: no layout read and no write, on every scroll of the page (task #28955)
     const r = current && current.root(), box = r && r.getBoundingClientRect();
-    if (!document.documentElement.dataset.kbd || !box || !box.width || dialogOpen()) { mark.hidden = true; return; }
+    if (!box || !box.width || dialogOpen()) { if (!mark.hidden) mark.hidden = true; return; }
     mark.hidden = false;
     Object.assign(mark.style, { left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px` });
     mark.firstChild.textContent = current.name();

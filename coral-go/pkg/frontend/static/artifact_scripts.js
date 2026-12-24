@@ -162,22 +162,34 @@ function button(label, className, onClick) {
     return b;
 }
 
+// The listeners of frames that may be closed without a word: a closed viewer, a replaced preview and Turn off all just drop the frame from the page (task #28955). A listener holds its frame only weakly and
+// holds the file's HTML on the frame itself, so a dropped frame and the whole file go with it; the listener is taken off at the next message from anywhere, or the next frame drawn.
+const liveFrames = new Set();
+function sweepFrames() { for (const l of liveFrames) l.check(); }
 /** The running frame: the host document, scripts only, the HTML handed over once when both the host is ready and Coral's check passed. */
 function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull }) {
+    sweepFrames();
     const frame = document.createElement('iframe');
+    frame.coralHtml = html;
+    const ref = new WeakRef(frame);
     frame.setAttribute('aria-label', `Preview of ${name || 'artifact'}, scripts on`);
     frame.setAttribute('sandbox', 'allow-scripts allow-forms');
     frame.setAttribute('allow', '');
     frame.setAttribute('referrerpolicy', 'no-referrer');
     let ready = false, sent = false, lastHeightAt = -Infinity;
+    const entry = { check: () => { const f = ref.deref(); if (!f || (f.coralSeen && !f.isConnected)) detach(); } };
+    const detach = () => { window.removeEventListener('message', handler); liveFrames.delete(entry); };
     const handler = e => {
+        const frame = ref.deref();
+        if (!frame) { detach(); return; }
+        if (frame.isConnected) frame.coralSeen = true; else if (frame.coralSeen) { detach(); return; }
         if (e.source !== frame.contentWindow) return; // only this host
         const m = e.data;
         if (!m || typeof m !== 'object') return;
         if (m.type === 'coral-artifact-host-ready') {
             if (ready) sent = false; // the host frame was reloaded (a move, Expand): hand the HTML over again
             ready = true;
-            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html, storage: readStore(hex) }, '*'); }
+            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html: frame.coralHtml, storage: readStore(hex) }, '*'); }
         } else if (m.type === 'coral-artifact-height') {
             // the file's one message: a whole number, never taller than the window, and at most one every 250 ms (a file that asks over and over is ignored, not obeyed)
             const now = Date.now();
@@ -189,9 +201,9 @@ function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull 
         else if (m.type === 'coral-artifact-blocked-form') onBlockedForm();
         else if (m.type === 'coral-artifact-storage') { const kept = applyStoreChange(hex, m); if (kept === 'quota') onStoreFull('quota'); else if (!kept) onStoreFull(); }
     };
-    window.addEventListener('message', handler);
+    window.addEventListener('message', handler); liveFrames.add(entry);
     frame.src = HOST_URL;
-    frame.coralDetach = () => window.removeEventListener('message', handler);
+    frame.coralDetach = detach;
     return frame;
 }
 
@@ -227,6 +239,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line, place = 
     wrapper.replaceChildren(strip);
     if (line) wrapper.append(bar('artifact-scripts-line', line));
     place(wrapper, frame); // artifact_preview.js placeFrame: in its zoom box before it loads: moved there later, the host frame loaded twice (task #26132)
+    if (frame.isConnected) frame.coralSeen = true; // on the page now: when it is off the page, its listener goes (a frame that never sent a word would otherwise stay)
     if (h && h.top != null) { // one press allows (task #24409): what stood there (the notice line or the offer row) is the height the bar keeps, so the page does not move under the pointer
         const shorten = () => { if (strip.classList.contains('artifact-scripts-bar-short')) return; strip.firstChild.nodeValue = SHORT_WORDS; strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); };
         const lowered = () => h.top - frame.getBoundingClientRect().top; // the frame's place on screen before the press, less where it is now (the header's Scripts on chip counts too)

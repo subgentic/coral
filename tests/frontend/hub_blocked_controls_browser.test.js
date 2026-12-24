@@ -148,6 +148,21 @@ const HUB_PRELOAD = `(() => {
         assert.equal(s.bar.wake.blocked, true, 'Wake still needs Launch at Interact');
         console.log('   ✓ Wake / Restart: Launch; Unarchive: Interact');
 
+        console.log('4a. A redraw is scanned for what it added, not the whole page (task #28955)');
+        await marked();
+        await ev(`import((window.__coralStatic || '/static/') + 'hub_blocked_controls.js').then(m => { window.__hbc = m; return true; })`);
+        const scans = () => ev(`window.__hbc.scannedControls()`);
+        const total = await ev(`document.querySelectorAll('[data-on-click], [data-agent-action], [data-header-action], [data-hub-closed], [data-hub-blocked-tip], #sleeping-composer button[data-action], .mobile-send-btn').length`);
+        const base = await scans();
+        await ev(`(() => { const d = document.createElement('div'); d.id = 'qa-added-rows'; for (let i = 0; i < 200; i++) { const b = document.createElement('button'); b.dataset.onClick = 'qa-row-' + i; d.appendChild(b); } document.body.appendChild(d); return true; })()`);
+        await waitFor(`window.__hbc.scannedControls() >= ${base + 200}`, 'the scan of the added controls', 6000);
+        await waitStable(`window.__hbc.scannedControls()`, 'the scans to settle', 450);
+        const added = (await scans()) - base;
+        assert.ok(added >= 200 && added <= 215, `the scan after adding 200 controls looked at about those 200 (looked at ${added}); the page holds ${total} others, which the old whole-page scan would have added`);
+        assert.ok(total > 15, 'the page has enough other controls for that to tell the two apart');
+        await ev(`document.getElementById('qa-added-rows').remove(); true`);
+        console.log(`   ✓ added 200 controls, scanned ${added}; the page holds ${total} other controls`);
+
         console.log("4b. What #3942 moved to Launch: Sleep all, team sleep, a board's pause and a message's delete (single-agent sleep stays Interact)");
         await ev(`(() => {
             document.getElementById('qa-hub-controls')?.remove();
