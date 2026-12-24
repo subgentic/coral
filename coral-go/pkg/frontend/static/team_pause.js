@@ -9,6 +9,7 @@ import { showToast } from './utils.js';
 import { bs } from './board_state.js';
 import { importOnce, loadedModule } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 const { isQueued } = await importOnce('./queued_mark.js'); // a pure helper in its own file so a node test can reach it
 await loadStyles('team_pause.css');
 
@@ -20,7 +21,6 @@ export function noteDockPause(team, data) {
     if (data && data.paused && !data.by_sleep && typeof data.since === 'string') pausedSince.set(team, data.since); else pausedSince.delete(team);
 }
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const clock = iso => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
 
 /** What the page knows of the team's pause: { team, paused, since, bySleep } (the team page reads state.teamPause for its header). */

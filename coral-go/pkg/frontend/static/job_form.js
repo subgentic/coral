@@ -10,6 +10,7 @@ import { importOnce } from './import_once.js';
 import { joinBrowse, FOLDER_ON_THIS_COMPUTER } from './dir_row.js';
 import { plural } from './format.js';
 import { debounce } from './debounce.js';
+import { el } from './dom_el.js';
 const { DAYS, MINUTE_STEPS, HOUR_STEPS, composeCron, parseCron } = await importOnce('./cron_picker.js'); // this form loads on first use (#10218), and so do the pieces only it uses
 const { limitSeconds, limitParts } = await importOnce('./time_limit.js');
 const { stripKeys } = await importOnce('./segmented.js'); // the arrows move the choice in the Type and When strips
@@ -38,7 +39,6 @@ const MODES = [['minutes', 'Every N minutes'], ['hours', 'Every N hours'], ['dai
 // A choice button's on state: the look (active) and what a screen reader hears (aria-pressed), set together (#6348).
 const press = (b, on) => { b.classList.toggle('active', on); b.setAttribute('aria-pressed', String(!!on)); };
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
 /** The Repository path shows its end while it is not being edited: a path's last part is the folder's name (#7121). */
 function showPathEnd() {

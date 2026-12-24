@@ -1,8 +1,8 @@
 /* The Cost page's Export CSV (#21021, feature bets stage 1, the approved mock #21017): the cost of the range by task or by goal, as a file for billing a client. It is built from the very rows the page's By task and By goal tables draw
  * (cost_dashboard.js hands them over), so the Total row is the page's Total cost. A cell that starts like a formula is written as text (a task's title is written by an agent): a spreadsheet does not run it. Built with the DOM and textContent. */
 import { closeOnBackdropAndEscape, releaseEscape } from './dialog_close.js';
+import { el } from './dom_el.js';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 export const EXPORT_TASK_HEAD = ['Task', 'Task ID', 'Team', 'Status', 'Agent', 'Started', 'Finished', 'Cost (USD)', 'New input tokens', 'Output tokens', 'Cache read tokens', 'Cache write tokens'];
 export const EXPORT_GOAL_HEAD = ['Goal', 'Goal ID', 'Tasks', 'Cost (USD)', 'New input tokens', 'Output tokens', 'Cache read tokens', 'Cache write tokens'];

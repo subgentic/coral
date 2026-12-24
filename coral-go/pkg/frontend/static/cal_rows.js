@@ -7,12 +7,12 @@
  *   -> the list's node: a <section> per day, each row a button that opens the item (its click, Enter and Space); the first row takes the keyboard when the Calendar hands it on */
 import { importOnce } from './import_once.js';
 import { tipIf } from './data_table.js';
+import { el } from './dom_el.js';
 const { dayKey } = await importOnce('./cal_days.js');
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const pad = n => String(n).padStart(2, '0');
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 const dateOf = v => { const d = v instanceof Date ? v : new Date(typeof v === 'number' ? v : Date.parse(v)); return Number.isFinite(d.getTime()) ? d : null; };
 
 /** A day's heading words: Today, Yesterday, else "Tuesday, 8 December" (the year too when it is not this year's). */

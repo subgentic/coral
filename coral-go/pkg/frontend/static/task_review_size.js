@@ -7,6 +7,7 @@ import { boardFetch, pathId } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
 import { showConfirmModal } from './confirm_dialog.js';
+import { el } from './dom_el.js';
 
 const n = v => Number(v || 0).toLocaleString('en-US');
 const plural = (count, one, many) => `${n(count)} ${Number(count) === 1 ? one : many}`;
@@ -18,7 +19,6 @@ export function reviewSizeWords(v) {
     return { lead: 'Large change.', text: ` ${plural(v.lines, 'line', 'lines')} in ${plural(v.files, 'file', 'files')}; your team's limit is ${limits}.${skipped}`, note: 'This is a warning only. You can still review and approve it.' };
 }
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const post = (project, task, path, body) => boardFetch(project, `/tasks/${pathId(task.id)}/review-size/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
 const refusal = async r => { const j = await r.json().catch(() => ({})); return reasonOf(j, `Coral could not do that (${r.status}).`); };
 /** The task's author, the one a send-back returns it to: the review is the Orchestrator's, the work is the author's. */

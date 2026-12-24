@@ -13,6 +13,7 @@ import { addPendingMessage } from './live_chat.js';
 import { loadBoardTasks, loadAgentTasks } from './task_list.js';
 import { readTaskGoalOptions, fillGoalSelect, chooseGoalLabel } from './task_goals.js';
 import { mountSettingsView } from './settings_view.js'; // the dialog's fields (a startup module)
+import { el } from './dom_el.js';
 
 let _project = '', _dependencies, _created = null; // explicit page context, independent of the selected agent/team
 let _requireGoal = false; // the board asks for a goal on every task: the Goal select has no empty choice to stay on
@@ -24,7 +25,6 @@ let view = null;          // the dialog's form (settings_view in form mode), dra
 
 const PRIORITIES = [{ value: 'critical', label: 'Critical' }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }];
 const board = () => !_solo;
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const names = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 
 function taskFields() {

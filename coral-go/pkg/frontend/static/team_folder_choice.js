@@ -3,10 +3,10 @@
  * the one field the rest of the dialog reads (css: team_template_tiles.css). The mode is on its `data-where-mode` ('new' | 'existing'), which the setup check (launch_where.js) reads. */
 
 import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
 const { setNewFolder, tildeFolder, suggestedFolder } = await importOnce('./folder_suggestion.js');
 const { folderWindow, FOLDER_ICON } = await importOnce('./folder_window.js'); // the one Choose a folder window every Browse opens (task #28190)
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const dirInput = () => document.getElementById('launch-team-dir');
 
 /** 'new' or 'existing': what the person chose for where the team works. */

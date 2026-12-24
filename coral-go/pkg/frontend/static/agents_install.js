@@ -10,6 +10,7 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
 import { redrawLiveList } from './list_hooks.js';
+import { el } from './dom_el.js';
 const { check } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
 const NAMES = { claude: 'Claude Code', codex: 'Codex' };
 const LAUNCHERS = '.sidebar [data-on-click="m-show-launch-modal-then-select-launch-type"], .sidebar [data-on-click="launch-chooser-show"], .sidebar [data-on-click="launch-show"], #phone-fab'; // the sidebar's New team, More and rail +, the phone's New // the Providers page's names for the CLIs that say whether they are signed in
@@ -23,7 +24,6 @@ const ROWS = [
 
 let got = null, asking = null, host = null, hostKind = '', wired = false;
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 
 /** Ask (once a page, or again with recheck) and draw: the panel in place of the cards when nothing is installed, the cards when something is. This computer's own Coral only: through a Hub the page is about other computers. */

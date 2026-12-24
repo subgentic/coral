@@ -6,12 +6,12 @@ import { serverFetch, contextServer, isCloud, isLocalServer } from './server_bas
 import { showToast } from './utils.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 await loadStyles('chief.css');
 
 /** The eight colours are the avatar tokens (variables.css): the number is the token's, the word is what the Operator reads. */
 export const COLORS = [['1', 'Indigo'], ['2', 'Orange'], ['3', 'Teal'], ['4', 'Green'], ['5', 'Blue'], ['6', 'Violet'], ['7', 'Rose'], ['8', 'Magenta']];
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /** The look from /api/chief's answer, with the defaults for what is missing. */
 export function lookOf(j) {

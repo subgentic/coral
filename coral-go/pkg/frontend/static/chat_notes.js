@@ -11,6 +11,7 @@ import { browserLocal } from './safe_storage.js';
 import { sessionKey } from './state.js';
 import { NOTES_PREFIX } from './chat_notes_kept.js';
 import { scrollBehavior } from './motion.js';
+import { el } from './dom_el.js';
 
 const MAX_NOTES = 20, MAX_QUOTE = 4000, MAX_QUESTION = 1000;
 
@@ -51,7 +52,6 @@ const chatEl = () => document.getElementById(CHAT_ID);
 const clip = (s, n) => s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s;
 const oneLine = s => s.replace(/\s+/g, ' ').trim();
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 /* ---- reading the words: the text a bubble shows, as a list of text nodes ---- */
 const eligible = bubble => bubble && bubble.dataset.msgKey && (bubble.classList.contains('human') || bubble.classList.contains('assistant'));

@@ -2,8 +2,8 @@
 // Moved out of data_table.js unchanged (task #22444), so the Tasks list of the team page, which is rows and not a table, draws the same bar. The table's state `st` holds what the bar needs to survive a redraw
 // (selected, rowCache, confirming, choices); `sel` is the table's `selectable` config; clear() empties the selection.
 import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 export function selectionBar({ bar, live, sel, st, clear }) {

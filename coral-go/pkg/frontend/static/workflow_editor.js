@@ -7,6 +7,7 @@ import { registerActions, withId } from './actions.js';
 import { apiFetch } from './api.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
 const { limitSeconds, limitParts } = await importOnce('./time_limit.js'); // only the lazy forms use it (#10218)
 const { WORKFLOW_TEMPLATES, templateById } = await importOnce('./workflow_templates.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
 
@@ -21,7 +22,6 @@ export function initWorkflowEditor(h) { hooks = { ...hooks, ...h }; }
 const MAX_LIMIT_S = 86400; // the server's ceiling for a workflow's time limit (24 hours)
 const DEFAULT_LIMIT_S = 3600;
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
 /** aria-invalid is "true" or absent: an empty attribute reads as false to a screen reader. */
 function markInvalid(e, bad) { if (bad) e.setAttribute('aria-invalid', 'true'); else e.removeAttribute('aria-invalid'); }

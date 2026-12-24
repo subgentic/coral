@@ -4,12 +4,12 @@
 import { importOnce } from './import_once.js';
 import { splitKey } from './server_base.js';
 import { markHidden } from './visible_marks.js';
+import { el } from './dom_el.js';
 const R = await importOnce('./inbox_row.js');
 const Toolbar = await importOnce('./team_toolbar.js');
 const { listComments } = await importOnce('./artifact_comments_api.js');
 const { goalSubject } = await importOnce('./goal_comments.js');
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const firstLine = s => String(s || '').split('\n').map(l => l.trim()).find(Boolean) || '';
 const clean = s => markHidden(String(s || ''), { strict: true }); /* an author's name or a first line with a hidden character shows it written out, in the row and the pane title (task #23792) */
 

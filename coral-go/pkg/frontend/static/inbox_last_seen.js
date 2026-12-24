@@ -1,7 +1,7 @@
+import { el } from './dom_el.js';
 /* Last-known Needs you rows of a computer that went offline (#15380, C). A Hub's Needs you drops a computer's items the moment it stops answering; this keeps what each computer last showed, in this
  * page's memory only (never written to any storage, #15380 Security), and lists it read-only under the table: marked "offline, last seen HH:MM", with no action, and not in any count (the badge, the
  * sidebar and the page header read needsCount(), which never sees these). It is dropped when the person signs out and when a computer is removed. A lazy module: nothing of it loads at start. */
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }; // text only, never markup
 
 const MAX_PER_COMPUTER = 50, LINE_MAX = 140;
 const kept = new Map(); // computer id -> { at, label, rows: [{ kind, line }] }

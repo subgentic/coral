@@ -10,6 +10,7 @@ import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
 import { browserLocal } from './safe_storage.js';
 import { pollEvery } from './overload.js';
+import { el } from './dom_el.js';
 const { check, detect } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
 export { detect };
 const welcome = () => importOnce('./welcome_items.js');
@@ -47,7 +48,6 @@ const fallbackCommand = type => (type !== 'claude' ? NPM.codex : serverOS() === 
 const INSTALLABLE = ['claude', 'codex']; // the two the connect screen installs, Claude Code first
 const shownFolder = () => (sep() === '/' ? `~/Coral/${TEAM}` : teamFolder()); // ~ is not a convention on Windows (#11865)
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 
 let notice = null; // the first-launch notice (Security's gate, task #24470): its id and words come from the server, and Launch acknowledges it before it launches

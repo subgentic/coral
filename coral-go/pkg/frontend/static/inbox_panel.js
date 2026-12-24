@@ -14,6 +14,7 @@
  * a reply draft is kept in memory only (never localStorage or sessionStorage) and dropped by clearInboxDrafts() (sign-out). inbox_no_html_census.test.js holds the first two to account. */
 import { renderSafe } from './safe_markdown.js';
 import { whenText } from './when_text.js';
+import { el } from './dom_el.js';
 
 /** The contract version of the adapter and of mountInbox: a breaking change bumps it, and is a line in the release notes (the hub adapts when it takes the new pin). */
 export const INBOX_CONTRACT = 1;
@@ -35,7 +36,6 @@ export function clearInboxDrafts() {
 const draftKey = (project, id) => `${project}#${id}`;
 
 // ── small helpers (DOM only: text through textContent) ─────────────────────────────────────────────────
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 let _seq = 0;
 const uid = prefix => `${prefix}-${++_seq}`;
 

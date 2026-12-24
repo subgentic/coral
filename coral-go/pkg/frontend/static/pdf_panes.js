@@ -6,8 +6,8 @@
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
 import { currentServer, isCloud, isLocalServer } from './server_base.js';
+import { el } from './dom_el.js';
 
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
 
 function say(frame, text, filepath) {
     const box = el('div', 'pdf-pane-note');

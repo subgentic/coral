@@ -12,10 +12,10 @@ import { importOnce } from './import_once.js';
 import { prepareImage } from './image_attach.js';
 import { postImage } from './image_composer.js';
 import { attachmentsLead } from './shared_images.js';
+import { el } from './dom_el.js';
 const { drawPictureTray } = await importOnce('./picture_tray.js');
 await loadStyles('activity_dialog.css');
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /** The messages of the question's thread, in order: the question, then each message that answers one already in it (a reply to an answer is in too). A pure function of the board's messages after the question. */
 export function threadOf(messages, askId) {

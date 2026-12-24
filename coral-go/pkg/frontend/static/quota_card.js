@@ -7,6 +7,7 @@
 import { serverFetch, LOCAL_SERVER, isCloud, personalInboxSources } from './server_base.js';
 import { serverLabel } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 
 await loadStyles('quota.css');
 
@@ -43,12 +44,6 @@ export function resetWords(iso, now = new Date()) {
     return `Resets ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${hm}`;
 }
 
-function el(tag, cls, text) {
-    const n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (text != null) n.textContent = text;
-    return n;
-}
 
 function limitRow(w, label, who = '') {
     const pct = usedPercent(w), lvl = pct == null ? '' : levelOf(pct), name = label || LIMITS[w.window] || String(w.window || ''), aria = who ? `${who} ${name}` : name;

@@ -2,6 +2,7 @@
  * and how to load them (the launch note). Only this computer's approved skills are offered, so the row is hidden for another computer and when there are none. Everything a skill says is drawn with textContent. */
 import { loadStyles } from './lazy_styles.js';
 import { requestJson } from './api.js';
+import { el } from './dom_el.js';
 await loadStyles('skills.css');
 
 const SKILLS_STAY = 'Skills stay on the computer: open New agent from its own Coral to choose one.'; // the @skill row's pattern (skill_mention.js)
@@ -9,7 +10,6 @@ const MAX = 10; // the server's limit for one launch
 const picked = new Map(); // row id -> Set of skill ids
 const generation = new Map(); // row id -> the latest mount: an answer that arrives after a newer mount began is dropped
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /** The newest version of each skill by name, in the order the names first appear: an older version of a skill the person can pick is not another thing to choose. */
 function newestOnly(list) {

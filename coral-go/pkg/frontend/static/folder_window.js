@@ -5,9 +5,9 @@ import { loadStyles } from './lazy_styles.js';
 import { loadBrowserEntries, folderServer } from './browser.js';
 import { serverFetch, LOCAL_SERVER } from './server_base.js';
 import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
 const { tildeFolder } = await importOnce('./folder_suggestion.js');
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const FOLDER_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 014.5 5H9l2 2.5h8.5A1.5 1.5 0 0121 9v8.5a1.5 1.5 0 01-1.5 1.5h-15A1.5 1.5 0 013 17.5z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
 const UP_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19V6m0 0l-5 5m5-5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 export { FOLDER_ICON };

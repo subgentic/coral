@@ -10,9 +10,9 @@
  *   update(root, { sections, current })               -> draws the same element again with new counts or another current view; the keyboard stays on the item it was on */
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
 const { markOf } = await importOnce('./agent_marks.js');
 await loadStyles('view_list.css'); // the list's rules are not in the start's stylesheet: they arrive with the first screen that draws one (#10706)
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 const HEX = /^#[0-9a-f]{3,8}$/i;
 
 /** Existing folder glyphs and the shared provider mark; decoration never contributes to the button's accessible name. */
