@@ -351,6 +351,7 @@
       "coral-go/pkg/frontend/static/editions.js",
       "coral-go/pkg/frontend/static/live_history.js",
       "coral-go/pkg/frontend/static/mobile_connect.js",
+      "coral-go/pkg/frontend/static/registered_server_view.js",
       "coral-go/pkg/frontend/static/saved_marks.js",
       "coral-go/pkg/frontend/static/server_base.js",
       "coral-go/pkg/frontend/static/server_ssh_setup.js",
@@ -445,6 +446,24 @@
       "coral-go/site_docs/index.md",
       "coral-go/site_docs/privacy.md",
       "coral-go/site_docs/robots.txt"
+    ],
+    "dom_el_census.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_notes.js",
+      "coral-go/pkg/frontend/static/artifact_send_review.js",
+      "coral-go/pkg/frontend/static/chat_status_facts.js",
+      "coral-go/pkg/frontend/static/computer_batch.js",
+      "coral-go/pkg/frontend/static/dom_el.js",
+      "coral-go/pkg/frontend/static/glossary_settings.js",
+      "coral-go/pkg/frontend/static/inbox_item_page.js",
+      "coral-go/pkg/frontend/static/inbox_trust_group.js",
+      "coral-go/pkg/frontend/static/info_background_jobs.js",
+      "coral-go/pkg/frontend/static/live_needs.js",
+      "coral-go/pkg/frontend/static/picture_tray.js",
+      "coral-go/pkg/frontend/static/server_owner_secret.js",
+      "coral-go/pkg/frontend/static/server_ssh_connect.js",
+      "coral-go/pkg/frontend/static/server_ssh_setup.js",
+      "coral-go/pkg/frontend/static/setup_agent.js",
+      "coral-go/pkg/frontend/static/team_guide_roster.js"
     ],
     "dom_null_args.test.js": [
       "coral-go/pkg/frontend/static/**"
@@ -575,7 +594,9 @@
       "coral-go/pkg/frontend/static/team_artifacts_page.js"
     ],
     "inbox_review_read_browser.test.js": [
-      "coral-go/pkg/frontend/static/inbox_row.js"
+      "coral-go/pkg/frontend/static/artifact_viewer.js",
+      "coral-go/pkg/frontend/static/inbox_row.js",
+      "coral-go/pkg/frontend/static/inbox_tab.js"
     ],
     "inbox_row_mock.test.mjs": [
       "coral-go/pkg/frontend/static/css/inbox_row.css",
@@ -593,6 +614,7 @@
       "coral-go/pkg/frontend/static/state.js"
     ],
     "js_unused.test.mjs": [
+      "called from the macOS native app Edit > Find menu in coral-go/cmd/coral-app/menu_darwin.go (task #26878)/**",
       "coral-go/pkg/frontend/**",
       "coral-go/pkg/frontend/static/**"
     ],
@@ -731,6 +753,7 @@
       "coral-go/pkg/frontend/static/server_status.js"
     ],
     "overload.test.mjs": [
+      "coral-go/pkg/frontend/static/agent_view.js",
       "coral-go/pkg/frontend/static/artifact_comment_ask.js",
       "coral-go/pkg/frontend/static/changed_files.js",
       "coral-go/pkg/frontend/static/cloud_connect.js",
@@ -738,6 +761,7 @@
       "coral-go/pkg/frontend/static/mailbox_chats.js",
       "coral-go/pkg/frontend/static/notes.js",
       "coral-go/pkg/frontend/static/overload.js",
+      "coral-go/pkg/frontend/static/platform/detect.js",
       "coral-go/pkg/frontend/static/popout.js",
       "coral-go/pkg/frontend/static/relaunch_badge.js",
       "coral-go/pkg/frontend/static/resume_dialog.js",
@@ -823,7 +847,8 @@
       "coral-go/pkg/frontend/static/saved_marks.js"
     ],
     "selected_style.test.mjs": [
-      "coral-go/pkg/frontend/static/css/components.css"
+      "coral-go/pkg/frontend/static/css/components.css",
+      "coral-go/pkg/frontend/static/css/docs.css"
     ],
     "server_base.test.js": [
       "coral-go/pkg/frontend/static/artifact_paths.js",
