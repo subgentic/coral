@@ -86,8 +86,14 @@ function reasonFor(el, tier) {
 }
 
 /** Mark (or unmark) every control under `root` by what its agent's machine allows. */
+const CONTROLS = '[data-on-click], [data-agent-action], [data-header-action], [data-hub-closed], [data-hub-blocked-tip], #sleeping-composer button[data-action], .mobile-send-btn';
+let _scanned = 0;
+/** How many controls the scans looked at so far (a suite reads it to see that a redraw scans what was added, not the whole page, task #28955). */
+export function scannedControls() { return _scanned; }
 export function markBlockedControls(root = document) {
-    for (const el of root.querySelectorAll('[data-on-click], [data-agent-action], [data-header-action], [data-hub-closed], [data-hub-blocked-tip], #sleeping-composer button[data-action], .mobile-send-btn')) {
+    const own = root.matches && root.matches(CONTROLS) ? [root] : [];
+    for (const el of [...own, ...root.querySelectorAll(CONTROLS)]) {
+        _scanned++;
         const tier = tierOf(el);
         const was = el.classList.contains('hub-blocked');
         // A control with no tier of its own is another module's to dim (the launch dialog's buttons, #4586): only what this scan marked is cleared.
@@ -119,17 +125,27 @@ function _clear(el) {
     }
 }
 
-let _timer = 0;
-function _soon() {
-    if (_timer) return;
-    _timer = setTimeout(() => { _timer = 0; markBlockedControls(); }, 120);
+let _timer = 0, _full = false;
+const _added = new Set();
+function _flush() {
+    _timer = 0;
+    const nodes = [..._added].filter(n => n.isConnected); _added.clear();
+    if (_full) { _full = false; markBlockedControls(); return; }
+    for (const n of nodes) if (n.isConnected) markBlockedControls(n);
+}
+function _later() { if (!_timer) _timer = setTimeout(_flush, 120); }
+// The whole page again: the access changed, or the safety tick. A redraw only looks at the nodes it added.
+function _soon() { _full = true; _later(); }
+function _soonAdded(records) {
+    for (const r of records) for (const n of r.addedNodes) if (n.nodeType === 1) _added.add(n);
+    if (_added.size) _later();
 }
 
 if (typeof document !== 'undefined') {
     document.addEventListener('coral:hub-access-changed', _soon);
     document.addEventListener('coral:server-access-loaded', _soon);
     if (isCloud()) {
-        new MutationObserver(_soon).observe(document.body || document.documentElement, { childList: true, subtree: true });
+        new MutationObserver(_soonAdded).observe(document.body || document.documentElement, { childList: true, subtree: true });
         // A redraw that changes nothing draws nothing new, and the hub's list is cached for 15 s: look again now and then, so a
         // tier changed at the hub shows up here without a click.
         pollEvery(() => markBlockedControls(), 5000);

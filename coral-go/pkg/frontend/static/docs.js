@@ -489,7 +489,11 @@ function focusableCode(content) {
 // ── Tables on a phone (#7162) ──────────────────────────────────────────
 
 /** Each table sits in a labelled, focusable scroll region (a keyboard reaches what overflows) with a visible line that says it scrolls sideways, drawn only while it does. */
+let tablesWatched = false;
+const syncTableHint = wrap => { const hint = wrap.previousElementSibling; if (hint) hint.hidden = !(wrap.scrollWidth > wrap.clientWidth + 1); };
 function wrapTables(content) {
+    // one resize listener for the page, not one for each table of each doc shown: a closed article's tables were held by theirs (task #28955)
+    if (!tablesWatched) { tablesWatched = true; window.addEventListener('resize', () => { for (const wrap of document.querySelectorAll('.docs-table-wrap')) syncTableHint(wrap); }); }
     content.querySelectorAll('table').forEach((table, i) => {
         const wrap = document.createElement('div'); wrap.className = 'docs-table-wrap';
         wrap.tabIndex = 0; wrap.setAttribute('role', 'region');
@@ -498,8 +502,8 @@ function wrapTables(content) {
         const hint = document.createElement('p'); hint.className = 'docs-table-hint'; hint.hidden = true; hint.textContent = 'Scroll sideways to see every column';
         table.replaceWith(wrap); wrap.append(table);
         wrap.before(hint);
-        const sync = () => { hint.hidden = !(wrap.scrollWidth > wrap.clientWidth + 1); };
-        sync(); requestAnimationFrame(sync); window.addEventListener('resize', () => { if (wrap.isConnected) sync(); });
+        const sync = () => syncTableHint(wrap);
+        sync(); requestAnimationFrame(sync);
     });
 }
 
