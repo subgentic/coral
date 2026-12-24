@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -88,34 +89,55 @@ func agyUserInput(entry map[string]any, timestamp string) []map[string]any {
 	if cleaned == "" || isSystemInjected(cleaned) {
 		return nil
 	}
-	return []map[string]any{{"type": "user", "timestamp": timestamp, "content": cleaned}}
+	msg := map[string]any{"type": "user", "timestamp": timestamp, "content": cleaned}
+	if strings.HasPrefix(cleaned, agyBootstrapPrefix) {
+		msg["coral_notice"] = true // Coral's launch prompt is Coral's, not a person's: the chat shows it as a notice, not a tall human bubble
+	}
+	return []map[string]any{msg}
 }
+
+// agyBootstrapPrefix starts the prompt Coral gives an agent at launch (agent.DocsPromptLine); jsonl cannot import agent, so the words are repeated, and a test pins them to it.
+const agyBootstrapPrefix = "Coral's docs for agents:"
 
 // agyPlannerResponse is the agent's reply and its tool calls; each call is noted in toolUseNames for the results
 // that follow.
 func agyPlannerResponse(entry map[string]any, timestamp string, toolUseNames map[string]string) []map[string]any {
 	content, _ := entry["content"].(string)
+	thinking, _ := entry["thinking"].(string)
+	thinking = strings.TrimSpace(thinking)
 	var toolUses []map[string]any
+	var pending []string
 	if tcs, ok := entry["tool_calls"].([]any); ok {
 		for i, rawTc := range tcs {
 			tc, ok := rawTc.(map[string]any)
 			if !ok {
 				continue
 			}
-			toolUses = append(toolUses, agyToolUse(entry, i, tc, toolUseNames))
+			use := agyToolUse(entry, i, tc, toolUseNames)
+			toolUses = append(toolUses, use)
+			pending = append(pending, use["tool_use_id"].(string))
 		}
 	}
-	if content == "" && len(toolUses) == 0 {
+	// The results of this reply's calls follow as one result step each, in call order: a new reply starts the queue over (a call that never got a result must not take the next reply's).
+	toolUseNames[agyPendingKey] = strings.Join(pending, "\n")
+	if content == "" && thinking == "" && len(toolUses) == 0 {
 		return nil
 	}
-	return []map[string]any{{
+	out := map[string]any{
 		"type":      "assistant",
 		"timestamp": timestamp,
 		"content":   content,
 		"text":      content,
 		"tool_uses": toolUses,
-	}}
+	}
+	if thinking != "" {
+		out["thinking"] = truncate(thinking, 10000) // as Pi's thinking is cut
+	}
+	return []map[string]any{out}
 }
+
+// agyPendingKey is where toolUseNames keeps the ids of the calls of the latest reply still waiting for a result, in call order, one per line.
+const agyPendingKey = "__pending_call_ids"
 
 // agyToolUse is the i-th tool call of a reply: its name and id (recorded in toolUseNames, with the last call's), what
 // it does, and an input summary.
@@ -163,6 +185,29 @@ func agyToolDetails(name string, args, toolEntry map[string]any) {
 		if cmd != "" {
 			toolEntry["command"] = cmd
 			toolEntry["input_summary"] = truncate(cmd, 200)
+		}
+	case "edit_file": // agy 1.6.3: Path, Target, Replacement
+		path := cleanAgyArgString(args["Path"])
+		if oldStr := cleanAgyArgString(args["Target"]); oldStr != "" {
+			toolEntry["old_string"] = oldStr
+		}
+		if newStr := cleanAgyArgString(args["Replacement"]); newStr != "" {
+			toolEntry["new_string"] = newStr
+		}
+		if path != "" {
+			toolEntry["input_summary"] = path
+		}
+	case "write_file": // agy 1.6.3: Path, Content
+		path := cleanAgyArgString(args["Path"])
+		if code := cleanAgyArgString(args["Content"]); code != "" {
+			toolEntry["write_content"] = truncateContent(code)
+		}
+		if path != "" {
+			toolEntry["input_summary"] = path
+		}
+	case "read_file": // agy 1.6.3: Path, with optional StartLine and EndLine
+		if path := cleanAgyArgString(args["Path"]); path != "" {
+			toolEntry["input_summary"] = agyLineRange(path, cleanAgyArgString(args["StartLine"]), cleanAgyArgString(args["EndLine"]))
 		}
 	case "replace_file_content":
 		targetFile := cleanAgyArgString(args["TargetFile"])
@@ -218,6 +263,17 @@ func agyToolDetails(name string, args, toolEntry map[string]any) {
 	}
 }
 
+// agyLineRange is a file with the lines asked for: "path", "path:3" or "path:3-9".
+func agyLineRange(path, startLine, endLine string) string {
+	switch {
+	case startLine != "" && endLine != "":
+		return fmt.Sprintf("%s:%s-%s", path, startLine, endLine)
+	case startLine != "":
+		return fmt.Sprintf("%s:%s", path, startLine)
+	}
+	return path
+}
+
 // agyQuestions is ask_question's questions: a JSON array sent as a string is decoded, anything else kept as sent.
 func agyQuestions(rawQ any) any {
 	if qStr, ok := rawQ.(string); ok && strings.HasPrefix(strings.TrimSpace(qStr), "[") {
@@ -236,7 +292,7 @@ func agyFallbackSummary(name string, args map[string]any, desc string) any {
 	if desc != "" {
 		return desc
 	}
-	for _, key := range []string{"TargetFile", "AbsolutePath", "CommandLine", "Url", "query", "Prompt", "Message", "path"} {
+	for _, key := range []string{"TargetFile", "AbsolutePath", "Path", "CommandLine", "Url", "query", "Prompt", "Message", "path"} {
 		if val := cleanAgyArgString(args[key]); val != "" {
 			return truncate(val, 200)
 		}
@@ -247,18 +303,27 @@ func agyFallbackSummary(name string, args map[string]any, desc string) any {
 	return name
 }
 
-// agyToolResult is a tool's output, matched to its call: the call one step before it, else the last call made.
+// agyToolResult is a tool's output, matched to its call. A reply's calls get one result step each, in call order, so
+// the result takes the oldest call of the latest reply still waiting (parallel calls no longer all land on the
+// last); with none waiting (a transcript read from the middle) it is the call one step before it, else the last call.
+// A command that exited non-zero is an error whatever its status says.
 func agyToolResult(entry map[string]any, timestamp string, toolUseNames map[string]string) []map[string]any {
+	callID := ""
+	if q := toolUseNames[agyPendingKey]; q != "" { // taken even when the result has no text: it still used up its call
+		callID, q, _ = strings.Cut(q, "\n")
+		toolUseNames[agyPendingKey] = q
+	}
 	content, _ := entry["content"].(string)
 	if strings.TrimSpace(content) == "" {
 		return nil
 	}
-	var callID, toolName string
-	if stepIdx, ok := entry["step_index"].(float64); ok {
-		candidateID := fmt.Sprintf("step-%d-0", int(stepIdx)-1)
-		if name, ok := toolUseNames[candidateID]; ok {
-			callID = candidateID
-			toolName = name
+	toolName := toolUseNames[callID]
+	if callID == "" {
+		if stepIdx, ok := entry["step_index"].(float64); ok {
+			candidateID := fmt.Sprintf("step-%d-0", int(stepIdx)-1)
+			if name, ok := toolUseNames[candidateID]; ok {
+				callID, toolName = candidateID, name
+			}
 		}
 	}
 	if callID == "" {
@@ -269,6 +334,9 @@ func agyToolResult(entry map[string]any, timestamp string, toolUseNames map[stri
 	if status, _ := entry["status"].(string); status == "ERROR" {
 		isError = true
 	}
+	if agyExitedNonZero(entry["exit_code"]) {
+		isError = true
+	}
 	return []map[string]any{{
 		"type":        "tool_result",
 		"timestamp":   timestamp,
@@ -277,6 +345,18 @@ func agyToolResult(entry map[string]any, timestamp string, toolUseNames map[stri
 		"tool_use_id": callID,
 		"is_error":    isError,
 	}}
+}
+
+// agyExitedNonZero reports a command's exit_code that is a number (or a number as text) other than zero.
+func agyExitedNonZero(v any) bool {
+	switch n := v.(type) {
+	case float64:
+		return n != 0
+	case string:
+		code, err := strconv.Atoi(strings.TrimSpace(n))
+		return err == nil && code != 0
+	}
+	return false
 }
 
 // parseGeminiEntry handles Gemini JSON transcript format.
