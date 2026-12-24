@@ -40,7 +40,7 @@ for n in $(seq 1 "$RUNS"); do
       L="${pair%%=*}"; B="${pair#*=}"; D="$WORK/run-$L-$w-$n"
       rm -rf "$D"; cp -c -R "$WORK/tpl-$L" "$D" 2>/dev/null || cp -R "$WORK/tpl-$L" "$D"
       start "$B" "$D" "$WORK/srv-$L-$w-$n.log"
-      # a test password, so the page opens as a normal session: a fresh data dir shows "Protect Coral with a password", which rechecks auth-status every 5 s (task #24645)
+      # a test password, so the page opens as a normal session: a fresh data dir shows "Create a password for Coral", which rechecks auth-status every 5 s (task #24645)
       printf 'latency-test-password-24645\n' | CORAL_DATA_DIR="$D" "$B" set-password --stdin --url "http://127.0.0.1:$PORT" >> "$WORK/srv-$L-$w-$n.log" 2>&1 || { echo "set-password failed: $WORK/srv-$L-$w-$n.log"; exit 1; }
       sleep 5 # startup work (indexer, migrations) settles before the page opens
       node "$HERE/measure.mjs" "$L" "http://127.0.0.1:$PORT" "$B" "$D" "$w" "$WORK/res-$L-$w-$n.json" || echo "run $L $w $n failed"

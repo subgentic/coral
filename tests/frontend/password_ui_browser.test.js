@@ -50,7 +50,7 @@ const BASE = require('./test_base').BASE;
             // 1. the prompt: password-manager fields, Show/Hide, advisory meter
             await ui.maybePromptSetPassword();
             await waitFor(() => $('set-password-modal'), 'the prompt');
-            out.lead1 = document.querySelector('#set-password-modal .pw-lead').textContent; // one wording for every visit (#6010)
+            out.lead1 = document.getElementById('set-password-title').textContent + '|' + !!document.querySelector('#set-password-modal .pw-lead'); // one wording for every visit (#6010)
             out.fields = { newAc: $('set-password-new').autocomplete, confAc: $('set-password-confirm').autocomplete, type: $('set-password-new').type,
                 username: (() => { const u = document.querySelector('#set-password-form input[name=username]'); return u ? { ac: u.autocomplete, hidden: u.hidden } : null; })(),
                 focused: document.activeElement.id };
@@ -74,7 +74,7 @@ const BASE = require('./test_base').BASE;
 
             // 2. no way past it (#11892, the Operator): no Not now, Escape does nothing, and an old Not now flag from an earlier version is ignored
             status = { authenticated: true, method: 'session', password_set: false, local: true };
-            await ui.maybePromptSetPassword(); await waitFor(() => $('set-password-modal'), 'prompt again'); out.lead2 = document.querySelector('#set-password-modal .pw-lead').textContent;
+            await ui.maybePromptSetPassword(); await waitFor(() => $('set-password-modal'), 'prompt again'); out.lead2 = document.getElementById('set-password-title').textContent + '|' + !!document.querySelector('#set-password-modal .pw-lead');
             out.laterButton = !!$('set-password-later'); out.buttons = [...document.querySelectorAll('#set-password-modal .modal-footer button')].map(b => b.textContent.trim());
             document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
             out.openAfterEscape = !!$('set-password-modal');
@@ -166,7 +166,7 @@ const BASE = require('./test_base').BASE;
         assert.deepEqual(out.fields.username, { ac: 'username', hidden: true }, 'a username field for the password manager');
         assert.equal(out.fields.type, 'password'); assert.equal(out.fields.focused, 'set-password-new', 'focus moves to the password');
         assert.equal(out.shown, 'text'); assert.equal(out.hiddenAgain, 'password', 'Show then Hide');
-        assert.equal(out.lead1, 'Agents run commands on this computer, so a browser needs a password to open Coral. Change it in Settings, Security.', 'the dialog says why Coral asks for a password, not a change notice (#25086)');
+        assert.equal(out.lead1, 'Create a password for Coral|false', 'the dialog is titled Create a password for Coral and has no lead paragraph (#28917)');
         assert.equal(out.lead2, out.lead1, 'the same words on a later visit, and no "nothing changed" notice');
         assert.doesNotMatch(out.lead1 + out.lead2, /nothing changed|now asks browsers/);
         assert.deepEqual(out.weak, { level: 'weak', disabled: false }, 'the meter advises and never blocks');

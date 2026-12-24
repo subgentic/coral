@@ -114,11 +114,9 @@ export function showSetPasswordModal({ required = false } = {}) {
     const modal = el('div', 'modal'); modal.id = 'set-password-modal';
     modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'set-password-title');
     const content = el('div', 'modal-content dlg-confirm');
-    const head = el('div', 'modal-header'); const title = el('h3', '', 'Protect Coral with a password'); title.id = 'set-password-title'; head.append(title);
+    const head = el('div', 'modal-header'); const title = el('h3', '', 'Create a password for Coral'); title.id = 'set-password-title'; head.append(title);
     const body = el('div', 'modal-body');
-    // One wording for everyone (a new install and an upgrade alike): what the password is for and where to change it (#17695; the web sign-in page, auth_page.go, keeps its own words: a browser there cannot reach Settings). The server has no first-run marker, and nobody needs "nothing changed here" (#6010).
-    body.append(el('p', 'pw-lead', 'Agents run commands on this computer, so a browser needs a password to open Coral. Change it in Settings, Security.')); // why it asks, not only what it does (the v2.1.31 walk: 'no reason given', #25086)
-    if (required) body.append(el('p', 'pw-lead pw-required', 'Set one to start.')); // no Cancel here, so the dialog says what to do (#16594, #25086)
+    // One wording for everyone (a new install and an upgrade alike): the title says what to do and nothing else (the blind-VM walk, #28917: 'Just say create a password for Coral'). The web sign-in page, auth_page.go, keeps its own words.
     const form = el('form', 'pw-form'); form.autocomplete = 'on'; form.id = 'set-password-form';
     const pw = passwordField({ id: 'set-password-new', label: 'Password', autocomplete: 'new-password', name: 'new-password' });
     pw.input.setAttribute('aria-describedby', 'set-password-strength');
