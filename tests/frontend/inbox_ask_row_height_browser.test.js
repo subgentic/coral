@@ -52,7 +52,6 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 await waitFor(`(() => { const t = [...document.querySelectorAll('${host} .nl-row')].map(r => r.textContent).join(' '); return /plan-1\\.md/.test(t) && ${JSON.stringify(asks.map(a => a.asker))}.every(n => t.includes(n)); })()`, at + where + ': the review row and the four questions', 12000);
                 await ev(framesJs(2));
                 const got = await measure(host), review = (got.find(([k]) => k === 'review') || [])[1];
-                for (const nm of ['Automation Asker', 'Short Asker']) console.log('DIAG ' + nm + ' ' + JSON.stringify(await ev(`(() => { const r = [...document.querySelectorAll('${host} .nl-row')].find(x => x.textContent.includes('${nm}')); if (!r) return null; const rb = r.getBoundingClientRect(); return [Math.round(rb.height), ...[...r.querySelectorAll('*')].filter(n => n.getClientRects().length && !n.closest('svg')).map(n => n.tagName + '.' + String(n.className).slice(0, 28) + ' ' + Math.round(n.getBoundingClientRect().top - rb.top) + '+' + Math.round(n.getBoundingClientRect().height))]; })()`)));
                 console.log(at + where + ': row heights ' + JSON.stringify(got));
                 for (const a of asks) { const hh = (got.find(([k]) => k === a.asker) || [])[1]; check(review > 0 && Math.abs(hh - review) <= 1, `${at}${where}: the question of ${a.asker} is as tall as the review row (${hh} px, the review row ${review} px)`); }
                 await shot(`ask-row-height-${where.replace(/\W+/g, '-')}-${w}`);
