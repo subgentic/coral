@@ -207,6 +207,9 @@ func (h *SessionsHandler) markEndedAfterFailedSend(ctx context.Context, name, ag
 	if sessionID == "" || h.ss == nil {
 		return false
 	}
+	if ptymanager.StartRecent(name, ptymanager.StartGrace) { // its start is scheduled or was just typed: the shell is the CLI about to run, and marking it asleep lets a second wake revoke its token (#28907)
+		return false
+	}
 	if exited, _, _ := ptymanager.AgentExitedForLaunch(ctx, h.terminal, name, agentType, sessionID); !exited { // a shell of unknown contents is not marked ended (Security on #216)
 		return false
 	}

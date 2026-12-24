@@ -95,6 +95,7 @@ type wakePlan struct {
 	params                                                agent.LaunchParams
 	backend, sessionName, logFile, boardName, displayName string
 	freshStart                                            bool // the conversation was gone: started new, and the board is told (#12714)
+	cliSaidGone                                           bool // the CLI printed "No conversation found": it started and exited, so the start grace does not hold this wake back (#28907)
 }
 
 func (h *SessionsHandler) prepareWake(ctx context.Context, ls *store.LiveSession, noStartPrompt bool) (*wakePlan, error) {
@@ -219,8 +220,11 @@ func (h *SessionsHandler) prepareWake(ctx context.Context, ls *store.LiveSession
 	// Coral finds no transcript AND that Coral once read one for this session (it recorded token usage from it): an agent whose Claude uses a config folder Coral does not see (its own CLAUDE_CONFIG_DIR) has none of Coral's
 	// finds, and is resumed, never started fresh on a lookup that could not have found it. Coral's look also counts when the folder it looked in holds this directory's other conversations (task #28307): a start killed before
 	// its first turn left no transcript and no token usage, and every wake after it resumed a conversation that never was ("No conversation found") and left the agent asleep.
-	freshStart := false
-	if ls.AgentType == at.Claude && launchParams.ResumeSessionID != "" && (forceFresh(ls.SessionID) || (!claudeConversationFound(ls.SessionID, ls.WorkingDir) && (h.ss.SessionHasTokenUsage(ctx, ls.SessionID) || claudeFolderSeen(ls.WorkingDir)))) {
+	freshStart, cliSaidGone := false, false
+	if ls.AgentType == at.Claude && launchParams.ResumeSessionID != "" {
+		cliSaidGone = forceFresh(ls.SessionID) // the CLI's own line, read from its log: it did start, and has exited
+	}
+	if ls.AgentType == at.Claude && launchParams.ResumeSessionID != "" && (cliSaidGone || (!claudeConversationFound(ls.SessionID, ls.WorkingDir) && (h.ss.SessionHasTokenUsage(ctx, ls.SessionID) || claudeFolderSeen(ls.WorkingDir)))) {
 		log.Printf("[wake] session=%s: Claude could not find its conversation (no transcript for it); starting a new one with its role", sessionName)
 		launchParams.ResumeSessionID = ""
 		freshStart = true
@@ -266,7 +270,7 @@ func (h *SessionsHandler) prepareWake(ctx context.Context, ls *store.LiveSession
 	if !launchParams.NoStartPrompt && launchParams.ResumeSessionID != "" {
 		launchParams.Prompt = wakeNote(boardName != "")
 	}
-	return &wakePlan{agentImpl: agentImpl, params: launchParams, backend: backend, sessionName: sessionName, logFile: logFile, boardName: boardName, displayName: displayName, freshStart: freshStart}, nil
+	return &wakePlan{agentImpl: agentImpl, params: launchParams, backend: backend, sessionName: sessionName, logFile: logFile, boardName: boardName, displayName: displayName, freshStart: freshStart, cliSaidGone: cliSaidGone}, nil
 }
 
 func (h *SessionsHandler) startWake(ctx context.Context, ls *store.LiveSession, plan *wakePlan, launched *bool) error {
@@ -300,7 +304,10 @@ func (h *SessionsHandler) startWake(ctx context.Context, ls *store.LiveSession, 
 	}
 	// The terminal is there but the agent CLI exited from it, leaving a plain shell (#3219):
 	// resume the agent in that shell, as launch does, instead of only clearing the flag.
-	if alreadyRunning && ls.AgentType != at.Terminal && h.terminal != nil {
+	if alreadyRunning && ls.AgentType != at.Terminal && h.terminal != nil && !plan.cliSaidGone && ptymanager.StartRecent(sessionName, ptymanager.StartGrace) {
+		// Its start is scheduled or was typed a moment ago (and the CLI has not said it is gone): the bare shell is the CLI about to run. A second launch line would mint a second token and revoke the first, which the running agent holds (#28907).
+		log.Printf("[wake] session=%s: its start was typed lately, not relaunching over it", sessionName)
+	} else if alreadyRunning && ls.AgentType != at.Terminal && h.terminal != nil {
 		exited, fg, refusal := ptymanager.AgentExitedForLaunch(ctx, h.terminal, sessionName, ls.AgentType, ls.SessionID)
 		if refusal != "" {
 			// A shell of unknown contents (git-bash, WSL) in the agent's terminal: its launch line is not typed into it, the sleeping flag is

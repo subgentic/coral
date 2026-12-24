@@ -49,3 +49,31 @@ func TestCodexLimitOnScreen(t *testing.T) {
 	assert.True(t, ok)
 	assert.Zero(t, resets, "an unreadable date is a limit with no time")
 }
+
+// #28907: a notice that Codex has worked past is an old one. A short reply after the reset used to bring the old banner back, because the scan went up
+// over the "Worked for" line and the reply to the notice, and the agent's nudges stopped every 10 s.
+func TestCodexLimitOnScreen_NewerWorkEndsTheNotice(t *testing.T) {
+	now := time.Date(2026, 10, 27, 12, 0, 0, 0, time.UTC)
+	const banner = "■ You've hit your usage limit. Try again in 3 days 2 hours 5 minutes.\n"
+	const tail = "\n› Ask Codex to do anything\n\n  gpt-5.5 high · ~/work\n"
+	for name, screen := range map[string]string{
+		"a reply after the notice":     banner + "\n• Done, the tests pass.\n" + tail,
+		"a worked-for line after it":   banner + "\n─ Worked for 4s ─────\n• ok\n" + tail,
+		"a bullet worked-for line":     banner + "• Worked for 9s\n" + tail,
+		"a tool line after the notice": banner + "▸ Ran go test ./...\n" + tail,
+		"an indented reply":            banner + "  • sure\n" + tail,
+		"a reply even with many lines": banner + "• first\n  more\n  more\n" + tail,
+	} {
+		_, ok := CodexLimitOnScreen(screen, now)
+		assert.False(t, ok, name)
+	}
+	// The notice with nothing after it but the prompt, or with its own wrapped lines, still counts.
+	for name, screen := range map[string]string{
+		"just the prompt":  banner + tail,
+		"wrapped notice":   "■ You've hit your usage limit. Upgrade to Pro or\ntry again in 2h.\n" + tail,
+		"older work above": "• Worked for 9s\n• an earlier reply\n\n" + banner + tail,
+	} {
+		_, ok := CodexLimitOnScreen(screen, now)
+		assert.True(t, ok, name)
+	}
+}

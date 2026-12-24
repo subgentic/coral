@@ -18,6 +18,10 @@ import (
 // codexLimitRe: the notice starts its line behind Codex's ■ bullet; a program's echo or a pasted line without it is not the notice.
 var codexLimitRe = regexp.MustCompile(`(?i)^\s*\x{25A0}\s*you['’]ve hit your usage limit\b`)
 
+// codexNewWorkRe: a line of Codex's own output that comes after a limit notice means the agent has run again since: its "Worked for 9s" summary, or a reply or a tool line behind a • or ▸ bullet.
+// The notice's own wrapped lines carry no bullet, and its ■ is not one of these.
+var codexNewWorkRe = regexp.MustCompile(`^\s*[\x{2022}\x{25B8}]\s*\S`)
+
 // codexLimitLines is how much of the screen's bottom counts: the notice scrolls away once Codex works again.
 const codexLimitLines = 10
 
@@ -32,6 +36,9 @@ var (
 func CodexLimitOnScreen(screen string, now time.Time) (resets time.Duration, ok bool) {
 	lines := tailLines(screenText(screen), codexLimitLines)
 	for i := len(lines) - 1; i >= 0; i-- {
+		if codexNewWorkRe.MatchString(lines[i]) {
+			return 0, false // Codex worked or answered after the notice (a "Worked for" line, a reply): what lies above is an old notice, and re-reading it would stop the nudges every 10 s (#28907)
+		}
 		if !codexLimitRe.MatchString(lines[i]) {
 			continue
 		}

@@ -2626,6 +2626,8 @@ func stubCLIPaths(t *testing.T, ss *store.SessionStore) {
 
 func setupSessionsTestServerWithConfig(t *testing.T, cfg *config.Config) (*httptest.Server, *SessionsHandler, *mockSessionTerminal, *store.SessionStore) {
 	t.Helper()
+	ptymanager.ResetStartMarks() // a start typed by an earlier test holds the same session name in its grace (#28907)
+	t.Cleanup(ptymanager.ResetStartMarks)
 
 	if cfg.LogDir == "" {
 		cfg.LogDir = t.TempDir()
