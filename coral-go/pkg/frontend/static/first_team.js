@@ -7,6 +7,7 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
 import { browserLocal } from './safe_storage.js';
+import { pollEvery } from './overload.js';
 const { check, detect } = await importOnce('./provider_detect.js'); // through importOnce: a failed load can be tried again
 export { detect };
 const welcome = () => importOnce('./welcome_items.js');
@@ -14,7 +15,7 @@ const welcome = () => importOnce('./welcome_items.js');
 await loadStyles('first_team_form.css');
 
 export const TEAM = 'demo-team';
-const PROVIDERS = [['claude', 'Claude Code', 'claude', 'npm install -g @anthropic-ai/claude-code'], ['codex', 'Codex', 'codex', 'npm install -g @openai/codex'], ['agy', 'Antigravity', 'agy', '']]; // the order one is picked in when more than one is ready
+const PROVIDERS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['agy', 'Antigravity']]; // the order one is picked in when more than one is ready
 const label = type => (PROVIDERS.find(p => p[0] === type) || [type, type])[1];
 /** A team launched with no first task introduces itself so (team_dialogs.js). */
 export const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what you want to make and I get it done with you.', 'What do you want to work on first?'];
@@ -37,13 +38,18 @@ export const ORCHESTRATOR_PROMPT = 'You are the orchestrator of this team, and t
 const root = () => String(document.body.dataset.coralRoot || '').replace(/[\\/]+$/, '');
 const sep = () => (root().includes('\\') && !root().includes('/') ? '\\' : '/');
 export const teamFolder = () => [root(), 'Coral', TEAM].join(sep());
+/** The connect screen (task #28972, the mock the Operator approved in task #28966): what the server's computer is, read from its home folder, for "how to open a terminal" and the command shown when the check gave none. */
+const serverOS = () => (sep() === '\\' ? 'windows' : /^\/Users\//.test(root()) ? 'mac' : 'linux');
+const NPM = { claude: 'npm install -g @anthropic-ai/claude-code', codex: 'npm install -g @openai/codex' };
+const fallbackCommand = type => (type !== 'claude' ? NPM.codex : serverOS() === 'windows' ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash');
+const INSTALLABLE = ['claude', 'codex']; // the two the connect screen installs, Claude Code first
 const shownFolder = () => (sep() === '/' ? `~/Coral/${TEAM}` : teamFolder()); // ~ is not a convention on Windows (#11865)
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 
 let notice = null; // the first-launch notice (Security's gate, task #24470): its id and words come from the server, and Launch acknowledges it before it launches
-let view = { kind: 'checking' }, host = null, actions = null, checking = false, poll = 0, chosen = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
+let view = { kind: 'checking' }, host = null, actions = null, checking = false, poll = 0, chosen = '', tab = '', adding = '', npmInstead = false, waiting = 0, waitUntil = 0, drawn = ''; // chosen: the provider the person picked in "Starts on" (kept across a recheck while it is still ready)
 
 async function refresh(recheck = false) {
     if (checking || view.kind === 'launching') return;
@@ -54,7 +60,7 @@ async function refresh(recheck = false) {
         const note = view.kind === 'signin' && got.kind === 'signin' && got.type === view.type ? view.note : undefined; // a sign-in already started keeps saying so when the card checks again (on coming back from its terminal, task #24753)
         view = { ...got, error: view.error, ...(note ? { note } : {}) };
         if (view.kind === 'ready' && chosen && view.found.includes(chosen)) view.type = chosen; // only the person's own pick is kept: until then the choice is Coral's order (their default, else Claude Code first, as New team picks), not whichever check answered first (task #27946: Codex answered first and stayed chosen although Claude Code was found too)
-        draw();
+        if (JSON.stringify(view) !== drawn) draw(); // the check while the person installs (every few seconds) leaves the screen alone until its answer changes: the tab, a "Copied" and the focus stay
     };
     const got = await detect(recheck, undefined, '', first ? show : null);
     checking = false;
@@ -66,7 +72,7 @@ export function firstTeamParts() {
     if (!host) {
         host = el('div', 'first-team-content');
         actions = el('div', 'inbox-review-actions inbox-welcome-actions');
-        const again = () => { if (host.isConnected && (view.kind === 'none' || view.kind === 'signin')) refresh(true); };
+        const again = () => { if (host.isConnected && (view.kind === 'none' || view.kind === 'signin' || installing())) refresh(true); };
         window.addEventListener('focus', again); window.addEventListener('coral:cli-path-saved', again); // a path saved in Settings is checked again at once, not left "not found" until a reload (task #25804)
         draw(); refresh();
     }
@@ -75,15 +81,25 @@ export function firstTeamParts() {
 
 function statusLine(mark, tone, text) {
     const p = el('p', 'first-team-status'), m = el('span', `first-team-mark ${{ ok: 'is-ok', warn: 'is-warn', wait: 'is-wait' }[tone]}`, mark); m.setAttribute('aria-hidden', 'true');
-    p.append(m, el('span', '', text));
+    const words = el('span'); words.append(...[text].flat());
+    p.append(m, words);
     return p;
 }
+/** The same line at two lengths: the long one on a wide window, the short one on a phone (the mock's 390 px card). CSS shows one. */
+const both = (wide, narrow) => [el('span', 'first-team-wide', wide), el('span', 'first-team-narrow', narrow)];
+const title = text => { const h = el('h3', 'first-team-title'); h.append(...[text].flat()); return h; };
+const missing = () => INSTALLABLE.filter(t => !(view.found || []).includes(t) && !(view.signedOut || []).includes(t));
+/** The install steps are on screen: nothing was found, or one is ready and the person asked to add another. */
+const installing = () => view.kind === 'none' || (view.kind === 'ready' && !!adding && missing().includes(adding));
 
 function draw() {
     if (!host) return;
     const had = host.contains(document.activeElement) || actions.contains(document.activeElement) ? document.activeElement.textContent : null;
     host.replaceChildren(); actions.replaceChildren();
-    if (view.kind === 'launching') drawLaunching(); else drawChoice();
+    if (adding && view.kind !== 'checking' && !installing()) adding = ''; // the one being added was found (or the card moved on): back to the ordinary card
+    drawn = JSON.stringify(view);
+    if (view.kind === 'launching') drawLaunching(); else if (installing()) drawInstall(); else drawChoice();
+    watchInstall();
     if (had) [...host.querySelectorAll('button'), ...actions.querySelectorAll('button')].find(b => b.textContent === had && !b.disabled)?.focus({ preventScroll: true });
 }
 
@@ -112,7 +128,7 @@ function startsOn() {
 
 async function loadNotice() {
     if (notice || isCloud()) return;
-    try { const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure', { cache: 'no-store' }); const d = r.ok ? await r.json().catch(() => null) : null; if (d?.id && d.text) { notice = d; if (!d.seen && (view.kind === 'ready' || view.kind === 'unknown') && !host.querySelector('.first-team-notice')) host.append(...noticeLine()); } } catch { /* the launch itself says what went wrong */ }
+    try { const r = await serverFetch(LOCAL_SERVER, '/api/launch-disclosure', { cache: 'no-store' }); const d = r.ok ? await r.json().catch(() => null) : null; if (d?.id && d.text) { notice = d; if (!d.seen && (view.kind === 'ready' || view.kind === 'unknown') && !installing() && !host.querySelector('.first-team-notice')) host.append(...noticeLine()); } } catch { /* the launch itself says what went wrong */ }
 }
 /** Pressing Launch is the person's reading of the notice: the existing acknowledgement is sent, and then the team launches (still one click). Returns an error line, or '' when the notice is answered or was never needed. */
 async function acknowledge() {
@@ -138,6 +154,67 @@ const agyLine = () => (view.type === 'agy' ? [el('p', 'first-team-note first-tea
 const codexLine = () => (view.type === 'codex' ? [el('p', 'first-team-note first-team-codex-auto', `Codex starts in ${CODEX_AUTO}`)] : []);
 const noticeLine = () => { if (!notice || notice.seen) { loadNotice(); return []; } const p = el('p', 'first-team-note first-team-notice', notice.text); p.setAttribute('role', 'note'); return [p]; };
 
+/** While the install steps are shown Coral looks again every 3 s (as the sign-in state does), for 30 minutes at most; a hidden window is not polled (pollEvery), and coming back to it checks at once. */
+function watchInstall() {
+    if (!installing()) { clearInterval(waiting); waiting = 0; return; }
+    if (waiting) return;
+    waitUntil = Date.now() + 30 * 60 * 1000;
+    waiting = pollEvery(() => {
+        if (Date.now() > waitUntil || !installing()) { clearInterval(waiting); waiting = 0; return; }
+        if (host?.isConnected) refresh(false);
+    }, 3000);
+}
+
+/** Not found (task #28972, mock connect_mock.html of task #28966): one provider at a time, Claude Code first; the desktop app named as not enough; how to open a terminal; one command with Copy; and Coral notices the install by itself. */
+function drawInstall() {
+    const types = view.kind === 'none' ? INSTALLABLE : missing(), type = types.includes(adding) ? adding : types.includes(tab) ? tab : types[0];
+    const name = label(type), os = serverOS(), code = text => el('code', '', text);
+    const live = el('div', 'first-team-state'); live.setAttribute('role', 'status'); live.dataset.state = 'none';
+    const lead = el('p', 'first-team-note'); lead.append(...both('Coral runs your agents with a command-line tool. Pick the one you have an account for.', 'Coral runs agents with this command-line tool.'));
+    host.append(title(both(`Install ${name} to start`, `Install ${name}`)), lead);
+    if (types.length > 1) {
+        const tabs = el('div', 'first-team-pick btn-seg'); tabs.setAttribute('role', 'radiogroup'); tabs.setAttribute('aria-label', 'Which tool to install'); // the app's segmented control (components.css .btn-seg): a choice between two, not a tab strip
+        for (const t of types) { const b = button(label(t), 'btn', () => { tab = t; if (adding) adding = t; npmInstead = false; draw(); host.querySelector('.first-team-pick [aria-checked=true]')?.focus({ preventScroll: true }); }); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(t === type)); b.tabIndex = t === type ? 0 : -1; tabs.append(b); }
+        tabs.addEventListener('keydown', e => { // a radio group, as "Start the team on" is: the arrow keys move the choice
+            const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+            if (!step) return;
+            e.preventDefault(); [...tabs.children][(types.indexOf(type) + step + types.length) % types.length].click();
+        });
+        host.append(tabs);
+    }
+    const app = el('p', 'first-team-desktop'); app.setAttribute('role', 'note');
+    const strong = text => el('b', '', text), wide = el('span', 'first-team-wide'), narrow = el('span', 'first-team-narrow');
+    if (type === 'claude') { wide.append(strong('Using the Claude desktop app?'), ' It does not include this tool, even if you are signed in there. You need to install Claude Code too (same account, takes a minute).'); narrow.append('The Claude ', strong('desktop app'), ' does not include it.'); }
+    else { wide.append(strong('Have the Codex app?'), ' It does not include the ', code('codex'), ' command-line tool. Install it too.'); narrow.append('The Codex ', strong('app'), ' does not include it.'); }
+    app.append(wide, narrow); host.append(app);
+    for (const sentence of Object.values(view.notes || {})) host.append(el('p', 'first-team-note first-team-notcli', sentence)); // a saved path that runs and is not the CLI (task #24752)
+    host.append(el('p', 'first-team-note first-team-narrow', 'Installing happens on the computer that runs Coral. Open the steps there:'));
+
+    const said = view.commands?.[type] || fallbackCommand(type), brew = type === 'codex' && said.startsWith('brew '), command = brew && npmInstead ? NPM.codex : said;
+    const steps = el('ol', 'first-team-steps'), open = el('li'), paste = el('li'), sign = el('li');
+    const [app1, hint] = os === 'windows' ? ['Open PowerShell', '(press the Windows key, type PowerShell, press Return)'] : os === 'mac' ? ['Open Terminal', '(press Cmd+Space, type Terminal, press Return)'] : ['Open a terminal', ''];
+    open.append(app1, ...(hint ? [' ', el('span', 'first-team-hint first-team-wide', hint)] : []));
+    const row = el('div', 'first-team-command'); row.append(code(command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
+    row.lastChild.setAttribute('aria-label', `Copy the ${name} install command`);
+    paste.append(...both('Paste this and press Return', 'Paste, press Return'), row);
+    if (brew) { // Homebrew's line first, npm for a Mac without it (the mock's "No Homebrew? Use npm instead")
+        const other = el('p', 'first-team-note first-team-other'); other.append(npmInstead ? 'npm needs Node.js installed. ' : 'No Homebrew? ', button(npmInstead ? 'Use Homebrew instead' : 'Use npm instead', 'first-team-link', () => { npmInstead = !npmInstead; draw(); host.querySelector('.first-team-other .first-team-link')?.focus({ preventScroll: true }); }), npmInstead ? '.' : ' (needs Node.js).');
+        paste.append(other);
+    } else if (view.installNotes?.[type]) paste.append(el('p', 'first-team-note', view.installNotes[type])); // what the server says about its command, e.g. npm as the second way on Windows (task #25804)
+    else if (command.startsWith('npm ')) paste.append(el('p', 'first-team-note', 'npm needs Node.js installed.'));
+    const w3 = el('span', 'first-team-wide'), n3 = el('span', 'first-team-narrow');
+    if (type === 'claude') w3.append('Type ', code('claude'), ', press Return, and sign in. You need a paid Claude plan or a Console account.'); else w3.append('Type ', code('codex'), ', press Return and sign in with ChatGPT or an API key.');
+    n3.append('Type ', code(type), ' and sign in');
+    sign.append(w3, n3); steps.append(open, paste, sign); host.append(steps);
+
+    live.append(statusLine('◌', 'wait', both(`Waiting for ${name}… Coral checks every few seconds and when you come back to this window.`, `Waiting for ${name}…`)));
+    const settings = button('Installed somewhere else?', 'first-team-link first-team-wide', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers'))); settings.setAttribute('aria-label', 'Installed somewhere else? Open Settings > Providers');
+    const more = el('div', 'first-team-row'); more.append(button('Check now', 'btn first-team-again', () => refresh(true)), settings);
+    if (view.kind === 'ready') more.append(button('Back', 'first-team-link', () => { adding = ''; draw(); }));
+    if (view.error) { const e = el('p', 'first-team-error', view.error); e.setAttribute('role', 'alert'); host.prepend(e); }
+    host.append(live, more);
+}
+
 function drawChoice() {
     if (view.error) { const e = el('p', 'first-team-error', view.error); e.setAttribute('role', 'alert'); host.append(e); }
     const live = el('div', 'first-team-state'); live.setAttribute('role', 'status'); live.dataset.state = view.kind;
@@ -151,34 +228,15 @@ function drawChoice() {
         const where = view.found.filter(t => view.paths?.[t]).map(t => `${label(t)}: ${view.paths[t]}`); // where each is, as the check found it (task #24693)
         const details = el('details', 'first-team-programs');
         details.append(el('summary', null, 'Agent program details'), el('p', 'first-team-note first-team-paths', where.join('\n')));
-        actions.append(go); host.append(live, ...signedOutLines(), ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), ...agyLine(), note(), ...noticeLine());
+        const absent = (view.absent || []).filter(t => INSTALLABLE.includes(t)).map(t => { const p = el('p', 'first-team-note first-team-absent', `${label(t)}: not installed. `); const b = button('Add it', 'first-team-link', () => { adding = tab = t; npmInstead = false; draw(); }); b.setAttribute('aria-label', `Add ${label(t)}`); p.append(b); return p; }); // the mock's "Codex: not installed. Add it"
+        actions.append(go); host.append(title('Ready to launch'), live, ...signedOutLines(), ...absent, ...(where.length ? [details] : []), ...(view.found.length > 1 ? [startsOn()] : []), ...modelLine(), ...codexLine(), ...agyLine(), note(), ...noticeLine());
     } else if (view.kind === 'unknown') {
         live.append(statusLine('!', 'warn', 'Coral could not check which agent programs are installed. The team starts on Claude Code.'));
         actions.append(go); host.append(live, button('Check again', 'btn', () => refresh(true)), note(), ...noticeLine());
     } else if (view.kind === 'signin') {
         const name = label(view.type);
-        live.append(statusLine('!', 'warn', `${name} is installed but not signed in.${view.type === 'claude' ? ' It has its own sign-in, apart from the Claude desktop app.' : ''}`));
-        actions.append(button(`Sign in to ${name}`, 'btn btn-small btn-primary inbox-main-action first-team-go', () => signIn(view.type))); host.append(live, el('p', 'first-team-note', view.note || 'A terminal opens here with the sign-in link. When you finish, your team launches.'));
-    } else {
-        go.disabled = true;
-        live.append(statusLine('!', 'warn', 'Coral did not find Claude Code or Codex on this computer. Agents run through one of them. Install one, then check again.'));
-        actions.append(go); host.append(live);
-        for (const sentence of Object.values(view.notes || {})) host.append(el('p', 'first-team-note first-team-notcli', sentence)); // a saved path that runs and is not the CLI (task #24752)
-        for (const [type, name, program, fallback] of PROVIDERS.slice(0, 2)) {
-            const box = el('div', type === PROVIDERS[0][0] ? 'first-team-install first-team-steps' : 'first-team-install'), command = view.commands?.[type] || fallback;
-            const row = el('div', 'first-team-command'); row.append(el('code', '', command), button('Copy', 'btn btn-small', async e => { const b = e.currentTarget; const ok = await copyText(command); b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }));
-            row.lastChild.setAttribute('aria-label', `Copy the ${name} install command`);
-            const then = el('p'); then.append('2. Run ', el('code', '', program), ' once and sign in.');
-            const link = el('a', '', `${name} install page`), said = view.installNotes?.[type] || '';
-            const page = view.urls?.[type] || (type === 'claude' ? 'https://code.claude.com/docs/en/overview' : 'https://github.com/openai/codex');
-            link.href = page; link.target = '_blank'; link.rel = 'noopener noreferrer';
-            const first = el('p'); first.append('1. Install it from the official ', link); // the official page first, the command second (the Operator, task #25804)
-            box.append(el('h3', '', name), first, el('p', '', 'Or run this in a terminal:'), row, ...(said ? [el('p', 'first-team-note', said)] : command.startsWith('npm ') ? [el('p', 'first-team-note', 'npm needs Node.js installed.')] : []), then);
-            host.append(box);
-        }
-        const settings = button('Settings > Providers', 'cni-link', () => importOnce('./setup_agent.js').then(() => window.showSettingsModal?.('providers')));
-        const where = el('p', 'first-team-note'); where.append('Coral also checks when you come back to this window. Installed in another place? ', settings, '.');
-        host.append(button('Check again', 'btn first-team-again', () => refresh(true)), where);
+        live.append(statusLine('!', 'warn', `${name} is installed but not signed in.`));
+        actions.append(button(`Sign in to ${name}`, 'btn btn-small btn-primary inbox-main-action first-team-go', () => signIn(view.type))); host.append(title(`Sign in to ${name}`), live, ...(view.type === 'claude' ? [el('p', 'first-team-note first-team-own-signin', 'Signing in to the Claude desktop app does not sign in this tool; it has its own sign-in.')] : []), el('p', 'first-team-note', view.note || 'A terminal opens here with the sign-in link. When you finish, your team launches.'));
     }
 }
 

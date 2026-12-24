@@ -44,7 +44,8 @@ func TestEveryCLIHasAnInstallCommandAndOfficialPage(t *testing.T) {
 // The dashboard's own copy of the table (cli_check.js) must say the same as the server's.
 func TestInstallCommandsAreThoseOfTheVendorsPagesAndBothTablesAgree(t *testing.T) {
 	assert.Equal(t, "npm install -g --ignore-scripts @earendil-works/pi-coding-agent", agentCLIs[at.Pi].InstallCommand)
-	assert.Equal(t, "npm install -g @anthropic-ai/claude-code", agentCLIs[at.Claude].InstallCommand)
+	assert.Equal(t, "curl -fsSL https://claude.ai/install.sh | bash", agentCLIs[at.Claude].InstallCommand, "the native installer of Claude Code's setup page: no Node.js needed (task #28972)")
+	assert.Equal(t, "npm install -g @anthropic-ai/claude-code", agentCLIs[at.Claude].NPMCommand, "npm, for the cloud machine's pinned install")
 	assert.Equal(t, "npm install -g @openai/codex", agentCLIs[at.Codex].InstallCommand)
 	raw, err := os.ReadFile(filepath.Join("..", "..", "pkg", "frontend", "static", "cli_check.js"))
 	require.NoError(t, err)
@@ -80,7 +81,7 @@ func TestWindowsGetsTheVendorsPowerShellLineAndNoUnixAdvice(t *testing.T) {
 		}
 	}
 	for _, typ := range []string{at.Codex, at.Pi} { // Claude has its own Windows line (task #25804, TestClaudeOnWindowsGetsTheNativeInstallerWithNpmSecond)
-		assert.Equal(t, cliInfoFor("darwin", typ), cliInfoFor("windows", typ), typ+": the npm lines are the same on Windows")
+		assert.Equal(t, cliInfoFor("linux", typ), cliInfoFor("windows", typ), typ+": the npm lines are the same on Windows (Linux's: Codex on macOS is Homebrew's, task #28972)")
 	}
 	raw, err := os.ReadFile(filepath.Join("..", "..", "pkg", "frontend", "static", "cli_check.js"))
 	require.NoError(t, err)
@@ -179,7 +180,7 @@ func TestNotFoundModalShowsTheOfficialPageAndNote(t *testing.T) {
 }
 
 // Task #25804 (Windows CLI walk #24731): a new Windows account has no Node, so npm was a dead end. Claude Code's setup page (https://code.claude.com/docs/en/setup, read 2026-12-11) gives Windows
-// its own native installer for PowerShell; npm stays, second, in the note. macOS and Linux keep their line.
+// its own native installer for PowerShell; npm stays, second, in the note. macOS and Linux have the native installer too (task #28972).
 func TestClaudeOnWindowsGetsTheNativeInstallerWithNpmSecond(t *testing.T) {
 	const ps = "irm https://claude.ai/install.ps1 | iex"
 	win, mac := cliInfoFor("windows", at.Claude), cliInfoFor("darwin", at.Claude)
@@ -188,11 +189,34 @@ func TestClaudeOnWindowsGetsTheNativeInstallerWithNpmSecond(t *testing.T) {
 	assert.Contains(t, win.InstallNote, "PowerShell")
 	assert.Contains(t, win.InstallNote, "npm install -g @anthropic-ai/claude-code", "npm is still offered, second")
 	assert.Equal(t, "https://code.claude.com/docs/en/overview", win.InstallURL)
-	assert.Equal(t, "npm install -g @anthropic-ai/claude-code", mac.InstallCommand)
+	assert.Equal(t, "curl -fsSL https://claude.ai/install.sh | bash", mac.InstallCommand)
+	assert.Equal(t, mac.InstallCommand, cliInfoFor("linux", at.Claude).InstallCommand, "Linux has the same native installer")
 	assert.Empty(t, mac.InstallNote)
 	raw, err := os.ReadFile(filepath.Join("..", "..", "pkg", "frontend", "static", "cli_check.js"))
 	require.NoError(t, err)
 	js := string(raw)
 	assert.Contains(t, js, "winCmd: '"+ps+"'", "the dashboard's table has Claude's Windows command")
 	assert.Contains(t, js, "winNote: '"+win.InstallNote+"'", "and its note, word for word")
+}
+
+// Task #28972 (the connect screen approved in task #28966): on macOS Codex is Homebrew's cask, as Codex's README writes it, with npm second in the note; Linux and Windows keep npm. A cloud machine
+// (always Linux) still gets an npm line it can pin for both, whatever the screen shows.
+func TestCodexOnMacGetsHomebrewAndTheMachineBuilderStillGetsNpm(t *testing.T) {
+	mac := cliInfoFor("darwin", at.Codex)
+	require.NotNil(t, mac)
+	assert.Equal(t, "brew install --cask codex", mac.InstallCommand)
+	assert.Contains(t, mac.InstallNote, "npm install -g @openai/codex")
+	for _, goos := range []string{"linux", "windows"} {
+		info := cliInfoFor(goos, at.Codex)
+		assert.Equal(t, "npm install -g @openai/codex", info.InstallCommand, goos)
+		assert.Empty(t, info.InstallNote, goos)
+	}
+	for _, typ := range []string{at.Claude, at.Codex} {
+		info := CLIInfoOn("linux", typ)
+		npm := info.InstallCommand
+		if info.NPMCommand != "" {
+			npm = info.NPMCommand
+		}
+		assert.True(t, strings.HasPrefix(npm, "npm install -g "), "%s: %q", typ, npm)
+	}
 }

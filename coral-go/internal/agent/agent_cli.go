@@ -38,6 +38,9 @@ type CLIInfo struct {
 	InstallURL string `json:"install_url"`
 	// InstallNote is what to do after installing, when the installer leaves the CLI where PATH may not reach (agy: ~/.local/bin).
 	InstallNote string `json:"install_note,omitempty"`
+	// NPMCommand is the CLI's npm global install, for the one caller that needs a version it can pin (a cloud machine's setup, internal/machinelaunch) when InstallCommand is the vendor's
+	// installer script, which takes no version (task #28972). Empty when InstallCommand is itself the npm line.
+	NPMCommand string `json:"-"`
 }
 
 // agyInstallNote: the Antigravity installer puts agy in ~/.local/bin. Coral looks there itself (FindCLIInCommonPaths), so it finds
@@ -64,13 +67,28 @@ const (
 	claudeWindowsInstallNote    = "Run this in PowerShell. Or, with Node.js 22 or later: npm install -g @anthropic-ai/claude-code"
 )
 
+// Claude Code on macOS and Linux (task #28972, the connect screen the Operator approved in task #28966): the native installer of Claude Code's setup page (code.claude.com/docs/en/setup, read 2026-12-23),
+// which needs no Node.js; a new user with only the desktop app has none. npm is still offered on that page ("requires Node.js 18 or later") and is what a cloud machine's setup pins (NPMCommand).
+const (
+	claudeInstallCommand = "curl -fsSL https://claude.ai/install.sh | bash"
+	claudeNPMCommand     = "npm install -g @anthropic-ai/claude-code"
+)
+
+// Codex on macOS (task #28972): Homebrew's line as Codex's README gives it (github.com/openai/codex, read 2026-12-23: "brew install --cask codex"; codex is a cask, there is no formula of that name),
+// with npm second in the note. Linux and Windows keep npm.
+const (
+	codexNPMCommand     = "npm install -g @openai/codex"
+	codexMacInstallCmd  = "brew install --cask codex"
+	codexMacInstallNote = "No Homebrew? With Node.js installed: " + codexNPMCommand
+)
+
 // agentCLIs maps agent types to their required CLI tools and install instructions (for macOS and Linux; GetCLIInfo gives the Windows line of agy on Windows).
 var agentCLIs = map[string]CLIInfo{
-	at.Claude:      {Binary: "claude", InstallCommand: "npm install -g @anthropic-ai/claude-code", InstallURL: "https://code.claude.com/docs/en/overview"},
+	at.Claude:      {Binary: "claude", InstallCommand: claudeInstallCommand, NPMCommand: claudeNPMCommand, InstallURL: "https://code.claude.com/docs/en/overview"},
 	at.Agy:         {Binary: "agy", InstallCommand: agyInstallCommand, InstallURL: agyInstallURL, InstallNote: agyInstallNote},
 	at.Antigravity: {Binary: "agy", InstallCommand: agyInstallCommand, InstallURL: agyInstallURL, InstallNote: agyInstallNote},
 	at.Gemini:      {Binary: "agy", InstallCommand: agyInstallCommand, InstallURL: agyInstallURL, InstallNote: agyInstallNote},
-	at.Codex:       {Binary: "codex", InstallCommand: "npm install -g @openai/codex", InstallURL: "https://github.com/openai/codex"},
+	at.Codex:       {Binary: "codex", InstallCommand: codexNPMCommand, InstallURL: "https://github.com/openai/codex"},
 	// No --ignore-scripts, unlike Pi: opencode-ai's postinstall script links the platform binary, and without it every command says "postinstall script was not run" (checked on 1.19.5, #137997).
 	at.Opencode: {Binary: "opencode", InstallCommand: "npm install -g opencode-ai", InstallURL: "https://opencode.ai"},
 	at.Hermes:   {Binary: "hermes", InstallCommand: hermesInstallCommand, InstallURL: "https://hermes-agent.nousresearch.com", InstallNote: hermesInstallNote},
@@ -94,7 +112,7 @@ func GetCLIInfo(agentType string) *CLIInfo { return cliInfoFor(runtime.GOOS, age
 // Coral the builder read agy's Windows command and refused it).
 func CLIInfoOn(goos, agentType string) *CLIInfo { return cliInfoFor(goos, agentType) }
 
-// cliInfoFor is GetCLIInfo for the OS goos: agy (and the types that run it) and Claude have their own command and note on Windows, with no bash, export or ~/.local in them.
+// cliInfoFor is GetCLIInfo for the OS goos: agy (and the types that run it) and Claude have their own command and note on Windows, with no bash, export or ~/.local in them; Codex has Homebrew's line on macOS.
 func cliInfoFor(goos, agentType string) *CLIInfo {
 	info, ok := agentCLIs[agentType]
 	if !ok {
@@ -105,6 +123,9 @@ func cliInfoFor(goos, agentType string) *CLIInfo {
 	}
 	if goos == "windows" && info.Binary == "claude" {
 		info.InstallCommand, info.InstallNote = claudeWindowsInstallCommand, claudeWindowsInstallNote
+	}
+	if goos == "darwin" && info.Binary == "codex" {
+		info.InstallCommand, info.InstallNote = codexMacInstallCmd, codexMacInstallNote
 	}
 	if goos == "windows" && info.Binary == "hermes" {
 		// The line above is bash's; Hermes has a separate Windows installer that has not been tried with Coral (#11715): no command is offered, and the note says where to look.
