@@ -142,6 +142,7 @@ func TestBuildReminderCron(t *testing.T) {
 	body, _, err = buildReminder("Poll", "", "", "", "", "", "", " 0 9 * * 1-5 ", "UTC", now)
 	require.NoError(t, err)
 	assert.Equal(t, "0 9 * * 1-5", body["at"], "the line is trimmed")
+	t.Setenv("TZ", "Europe/Berlin") // no /etc/localtime on Windows: the zone comes from TZ
 	body, _, err = buildReminder("Poll", "", "", "", "", "", "", "0 */2 * * *", "", now)
 	require.NoError(t, err)
 	assert.NotEmpty(t, body["timezone"], "no --tz: this computer's zone, as --daily does")
