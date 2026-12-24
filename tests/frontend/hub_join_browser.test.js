@@ -5,7 +5,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
-const { coralReady } = require('./helpers/wait');
+const { coralReady, framesJs } = require('./helpers/wait');
 const BASE = require('./test_base').BASE;
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -27,6 +27,11 @@ const BASE = require('./test_base').BASE;
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `(() => {
+            window.__pollTimers = new Map();
+            const interval = window.setInterval.bind(window), clear = window.clearInterval.bind(window);
+            window.setInterval = (fn, ms, ...args) => { const id = interval(fn, ms, ...args); window.__pollTimers.set(id, { fn, ms }); return id; };
+            window.clearInterval = id => { window.__pollTimers.delete(id); clear(id); };
+            window.__joinReads = 0;
             const real = window.fetch; window.__joinCalls = []; window.__keyFail = false; window.__deleteFail = false;
             window.__keys = [{ id:'key-1', name:'Studio <Hub>', created_at: new Date().toISOString() }];
             window.__requests = [{ id:'request-1', hub:'https://studio.example.net', cap_asked:'launch', created_at:new Date().toISOString(), expires_at:new Date(Date.now()+300000).toISOString(), links:1,max:8,via:'Studio <Hub>' }];
@@ -40,7 +45,7 @@ const BASE = require('./test_base').BASE;
                     if(window.__deleteFail) return answer({error:'unavailable'},503);
                     window.__keys=window.__keys.filter(k=>!path.endsWith(k.id));return answer({ok:true});
                 }
-                if (path==='/api/cloud/link-requests') return answer({requests:window.__requests});
+                if (path==='/api/cloud/link-requests') { window.__joinReads++; return answer({requests:window.__requests}); }
                 if (path.startsWith('/api/cloud/link-requests/')) { window.__joinCalls.push({path,method,body:o.body}); return answer(path.endsWith('/allow')?{code:'73942186',cap:JSON.parse(o.body).cap,expires_in:path.includes('expire')?1:300}:{ok:true}); }
                 if(path==='/api/cloud/links') return answer({links:window.__joinLinks||[]});
                 return real(u,o);
@@ -60,6 +65,27 @@ const BASE = require('./test_base').BASE;
             assert.equal(await ev(`document.querySelector('[data-join-request] select').options.length`),3,'only up-to-requested access');
             assert.equal(await ev(`document.documentElement.scrollWidth <= innerWidth+1`),true,'no horizontal clipping');
             assert.equal(await ev(`[...document.querySelectorAll('[data-join-request] button, [data-join-request] select')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44;})`),true,'44px touch controls');
+            const offscreen = await ev(`(async () => {
+                const m = await import((window.__coralStatic||'/static/')+'hub_join.js');
+                const visibleClocks = [...window.__pollTimers.values()].filter(t => t.ms === 1000).length;
+                window.switchNavTab('agents');
+                await ${framesJs(2)};
+                const before = window.__joinReads;
+                const scans = [...window.__pollTimers.values()].filter(t => t.ms === 1000).length;
+                for (const t of [...window.__pollTimers.values()]) if (t.ms === 30000) t.fn();
+                await ${framesJs(2)};
+                const away = window.__joinReads;
+                window.switchNavTab('hub-inbox');
+                await ${framesJs(2)};
+                let changed = 0;
+                const { state: st } = await import((window.__coralStatic||'/static/')+'state.js');
+                st.inboxRev = { ...st.inboxRev, links: 'unchanged-data-probe' };
+                await m.loadJoinRequests(() => changed++);
+                return { before, away, scans, visibleClocks, changed };
+            })()`);
+            assert.equal(offscreen.away, offscreen.before, 'off-Inbox 30s callbacks send no join requests');
+            assert.ok(offscreen.scans < offscreen.visibleClocks, 'leaving Inbox stops the countdown interval');
+            assert.equal(offscreen.changed, 0, 'unchanged join data does not request a redraw');
             await shot(`hub-join-${width}-${theme}-request`);
             if (process.env.CORAL_SCREENSHOT_DIR) {
                 const clip = await ev(`(() => {const r=document.querySelector('[data-join-request]').getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,width:r.width,height:r.height,scale:1};})()`);
