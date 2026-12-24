@@ -23,6 +23,7 @@ var lintedPackages = []string{
 // a listed site that no longer exists fails too, so the list stays true.
 var reviewedWriteOpens = map[string]string{
 	"agent/claude.go:writeNoFollow:OpenFile":      "O_EXCL (and O_NOFOLLOW on Unix): any existing name, link or not, is refused (#3582)",
+	"agent/claude.go:copyFileAtomic:OpenFile":     "a new private temp beside the target: O_EXCL (and O_NOFOLLOW on Unix) refuses any existing name, link or not; the rename then replaces a link at the target, it never writes through one (#3582, #4381)",
 	"agent/hermes_home.go:seedHermesEnv:OpenFile": "O_EXCL: any existing name, link or not, is refused, and the file is made 0600; the Lstat before it refuses a link or a non-regular file as well (#11831)",
 }
 

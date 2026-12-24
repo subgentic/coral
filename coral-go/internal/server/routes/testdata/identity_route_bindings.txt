@@ -146,7 +146,6 @@ GET /api/operator-asks | token-session | operator-only
 GET /api/reminders | token-session
 GET /api/reminders/{reminderID} | token-session
 GET /api/resources | token-session
-GET /api/resources/history | token-session | operator-only
 GET /api/resources/{name} | token-session
 GET /api/review-drafts/counts | token-session
 GET /api/session-artifacts | token-session

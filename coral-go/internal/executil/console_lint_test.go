@@ -147,7 +147,7 @@ var knownUnhiddenStarts = map[string]int{
 	"internal/testtemp/testtemp.go pinGoTool":             1,
 	"internal/tmux/exec.go runOnSocket":                   1,
 	"internal/tmux/panes.go listPanesOnSocket":            1,
-	"internal/tmux/panes.go paneSnapshot":                 1,
+	"internal/tmux/panes.go paneSnapshotErr":              1,
 	"internal/tmux/private.go privateTmux":                1,
 	"internal/tmux/prompt.go loadPromptBuffer":            1,
 	"internal/tmux/tmux_bin.go tmuxFromLoginShell":        1,
