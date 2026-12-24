@@ -22,6 +22,10 @@ const (
 // (checked on the connection and again on every stream).
 const CapServerCollab = "server_collab/1"
 
+// ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
+// the connection, nothing of the Hub's or of any collaborator.
+func (c *ClientSession) ServerCollab() bool { return c.advertised(CapServerCollab) }
+
 // ErrCollabUnsupported: a collaborator stream was asked for on a connection that did not advertise CapServerCollab.
 var ErrCollabUnsupported = errors.New("tunnel: this computer does not take server collaborators")
 
