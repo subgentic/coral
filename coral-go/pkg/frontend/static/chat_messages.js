@@ -92,9 +92,9 @@ function renderOneMessage(msg, container, agentType) {
             bubbleSource.set(bubble, msg.text);
             if (msg.key) { bubble.dataset.msgKey = msg.key; bubble.dataset.said = msg.timestamp || ""; } // Save for Later finds the message again by this (#4510)
             // Prose in a message that also makes tool calls is a one-line preamble ("Checking the CSS first."): it goes
-            // in the steps group with the calls. Prose in a message with no tool calls (a question card is not a step)
-            // is a reply: it always shows and it ends the group (#4105).
-            const preamble = (msg.tool_uses || []).some(t => !adapter.toolView(t).isQuestion);
+            // in the steps group with the calls when the agent folds tool preambles (#4105). AGY emits mid-turn updates
+            // and markdown summaries on the same turn message as its tool calls, so its adapter keeps them top-level (#28904).
+            const preamble = adapter.foldsToolPreamble() && (msg.tool_uses || []).some(t => !adapter.toolView(t).isQuestion);
             // A reply always shows, whoever started the turn and however short it is (#7419; until then a short reply to a turn a Coral notice started folded into the group, #4171).
             if (preamble || adapter.assistantPlacement(msg) === "work") appendWork(container, bubble);
             else appendTurnFinal(container, bubble);

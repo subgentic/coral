@@ -8,6 +8,7 @@
 
 class ChatAgentAdapter {
     assistantPlacement(_message) { return "final"; }
+    foldsToolPreamble() { return true; }
 
     toolView(tool) {
         return {
@@ -60,12 +61,19 @@ class CodexChatAdapter extends ChatAgentAdapter {
 }
 
 class AgyChatAdapter extends ChatAgentAdapter {
+    // AGY emits mid-turn progress updates and markdown summaries on the same
+    // PLANNER_RESPONSE message as its tool_uses; keep that prose top-level (#28904).
+    foldsToolPreamble() { return false; }
+
     toolView(tool) {
         const sourceName = tool.name || "Tool";
         const raw = tool.operation || sourceName;
         const leaf = raw.split(/__|\./).pop();
         const views = {
             run_command: ["Command", "Bash"],
+            read_file: ["Read", "Read"],
+            write_file: ["Write", "Write"],
+            edit_file: ["Edit", "Edit"],
             view_file: ["View", "Read"],
             write_to_file: ["Write", "Write"],
             replace_file_content: ["Edit", "Edit"],
