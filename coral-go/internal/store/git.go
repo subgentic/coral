@@ -185,13 +185,13 @@ func (s *GitStore) getRecentGitSnapshots(ctx context.Context, since string, limi
 	var snaps []GitSnapshot
 	var err error
 	if since != "" {
-		err = s.db.SelectContext(ctx, &snaps,
+		err = s.reader().SelectContext(ctx, &snaps,
 			`SELECT `+gitSnapshotCols+`
 			 FROM git_snapshots WHERE recorded_at >= ?
 			 ORDER BY recorded_at DESC, id DESC LIMIT ?`,
 			since, limit)
 	} else {
-		err = s.db.SelectContext(ctx, &snaps,
+		err = s.reader().SelectContext(ctx, &snaps,
 			`SELECT `+gitSnapshotCols+`
 			 FROM git_snapshots ORDER BY recorded_at DESC, id DESC LIMIT ?`,
 			limit)
@@ -214,7 +214,7 @@ type GitAfter struct {
 // GetGitSnapshotsPage is an agent's snapshots past the place after (nil: from the newest), at most limit, and the true number the agent has (#13188).
 func (s *GitStore) GetGitSnapshotsPage(ctx context.Context, agentName string, limit int, after *GitAfter) ([]GitSnapshot, int, error) {
 	var total int
-	if err := s.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM git_snapshots WHERE agent_name = ?`, agentName); err != nil {
+	if err := s.reader().GetContext(ctx, &total, `SELECT COUNT(*) FROM git_snapshots WHERE agent_name = ?`, agentName); err != nil {
 		return nil, 0, err
 	}
 	q := `SELECT ` + gitSnapshotCols + ` FROM git_snapshots WHERE agent_name = ?`
@@ -226,7 +226,7 @@ func (s *GitStore) GetGitSnapshotsPage(ctx context.Context, agentName string, li
 	q += ` ORDER BY recorded_at DESC, id DESC LIMIT ?`
 	args = append(args, limit)
 	var snaps []GitSnapshot
-	err := s.db.SelectContext(ctx, &snaps, q, args...)
+	err := s.reader().SelectContext(ctx, &snaps, q, args...)
 	snaps, err = sanitizeAll(snaps, err)
 	return snaps, total, err
 }
@@ -234,7 +234,7 @@ func (s *GitStore) GetGitSnapshotsPage(ctx context.Context, agentName string, li
 // GetLatestGitState returns the most recent snapshot for an agent.
 func (s *GitStore) GetLatestGitState(ctx context.Context, agentName string) (*GitSnapshot, error) {
 	var snap GitSnapshot
-	err := s.db.GetContext(ctx, &snap,
+	err := s.reader().GetContext(ctx, &snap,
 		`SELECT `+gitSnapshotCols+`
 		 FROM git_snapshots WHERE agent_name = ?
 		 ORDER BY recorded_at DESC, id DESC LIMIT 1`,
@@ -248,7 +248,7 @@ func (s *GitStore) GetLatestGitState(ctx context.Context, agentName string) (*Gi
 // GetLatestGitStateBySession returns the most recent snapshot for a session.
 func (s *GitStore) GetLatestGitStateBySession(ctx context.Context, sessionID string) (*GitSnapshot, error) {
 	var snap GitSnapshot
-	err := s.db.GetContext(ctx, &snap,
+	err := s.reader().GetContext(ctx, &snap,
 		`SELECT `+gitSnapshotCols+`
 		 FROM git_snapshots WHERE session_id = ?
 		 ORDER BY recorded_at DESC, id DESC LIMIT 1`,
@@ -262,7 +262,7 @@ func (s *GitStore) GetLatestGitStateBySession(ctx context.Context, sessionID str
 // GetGitSnapshotsForSession returns commits linked to a session (with time-range fallback).
 func (s *GitStore) GetGitSnapshotsForSession(ctx context.Context, sessionID string, limit int) ([]GitSnapshot, error) {
 	var snaps []GitSnapshot
-	err := s.db.SelectContext(ctx, &snaps,
+	err := s.reader().SelectContext(ctx, &snaps,
 		`SELECT `+gitSnapshotCols+`
 		 FROM git_snapshots WHERE session_id = ?
 		 ORDER BY commit_timestamp ASC, id ASC LIMIT ?`,
@@ -279,14 +279,14 @@ func (s *GitStore) GetGitSnapshotsForSession(ctx context.Context, sessionID stri
 		FirstTS *string `db:"first_timestamp"`
 		LastTS  *string `db:"last_timestamp"`
 	}
-	err = s.db.GetContext(ctx, &idx,
+	err = s.reader().GetContext(ctx, &idx,
 		"SELECT first_timestamp, last_timestamp FROM session_index WHERE session_id = ?",
 		sessionID)
 	if err != nil || idx.FirstTS == nil || idx.LastTS == nil {
 		return nil, nil
 	}
 
-	err = s.db.SelectContext(ctx, &snaps,
+	err = s.reader().SelectContext(ctx, &snaps,
 		`SELECT `+gitSnapshotCols+`
 		 FROM git_snapshots
 		 WHERE commit_timestamp >= ? AND commit_timestamp <= ?
@@ -298,17 +298,17 @@ func (s *GitStore) GetGitSnapshotsForSession(ctx context.Context, sessionID stri
 // CountGitSnapshotsForSession is how many commits GetGitSnapshotsForSession would return without its limit: the session's own, else (as there) those in the time range its index row gives (#13289).
 func (s *GitStore) CountGitSnapshotsForSession(ctx context.Context, sessionID string) (int, error) {
 	var n int
-	if err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM git_snapshots WHERE session_id = ?`, sessionID); err != nil || n > 0 {
+	if err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM git_snapshots WHERE session_id = ?`, sessionID); err != nil || n > 0 {
 		return n, err
 	}
 	var idx struct {
 		FirstTS *string `db:"first_timestamp"`
 		LastTS  *string `db:"last_timestamp"`
 	}
-	if err := s.db.GetContext(ctx, &idx, "SELECT first_timestamp, last_timestamp FROM session_index WHERE session_id = ?", sessionID); err != nil || idx.FirstTS == nil || idx.LastTS == nil {
+	if err := s.reader().GetContext(ctx, &idx, "SELECT first_timestamp, last_timestamp FROM session_index WHERE session_id = ?", sessionID); err != nil || idx.FirstTS == nil || idx.LastTS == nil {
 		return 0, nil
 	}
-	err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM git_snapshots WHERE commit_timestamp >= ? AND commit_timestamp <= ?`, *idx.FirstTS, *idx.LastTS)
+	err := s.reader().GetContext(ctx, &n, `SELECT COUNT(*) FROM git_snapshots WHERE commit_timestamp >= ? AND commit_timestamp <= ?`, *idx.FirstTS, *idx.LastTS)
 	return n, err
 }
 
@@ -399,11 +399,11 @@ func (s *GitStore) TouchChangedFiles(ctx context.Context, agentName string, sess
 func (s *GitStore) GetChangedFiles(ctx context.Context, agentName string, sessionID *string, diffMode string) (files []ChangedFile, found bool, err error) {
 	var exists bool
 	if sessionID != nil {
-		_ = s.db.GetContext(ctx, &exists,
+		_ = s.reader().GetContext(ctx, &exists,
 			`SELECT EXISTS(SELECT 1 FROM git_changed_files WHERE session_id = ? AND diff_mode = ?)`,
 			*sessionID, diffMode)
 	} else {
-		_ = s.db.GetContext(ctx, &exists,
+		_ = s.reader().GetContext(ctx, &exists,
 			`SELECT EXISTS(SELECT 1 FROM git_changed_files WHERE agent_name = ? AND session_id IS NULL AND diff_mode = ?)`,
 			agentName, diffMode)
 	}
@@ -412,12 +412,12 @@ func (s *GitStore) GetChangedFiles(ctx context.Context, agentName string, sessio
 	}
 
 	if sessionID != nil {
-		err = s.db.SelectContext(ctx, &files,
+		err = s.reader().SelectContext(ctx, &files,
 			`SELECT filepath, additions, deletions, status, recorded_at
 			 FROM git_changed_files WHERE session_id = ? AND diff_mode = ? ORDER BY filepath`,
 			*sessionID, diffMode)
 	} else {
-		err = s.db.SelectContext(ctx, &files,
+		err = s.reader().SelectContext(ctx, &files,
 			`SELECT filepath, additions, deletions, status, recorded_at
 			 FROM git_changed_files WHERE agent_name = ? AND session_id IS NULL AND diff_mode = ? ORDER BY filepath`,
 			agentName, diffMode)
@@ -431,7 +431,7 @@ func (s *GitStore) getAllChangedFileCounts(ctx context.Context) (map[string]int,
 		Key   string `db:"key"`
 		Count int    `db:"cnt"`
 	}
-	err := s.db.SelectContext(ctx, &rows,
+	err := s.reader().SelectContext(ctx, &rows,
 		`SELECT COALESCE(session_id, agent_name) AS key, COUNT(*) AS cnt
 		 FROM git_changed_files GROUP BY key`)
 	if err != nil {
@@ -443,3 +443,6 @@ func (s *GitStore) getAllChangedFileCounts(ctx context.Context) (map[string]int,
 	}
 	return result, nil
 }
+
+// reader is the read connection: lists and pages do not wait for the writer (task #28923).
+func (s *GitStore) reader() *sqlx.DB { return s.db.Reader() }
