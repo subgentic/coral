@@ -14,4 +14,3 @@ export function foldRow(row, msg, host, key) {
     toggle.addEventListener('click', e => { e.stopPropagation(); if (opened.has(key)) opened.delete(key); else opened.add(key); sync(); });
     sync(); host.append(document.createTextNode(' '), toggle);
 }
-
