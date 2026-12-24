@@ -95,6 +95,15 @@ func (h *BoardHandler) RegisterWait(w http.ResponseWriter, r *http.Request) {
 	if err == nil && replaced != nil {
 		h.keepReplacedOperatorQuestion(r.Context(), project, replaced)
 	}
+	if errors.Is(err, board.ErrWaitCycle) {
+		var cyc *board.WaitCycleError
+		extra := map[string]any{"message": err.Error(), "code": "wait_cycle", "not_saved": true}
+		if errors.As(err, &cyc) {
+			extra["chain"], extra["waits"] = cyc.Chain, cyc.Waits
+		}
+		writeErrorWith(w, http.StatusConflict, err.Error(), extra)
+		return
+	}
 	if errors.Is(err, board.ErrTooManyWaits) {
 		msg := err.Error()
 		writeErrorWith(w, http.StatusConflict, msg, map[string]any{"message": msg, "code": "too_many_waits", "max": board.MaxActiveWaitsPerSubscriber, "not_saved": true})
