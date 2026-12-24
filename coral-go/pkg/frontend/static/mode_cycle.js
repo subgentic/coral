@@ -13,9 +13,7 @@ export const MODES = {
     bypassPermissions: { label: "Bypass Permissions", short: "Bypass", next: null },
     dontAsk: { label: "Don't Ask", short: "Don't Ask", next: "default" },
 };
-export const MODE_CYCLE = ["default", "acceptEdits", "plan"]; // the steps that hold in every session
-
-/** The mode a screen's mode line shows (the last lines of `text`), as a key of MODES, or null when there is no mode line to read. Only the screen's own line: this is what key presses are counted from. */
+/** The mode a screen's mode line shows (the last lines of `text`), as a key of MODES, or null when there is no mode line to read. Only the footer can predict the next label. */
 export function modeFromFooterText(text) {
     const t = String(text || "").trim().toLowerCase();
     if (!t || t === "no capture available") return null;
@@ -27,15 +25,4 @@ export function modeFromFooterText(text) {
     if (footer.includes("don't ask")) return "dontAsk";
     if (footer.includes("accept edits") || footer.includes("auto-accept")) return "acceptEdits"; // "auto-accept edits" is an older Claude's words
     return null;
-}
-
-/**
- * How many Shift+Tab presses take `current` (the mode the SCREEN shows) to `target`, counted only over the steps that hold in every session (Default, Accept edits, Plan); null when either is not one
- * of them or there is no current mode. The agent's own report of its mode is never an input: it could be wrong or forged, and a wrong start lands on a more permissive mode than the person chose.
- */
-export function pressesFor(current, target) {
-    const from = MODE_CYCLE.indexOf(current), to = MODE_CYCLE.indexOf(target);
-    if (from < 0 || to < 0) return null;
-    const n = (to - from + MODE_CYCLE.length) % MODE_CYCLE.length;
-    return n === 0 ? MODE_CYCLE.length : n;
 }

@@ -14,7 +14,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
 // Handlers that reach /send or /keys (the same list popout.js uses to strip send controls).
-const SEND_CAPABLE = 'sendCommand|sendCommandWithTeam|sendBoardProtocol|sendRawKeys|cycleModeToggle|sendModeToggle|sendQuickCommand|executeMacro|resendInputPrompt';
+const SEND_CAPABLE = 'sendCommand|sendCommandWithTeam|sendBoardProtocol|sendRawKeys|cycleModeToggle|sendQuickCommand|executeMacro|resendInputPrompt';
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install, select, reqs, clearReqs, firstPage } = await connect();

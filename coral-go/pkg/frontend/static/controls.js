@@ -32,7 +32,7 @@ import { syncSendStarting } from './agent_starting.js';
 import { worktreeConfirmWords } from './worktree_words.js';
 import { showWorktreeNotice } from './worktree_notice.js';
 import { killLiveSession, dropKilledRows } from './kill_live.js';
-import { MODES, modeFromFooterText, pressesFor } from './mode_cycle.js';
+import { MODES, modeFromFooterText } from './mode_cycle.js';
 import { _getXtermModule, sleepingBlocked } from './control_runtime.js';
 import { notesKept } from './chat_notes_kept.js';
 import { hasFailedAttachments, activeUploadPromisesBySession, getPendingAttachments, openImagePicker, openFilePicker } from './image_composer.js';
@@ -649,27 +649,6 @@ function refreshModeLabel() {
 // reflected in the button, not only clicks on it.
 if (typeof document !== "undefined") {
     document.addEventListener("coral:terminal-updated", refreshModeLabel);
-}
-
-export function sendModeToggle(targetMode) {
-    // Presses are counted ONLY from the mode line on the screen: the agent's own report can be wrong (or forged), and a wrong start would land on a more permissive mode than the person chose.
-    const current = detectFooterMode();
-    if (!current) {
-        // no mode line to count from: one step, then the footer says where it landed and the person chooses again
-        showToast("Stepping one mode: check the mode line, then choose again");
-        sendRawKeys(["BTab"], { silent: true });
-        return;
-    }
-    if (current === targetMode) {
-        showToast(`Already in ${MODES[targetMode] ? MODES[targetMode].label : "that"} mode`);
-        return;
-    }
-    // Only the steps that hold in every session can be counted ahead (Default, Accept edits, Plan); from or to another mode the Mode button steps one at a time and the footer says where it is.
-    const presses = pressesFor(current, targetMode);
-    if (presses === null) { showToast("Use the Mode button to step to that mode"); return; }
-
-    const keys = Array(presses).fill("BTab");
-    sendRawKeys(keys);
 }
 
 export function cycleModeToggle() {
