@@ -15,12 +15,12 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import((window.__coralStatic || '/static/') + 'password_ui.js').then(m => m.maybePromptSetPassword()).then(() => true)`);
             await waitFor(`!!document.getElementById('set-password-modal')`, `${w}: the prompt`, 10000);
             const d = await ev(`(() => { const m = document.getElementById('set-password-modal'); const vis = e => e.getClientRects().length > 0;
-                return { title: m.querySelector('h3').textContent.trim(), lead: m.querySelector('.pw-lead').textContent.trim(), note: (m.querySelector('.pw-not-now') || {}).textContent || '', text: m.innerText.replace(/\\s+/g, ' '), forgot: [...m.querySelectorAll('a')].some(a => vis(a) && /Forgot password/.test(a.textContent)),
+                return { title: m.querySelector('h3').textContent.trim(), lead: m.querySelector('.pw-lead'), note: (m.querySelector('.pw-not-now') || {}).textContent || '', text: m.innerText.replace(/\\s+/g, ' '), forgot: [...m.querySelectorAll('a')].some(a => vis(a) && /Forgot password/.test(a.textContent)),
                     primary: [...m.querySelectorAll('button.btn-primary')].filter(vis).map(b => b.textContent.trim()), buttons: [...m.querySelectorAll('.modal-footer button')].filter(vis).map(b => ({ t: b.textContent.trim(), h: Math.round(b.getBoundingClientRect().height) })) }; })()`);
             if (process.env.CORAL_SCREENSHOT_DIR) { const fs = require('node:fs'); fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); for (const theme of ['light', 'dark']) { await ev(`document.documentElement.dataset.theme = '${theme}'; true`); fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/first-run-password-${w}-${theme}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); } }
-            assert.equal(d.title, 'Protect Coral with a password', `${w}: the title says what it is`);
-            assert.equal(d.lead, 'Agents run commands on this computer, so a browser needs a password to open Coral. Change it in Settings, Security.', `${w}: it says why Coral asks (agents run commands here) and where to change it later (#17695, #25086)`);
-            assert.match(d.text, /Set one to start\./, `${w}: a prompt with no way past it says what to do in one line (#16594, #25086): ${d.text}`);
+            assert.equal(d.title, 'Create a password for Coral', `${w}: the title says what it is`);
+            assert.equal(d.lead, null, `${w}: the title says it all, no lead paragraph (#28917: 'Just say create a password for Coral')`);
+            assert.doesNotMatch(d.text, /Agents run commands|Change it in Settings|Set one to start|Protect Coral/, `${w}: the old lead lines and title are gone: ${d.text}`);
             assert.doesNotMatch(d.text, /needs a password before it opens/, `${w}: not a bare demand with no reason (the v2.1.31 walk, #25086)`);
             assert.equal(d.forgot, false, `${w}: no "Forgot password" before any password exists, as on the sign-in page (#17169, #25086)`);
             assert.equal(d.note, '', `${w}: no line about skipping (#11892: a password is always created)`);
