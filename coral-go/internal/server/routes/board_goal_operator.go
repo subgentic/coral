@@ -92,6 +92,10 @@ func (h *BoardHandler) MoveGoal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	actor, by := "Operator", ""
+	if cid, ok := collabCaller(r); ok { // a server collaborator's move is theirs (task #29041, as #28999 did for the driver): the new goal is created by them, and the lines name them
+		actor, by = "collab:"+cid, goalDriverByCollaborator(cid)
+	}
 	if _, err := h.bs.GetBoard(ctx, to); err != nil {
 		if errors.Is(err, board.ErrBoardNotFound) {
 			errNotFound(w, "no such team")
@@ -115,7 +119,7 @@ func (h *BoardHandler) MoveGoal(w http.ResponseWriter, r *http.Request) {
 	if old.State == board.GoalProposed {
 		state = board.GoalProposed
 	}
-	fresh, err := h.bs.CreateGoal(ctx, to, board.GoalInput{Title: old.Title, Outcome: old.Outcome, DoneWhen: old.DoneWhen, State: state, CreatedBy: "Operator", Driver: strings.TrimSpace(body.Driver)})
+	fresh, err := h.bs.CreateGoal(ctx, to, board.GoalInput{Title: old.Title, Outcome: old.Outcome, DoneWhen: old.DoneWhen, State: state, CreatedBy: actor, Driver: strings.TrimSpace(body.Driver)})
 	if err != nil {
 		if !goalError(w, err) {
 			errInternalServer(w, err.Error())
@@ -135,10 +139,10 @@ func (h *BoardHandler) MoveGoal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if old.State != board.GoalProposed { // a goal in the backlog moves without a line to either team (#23898)
-		h.announceMove(ctx, project, to, old, fresh, open)
+		h.announceMove(ctx, project, to, old, fresh, open, by)
 	}
-	h.announceGoalToOrchestrator(to, "Operator", fresh)
-	h.announceGoalDriver(to, "Operator", fresh, "")
+	h.announceGoalToOrchestrator(to, actor, fresh)
+	h.announceGoalDriverBy(to, actor, fresh, "", by)
 	h.markMadeByOrchestrator(ctx, to, fresh)
 	writeJSON(w, http.StatusOK, map[string]any{"goal": fresh, "old": closed, "open_tasks_staying": open, "to_project": to})
 }
@@ -151,13 +155,16 @@ func (h *BoardHandler) logGoalMove(what, from, to string, oldID, newID int64, er
 }
 
 // announceMove puts one line on each team's board, as the Operator's goal lines are: what moved, where, and that the tasks stayed.
-func (h *BoardHandler) announceMove(ctx context.Context, from, to string, old, fresh *board.Goal, open int) {
+func (h *BoardHandler) announceMove(ctx context.Context, from, to string, old, fresh *board.Goal, open int, by string) {
 	fromLabel, toLabel := h.noticeText(ctx, from, h.bs.BoardLabel(ctx, from)), h.noticeText(ctx, to, h.bs.BoardLabel(ctx, to))
 	title := h.noticeText(ctx, to, fresh.Title)
 	tasks := "No open task of it stays here."
 	if open > 0 {
 		tasks = fmt.Sprintf("Its %d open task(s) stay here, unchanged.", open)
 	}
-	h.postNotice(ctx, from, fmt.Sprintf("[Goal #%d] moved to team %s as goal #%s: %s. %s", old.ID, quoteNotice(toLabel), strconv.FormatInt(fresh.ID, 10), quoteNotice(title), tasks))
-	h.postNotice(ctx, to, fmt.Sprintf("[Goal #%d] moved here from team %s (it was goal #%d there): %s. Its tasks stay on that team.", fresh.ID, quoteNotice(fromLabel), old.ID, quoteNotice(title)))
+	if by != "" {
+		by = " " + by // a server collaborator's move says whose it was (#29041)
+	}
+	h.postNotice(ctx, from, fmt.Sprintf("[Goal #%d] moved to team %s as goal #%s: %s. %s%s", old.ID, quoteNotice(toLabel), strconv.FormatInt(fresh.ID, 10), quoteNotice(title), tasks, by))
+	h.postNotice(ctx, to, fmt.Sprintf("[Goal #%d] moved here from team %s (it was goal #%d there): %s. Its tasks stay on that team.%s", fresh.ID, quoteNotice(fromLabel), old.ID, quoteNotice(title), by))
 }

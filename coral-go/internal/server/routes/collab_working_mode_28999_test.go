@@ -29,6 +29,7 @@ func collabBoardRouter(h *BoardHandler) http.Handler {
 	r.Put("/api/board/{project}/working-mode/presets/{presetID}", h.SaveWorkflowPreset)
 	r.Post("/api/board/{project}/working-mode/presets/{presetID}/reset", h.ResetWorkflowPreset)
 	r.Post("/api/board/{project}/goals/{goalID}/driver", h.SetGoalDriver)
+	r.Post("/api/board/{project}/goals/{goalID}/move", h.MoveGoal)
 	return r
 }
 
