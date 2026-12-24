@@ -189,3 +189,22 @@ func TestPermissionTarget_RealCaptureWithALongTailIsRejectOnly(t *testing.T) {
 	require.True(t, ok)
 	assert.False(t, p.OnlyReject)
 }
+
+func TestPermissionHeredocIdentity(t *testing.T) {
+	cmd := " python3 - <<'EOF'\n" + strings.Repeat(" print(42)\n", 36) + " EOF"
+	pane := claudeBashScreen(cmd)
+	before, ok := parsePromptScreen(pane)
+	require.True(t, ok)
+	require.NotEmpty(t, before.AskID)
+	for _, capture := range []string{pane, "older output\n" + pane, strings.TrimPrefix(pane, "⏺ Bash(something)\n")} {
+		after, ok := parsePromptScreen(capture)
+		require.True(t, ok)
+		assert.Equal(t, before.AskID, after.AskID)
+		assert.Equal(t, before.Options, after.Options)
+	}
+	for _, change := range []string{strings.Replace(pane, "print(42)", "print(43)", 1), strings.Replace(pane, "1. Yes", "1. Always", 1)} {
+		after, ok := parsePromptScreen(change)
+		require.True(t, ok)
+		assert.NotEqual(t, before.AskID, after.AskID)
+	}
+}
