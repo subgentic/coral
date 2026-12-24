@@ -220,7 +220,7 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			remotePending = true
-			if kickWait != nil {
+			if kickWait != nil && !kickWaitPaced {
 				continue // rides the kick's build, due within wsKickCoalesce
 			}
 			if wait := remoteDebounce - time.Since(lastRemoteBuild); wait > 0 {
@@ -229,6 +229,8 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 				}
 				continue
 			}
+			// A paced wait (an ordinary change's long gap) does not hold a remote change: build now, and that build carries the paced change too.
+			kickWait, kickWaitPaced = nil, false
 		case <-debounce:
 			debounce = nil
 		case <-kicked:
@@ -257,13 +259,6 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 		case <-badgeWait:
 			badgeWait, badgeOnly = nil, true
 		}
-		if remotePending {
-			// This build carries the remote change, whatever triggered it.
-			lastRemoteBuild = time.Now()
-			remotePending = false
-			debounce = nil
-		}
-
 		var tick *wsTick
 		var err error
 		ok := false
@@ -273,6 +268,12 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 		}
 		if !ok {
 			tick, err = h.sharedWSTick(r)
+			if remotePending {
+				// A full build carries the remote change, whatever triggered it. A counters-only pass sends the old remote rows, so it leaves the change pending.
+				lastRemoteBuild = time.Now()
+				remotePending = false
+				debounce = nil
+			}
 		}
 		if err != nil {
 			slog.Warn("ws/coral build session list failed", "error", err)
