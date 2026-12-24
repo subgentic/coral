@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
+	"github.com/subgentic/coral/internal/clihttp"
 	"github.com/subgentic/coral/internal/clitext"
 	"io"
 	"net/http"
@@ -526,6 +528,10 @@ func cmdRead() {
 	data, err := getBoard(readPath(r, st.Project, subscriberID))
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		var cut *clihttp.ReplyError
+		if errors.As(err, &cut) && !r.useLast && r.messageID == 0 && !r.readAll { // the server moves the read position before it answers
+			fmt.Fprintln(os.Stderr, "Some messages may be marked read that you have not seen: run 'coral-board read --last 50'.")
+		}
 		clierr.Exit1()
 	}
 	var messages []map[string]any
@@ -749,7 +755,11 @@ func cmdPeek() {
 	}
 	defer resp.Body.Close()
 
-	data, _ := clitext.ReadReply(resp.Body, rawOutput)
+	data, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		clierr.Exit1()
+	}
 
 	if resp.StatusCode == http.StatusForbidden {
 		var errResp map[string]string

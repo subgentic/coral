@@ -77,7 +77,10 @@ func listArtifactComments(serverURL, ref string, stdout io.Writer) error {
 	}
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
-	body, _ := clitext.ReadReply(resp.Body, rawOutput)
+	body, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		return err
+	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		var e struct {
 			Error string `json:"error"`

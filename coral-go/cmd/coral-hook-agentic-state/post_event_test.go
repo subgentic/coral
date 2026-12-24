@@ -23,13 +23,35 @@ func TestPostEventWaitsLessForAToolCallThanForAStop(t *testing.T) {
 	event := map[string]any{"event_type": "tool_use"}
 
 	start := time.Now()
-	require.False(t, postEvent(srv.URL, "dev", "PostToolUse", event), "the short wait ends before Coral answers")
+	ok, _ := postEvent(srv.URL, "dev", "PostToolUse", event)
+	require.False(t, ok, "the short wait ends before Coral answers")
 	short := time.Since(start)
 
 	start = time.Now()
-	require.True(t, postEvent(srv.URL, "dev", "Stop", event), "a Stop waits for the answer")
+	ok, _ = postEvent(srv.URL, "dev", "Stop", event)
+	require.True(t, ok, "a Stop waits for the answer")
 	long := time.Since(start)
 
 	// The Stop wait is the whole answer time; the tool call gave up well before it. A tool call that waited like a Stop would take as long as the Stop (or fail the first require).
 	require.Less(t, short, long-300*time.Millisecond, "the tool call waited %v, a Stop %v", short, long)
+}
+
+// A refused event is not sent (#28932), and a Stop still goes on to ask for the board handoff; a failing command check lets the command run.
+func TestARefusedPost(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte(`{"refuse":"not an answer"}`))
+	}))
+	defer srv.Close()
+	event := map[string]any{"event_type": "stop"}
+
+	ok, goOn := postEvent(srv.URL, "dev", "Stop", event)
+	require.False(t, ok)
+	require.True(t, goOn)
+	ok, goOn = postEvent(srv.URL, "dev", "PostToolUse", event)
+	require.False(t, ok)
+	require.False(t, goOn)
+
+	d := map[string]any{"tool_name": "Bash", "tool_use_id": "t1", "tool_input": map[string]any{"command": "ls"}}
+	require.Empty(t, recordPendingTool(srv.URL, "dev", "s1", d, "", 0))
 }

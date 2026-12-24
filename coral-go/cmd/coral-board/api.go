@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihttp"
-	"github.com/subgentic/coral/internal/clitext"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/hooks"
 	"net"
@@ -43,7 +42,10 @@ func apiCall(method, path string, body any) (map[string]any, int, error) {
 	defer resp.Body.Close()
 	clierr.NoteStatus(resp.StatusCode)
 
-	respData, _ := clitext.ReadReply(resp.Body, rawOutput)
+	respData, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		return nil, resp.StatusCode, err
+	}
 	var result map[string]any
 	json.Unmarshal(respData, &result)
 	return result, resp.StatusCode, nil
@@ -122,7 +124,10 @@ func getBoard(path string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	boardPaused = resp.Header.Get("X-Coral-Board-Paused") == "true"
-	data, _ := clitext.ReadReply(resp.Body, rawOutput)
+	data, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+	if err != nil {
+		return nil, err
+	}
 	var result map[string]any
 	json.Unmarshal(data, &result) // a list reply leaves result empty, but then the status is 2xx
 	if e := serverError(resp.StatusCode, result); e != nil {
@@ -164,8 +169,8 @@ func apiCallRawAt(prefix, method, path string, body any, timeout time.Duration) 
 		}
 		defer resp.Body.Close()
 		clierr.NoteStatus(resp.StatusCode)
-		respData, _ := clitext.ReadReply(resp.Body, rawOutput)
-		return respData, resp.StatusCode, nil
+		respData, err := clihttp.ReadJSON(resp, rawOutput, clihttp.MaxReply)
+		return respData, resp.StatusCode, err
 	}
 	return nil, 0, clierr.CannotReach(redactedServerURL(), lastErr, timeout)
 }

@@ -80,12 +80,15 @@ func docsGet(path string) ([]byte, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b, _ := clitext.ReadReply(resp.Body, rawOutput)
+	b, err := clitext.ReadReply(resp.Body, rawOutput) // not ReadJSON: a document is Markdown
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, docNotFoundError{topic: path}
 	case resp.StatusCode >= 300:
 		return nil, fmt.Errorf("Coral answered %s: %s", resp.Status, strings.TrimSpace(string(b)))
+	}
+	if err != nil {
+		return nil, fmt.Errorf("Coral's reply was cut off: %w", err)
 	}
 	return b, nil
 }
