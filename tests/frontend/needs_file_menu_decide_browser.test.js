@@ -27,6 +27,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
                 const hex = n => n.toString(16).padStart(64, '0');
                 const item = (i, name, type, tags) => ({ id: hex(i), name, media_type: type, size: 30, created_at: new Date(Date.now() - (9 - i) * 60000).toISOString(), source: 'upload', available: true, tags, produced_by: 'Plan Writer', review_question: 'Does this match what you want?' });
                 const items = [item(1, 'before-after.md', 'text/markdown', ['for review']), item(2, 'review-page.html', 'text/html', ['for review', 'read']), item(3, 'notes.md', 'text/markdown', ['for review', 'read'])];
+                items.push({ ...item(4, 'getting-started.md', 'text/markdown', ['for review']), review_question: 'A 3-minute tour of Coral: your Inbox, giving me goals, and adding agents. Read it, then dismiss it.' });
                 window.__decisions = [];
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.origin);
                     if (u.pathname.endsWith('/review-drafts')) return json({ drafts_supported: false, drafts: [], count: 0, revision: 0, can_write: false, can_send: false });
@@ -39,12 +40,16 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`window.switchNavTab('hub-inbox'); true`);
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await expandGoals(ev, waitFor);
-            await waitFor(`document.querySelectorAll('${T} .nl-file').length === 3`, at + 'three review files');
+            await waitFor(`document.querySelectorAll('${T} .nl-file').length === 4`, at + 'four review files');
             const row = name => `[...document.querySelectorAll('${T} .nl-file')].find(r => r.textContent.includes(${JSON.stringify(name)}))`;
             const openMenu = async name => { await ev(`${row(name)}.querySelector('.ir-more').click(); true`); await waitFor(`[...(${row(name)}?.querySelectorAll('[role=menuitem]') || [])].some(b => b.getClientRects().length > 0)`, at + name + ': its ⋯ opens'); };
             const items = name => ev(`[...${row(name)}.querySelectorAll('[role=menuitem]')].filter(b => b.getClientRects().length > 0).map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), h: Math.round(r.height) }; })`);
             const pick = (name, label) => ev(`(() => { const b = [...${row(name)}.querySelectorAll('[role=menuitem]')].find(x => x.textContent.trim() === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true; })()`);
 
+            await openMenu('getting-started.md');
+            const guide = (await items('getting-started.md')).map(x => x.t);
+            check(guide.includes('Dismiss') && !guide.some(t => /Approve|Request changes|Refuse/.test(t)), at + 'guide offers Dismiss only: ' + guide);
+            await ev(`${row('getting-started.md')}.querySelector('.ir-more').click(); true`);
             // 1. The menu of a read .html file: Approve and Request changes, and the rest as before.
             await openMenu('review-page.html');
             const html = await items('review-page.html');

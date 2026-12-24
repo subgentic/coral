@@ -52,6 +52,7 @@ import { loadStyles } from './lazy_styles.js';
 import { syncDisplayPanels } from './display_panel.js';
 import { onViewShown } from './view_switch.js';
 import { importOnce } from './import_once.js';
+const { isTutorialGuide } = await importOnce('./tutorial_guide.js');
 const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unread rule (#22675)
 const { fileContext } = await importOnce('./artifact_file_context.js');
 import { claudeSignedIn, onSigninChange } from './signin_line.js';
@@ -658,7 +659,7 @@ let drawnNeedsKeys = new Set(); // the rows the Needs table on screen shows
 let needsTable = null; // the Needs you table on screen: a bulk action clears its selection when it is done
 /** A phone's Needs you selection (#11671, the operator's Gmail-style rows): long-press a row to select it, tap to add more, and the bar that takes the toolbar's line acts on all of them, one request per item through the same routes as a row's own buttons (no bulk route). An action that does not fit every selected row is off. */
 export function needsBulkActions() {
-    const reviews = rows => rows.length > 0 && rows.every(s => s.review && !decisionNeedsPerson(splitKey(s.review.team).server));
+    const reviews = rows => rows.length > 0 && rows.every(s => s.review && !isTutorialGuide(s.review) && !decisionNeedsPerson(splitKey(s.review.team).server));
     const markable = rows => rows.length > 0 && rows.every(s => isQuestionItem(s) || s.goalDone || (s.review && !decisionNeedsPerson(splitKey(s.review.team).server))); // a file and a goal that looks done are read and unread the same way (#12029)
     const readOf = s => isQuestionItem(s) ? questionWasRead(s) : s.goalDone ? isGoalDoneRead(goalTeamHere(s.goalDone), s.goalDone) : isRead(s.review);
     const setReadOf = (s, read) => isQuestionItem(s) ? markQuestionRead(s, read) : s.goalDone ? (read ? markGoalDoneRead : markGoalDoneUnread)(goalTeamHere(s.goalDone), s.goalDone) : setReviewRead(s.review, read, { click: true });
@@ -718,6 +719,10 @@ export function reviewActions(row, inSaved = false) { // inSaved (#11641, #11799
     const unsave = b => { b.disabled = true; errorText.textContent = '';
         return importOnce('./artifact_review.js').then(async ({ unsaveRow }) => { await unsaveRow(row.team, row); sayLive(`${file} is back in Needs you.`); }).catch(error => failed(b, error)); };
     box._ignore = ignore; // a swipe on a phone is the same Dismiss (#11642)
+    if (!inSaved && isTutorialGuide(row) && !decisionNeedsPerson(splitKey(row.team).server)) {
+        box.append(word('Dismiss', 'Dismiss', 'btn-quiet', ignore), errorText);
+        return box;
+    }
     const unread = b => { b.disabled = true; errorText.textContent = ''; return setReviewRead(row, false, { click: true }).then(() => sayLive(`Marked ${file} unread.`)).catch(error => failed(b, error)); };
     const bookmark = !inSaved && !decisionNeedsPerson(splitKey(row.team).server); // Save and Star remain separate footer controls at both widths (#20203)
     let saveButton = null; // Save for later is an icon on phones and a word on desktop.
@@ -747,7 +752,7 @@ export function reviewActions(row, inSaved = false) { // inSaved (#11641, #11799
 /** A review file's two decisions for its row's ⋯ (task #26694, the Operator: "No approve option in the menu"): Approve and Request changes, the same steps as the file's own review view. None for a file
  *  already decided, one still waiting on its agent, or one a guest cannot decide through the Hub. An unopened file asks first, as everywhere (#11999): Open it first opens it. */
 function fileDecisions(row) {
-    if (!row || decidedWithNews(row) || stillWaitingOnAgent(row) || decisionNeedsPerson(splitKey(row.team).server)) return [];
+    if (!row || isTutorialGuide(row) || decidedWithNews(row) || stillWaitingOnAgent(row) || decisionNeedsPerson(splitKey(row.team).server)) return [];
     const file = markHidden(row.name, { strict: true });
     const approve = () => importOnce('./artifact_review.js').then(async ({ approveRow, sayApproved }) => { sayApproved(row.name, await approveRow(row.team, row)); sayLive(`Approved ${file}.`); })
         .catch(e => e?.said || importOnce('./notifications.js').then(m => m.showToast(`${file} was not approved: ${e?.message || 'try again'}`, true)));
@@ -1928,7 +1933,7 @@ function newNeedsList(rows) {
         
         dragFile: (node, s) => { if (!s.review || decisionNeedsPerson(splitKey(s.review.team).server)) return; node.draggable = true; node.addEventListener('dragstart', e => { e.dataTransfer.setData('application/x-coral-review', s.review.reviewKey); e.dataTransfer.effectAllowed = 'move'; dragging = s.review; }); node.addEventListener('dragend', () => { dragging = null; }); }, // a file row dragged onto Saved is saved (#11641), as the table's rows were
         decideFile: s => fileDecisions(s.review),
-        saveLater: s => s.review && !decisionNeedsPerson(splitKey(s.review.team).server) ? () => importOnce('./artifact_review.js').then(async ({ saveRow, saySaved }) => { const out = await saveRow(s.review.team, s.review); saySaved(s.review.team, s.review, out); sayLive(`Saved ${markHidden(s.review.name, { strict: true })} for later.`); }).catch(e => { showToast(e.message || 'Not saved', true); throw e; }) : null, // #22132: the row's Save for later, the same write as the bulk bar's (#11641)
+        saveLater: s => s.review && !isTutorialGuide(s.review) && !decisionNeedsPerson(splitKey(s.review.team).server) ? () => importOnce('./artifact_review.js').then(async ({ saveRow, saySaved }) => { const out = await saveRow(s.review.team, s.review); saySaved(s.review.team, s.review, out); sayLive(`Saved ${markHidden(s.review.name, { strict: true })} for later.`); }).catch(e => { showToast(e.message || 'Not saved', true); throw e; }) : null, // #22132: the row's Save for later, the same write as the bulk bar's (#11641)
         fileDraft: s => { const n = Number(s.review?.draft_count); return n > 0 ? (n === 1 ? '1 comment not sent · Draft review' : `${n} comments not sent · Draft review`) : ''; },
         
         actions: s => s.waitItem ? waitItemActions(s) : s.proposal ? proposalActions(s.proposal) : s.skillReview ? skillActions(s.skillReview) : s.goalDone ? goalDoneActions(s.goalDone) : s.review ? document.createElement('span') : s.autorun ? runActions(s.autorun) : s.operatorAsk ? askActions(s.operatorAsk) : s.welcome ? welcomeActions(s.welcome) : s.waiting_kind === 'permission' ? answerCell(s, { dismiss: true, omitCommandQuestion: true }) : promptCell(s, answerCell, moreMenu, needsName, isPhoneLayout()) });

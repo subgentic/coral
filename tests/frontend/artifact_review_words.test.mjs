@@ -20,3 +20,12 @@ const { isSavedWords, isWaitingWords } = await importUi('artifact_tags');
 assert.equal(reviewWords(['for review', 'saved'], undefined), 'Saved for later, not in Needs you', 'a saved file keeps its review tag but is not waiting in Needs you (#18132)');
 assert.ok(isSavedWords(reviewWords(['for review', 'saved'])) && !isWaitingWords(reviewWords(['for review', 'saved'])), 'the Artifacts badge says Saved, not For review');
 console.log('artifact_review_words: ok');
+
+const { isTutorialGuide, GUIDE_QUESTION } = await importUi('tutorial_guide');
+const guide = { name: 'getting-started.md', review_question: GUIDE_QUESTION };
+assert.match(GUIDE_QUESTION, /Read it, then dismiss it\.$/);
+assert.ok(isTutorialGuide(guide));
+assert.ok(isTutorialGuide({ ...guide, review_question: GUIDE_QUESTION.replace('dismiss it.', 'approve or dismiss it.') }));
+assert.ok(!isTutorialGuide({ ...guide, review_question: 'Review this draft' }));
+assert.ok(!isTutorialGuide({ ...guide, name: 'another.md' }));
+assert.ok(!isTutorialGuide(null));

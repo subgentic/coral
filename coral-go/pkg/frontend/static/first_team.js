@@ -4,6 +4,7 @@
 import { loadLiveSessions } from './api.js';
 import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
+const { GUIDE_QUESTION } = await importOnce('./tutorial_guide.js');
 import { loadStyles } from './lazy_styles.js';
 import { copyText } from './utils.js';
 import { browserLocal } from './safe_storage.js';
@@ -22,8 +23,8 @@ export const GREETING = ['Hi, I\'m the Orchestrator of your team. Tell me what y
 /** The guide reaches the person as an ordinary review item from the Orchestrator, under a goal of its own, never as a Coral-made row (task #24471, the Operator: "It should just be a regular
  * item in the inbox for review under a goal of getting started tutorial", "the agent should make this not coral"). Both commands are ones Claude runs without asking (claude.go). */
 export const TUTORIAL_GOAL = 'Getting started tutorial';
-export const GUIDE_QUESTION = 'A 3-minute tour of Coral: your Inbox, giving me goals, and adding agents. Read it, then approve or dismiss it.';
-export const INTRO_STEPS = [`coral-board goal add "${TUTORIAL_GOAL}" --outcome "You know your way around Coral" --done-when "You approved or dismissed the Getting started guide" --driver Orchestrator`,
+export { GUIDE_QUESTION };
+export const INTRO_STEPS = [`coral-board goal add "${TUTORIAL_GOAL}" --outcome "You know your way around Coral" --done-when "You read and dismissed the Getting started guide" --driver Orchestrator`,
     `coral-agent artifact upload --coral-guide --goal <the goal number it printed> --tag "for review" --question "${GUIDE_QUESTION}"`];
 /** The first team's own greeting (task #24514, the Operator on beta walk #24473): one line of hello, three tips on working with the team, and where the guide is, which the two steps above
  * made before the reply is sent (so it is true). Under 80 words; the last line asks, as mock v6's greeting does, and the three suggestions follow it. A Go test reads these words (first_team_greeting_test.go). */

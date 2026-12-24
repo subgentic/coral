@@ -7,6 +7,7 @@ import { showToast, announceNotice } from './notifications.js';
 import { markHidden } from './visible_marks.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { importOnce } from './import_once.js';
+const { isTutorialGuide } = await importOnce('./tutorial_guide.js');
 import { browserSession } from './safe_storage.js';
 import { storeKey } from './local_store.js';
 const P = await importOnce('./people.js'); // who decided, on a Coral with more than one person (task #25368)
@@ -45,7 +46,7 @@ export async function reviewStateOf(team, hex, { fresh = false, opening, onPendi
     const state = tags.includes('approved') ? 'approved' : tags.includes('for review') ? (tags.includes('changes requested') ? 'changes' : 'pending') : 'reviewed';
     // The shared row can gain a read tag while versions load. Keep the opening
     // wording for this view and use the new marker on the next open (#27498).
-    const pendingText = tags.includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review';
+    const pendingText = isTutorialGuide(row) ? 'Getting started guide' : tags.includes('read') ? 'Read, waiting for your decision' : 'Waiting for your review';
     if (state === 'pending') onPending?.(pendingText);
     return { row, state, pendingText, at: row.review?.at || '', newer: standaloneShare(row) ? null : await (await importOnce('./artifact_version_list.js')).newerOf(team, hex, { fresh }) };
 }
@@ -337,6 +338,8 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     const refuseItem = mk('button', 'menu-item artifact-review-refuse-item', 'Refuse', { role: 'menuitem', title: 'A final no: the agent is told to stop this and not send it again' }); refuseItem.addEventListener('click', () => refuse.click()); // a computer with a decision waiting keeps the header on one line: Refuse is an item of the menu (#20241)
     const waitItem = mk('button', 'menu-item artifact-review-wait', 'Wait for agent', { role: 'menuitem', title: 'Move this file to Waiting on an agent. It comes back to you when the agent sends a new version or replies. Nobody is told.' }); // #20240, the Operator: a button that moves the row over there; no automatic move on send
     // Dismiss (task #27991, the Operator: "I don't always want things to go to the agent"): out of Needs you with no verdict, no comment and no message; Undo is in the toast (the same silent write as the row's Dismiss, ignoreRow).
+    const guideDismiss = mk('button', 'btn artifact-guide-dismiss', 'Dismiss');
+    guideDismiss.hidden = true;
     const dismissItem = mk('button', 'menu-item artifact-review-dismiss', 'Dismiss', { role: 'menuitem', title: 'Take this out of Needs you. The agent is not told.' }); dismissItem.hidden = true;
     // Send for review / Remove from review (#13152): the Operator's own way to put this file in Needs you, or take it out, in the ⋯ menu (artifact_send_review.js)
     const sendItem = mk('button', 'menu-item artifact-review-send', 'Send for review', { role: 'menuitem' }); sendItem.hidden = true;
@@ -356,7 +359,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         const got = await P.actorsOf('artifact_decision', [hex], { board: sp.name, server: sp.server }), p = got.has(hex) ? P.personOf(got.get(hex), sp.server) : null;
         if (my === byToken && p) { byEl.append(P.bylineNode(p, { card: false })); byEl.hidden = false; }
     };
-    (find('.artifact-viewer-chips') || bar).append(stateEl, byEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, dismissItem, waitItem);
+    (find('.artifact-viewer-chips') || bar).append(stateEl, byEl, earlier); (find('.artifact-viewer-main') ? find('.artifact-viewer-main').before(banner) : bar.append(banner)); (find('.artifact-viewer-actions') || bar).append(approve, changes, refuse, guideDismiss); (find('.artifact-viewer-menu') || bar).prepend(approveNote, refuseItem, dismissItem, waitItem);
     if (inline) { const text = bar.querySelector('textarea'), label = bar.querySelector('label'); text.id = `goal-review-text-${crypto.randomUUID()}`; label.htmlFor = text.id; }
     const $ = s => s === '#artifact-review-text' ? bar.querySelector('textarea') : bar.querySelector(s);
     const form = $('.artifact-review-form'), text = $('#artifact-review-text'), error = $('.artifact-review-error');
@@ -391,7 +394,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
     };
     d.addEventListener('av-version', () => { if (cur) { paintApprove(); paintBanner(); } }, { signal: lifetime.signal }); // another version shown: update its approval wording
     let deciding = false;
-    const syncHold = () => { const older = !!d.dataset.vcOlder; approve.disabled = approveNote.disabled = deciding || !!d.dataset.contentPending || older; changes.disabled = refuse.disabled = older; changes.title = refuse.title = older ? 'Review decisions apply to the latest version.' : ''; if (older) approve.title = 'Review decisions apply to the latest version.'; }; // the new version's content has not rendered: the old text must not sit under 'Approve v2' (#15636)
+    const syncHold = () => { const older = !!d.dataset.vcOlder; guideDismiss.disabled = approve.disabled = approveNote.disabled = deciding || !!d.dataset.contentPending || older; changes.disabled = refuse.disabled = older; changes.title = refuse.title = older ? 'Review decisions apply to the latest version.' : ''; if (older) approve.title = 'Review decisions apply to the latest version.'; }; // the new version's content has not rendered: the old text must not sit under 'Approve v2' (#15636)
     d.addEventListener('av-hold', () => { syncHold(); paintApprove(); }, { signal: lifetime.signal }); // an older version is shown in the version picker: its decisions are off (task #23425)
     d.addEventListener('av-content', () => { syncHold(); syncSend(); }, { signal: lifetime.signal }); // the form's own Approve (approveWith, #15545) waits for the new content too
     const show = (s) => {
@@ -400,11 +403,14 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         mark('data-document-review', !!s); d.dispatchEvent(new Event('av-review-layout'));
         form.querySelector('label').textContent = 'What should change?'; // Delivery names the actual routed recipient after sending; the uploader can differ.
         const waiting = !!s && (s.state === 'pending' || s.state === 'changes');
-        const pending = waiting && !decisionNeedsPerson(s.server); // a remote of a self-hosted hub: the decision is made on that machine's own dashboard (#11372)
+        const actionable = waiting && !decisionNeedsPerson(s.server);
+        const guide = actionable && isTutorialGuide(s.row);
+        guideDismiss.hidden = !guide;
+        const pending = actionable && !guide; // a remote of a self-hosted hub: the decision is made on that machine's own dashboard (#11372)
         bar.hidden = !s;
         approve.hidden = changes.hidden = approveNote.hidden = refuse.hidden = refuseItem.hidden = !pending;
         waitItem.hidden = !pending || s.state !== 'pending'; // a file already waiting on the agent has nothing to move
-        dismissItem.hidden = !pending; dismissable = pending; syncSendItem();
+        dismissItem.hidden = !pending; dismissable = actionable; syncSendItem();
         mark('data-review-pending', pending); // the header's one-line rules read it (#20241) // the comment box says where approving is (#15128)
         for (const h of d.querySelectorAll('.ac-hint')) { h.hidden = !pending; const t = h.parentNode.querySelector('textarea'); if (t) { const how = t.dataset.sendhint || ''; if (pending || how) t.setAttribute('aria-describedby', pending ? `${h.id} ${how}`.trim() : how); else t.removeAttribute('aria-describedby'); } } // a box that is open follows the file's state, not the state it was drawn in
         syncHold();
@@ -416,11 +422,12 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         stateEl.textContent = !s ? '' : s.newer && s.state !== 'approved' ? (s.state === 'changes' ? 'Changes were asked for on this one.' : '') : s.state === 'approved' && s.newer ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}.` : s.state === 'approved' ? `Approved${s.at ? ' ' + timeWords(s.at) : ''}` : s.state === 'reviewed' ? 'Reviewed' : s.state === 'denied' ? 'Refused' : s.state === 'changes' ? `Changes requested${s.row.produced_by ? `: waiting for a new version from ${shown(s.row.produced_by)}` : ''}. Approving now approves this version as it is.` : s.pendingText;
         paintEarlier(s);
         paintBy(s);
-        stateEl.hidden = !stateEl.textContent; stateEl.title = waiting && !pending ? 'Approve through this hub is not set up for this computer yet: open it in Settings > Computers.' : stateEl.textContent; // no status, no chip; the whole words when the row cuts it
+        stateEl.hidden = !stateEl.textContent; stateEl.title = waiting && !actionable ? 'Approve through this hub is not set up for this computer yet: open it in Settings > Computers.' : stateEl.textContent; // no status, no chip; the whole words when the row cuts it
         newerHex = s && s.newer ? s.newer.hex : ''; newest.hidden = !newerHex; if (newerHex) newest.textContent = `Open v${s.newer.n}`; paintBanner();
     };
     let carriedDraft = null;
     const openForm = (on) => {
+        if (on && isTutorialGuide(cur?.row)) return;
         if (on && form.hidden) {
             const source = d.querySelector('.ac-composer:has(.ac-whole-label) .ac-input');
             if (source?.value.trim() && !text.value.trim()) { carriedDraft = source; text.value = source.value; }
@@ -436,12 +443,14 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         try { await decide(cur.team, cur.row, 'changes'); showToast(`Waiting for ${cur.row.produced_by ? shown(cur.row.produced_by) : 'the agent'}. This file comes back to you when it sends a new version or replies.`); show({ ...cur, state: 'changes', at: new Date().toISOString() }); }
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
     });
-    dismissItem.addEventListener('click', async () => {
+    const dismiss = async () => {
         if (!cur || deciding) return;
         const was = cur; deciding = true; syncHold();
         try { const out = await ignoreRow(was.team, was.row); sayIgnored(was.team, was.row, out); d.querySelector('.artifact-viewer-close')?.click(); } // the file left Needs you: the viewer goes with it, and the toast offers Undo
         catch (e) { showToast(e.message, true); } finally { deciding = false; syncHold(); }
-    });
+    };
+    dismissItem.addEventListener('click', dismiss);
+    guideDismiss.addEventListener('click', dismiss);
     refuse.addEventListener('click', () => { if (cur) openDenyDialog(cur.team, cur.row, () => show({ ...cur, state: 'denied', at: new Date().toISOString() }), { refuse: true }); });
     $('.artifact-review-cancel').addEventListener('click', () => { openForm(false); text.value = ''; changes.focus(); });
     text.addEventListener('keydown', e => leaveTextBox(e, form, !!text.value.trim()));
@@ -479,7 +488,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         } catch { /* the viewer keeps what it shows; a decision the server refuses says so */ }
     }, { signal: lifetime.signal });
     approve.addEventListener('click', async () => {
-        if (!cur || deciding || d.dataset.contentPending) return;
+        if (!cur || deciding || d.dataset.contentPending || isTutorialGuide(cur.row)) return;
         const was = cur, generation = gen;
         const unsent = [...d.querySelectorAll('.ac-composer .ac-input')].find(t => t.value.trim()); // a comment typed and not sent: Approve says so once, and a second press approves without it (#16399)
         if (unsent && d.querySelector('.ac-review-drafts')) { showToast('Save or cancel the comment you are writing before approving this review.', true); unsent.focus(); return; }

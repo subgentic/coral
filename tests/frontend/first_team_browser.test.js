@@ -72,6 +72,7 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             check(JSON.stringify(Object.keys(sent).sort()) === JSON.stringify(['agent_type', 'agents', 'board_name', 'create_dir', 'working_dir']) && JSON.stringify(Object.keys(sent.agents[0]).sort()) === JSON.stringify(['agent_type', 'flags', 'name', 'prompt']), `${tag}: no capabilities or model is sent, only Auto's flags`);
             check(await ev(`!window.__posts.some(p => p.includes('ack'))`), `${tag}: an already acknowledged notice is not acknowledged again`);
             const prompt = sent.agents[0].prompt || '';
+            check(prompt.includes('Read it, then dismiss it.') && prompt.includes('You read and dismissed the Getting started guide'), tag + 'the tutorial ends with dismissal');
             check(prompt.includes('coral-board goal add "Getting started tutorial"') && prompt.includes('coral-agent artifact upload --coral-guide --goal') && prompt.includes('--tag "for review" --question') && prompt.indexOf('coral-agent artifact upload') < prompt.indexOf(GREETING[0]), `${tag}: the Orchestrator's starting instructions make the Getting started tutorial goal and send the guide for review under it, before its greeting (task #24471)`);
             check(prompt.includes(GREETING.join('\n\n')) && prompt.indexOf('Send your first reply only after both have finished.') < prompt.indexOf(GREETING[0]), `${tag}: the greeting it is told to send tells how to work with the team and where the guide is, after both steps (task #24514)`);
 
