@@ -2,6 +2,7 @@
  * "Add a worker" is New agent's own steps (launch_dialog.js showAddAgentFlow with a worker): the last step saves the worker to the team instead of starting it. The row's menu has Edit, Launch one now and
  * Remove from this team. Coral writes the list into the Orchestrator's instructions and keeps it current; nothing here tells it. The server holds the list (GET /api/board/<team>/workers); everything drawn is built
  * with the DOM and textContent. Lazy: the Agents tab and the launch dialog import it. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { boardFetch, keyLabel } from './server_base.js';
@@ -24,7 +25,7 @@ let menuSeq = 0;
 const say = (t) => { const s = root && root.querySelector('.workers-status'); if (s) { s.textContent = ''; s.textContent = t; } };
 const toast = async (text, bad = false) => (await importOnce('./utils.js')).showToast(text, bad);
 const post = (path, method, body) => boardFetch(S.team, path, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-const errorOf = async (r, fallback) => { const d = await r.json().catch(() => ({})); return d.error || d.message || fallback; };
+const errorOf = async (r, fallback) => { const d = await r.json().catch(() => ({})); return reasonOf(d, fallback); };
 
 async function load() {
     try {

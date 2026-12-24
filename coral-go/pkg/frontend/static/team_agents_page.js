@@ -4,6 +4,7 @@ const modeRows = withRowModes([{key:'name',label:'Agent',width:'minmax(8rem,1fr)
  * A live row opens that agent's chat (local or a Hub computer's), by click or Enter, with no button of its own (#15857); an ended agent's or a terminal's row opens its page, where Resume is. "Remind <name>" is on the agent's own page and opens a small dialog (the message, a repeat, Remind): the message goes now as an @mention board message to the agent, and with a repeat the repeating reminder is set too; then "Reminded <name>."
  * in a polite status. An agent that already has a repeating reminder has Edit reminder and Remove reminder on its page. Everything drawn is built with the DOM and textContent: names, reasons and task titles are written by agents.
  * Lazy: team_page.js imports it. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_agents.css');
@@ -123,7 +124,7 @@ async function sendReminder(agent, { message, seconds, cron, timezone }) {
         if (cron) { // Custom (cron) (#21330): set first, through the person's own reminder route (which holds the line to the server's rules; the Hub does not serve it, so the dialog does not offer Custom there): a refused line sends nothing, so a second try does not repeat the message
             const { server, name: board } = splitKey(team);
             const rr = await fetch(serverUrl('/api/reminders', server), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: message, kind: 'cron', at: cron, timezone, board, to: name }) });
-            if (!rr.ok) { const b = await rr.json().catch(() => ({})); return { ok: false, error: `The reminder was not set: ${b && b.error ? b.error : `HTTP ${rr.status}`}` }; }
+            if (!rr.ok) { const b = await rr.json().catch(() => ({})); return { ok: false, error: `The reminder was not set: ${await reasonOf(b, `HTTP ${rr.status}`)}` }; }
             cronSet = true;
         }
         if (!subscribed.has(team)) {
@@ -131,11 +132,11 @@ async function sendReminder(agent, { message, seconds, cron, timezone }) {
             if (r.ok) subscribed.add(team);
         }
         const r = await boardFetch(team, '/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content: `@${name} ${message}` }) });
-        if (!r.ok) { const b = await r.json().catch(() => ({})); return { ok: false, error: `Could not remind ${name}: ${b && b.error ? b.error : `HTTP ${r.status}`}` }; }
+        if (!r.ok) { const b = await r.json().catch(() => ({})); return { ok: false, error: `Could not remind ${name}: ${await reasonOf(b, `HTTP ${r.status}`)}` }; }
         let every = cronSet ? `on the cron line ${cron}` : '';
         if (seconds > 0) {
             const rr = await boardFetch(team, '/reminder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: agent.subscriber_id || name, message, interval_seconds: seconds }) });
-            if (!rr.ok) { const b = await rr.json().catch(() => ({})); return { ok: false, error: `${name} was reminded, but the repeat was not set: ${b && b.error ? b.error : `HTTP ${rr.status}`}` }; }
+            if (!rr.ok) { const b = await rr.json().catch(() => ({})); return { ok: false, error: `${name} was reminded, but the repeat was not set: ${await reasonOf(b, `HTTP ${rr.status}`)}` }; }
             every = (REPEATS.find(x => x[0] === seconds) || [])[2] || '';
         }
         say(`Reminded ${name}${every ? ` and ${every}` : ''}.`);
@@ -161,7 +162,7 @@ function removeSeatButton(agent, ctx) {
         showConfirmModal('Remove from this board', `Take ${agent.name}'s seat off ${keyLabel(model.team)}? It stops getting this board's messages and tasks and can no longer post to it. The agent itself keeps running.`, async () => {
             try {
                 const r = await boardFetch(model.team, `/seats/${encodeURIComponent(agent.subscriber_id)}`, { method: 'DELETE' });
-                if (!r.ok) { const d = await r.json().catch(() => ({})); showToast(d.error || `Could not remove ${agent.name} from the board`, true); return; }
+                if (!r.ok) { const d = await r.json().catch(() => ({})); showToast(await reasonOf(d, `Could not remove ${agent.name} from the board`), true); return; }
                 showToast(`${agent.name} was removed from the board`);
                 await load(); ctx.onBack();
             } catch { showToast(`Could not remove ${agent.name} from the board`, true); }

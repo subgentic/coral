@@ -2,6 +2,7 @@
 // off their screen, and ends with the computer linked. The three routes are POST /api/servers/join, GET /api/servers/join/{join} and POST /api/servers/join/{join}/code (#21220). Over SSH the Hub makes
 // the request key on that computer itself; with a key the person pastes one made there. The key is write-only: it leaves the field when the request is sent and is kept nowhere here.
 // Loaded with the first Add computer, not at start.
+import { reasonOf } from './request_json.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('second_hub_join.css').catch(() => {});
@@ -29,7 +30,7 @@ async function call(method, path, body) {
     let data = {}; try { data = await r.json(); } catch { /* an empty body */ }
     return { ok: r.ok, status: r.status, data };
 }
-const said = (r, fallback) => (r.data && (r.data.error || r.data.message)) || fallback;
+const said = (r, fallback) => reasonOf(r.data, fallback);
 
 /** Opens the join in a dialog, as the approved mock draws it. taken: the ids in the list. onClose(how) ends it: true when linked, false when cancelled, 'advanced' when the person chose the URL and key form. opener: where the focus goes back to. Returns { unmount() }. */
 export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = null } = {}) {
@@ -91,7 +92,7 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
             const r = await call('POST', '/api/servers/join', body);
             if (gone) return;
             if (!r.ok || !r.data.join) { // the mock's own panel: Not connected, what was tried, the reason the Hub got, and one next step (Edit address)
-                draft.id = body.id; const why = said(r, ''), tick = !draft.allowPrivate && /private or reserved/i.test(why) ? ' If it is on your LAN or tailnet, edit it and tick Allow a private network address.' : ''; // the walk's dead end (task #25981): name the choice that fixes it
+                draft.id = body.id; const why = await said(r, ''), tick = !draft.allowPrivate && /private or reserved/i.test(why) ? ' If it is on your LAN or tailnet, edit it and tick Allow a private network address.' : ''; // the walk's dead end (task #25981): name the choice that fixes it
                 return ended(way === 'ssh' ? 'Could not reach it over SSH' : 'The computer refused the key or could not be reached',
                     (way === 'ssh' ? `Check the address and that you can sign in to it with your SSH agent. This Hub shows the reason it got: ${why || 'none given'}.` : `Check the address and the key. This Hub shows the reason it got: ${why || 'none given'}.`) + tick, way === 'ssh' ? 'Edit address' : 'Edit address and key');
             }
@@ -148,7 +149,7 @@ export function mountSecondHubJoin({ taken = [], onClose = () => {}, opener = nu
             if (r.status === 403) { wrong++; const left = Math.max(MAX_WRONG - wrong, 0); return codeStep(`${left} tr${left === 1 ? 'y' : 'ies'} left. Check the code on the Coral. After the last try the request ends.`); }
             if (r.status === 410) return ended('Not connected', 'That was the last wrong code this Hub sends for this connection. Ask again.');
             if (r.status === 404) return ended('Not allowed in time', 'The request expired before the code was typed.');
-            codeStep(said(r, 'Could not finish. Try the code again.'));
+            codeStep(await said(r, 'Could not finish. Try the code again.'));
         };
         fin.addEventListener('click', run); code.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
     }

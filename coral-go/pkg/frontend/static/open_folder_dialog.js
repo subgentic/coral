@@ -1,5 +1,6 @@
 /* The Open folder dialog (#3630): pins a folder to the Agents list, on this computer or, through a Hub, on a connected one (#27150). Loaded on first use (pinned_folders.js). */
 
+import { reasonOf } from './request_json.js';
 import { showToast, escapeHtml } from './utils.js';
 import { normServer, isHub } from './server_base.js';
 import { state } from './state.js';
@@ -112,7 +113,7 @@ export async function submit(opts = {}) {
         const server = document.getElementById('open-folder-modal')?.dataset.server || '';
         const { ok, body } = await send('POST', path, server, opts.create ? { create: true } : {});
         if (!ok) {
-            if (err) { err.textContent = body.error || 'Could not pin the folder.'; if (body.missing && !opts.create) offerCreate(err, body.path || path); err.hidden = false; }
+            if (err) { err.textContent = await reasonOf(body, 'Could not pin the folder.'); if (body.missing && !opts.create) offerCreate(err, body.path || path); err.hidden = false; }
             input?.focus();
             return;
         }

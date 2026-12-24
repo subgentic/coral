@@ -1,5 +1,6 @@
 /* Pictures on prose fields (#20787). Each controller captures its computer, team,
  * upload scope and draft once; switching pages never retargets an upload. Lazy. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 const { createImageTray } = await importOnce('./artifact_comment_images.js');
 import { serverUrl, splitKey } from './server_base.js';
@@ -14,7 +15,7 @@ export function createFieldPictures({ project, server, scope = 'task', field, in
             const path = board ? `/api/board/${encodeURIComponent(board)}/field-images` : '/api/field-images';
             const r = await fetch(serverUrl(`${path}?scope=${uploadScope}&draft=${draft}`, computer), { method: 'POST', headers: { 'Content-Type': blob.type }, body: blob });
             const out = await r.json().catch(() => ({}));
-            if (!r.ok || !HEX.test(out.hex || '')) throw new Error(out.error || out.message || `Picture not uploaded (HTTP ${r.status}).`);
+            if (!r.ok || !HEX.test(out.hex || '')) throw new Error(await reasonOf(out, `Picture not uploaded (HTTP ${r.status}).`));
             return out;
     };
     let changedListener = onChange;

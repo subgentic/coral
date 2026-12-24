@@ -1,4 +1,5 @@
 /* Reset team loads with its confirmation, outside the startup bundle. */
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { teamFetch, keyLabel, inTeam } from './server_base.js';
 import { showToast } from './utils.js';
@@ -16,7 +17,7 @@ export function resetTeam(boardName) {
                 showToast(`Team "${keyLabel(boardName)}" is resetting...`);
             } else {
                 const data = await resp.json().catch(() => ({}));
-                showToast(data.error || 'Reset failed', true);
+                showToast(await reasonOf(data, 'Reset failed'), true);
             }
         } catch {
             showToast('Reset failed', true);

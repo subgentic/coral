@@ -2,6 +2,7 @@
  * and the Actions menu item is Pause team / Resume team and says what it did in a toast. It stands on its own: it does not wait for the Board tab to have been opened (its code loads with the Board tab, so a first click
  * from any other tab found nothing to run and did nothing). The truth is the server's: GET /paused answers { paused, since, by_sleep }; POST /pause and /resume change it. A pause that sleep put there is
  * Asleep, not Paused: nothing here draws for it. Loaded on demand (importOnce); zero start bytes. */
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { boardFetch } from './server_base.js';
 import { showToast } from './utils.js';
@@ -87,7 +88,7 @@ export async function toggleTeamPause(team = state.boardPageProject) {
     try {
         const r = await boardFetch(team, resume ? '/resume' : '/pause', { method: 'POST' });
         const data = await r.json().catch(() => ({}));
-        if (!r.ok) { showToast(`Could not ${resume ? 'resume' : 'pause'} the team${data && data.error ? `: ${data.error}` : ''}.`, true); return; }
+        if (!r.ok) { showToast(`Could not ${resume ? 'resume' : 'pause'} the team${data && data.error ? `: ${await reasonOf(data, 'it was refused')}` : ''}.`, true); return; }
         await readTeamPause(team, true); // the pause time comes from the server; the live region says what changed
         if (resume) showToast('Team resumed: agents get messages again.', false, 4000); // a pause is said once, by the line under the header (#16361); the line is gone on resume, so the toast says that
     } catch { showToast(`Could not ${resume ? 'resume' : 'pause'} the team (the connection failed).`, true); }

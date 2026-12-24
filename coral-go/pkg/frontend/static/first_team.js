@@ -1,6 +1,7 @@
 /* Launch your first team (#23922, goal #359): on a new install Needs you holds one ordinary row. Coral looks for a provider before anything is pressed and says what it found; one button launches the team demo-team
  * (the Orchestrator alone, on the provider's own default model, asking before commands) into ~/Coral/demo-team (task #24070: the folder the New team dialog suggests too) and opens its chat. No field and no second question. Lazy: the Inbox loads it only while the
  * row is due (welcome_items.js firstTeamDue). */
+import { reasonOf } from './request_json.js';
 import { loadLiveSessions } from './api.js';
 import { serverFetch, LOCAL_SERVER, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -260,7 +261,7 @@ async function signIn(type) {
         const r = await serverFetch(LOCAL_SERVER, `/api/system/cli-signin?type=${type}&terminal=1`, { method: 'POST', cache: 'no-store' });
         reply = await r.json().catch(() => ({}));
     } catch { /* said below */ }
-    if (!reply.started && reply.reason !== 'too_soon') { view = { ...view, error: reply.message || reply.error || 'Could not open the sign-in.' }; draw(); return; }
+    if (!reply.started && reply.reason !== 'too_soon') { view = { ...view, error: reply.message || await reasonOf(reply, 'Could not open the sign-in.') }; draw(); return; }
     view = { kind: 'signin', type, note: 'Finish signing in in the terminal. Your team launches when you are done.' }; draw();
     importOnce('./provider_signin.js').then(m => m.rememberSigninTerminal(LOCAL_SERVER, type, reply)).catch(() => {});
     const until = Date.now() + 10 * 60 * 1000;
@@ -286,7 +287,7 @@ export async function launch(type) {
         if (why) throw new Error(why);
         const r = await serverFetch(LOCAL_SERVER, '/api/sessions/launch-team', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(launchBody(type)) });
         reply = await r.json().catch(() => null);
-        if (!r.ok || !reply?.ok) why = reply?.error || 'Coral could not start the team.';
+        if (!r.ok || !reply?.ok) why = await reasonOf(reply, 'Coral could not start the team.');
     } catch (e) { why = why || 'Coral did not answer. Look on the Agents page before you try again.'; }
     const agent = reply?.agents?.find(a => !a.error && a.session_id);
     if (why || !agent) { W.holdFirstTeam(false); view = { kind: 'checking', error: why || reply?.agents?.find(a => a.error)?.error || 'Coral could not start the Orchestrator.' }; draw(); refresh(); return; }

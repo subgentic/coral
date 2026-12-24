@@ -10,6 +10,7 @@
  * written with textContent / setAttribute, never as HTML, and the verification link
  * is only used if it is an http(s) URL. The server token is never sent to the page. */
 
+import { reasonOf } from './request_json.js';
 import { copyText } from './utils.js';
 import { isSignedOut } from './overload.js';
 import { importOnce } from './import_once.js';
@@ -612,7 +613,7 @@ class CloudPanel {
             let out = null;
             try { out = await r.json(); } catch { /* below */ }
             if (r.status === 409 && out && out.code === 'still_shared' && !leaveShared) { // files shared through Dropbox (#14944): a confirm, never a refusal
-                await this.confirm('Files are still shared through Dropbox', String(out.error || '') + ' Replace the key anyway and leave them shared?', () => go(true), { label: 'Replace key and leave them shared', danger: true });
+                await this.confirm('Files are still shared through Dropbox', String(await reasonOf(out, '')) + ' Replace the key anyway and leave them shared?', () => go(true), { label: 'Replace key and leave them shared', danger: true });
                 return;
             }
             if (r.ok && out && out.status) {

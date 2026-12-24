@@ -3,6 +3,7 @@
    Coral's worktrees folder, and 403 for anything but the Operator. A running agent stays where it is: the new folder applies the next time each one starts, and the words say so.
    Not a field of the settings form: it has its own button, like Rename board, so the bar's Save does not hold it. */
 
+import { reasonOf } from './request_json.js';
 import { serverUrl, splitKey } from './server_base.js';
 
 let _seq = 0;
@@ -57,7 +58,7 @@ export function teamHomeFolderControl(team, { canChange = true } = {}) {
                 const resp = await fetch(url('/home-folder'), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ working_dir: value }) });
                 const data = await resp.json().catch(() => null);
                 if (!resp.ok) {
-                    showError((data && (data.error || data.message)) || (resp.status === 403 ? "You can't change this folder from here." : `Couldn't change the folder (HTTP ${resp.status}).`));
+                    showError(await reasonOf(data, resp.status === 403 ? "You can't change this folder from here." : `Couldn't change the folder (HTTP ${resp.status}).`));
                     input.focus();
                     return;
                 }

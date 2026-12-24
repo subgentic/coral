@@ -1,6 +1,7 @@
 // The team's review size guard as fields of a settings_view (#21027, brief task 3 of goal #302): off by default; when a review's diff is over the lines or the files set here the review shows a warning
 // banner (nothing is blocked). The values are GET and PUT /api/board/{project}/review-size ({on, lines, files, skip, only_roles, roles}); PUT takes the whole setting and answers it back, so a role's own numbers
 // ('roles', set elsewhere) are sent back as they were read. The server decides who may write (Orchestrator or Operator, this computer only); this page draws what it is told and says what the server refused.
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { boardFetch } from './server_base.js';
 const { refusalOf, answeredLocally } = await importOnce('./owner_refusal.js');
@@ -60,7 +61,7 @@ export function createReviewSize(team, members) {
             const r = await boardFetch(team, '/review-size', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
             if (!r.ok) {
                 const j = await r.json().catch(() => ({}));
-                throw new Error(typeof j.error === 'string' && j.error ? j.error : await refusalOf(r, answeredLocally(team)));
+                throw new Error(await reasonOf(j, await refusalOf(r, answeredLocally(team)))); // a code in j.error is never shown as it is (#28946)
             }
             base = await r.json();
             if (view) for (const [k, val] of Object.entries(toValues(base))) view.set(k, val);

@@ -2,6 +2,7 @@
  * computer (GET and PUT /api/custom-modes, Operator only: the PUT replaces the whole list), served beside the built-in modes to every picker (New agent, New team, Restart with changes, Settings' default), and a
  * launch names one as "custom:<id>". The flags are checked by the server against a list per CLI when saved and again at every launch; the form says what is wrong before the save, from the same list.
  * Add mode, Update mode and Remove save at once (applyCustomModes), as the custom models do (#16345): Settings has no Apply button, so a draft kept for one was lost on Close or reload. */
+import { reasonOf } from './request_json.js';
 import { requestJson } from './api.js';
 import { importOnce } from './import_once.js';
 import { el as mk } from './dom_el.js';
@@ -246,7 +247,7 @@ export async function applyCustomModes() {
     let data;
     try { data = await requestJson('PUT', ROUTE, customModesPayload()); } catch (e) {
         const d = (e && e.data) || {};
-        e.userMessage = typeof d.error === 'string' && d.error ? d.error : (typeof d.message === 'string' ? d.message : 'the custom permission modes were not saved');
+        e.userMessage = await reasonOf(d, 'the custom permission modes were not saved');
         throw e;
     }
     saved = (data && data.modes) || clone(draft);

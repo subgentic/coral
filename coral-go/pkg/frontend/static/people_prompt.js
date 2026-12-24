@@ -2,6 +2,7 @@
  * asks for the name the other people see. "Not now" leaves them "Operator · <Hub>" for this visit; the next visit asks again. A Coral Hub (managed) person is not asked: their account email is shown.
  * Agents never see the name. On the Hub's dashboard a computer is a server (/api/remote/{id}): the dialog is per computer, asked when a board of that computer first draws (people.js), and its
  * requests go to that computer through the Hub, which stamps who the person is. Loaded then, never at start. */
+import { reasonOf } from './request_json.js';
 import { browserSession } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
 import { serverFetch, normServer } from './server_base.js';
@@ -22,7 +23,7 @@ export async function saveMyName(name, server) {
     try {
         const r = await serverFetch(server, '/api/people/me/name', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
         const d = await r.json().catch(() => ({}));
-        return r.ok ? { ok: true, name: String(d.name || '') } : { ok: false, why: String(d.error || 'Coral could not save that name.') };
+        return r.ok ? { ok: true, name: String(d.name || '') } : { ok: false, why: String(await reasonOf(d, 'Coral could not save that name.')) };
     } catch { return { ok: false, why: 'Coral could not be reached. Try again.' }; }
 }
 

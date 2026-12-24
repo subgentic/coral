@@ -1,6 +1,7 @@
 /* Save for Later (#4510), the buttons on messages: a bookmark button on each message of an agent's Chat view (live or in History) and of a board, filled when
  * the message is saved. The Saved list and the jump back are in saved.js, which loads when the list is opened. Bookmarks live on the server that has the conversation (the
  * Operator's own, GET/POST/PATCH/DELETE /api/saved there): this server's, or a registered remote server's through the hub's proxy (#4551, serverFetch). */
+import { reasonOf } from './request_json.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
@@ -215,7 +216,7 @@ async function save(c, key, body) {
     const r = await serverFetch(c.server, '/api/saved', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     const out = await r.json().catch(() => ({}));
     if (r.status === 409) throw (await importOnce('./saved_full.js')).fullError(); // a full list: one plain line, the same from Coral and through the Hub (task #25967)
-    if (!r.ok) throw new Error(out.error || `HTTP ${r.status}`);
+    if (!r.ok) throw new Error(await reasonOf(out, `HTTP ${r.status}`));
     if (!validSavedItem(out)) throw new Error('the server sent a bookmark this dashboard cannot use');
     (await setFor(c)).items.set(key, out);
     return out;

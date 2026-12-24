@@ -1,6 +1,7 @@
 /* A path in a task's result that names a file in its worker's folder opens in a read-only dialog (#18200, walk 31 F13). It loads lazily from the task's page and only when the worker's agent is
  * running here: the file is read through that agent's own file-content route, which keeps it inside the agent's folder and refuses the files the route refuses everywhere (#3794). With no running
  * agent the result stays plain text, as it was. The text is shown as text (textContent, no markup from it). */
+import { reasonOf } from './request_json.js';
 import { serverFetch, sessionServer } from './server_base.js';
 import { attachDialogFocus } from './dialog_focus.js';
 import { importOnce } from './import_once.js';
@@ -36,6 +37,6 @@ export async function openResultFile(session, rel) {
         if (session.session_id) qs.set('session_id', session.session_id);
         const resp = await serverFetch(sessionServer(session), `/api/sessions/live/${encodeURIComponent(session.name)}/file-content?${qs}`);
         const data = await resp.json().catch(() => ({}));
-        body.textContent = resp.ok && typeof data.content === 'string' ? data.content : (data.error || 'This file cannot be opened.');
+        body.textContent = resp.ok && typeof data.content === 'string' ? data.content : (await reasonOf(data, 'This file cannot be opened.'));
     } catch { body.textContent = 'This file cannot be opened.'; }
 }

@@ -1,6 +1,7 @@
 // The team's Orchestrator access as fields of a settings_view (#11432): the Operator's switch that lets ONE session, the seat they pick, wake and sleep the agents on this team's board and launch onto it, within caps, with every
 // action logged. The values are the keys of GET and PUT /api/board/{project}/orchestrator-grant; the log is GET /api/board/{project}/lifecycle-log. The server decides who may write (the verified Operator alone, the owner through
 // Coral Hub); this page only draws what it is told and says what the server refused.
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { boardFetch } from './server_base.js';
 const { refusalOf, answeredLocally } = await importOnce('./owner_refusal.js');
@@ -71,7 +72,7 @@ export function createOrchestratorGrant(team, members) {
             const r = await boardFetch(team, '/orchestrator-grant', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
             if (!r.ok) {
                 const j = await r.json().catch(() => ({}));
-                throw new Error(typeof j.error === 'string' && j.error ? j.error : await refusalOf(r, answeredLocally(team)));
+                throw new Error(await reasonOf(j, await refusalOf(r, answeredLocally(team)))); // a code in j.error is never shown as it is (#28946)
             }
             base = await r.json();
             if (view) for (const [k, val] of Object.entries({ og_enabled: !!base.enabled, og_auto_wake_on_assign: base.auto_wake_on_assign !== false, og_stop_enabled: !!base.stop_enabled, og_teams_enabled: !!base.teams_enabled, og_max_teams: base.max_teams, og_automations_enabled: !!base.automations_enabled, og_automations_max: base.automations_max, og_automations_min_interval: base.automations_min_interval, og_automations_shell_needs_approval: !!base.automations_shell_needs_approval, og_resources_enabled: base.resources_enabled !== false, og_seat: base.seat_session || '', og_max_per_hour: base.max_per_hour, og_max_live: base.max_live, og_idle_minutes: base.idle_minutes })) view.set(k, val);

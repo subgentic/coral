@@ -1,5 +1,6 @@
 /* A worker started in its own worktree (#21468, mocks v3 idea 3): its Archive dialog has a tick box, "Also remove its worktree", and the header says where it works. Lazy: agent_actions.js and kill_session.js load it
  * only for a worker that has one. The server removes the folder only when it is clean and always keeps the branch; what it did comes back in the answer. */
+import { reasonOf } from './request_json.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { showToast } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
@@ -55,7 +56,7 @@ export function confirmArchive(s, name, server, doIt) {
             try {
                 const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(s.session_id)}/archive`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ remove_worktree: true }) });
                 const data = await resp.json();
-                if (!resp.ok || !data.ok) { showToast(data.error || 'Failed to archive agent', true); resolve(false); return; }
+                if (!resp.ok || !data.ok) { showToast(await reasonOf(data, 'Failed to archive agent'), true); resolve(false); return; }
                 tellWorktree(label, data.worktree);
             } catch (e) { showToast('Failed to archive agent', true); resolve(false); return; }
         }

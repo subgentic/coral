@@ -2,6 +2,7 @@
    (never a token) and offers one next step for each state: Connect, Reconnect, Disconnect, Switch to the new account, Take over. Connect opens Dropbox's
    own page in a new tab; Coral then waits for the person's Allow by reading the status again. Every server text is put in with textContent. */
 
+import { reasonOf } from './request_json.js';
 import { loadStyles } from './lazy_styles.js';
 
 // The block's own sheet loads when its section (Storage and cleanup) is shown, not when Settings opens (modals_lazy's cap) nor at start
@@ -172,7 +173,7 @@ export async function saveOffload() {
     let res;
     try { res = await post('/api/dropbox/offload', 'PUT', JSON.stringify({ days })); } catch { res = { ok: false, body: {} }; }
     if (seq !== offloadSeq || Number(field?.value) !== days) return;
-    if (!res.ok) { dayFailure('settings-dropbox-offload-for', savedDays('offload'), String(res.body.error || 'Try again.')); return; }
+    if (!res.ok) { dayFailure('settings-dropbox-offload-for', savedDays('offload'), String(await reasonOf(res.body, 'Try again.'))); return; }
     if (!days) { if (lastStatus) lastStatus.offload = { ...lastStatus.offload, days: 0 }; rowStatus('settings-dropbox-offload-for', 'Saved'); note('Free up space is off. Files kept only in Dropbox come back to this computer over the next passes.'); return; }
     offloadSeen = { days, count: Number(res.body.count || 0), bytes: Number(res.body.bytes || 0) };
     const box = $('settings-dropbox-offload-confirm');
@@ -197,8 +198,8 @@ export async function saveOffload() {
         offloadSeen = null;
         if (r2.status === 409 && r2.body.code === 'changed') { note(`More files would be freed now (${Number(r2.body.count || 0)}). Enter the days again to see the new count, then confirm again.`); focusEl('settings-dropbox-offload-for'); return; }
         if (r2.ok) { if (lastStatus) lastStatus.offload = { ...lastStatus.offload, days: seen.days }; rowStatus('settings-dropbox-offload-for', 'Saved'); }
-        else dayFailure('settings-dropbox-offload-for', savedDays('offload'), String(r2.body.error || 'Try again.'));
-        note(r2.ok ? `Free up space is on: files older than ${seen.days} days are kept only in Dropbox after the next pass.` : String(r2.body.error || "Couldn't turn Free up space on."));
+        else dayFailure('settings-dropbox-offload-for', savedDays('offload'), String(await reasonOf(r2.body, 'Try again.')));
+        note(r2.ok ? `Free up space is on: files older than ${seen.days} days are kept only in Dropbox after the next pass.` : String(await reasonOf(r2.body, "Couldn't turn Free up space on.")));
         focusEl('settings-dropbox-offload-for');
     });
     cancel.addEventListener('click', () => { offloadConfirm(false); offloadSeen = null; if (field) field.value = String(savedDays('offload')); note('Nothing changed.'); focusEl('settings-dropbox-offload-for'); });
@@ -295,7 +296,7 @@ export async function decideEdit(doc, action, name) {
     let res;
     try { res = await post(`/api/dropbox/edits/${doc}/${action}`); } catch { res = { ok: false, status: 0, body: {} }; }
     if (res.status === 409) note(`${name}: this edit was already decided.`);
-    else if (!res.ok) { note(String(res.body.error || "Couldn't record that. Try again.")); return; }
+    else if (!res.ok) { note(String(await reasonOf(res.body, "Couldn't record that. Try again."))); return; }
     else if (action === 'promote') note(`${name}: the edit is version ${Number(res.body.version) || ''} now.`);
     else note(`${name}: the edit is kept as its own file.`);
     await loadDropbox();
@@ -323,7 +324,7 @@ export function saveDropboxFilters() {
         try {
             if (!/^[0-9]{1,4}$/.test(raw) || Number(raw) > 3650) throw new Error('Use a whole number from 0 to 3650.');
             const res = await post('/api/dropbox/filters', 'PUT', JSON.stringify({ types, max_age_days: Number(raw) }));
-            if (!res.ok) throw new Error(String(res.body.error || 'Try again.'));
+            if (!res.ok) throw new Error(String(await reasonOf(res.body, 'Try again.')));
             if (lastStatus) {
                 lastStatus = { ...lastStatus, filters: { types: res.body.types || [], max_age_days: Number(res.body.max_age_days || 0) } };
                 renderBackup(lastStatus, filterKey() !== sentKey);
@@ -461,17 +462,17 @@ export async function saveAppKey(confirm = false, connect = false) {
         keyPending = key;
         const c = $('settings-dropbox-key-confirm');
         const t = $('settings-dropbox-key-confirm-text');
-        if (t) t.textContent = String(res.body.error || 'Changing the app key disconnects the current Dropbox account.');
+        if (t) t.textContent = String(await reasonOf(res.body, 'Changing the app key disconnects the current Dropbox account.'));
         if (c) c.hidden = false;
         const yes = $('settings-dropbox-key-yes');
         if (yes) yes.focus();
         return;
     }
     if (res.status === 409 && res.body.code === 'still_shared') {
-        keyNote(String(res.body.error || 'Some files are still shared. Stop sharing them first.'));
+        keyNote(String(await reasonOf(res.body, 'Some files are still shared. Stop sharing them first.')));
         return;
     }
-    if (!res.ok) { keyNote(keyErrors[String(res.body.code || '')] || String(res.body.error || "Couldn't save the key. Try again.")); return; }
+    if (!res.ok) { keyNote(keyErrors[String(res.body.code || '')] || String(await reasonOf(res.body, "Couldn't save the key. Try again."))); return; }
     await loadDropbox();
     if (connect && key && !res.body.env_wins) { await connectDropbox(); return; }
     keyNote(res.body.disconnected ? 'Key saved. The old account is disconnected: connect again.' : res.body.env_wins ? 'Key saved. The key from CORAL_DROPBOX_APP_KEY is still the one in use.' : (key ? 'Key saved.' : 'Key removed.'));
@@ -670,7 +671,7 @@ export async function disconnectDropbox(leaveShared = false) {
     note('');
     let res;
     try { res = await post(DISCONNECT, 'POST', JSON.stringify(leaveShared ? { leave_shared: true } : {})); } catch { note("Couldn't reach Coral. Try again."); return; }
-    if (res.status === 409 && res.body.code === 'still_shared') { stillShared(res.body, 'Disconnect', () => disconnectDropbox(), () => disconnectDropbox(true)); return; }
+    if (res.status === 409 && res.body.code === 'still_shared') { await stillShared(res.body, 'Disconnect', () => disconnectDropbox(), () => disconnectDropbox(true)); return; }
     if (!res.ok) { note("Couldn't disconnect. Try again."); return; }
     await loadDropbox();
     if (res.body.revoked === false) {
@@ -762,7 +763,7 @@ function askedRemoval(r) {
         go.disabled = false;
         if (res.ok && !(Array.isArray(res.body.edited) && res.body.edited.length)) { note(res.body.in_progress ? 'Dropbox is still removing it.' : `${rmName(r)} was removed from Dropbox.`); loadRemovals(true); return; }
         if (res.ok) { note('It was edited in Dropbox again. Nothing more was removed.'); loadRemovals(true); return; }
-        note(res.body.code === 'others_offloaded' ? 'Those are not the right characters. Nothing was removed.' : String(res.body.error || 'Not removed: Coral could not reach Dropbox. Try again.'));
+        note(res.body.code === 'others_offloaded' ? 'Those are not the right characters. Nothing was removed.' : String(await reasonOf(res.body, 'Not removed: Coral could not reach Dropbox. Try again.')));
     });
     const keep = rmButton('Keep it in Dropbox', () => cancelRemovals({ digest: String(r.digest || '') }, `${rmName(r)} stays in Dropbox.`));
     // Each row's buttons say which file (UI Accessibility's 3 on cee349ca6): a screen reader's list of buttons is not the same three names.
@@ -794,9 +795,9 @@ export async function deleteBackupStart() {
     note('');
     let res;
     try { res = await post(DISCONNECT, 'POST', JSON.stringify({ delete_backup: true })); } catch { note("Couldn't reach Coral. Try again."); return; }
-    if (res.status === 409 && res.body.code === 'still_shared') { stillShared(res.body, 'Delete the backup', () => deleteBackupStart(), null); return; } // stop sharing first; then the delete's own confirm
+    if (res.status === 409 && res.body.code === 'still_shared') { await stillShared(res.body, 'Delete the backup', () => deleteBackupStart(), null); return; } // stop sharing first; then the delete's own confirm
     if (res.status === 409 && res.body.code === 'confirm_delete_backup') { showDeleteConfirm(res.body); return; }
-    note(String(res.body.error || "Couldn't check the backup. Try again."));
+    note(String(await reasonOf(res.body, "Couldn't check the backup. Try again.")));
 }
 
 function showDeleteConfirm(info) {
@@ -833,7 +834,7 @@ export async function deleteBackupConfirm(typedText) {
     try { res = await post(DISCONNECT, 'POST', JSON.stringify({ delete_backup: true, typed })); } catch { note("Couldn't reach Coral. Try again."); return; }
     if (res.status === 409 && res.body.code === 'confirm_delete_backup') { showDeleteConfirm(res.body); note('Those are not the words shown. Nothing was deleted.'); return; }
     if (res.status === 202) { note('Dropbox is still deleting the backup. You are still connected; press it again in a while.'); return; }
-    if (!res.ok) { note(String(res.body.error || "Couldn't delete the backup. You are still connected.")); return; }
+    if (!res.ok) { note(String(await reasonOf(res.body, "Couldn't delete the backup. You are still connected."))); return; }
     const box = $('settings-dropbox-delete-confirm');
     if (box) { box.hidden = true; box.textContent = ''; }
     await loadDropbox();
@@ -844,7 +845,7 @@ async function confirmSwitch(leaveShared = false) {
     note('');
     let res;
     try { res = await post('/api/dropbox/switch', 'POST', JSON.stringify(leaveShared ? { leave_shared: true } : {})); } catch { note("Couldn't reach Coral. Try again."); return; }
-    if (res.status === 409 && res.body.code === 'still_shared') { stillShared(res.body, 'Switch', () => confirmSwitch(), () => confirmSwitch(true)); return; }
+    if (res.status === 409 && res.body.code === 'still_shared') { await stillShared(res.body, 'Switch', () => confirmSwitch(), () => confirmSwitch(true)); return; }
     if (!res.ok) { note('The switch is no longer waiting. Connect again.'); }
     await loadDropbox();
 }
@@ -912,7 +913,7 @@ export async function saveRetention() {
     let res;
     if (days === 0) {
         try { res = await post(RETENTION, 'PUT', JSON.stringify({ days: 0 })); } catch { res = { ok: false, body: {} }; }
-        if (!res.ok) { dayFailure('settings-dropbox-keep-for', savedDays('retention'), String(res.body.error || 'Try again.')); return; }
+        if (!res.ok) { dayFailure('settings-dropbox-keep-for', savedDays('retention'), String(await reasonOf(res.body, 'Try again.'))); return; }
         rowStatus('settings-dropbox-keep-for', 'Saved');
         note('Retention is off. Nothing more is deleted from Dropbox.');
         await loadDropbox();
@@ -920,7 +921,7 @@ export async function saveRetention() {
     }
     try { res = await post(RETENTION, 'PUT', JSON.stringify({ days })); } catch { res = { ok: false, body: {} }; }
     if (seq !== retentionSeq || retentionDays() !== days) return; // superseded: the field changed or another count was asked for
-    if (!res.ok || !res.body.dry_run || Number(res.body.days) !== days) { dayFailure('settings-dropbox-keep-for', savedDays('retention'), String(res.body.error || 'Try again.')); return; }
+    if (!res.ok || !res.body.dry_run || Number(res.body.days) !== days) { dayFailure('settings-dropbox-keep-for', savedDays('retention'), String(await reasonOf(res.body, 'Try again.'))); return; }
     const due = Number(res.body.due || 0);
     pendingRetention = { days, due, bytes: Number(res.body.bytes || 0), seq };
     const what = due ? `${due} ${due === 1 ? 'file' : 'files'} (${sizeText(res.body.bytes)}) would be deleted from Dropbox now` : 'nothing would be deleted from Dropbox now';
@@ -939,7 +940,7 @@ export async function confirmRetention() {
     focusEl('settings-dropbox-keep-for');
     let res;
     try { res = await post(RETENTION, 'PUT', JSON.stringify({ days: p.days, confirm: true, seen_count: p.due, seen_bytes: p.bytes })); } catch { res = { ok: false, body: {} }; }
-    if (!res.ok) { dayFailure('settings-dropbox-keep-for', savedDays('retention'), String(res.body.error || 'Try again.')); return; }
+    if (!res.ok) { dayFailure('settings-dropbox-keep-for', savedDays('retention'), String(await reasonOf(res.body, 'Try again.'))); return; }
     rowStatus('settings-dropbox-keep-for', 'Saved');
     note(`Retention is on: files older than ${dayWord(p.days)} are deleted from Dropbox, at most 100 an hour.`);
     await loadDropbox();
@@ -980,7 +981,7 @@ export async function loadShares() {
         const stop = rmButton('Stop sharing', async () => {
             stop.disabled = true;
             let res; try { res = await post(`/api/dropbox/share/stop/${encodeURIComponent(String(s.id))}`); } catch { res = { ok: false, body: {} }; }
-            note(res.ok ? `${String(s.name || 'It')} is no longer shared.` : String(res.body.error || "Couldn't stop sharing it. Try again."));
+            note(res.ok ? `${String(s.name || 'It')} is no longer shared.` : String(await reasonOf(res.body, "Couldn't stop sharing it. Try again.")));
             await loadShares();
             $('settings-dropbox-shares')?.querySelector('button')?.focus?.();
         });
@@ -996,7 +997,7 @@ export async function loadShares() {
 async function stopAllShares(then) {
     let res; try { res = await post(`${SHARES}/stop-all`, 'POST', JSON.stringify({ confirm: true })); } catch { res = { ok: false, body: {} }; }
     await loadShares();
-    if (!res.ok) { note(String(res.body.error || "Couldn't stop sharing every file. Try again.")); return false; }
+    if (!res.ok) { note(String(await reasonOf(res.body, "Couldn't stop sharing every file. Try again."))); return false; }
     note(`Sharing stopped for ${Number(res.body.stopped || 0)} ${Number(res.body.stopped || 0) === 1 ? 'file' : 'files'}.`);
     if (then) await then();
     return true;
@@ -1004,12 +1005,13 @@ async function stopAllShares(then) {
 
 // stillShared is Disconnect's, Switch's and Delete the backup's answer while files are still shared (#14944, Security's condition 9): the count,
 // Stop all and go on, or (for Disconnect and Switch) leave them shared and go on.
-function stillShared(info, action, retry, leave) {
+async function stillShared(info, action, retry, leave) {
     const box = $('settings-dropbox-delete-confirm');
-    if (!box) { note(String(info.error || 'Files are still shared through Dropbox. Stop sharing them first.')); return; }
+    if (!box) { note(String(await reasonOf(info, 'Files are still shared through Dropbox. Stop sharing them first.'))); return; }
+    const words = String(await reasonOf(info, 'Files are still shared through Dropbox.')); // before the box shows, so it never shows empty
     box.textContent = ''; box.hidden = false;
     box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Files still shared through Dropbox');
-    const p = document.createElement('p'); p.id = 'settings-dropbox-shared-words'; p.textContent = String(info.error || 'Files are still shared through Dropbox.');
+    const p = document.createElement('p'); p.id = 'settings-dropbox-shared-words'; p.textContent = words;
     const hide = () => { box.hidden = true; box.textContent = ''; };
     const stopFirst = rmButton(`Stop all, then ${action.toLowerCase()}`, async () => { hide(); await stopAllShares(retry); });
     box.append(p, stopFirst);

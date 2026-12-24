@@ -5,6 +5,7 @@
  * Everything it shows from the hub is set as text, never as markup. The hub keeps the scanned host keys itself: what is sent back is only "I accept these", never a key, and never terms: the acceptance the
  * far computer records is the person's own (made when they opened Coral), made by the hub from its own marker. Nothing here is a secret: the remote's API key is read and kept by the hub and never reaches this page. */
 
+import { reasonOf } from './request_json.js';
 import { loadStyles } from './lazy_styles.js';
 import { isSignedOut } from './overload.js';
 import { compareVersions } from './server_status.js';
@@ -29,7 +30,7 @@ async function api(method, path, body) {
     return { ok: resp.ok, status: resp.status, data };
 }
 
-const sayError = (r, fallback) => (r.data && (r.data.error || r.data.message)) || fallback;
+const sayError = (r, fallback) => reasonOf(r.data, fallback);
 
 /** The backend to show chosen (#12271, #26586): the person's choice, except tmux where the computer turned out not to have it, which goes back to pty; unchosen (''), tmux where the computer has it, pty otherwise. Exported for the test. */
 /** The data folder as the person typed it, ready to send: relative to the home folder there, no leading ~/ or /, no trailing slash. "" is the default. Exported for the test. */
@@ -102,8 +103,8 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         onClose();
     }
 
-    function apply(r, fallback) {
-        if (!r.ok) { st.error = sayError(r, fallback); st.busy = false; return false; }
+    async function apply(r, fallback) {
+        if (!r.ok) { st.error = await sayError(r, fallback); st.busy = false; return false; }
         st.plan = r.data; st.error = ''; st.busy = false;
         return true;
     }
@@ -111,7 +112,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
     async function begin() {
         const o = await api('GET', '/api/servers/provision/options');
         if (st.dead) return;
-        if (!o.ok) { st.error = sayError(o, 'Could not read the setup options.'); st.step = 'failed'; return draw(); }
+        if (!o.ok) { st.error = await sayError(o, 'Could not read the setup options.'); st.step = 'failed'; return draw(); }
         st.options = o.data;
         if (resume) return watch(resume); // a stop, upgrade or uninstall that was left while it ran (#12372): the hub still has the plan, so this shows where it is and goes on watching it
         if (mode === 'manage') return planManage();
@@ -124,7 +125,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         st.other = null; st.elsewhere = elsewhere; st.step = 'loading'; st.busy = true; draw(); // elsewhere: another computer's action (task #26574), so its view names that computer
         const r = await api('GET', `/api/servers/provision/${encodeURIComponent(id)}`);
         if (st.dead) return;
-        if (!apply(r, 'That setup is no longer on the hub.')) { st.step = 'failed'; return draw(); }
+        if (!await apply(r, 'That setup is no longer on the hub.')) { st.step = 'failed'; return draw(); }
         st.step = st.plan.phase === 'done' ? 'done' : st.plan.phase === 'failed' ? 'failed' : 'running';
         draw();
         if (st.step === 'running') poll();
@@ -150,7 +151,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         st.busy = true; st.error = ''; draw();
         const r = await api('DELETE', `/api/servers/provision/${encodeURIComponent(id)}`);
         if (st.dead) return;
-        if (!r.ok && r.status !== 404) { st.busy = false; st.error = sayError(r, 'Could not cancel it. Try again.'); return draw(); } // 404: it ended meanwhile
+        if (!r.ok && r.status !== 404) { st.busy = false; st.error = await sayError(r, 'Could not cancel it. Try again.'); return draw(); } // 404: it ended meanwhile
         tryAgain();
     }
 
@@ -162,7 +163,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (st.dead) return;
         if (r.status === 409 && r.data && r.data.code === 'in_progress' && r.data.plan) { st.other = r.data; st.step = 'busy'; st.busy = false; st.error = ''; return draw(); }
         if (atLimit(r, () => planManage(autoStart))) return;
-        if (!apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
+        if (!await apply(r, 'Could not plan that.')) { st.step = 'failed'; return draw(); }
         st.step = 'plan';
         if (action === START && autoStart === true) { draw(); return connect(true); } // Start Coral is one press (task #26560): it connects and starts at once, and stops on the way only for a host key to confirm
         draw();
@@ -174,7 +175,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         st.busy = true; st.error = ''; draw();
         const r = await api('DELETE', `/api/servers/provision/${encodeURIComponent(o.plan)}`);
         if (st.dead) return;
-        if (!r.ok && r.status !== 404) { st.busy = false; st.error = sayError(r, 'Could not cancel it. Try again.'); return draw(); } // 404: it ended meanwhile, so there is nothing to cancel
+        if (!r.ok && r.status !== 404) { st.busy = false; st.error = await sayError(r, 'Could not cancel it. Try again.'); return draw(); } // 404: it ended meanwhile, so there is nothing to cancel
         st.other = null;
         planManage();
     }
@@ -189,7 +190,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const r = await api('POST', '/api/servers/provision/plan', body);
         if (st.dead) return;
         if (atLimit(r, makePlan)) return;
-        if (apply(r, 'Could not plan that.')) st.step = 'plan';
+        if (await apply(r, 'Could not plan that.')) st.step = 'plan';
         draw();
     }
 
@@ -200,7 +201,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (old) { try { await api('DELETE', `/api/servers/provision/${encodeURIComponent(old)}`); } catch { /* it expires */ } }
         const r = await api('POST', '/api/servers/provision/plan', { server_id: server.id, action: REMOVE, delete_data: !!deleteData });
         if (st.dead) return;
-        if (!apply(r, 'Could not plan that.')) st.step = 'failed';
+        if (!await apply(r, 'Could not plan that.')) st.step = 'failed';
         draw();
     }
 
@@ -209,7 +210,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/connect`);
         if (st.dead) return;
         if (atLimit(r, connect)) return;
-        if (!apply(r, 'Could not connect.')) return draw();
+        if (!await apply(r, 'Could not connect.')) return draw();
         st.step = st.plan.phase === 'failed' ? 'failed' : 'ready';
         if (onePress === true && kind() === START && st.step === 'ready' && !(st.plan.host_keys || []).length && !goClosed()) return run(); // nothing to confirm: the press that opened Start Coral was the start (strictly true: the Connect button passes its click event here)
         draw();
@@ -219,7 +220,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         st.busy = true; st.error = ''; draw();
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/forget-key`);
         if (st.dead) return;
-        if (!apply(r, 'Could not forget the key.')) { st.step = 'failed'; return draw(); }
+        if (!await apply(r, 'Could not forget the key.')) { st.step = 'failed'; return draw(); }
         st.step = 'plan'; // back at the start: Connect shows the key the computer has now, and nothing is trusted until it is confirmed
         draw();
     }
@@ -259,17 +260,17 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         if (needsTerms() && (st.source === 'hub' || st.source === 'upload')) body.package_source = st.source; // left out, the computer downloads it, as before
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/run`, body);
         if (st.dead) return;
-        if (!r.ok && r.status === 400 && /not the ones this computer has now/.test(sayError(r, ''))) { // the keys changed since they were shown (#13088): show the ones it has now, unticked, so the person confirms THOSE
+        if (!r.ok && r.status === 400 && /not the ones this computer has now/.test(await sayError(r, ''))) { // the keys changed since they were shown (#13088): show the ones it has now, unticked, so the person confirms THOSE
             const fresh = await api('GET', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}`);
             if (st.dead) return;
-            st.error = sayError(r, '');
+            st.error = await sayError(r, '');
             st.busy = false;
             st.keysOk = false;
             if (fresh.ok && fresh.data && (fresh.data.host_keys || []).length) st.plan = fresh.data;
             return draw();
         }
         if (atLimit(r, run)) return;
-        if (!apply(r, 'Could not start.')) return draw();
+        if (!await apply(r, 'Could not start.')) return draw();
         st.step = 'running';
         draw();
         poll();
@@ -399,7 +400,7 @@ export function mountSshSetup(host, { mode = 'setup', server = null, action = nu
         } catch { r = { ok: false, data: {} }; }
         if (st.dead) return;
         st.uploading = '';
-        if (r.ok) { st.uploads[kindName] = { name: file.name, bytes: r.data.bytes, sha256: r.data.sha256 }; } else { delete st.uploads[kindName]; st.error = sayError(r, 'Could not upload that file.'); }
+        if (r.ok) { st.uploads[kindName] = { name: file.name, bytes: r.data.bytes, sha256: r.data.sha256 }; } else { delete st.uploads[kindName]; st.error = await sayError(r, 'Could not upload that file.'); }
         draw();
     }
 
@@ -775,7 +776,7 @@ export async function runBatchPlan(action, item, progress) {
     async function request(method, path, body) {
         if (isSignedOut()) throw Error('Signed out');
         const r = await api(method, path, body);
-        if (!r.ok) throw Error(sayError(r, 'The hub refused this action.'));
+        if (!r.ok) throw Error(await sayError(r, 'The hub refused this action.'));
         return r.data;
     }
     let p = await request('POST', '/api/servers/provision/plan', { server_id: item.id, action });

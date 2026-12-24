@@ -1,6 +1,7 @@
 const { artifactFooterShare } = await importOnce('./artifact_sharing.js');
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
 const { keepPlace, letGo } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
+import { reasonOf } from './request_json.js';
 import { artifactRevision, artifactsUnchanged, onArtifactsRev } from './artifacts_feed.js';
 import { serverColumns, serverOf, serverLabel, multipleServers, readInboxArtifacts, inboxArtifactsUnchanged, inboxSources, ownerOnlyAt } from './inbox_servers.js';
 import { fetchSkewed } from './query_skew.js';
@@ -190,7 +191,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
                         say(r.ok ? `Deleted ${name}.` : `${name} was already gone.`);
                         // the row the focus was on is gone: the same place in the list (the next row, else the one before), never the page (#4469)
                         const after = [...(root?.querySelectorAll('tbody tr, .ir-row[data-key]') || [])]; ((after[at] || after[at - 1])?.querySelector('.dt-primary, .ir-name') || root?.querySelector('.list-bar-search') || root?.querySelector('.list-bar-more-btn'))?.focus(); // and the search box when none is left
-                    } else { const d = await r.json().catch(() => ({})); showToast(`Couldn't delete ${name}: ${d.error || `HTTP ${r.status}`}`, true); }
+                    } else { const d = await r.json().catch(() => ({})); showToast(`Couldn't delete ${name}: ${await reasonOf(d, `HTTP ${r.status}`)}`, true); }
                 } catch { showToast(`Couldn't delete ${name}: Coral didn't answer.`, true); }
             }, null, { label: 'Delete', danger: true });
     }

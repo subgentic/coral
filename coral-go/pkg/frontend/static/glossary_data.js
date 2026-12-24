@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { serverUrl, personalInboxAllowed, isCloud, splitKey } from './server_base.js';
 import { onAccountForgotten } from './local_store.js';
 const cache = new Map(); let generation = 0;
@@ -53,7 +54,7 @@ export async function writeGlossary(server, board, method, tail, body) {
     const current = generation;
     const r = await fetch(glossaryPath(server, board, tail), { method, headers: { 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     if (current !== generation) throw new Error('The account changed. Open the glossary again.');
-    if (!r.ok) { const data = await r.json().catch(() => ({})); throw new Error(data.error || 'The glossary change could not be saved.'); }
+    if (!r.ok) { const data = await r.json().catch(() => ({})); throw new Error(await reasonOf(data, 'The glossary change could not be saved.')); }
     document.dispatchEvent(new CustomEvent('coral-glossary-changed', { detail: { server, board } }));
     return r.status === 204 ? null : r.json().catch(() => null);
 }

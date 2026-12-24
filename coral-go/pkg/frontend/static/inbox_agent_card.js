@@ -3,6 +3,7 @@
  * server re-reads the terminal and sends the choice only if it is still on screen under that label, and for the ask the dialog was drawn for: ask_id). This is the full card, so the choices that last ("trust this folder",
  * "don't ask again") are here, unlike on a row (inbox_answer.js leaves those to Open, which is this). A request that can only be rejected (only_reject) offers the No form alone. A card with no one choice to take (a
  * multi-select, a review step, a text answer) says so and has Open agent. Everything the agent or the CLI wrote is set as text. */
+import { reasonOf } from './request_json.js';
 import { serverFetch, sessionServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
@@ -106,7 +107,7 @@ export function openAgentCard(s) {
                 const why = await resp.json().catch(() => ({}));
                 if (why.code === 'ask_changed' || why.error?.startsWith('The prompt is no longer open.')) { refreshChoice(await readCard(s)); return; }
                 if (why.code === 'answer_sent_prompt_open') { finish(); showToast(`Sent: ${o.label}. Still waiting: check the agent.`); return; }
-                throw new Error(why.error || 'HTTP 409');
+                throw new Error(await reasonOf(why, 'HTTP 409'));
             }
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             finish();

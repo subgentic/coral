@@ -5,6 +5,7 @@
  *   taskButtons(task, ctx)               the bar's buttons for this task's state
  *   editForm(task, ctx)  -> Promise<{ node, save() }>      completeForm(task, ctx) -> { node, submit() }
  *   ctx: { project, redraw(task, mode), reload(message), back() } */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { scrollBehavior } from './motion.js';
 import { state } from './state.js';
@@ -25,7 +26,7 @@ const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type 
 /** A task that can still be changed: not waiting on a review, and open. */
 export const isOpen = (t) => !reviewRequested(t) && ['pending', 'in_progress', 'blocked', 'draft'].includes(t.status);
 
-async function failure(resp) { const data = await resp.json().catch(() => ({})); return new Error(data.error || `HTTP ${resp.status}`); }
+async function failure(resp) { const data = await resp.json().catch(() => ({})); return new Error(await reasonOf(data, `HTTP ${resp.status}`)); }
 
 // ── the bar ──────────────────────────────────────────────────────────────
 

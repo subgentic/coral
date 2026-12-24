@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { copyText } from './utils.js';
 /* Approve, Request changes and the change-request send through the hub for a computer added by URL (#11378). The hub makes a secret for the computer; the PERSON takes it to that computer and runs
  * `coral hub-owner-secret` there (a human act at the computer: nothing on it can be told to do it over the network). This panel asks first, because a new line stops the old stamps until the computer has
@@ -23,7 +24,7 @@ export function mountOwnerSecret(host, { id, label = id, onClose = () => {}, onC
         } catch { resp = null; }
         if (dead) return;
         busy = false;
-        if (!resp || !resp.ok) error = (data && (data.error || data.message)) || 'Could not reach the hub. Try again.';
+        if (!resp || !resp.ok) error = await reasonOf(data, 'Could not reach the hub. Try again.');
         else { line = data.setup_line || ''; onChanged(); }
         draw();
     }

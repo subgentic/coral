@@ -2,6 +2,7 @@
 // /api/board/{project}/tasks/{id}/review-size: {applies, over, lines, files, skipped_lines, skipped_files, limit_lines, limit_files, over_limit, send_back_note, split_ask}; no setting, no diff (404) or a
 // refusal draw nothing. With the team's Over the limit set to send_back or split (#21059) the banner carries one button: Send back to author (an editable note, then POST .../review-size/send-back) or
 // Split into follow-ups (a confirmation, then POST .../review-size/split). Nothing happens until it is pressed; the server decides who may.
+import { reasonOf } from './request_json.js';
 import { boardFetch, pathId } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
@@ -19,7 +20,7 @@ export function reviewSizeWords(v) {
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const post = (project, task, path, body) => boardFetch(project, `/tasks/${pathId(task.id)}/review-size/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-const refusal = async r => { const j = await r.json().catch(() => ({})); return typeof j.error === 'string' && j.error ? j.error : `Coral could not do that (${r.status}).`; };
+const refusal = async r => { const j = await r.json().catch(() => ({})); return reasonOf(j, `Coral could not do that (${r.status}).`); };
 /** The task's author, the one a send-back returns it to: the review is the Orchestrator's, the work is the author's. */
 const authorOf = task => (task.workflow && task.workflow.original_author) || task.assigned_to || 'the author';
 

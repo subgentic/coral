@@ -1,4 +1,5 @@
 // A local-only copy, then an explicit share of exactly those bytes (#27546).
+import { reasonOf } from './request_json.js';
 import { el as mk } from './dom_el.js';
 import { isCloud } from './server_base.js';
 const ROUTE = '/api/dropbox/share-remote';
@@ -11,14 +12,14 @@ export async function remoteStep(f, opts, ui) {
     const cancel = () => { if (pull && !sent) { const id = pull; pull = ''; void call('POST', ROUTE, { step: 'cancel', pull: id }); } };
     const onClose = () => { if (current()) return; cancel(); dialog.removeEventListener('close', onClose); };
     dialog.addEventListener('close', onClose);
-    const error = body => ({
+    const error = async body => ({
         remote_offline: `${label} is offline or could not send the file. Nothing was shared.`,
         too_large: `This file is over the ${Math.round(Number(body.max || 65 * 1024 * 1024) / 1024 / 1024)} MiB limit. Nothing was copied.`,
         changed: 'The file changed or did not match the copy shown. Nothing was shared. Copy it again.',
         expired: 'This copy expired after 10 minutes. Copy the file again before sharing.',
         private: 'A private file is not shared.',
         private_unknown: `Could not check whether the file on ${label} is private. Nothing was shared.`,
-    }[body.code] || String(body.error || 'The file could not be copied. Try again.'));
+    }[body.code] || String(await reasonOf(body, 'The file could not be copied. Try again.')));
     const start = async () => {
         cancel(); sayIt(f.say, '');
         f.h.textContent = 'Share via your Dropbox';
@@ -31,7 +32,7 @@ export async function remoteStep(f, opts, ui) {
         if (res.body.code === 'not_connected') { f.body.replaceChildren(); connectView(f, 'the file from ' + label, start); return; }
         if (res.status !== 200 || !pull) {
             f.body.replaceChildren();
-            sayIt(f.say, error(res.body));
+            sayIt(f.say, await error(res.body));
             const retry = btn('Copy again', 'btn btn-primary', start);
             f.acts.replaceChildren(btn('Cancel', 'btn', close), retry);
             retry.focus();
@@ -51,7 +52,7 @@ export async function remoteStep(f, opts, ui) {
             sharing = false;
             if (answer.status === 200) { sent = true; pull = ''; }
             else {
-                answer.body.error = error(answer.body);
+                answer.body.error = await error(answer.body);
                 if (current() && ['expired', 'changed'].includes(answer.body.code)) f.acts.append(btn('Copy again', 'btn', start));
             }
             return answer;

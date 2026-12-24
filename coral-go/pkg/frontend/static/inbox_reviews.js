@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { artifactRevision, artifactsUnchanged, onArtifactsRev, invalidateArtifactReads } from './artifacts_feed.js';
 import { setReviewCacheReader } from './ask_filter.js';
@@ -497,7 +498,7 @@ export async function setReviewRead(row, read, { fresh = false, click = false } 
     });
     if (!r.ok) {
         const body = await r.json().catch(() => ({}));
-        throw Object.assign(new Error(body.error || `Could not mark ${read ? 'read' : 'unread'} (HTTP ${r.status}).`), { status: r.status, coralReason: !!body.error });
+        throw Object.assign(new Error(await reasonOf(body, `Could not mark ${read ? 'read' : 'unread'} (HTTP ${r.status}).`)), { status: r.status, coralReason: !!body.error });
     }
     revision++; invalidateArtifactReads();
     const hit = items.find(a => a.reviewKey === row.reviewKey);

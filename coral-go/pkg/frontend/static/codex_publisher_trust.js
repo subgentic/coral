@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { showToast } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 
@@ -9,7 +10,7 @@ const endpoint = '/api/system/codex-trust-hooks';
 async function changePublisher(id, trust) {
     const r = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ publisher: id, trust_publisher: trust }) });
     const data = await r.json();
-    if (!r.ok) throw new Error(data.error || 'Could not save trusted publishers');
+    if (!r.ok) throw new Error(await reasonOf(data, 'Could not save trusted publishers'));
     return data;
 }
 

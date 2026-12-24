@@ -6,6 +6,7 @@
  * Under pty, agents still running in Coral's old tmux server get a banner with End them. None of
  * this exists through Coral Hub. */
 
+import { reasonOf } from './request_json.js';
 import { showToast } from './utils.js';
 import { setHooksMissing, setPiHooksInactive } from './hooks_missing.js';
 import { isCloud } from './server_base.js';
@@ -108,7 +109,7 @@ async function saveAndRestart(want) {
     let body = {};
     try { body = await resp.json(); } catch { /* not JSON */ }
     if (!resp.ok) {
-        showToast(body.error ? `Terminal backend not changed: ${body.error}` : 'Could not change the terminal backend', true);
+        showToast(body.error ? `Terminal backend not changed: ${await reasonOf(body, 'it was refused')}` : 'Could not change the terminal backend', true);
         return false;
     }
     if (body.can_restart) {
@@ -146,7 +147,7 @@ async function saveAutoWake() {
     if (!resp.ok) {
         let body = {};
         try { body = await resp.json(); } catch { /* not JSON */ }
-        showToast(body.error || 'Could not save the wake setting', true);
+        showToast(await reasonOf(body, 'Could not save the wake setting'), true);
         return false;
     }
     state.settings = { ...(state.settings || {}), auto_wake_after_restart: String(on), auto_wake_cap: String(cap) };
@@ -222,7 +223,7 @@ export async function endLeftoverTmux() {
         "They stop at once (a tool that is running is not finished). Then wake them here: they resume their conversation on pty.", 'End them', { danger: true });
     if (!ok) return;
     const r = await post('/api/system/terminal-backend/end-leftover');
-    if (!r.ok) { showToast(r.body.error || 'Could not end them', true); return; }
+    if (!r.ok) { showToast(await reasonOf(r.body, 'Could not end them'), true); return; }
     showToast(`Ended ${r.body.ended} agent${r.body.ended === 1 ? '' : 's'}: wake them from the list`);
     checkLeftoverTmux();
 }
@@ -237,7 +238,7 @@ function showDefaultNotice(st) {
 
 export async function dismissDefaultNotice() {
     const r = await post('/api/system/terminal-backend/notice-seen');
-    if (!r.ok) { showToast(r.body.error || 'Could not dismiss this', true); return; }
+    if (!r.ok) { showToast(await reasonOf(r.body, 'Could not dismiss this'), true); return; }
     const banner = $('default-notice-banner');
     // The button that had focus is hidden with the line: focus goes to the Agents search box, so a keyboard user is not left on the page body.
     if (banner) { banner.hidden = true; $('agent-search-input')?.focus(); }
@@ -437,7 +438,7 @@ async function resumeOneOnCurrentHooks(sessionId, name) {
         r = await refreshHooksOf(sessionId, true);
     }
     if (r.data.ok) showToast(`${name} resumed on the current hooks`);
-    else showToast(r.data.error || 'Could not resume it', true);
+    else showToast(await reasonOf(r.data, 'Could not resume it'), true);
     watchHooksStatus();
 }
 

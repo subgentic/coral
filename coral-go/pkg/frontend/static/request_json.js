@@ -5,3 +5,8 @@ import { importOnce } from './import_once.js';
 export async function requestJson(method, url, body) {
     return (await importOnce('./json_requests.js')).requestJson(method, url, body);
 }
+/** The words to show a person for a refused answer's body (task #28946): the server's sentence, plain words for a code ("operator_only" is never shown), else `fallback`. */
+export async function reasonOf(data, fallback) {
+    const words = await importOnce('./refusal_words.js').catch(() => null); // offline, the words file may not load: the caller's sentence still shows
+    return words ? words.plainReason(data, 0, fallback) : fallback;
+}

@@ -1,4 +1,5 @@
 /* What the sidebar's menus do to a team or a folder's agents: stop team, stop all, share, save as a template, sleep (moved out of render.js, #4996; no behaviour change). */
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { registerDialog } from './modal_chrome.js';
 import { sessionFolderKey, keyLabel, splitKey, inTeam, teamFetch } from './server_base.js';
@@ -185,7 +186,7 @@ export function toggleTeamSleep(boardName, action) {
             const data = await resp.json().catch(() => ({}));
             // The route answers 200 with ok: false when it did nothing (no sessions on that board): that is a refusal to say, not a team that is awake (#12417: Sleep team "did nothing" and said nothing).
             if (!resp.ok || data.ok === false) {
-                showToast(data.error || data.message || `Could not ${action} the team (HTTP ${resp.status})`, true);
+                showToast(await reasonOf(data, `Could not ${action} the team (HTTP ${resp.status})`), true);
                 if (action === 'wake') offerResumeEnded(boardName, data.ended); // members Stop agents ended: one click brings them back (#14208)
                 return;
             }

@@ -1,4 +1,5 @@
 /* The task dialog (#5082): now an agent's own task and a subagent's detail only. A board's task is the team page's task page (#7644): its Edit, Complete, Cancel, Publish, Nudge and Remind are team_task_actions.js. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('pictures.css');
@@ -144,7 +145,7 @@ export async function _doCompleteAgentTask(taskId) {
         });
         if (!resp.ok) {
             const data = await resp.json().catch(() => ({}));
-            const error = new Error(data.error || `HTTP ${resp.status}`);
+            const error = new Error(await reasonOf(data, `HTTP ${resp.status}`));
             error.status = resp.status;
             throw error;
         }

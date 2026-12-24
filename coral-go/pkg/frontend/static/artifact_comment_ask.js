@@ -1,4 +1,5 @@
 // Send to agent: the picker inside a comment card, and what came of the ask (split out of attachComments, #8376).
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { isSignedOut } from './overload.js';
 import { scrollBehavior } from './motion.js';
@@ -161,7 +162,7 @@ export function createAsk({ st, panel, render, announce, refresh, ownHex, upload
         } catch { res = { ok: false, status: 0, results: [], error: 'Coral could not be reached. Some earlier comments may already have been sent; their status stays in each thread.' }; }
         if (!current(k)) return;
         k.busy = false;
-        if (!res.ok) k.error = res.error || 'Some comments could not be sent. Check each thread before trying again.';
+        if (!res.ok) k.error = await reasonOf(res, 'Some comments could not be sent. Check each thread before trying again.');
         if (res.results.length) {
             k.results = res.results;
             const asked = askedOf(k.id);
@@ -170,7 +171,7 @@ export function createAsk({ st, panel, render, announce, refresh, ownHex, upload
             announce(k.queue.length > 1 ? `Sent ${sentThreads} of ${k.queue.length} comments. Replies come into each comment’s own thread.` : n ? `Asked ${n} agent${n === 1 ? '' : 's'}. Their replies come into this thread.` : 'Nobody was asked.');
             if (res.results.some(r => r.state === 'queued') && !isSignedOut()) refresh(); // the thread says "Queued for <agent>" at once (#14860)
             if (n) for (const ms of [10000, 30000, 90000]) setTimeout(() => { if (current(k) && !isSignedOut()) refresh(); }, ms); // the agents' replies are replies in the thread: fetched a few times while they work
-        } else { k.error = res.error || 'The comment was not sent.'; }
+        } else { k.error = await reasonOf(res, 'The comment was not sent.'); }
         if (st.bulkSent) render(); else redrawAsk(); // the panel says 'Sent N open comments' now, not at the next poll (which waits out a busy machine: task #23526)
         for (const c of k.queue) redrawStatus(c.id);
         panel.querySelector('.ac-ask .ac-cancel')?.focus();

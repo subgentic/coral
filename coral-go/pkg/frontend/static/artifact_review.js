@@ -2,6 +2,7 @@ const { reviewInboxAction, paintInboxAction } = await importOnce('./inbox_action
 /* The Operator's review of an artifact a team tagged "for review" (#136584, #136588), in the artifact viewer: Approve (the row leaves Needs you, the uploading agent is told) and Request changes (a comment
  * on the whole document, sent to the uploader through the comments' own Send to agent, and the file remains visible, uncounted, while it is the agent's turn; its next version returns for review). The state is read from the team's artifact list (its tags and,
  * once decided, the time); the buttons show only for a pending one; through Coral Hub the owner has both: the change-request send is the owner's too (#11354). */
+import { reasonOf } from './request_json.js';
 import { boardFetch, identityKey, decisionNeedsPerson, isCloud, commentWritesOn, serverFetch, splitKey } from './server_base.js';
 import { showToast, announceNotice } from './notifications.js';
 import { markHidden } from './visible_marks.js';
@@ -577,7 +578,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
                 const sent = await sendComment(was.hex, was.server, c.id, [who]);
                 if (!current()) return;
                 const r = sent.results[0];
-                if (!sent.ok || !r || (r.state !== 'sent' && r.state !== 'already_asked')) throw Object.assign(new Error(r ? `${who}: ${resultWords(r)}. The request is in the comments.` : (sent.error || 'The agent could not be asked.')), { status: sent.status });
+                if (!sent.ok || !r || (r.state !== 'sent' && r.state !== 'already_asked')) throw Object.assign(new Error(r ? `${who}: ${resultWords(r)}. The request is in the comments.` : (await reasonOf(sent, 'The agent could not be asked.'))), { status: sent.status });
                 if (!decided) await decide(was.team, was.row, 'changes');
                 out = { delivered: true, to: r.agent || who };
             }

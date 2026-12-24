@@ -1,4 +1,5 @@
 /* The AI team wizard (moved out of team_dialogs.js as it was, #5174; no behaviour change): the dialog, the generate job and its poll, and the generated draft handed to the Agent Team form. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { pollEvery } from './overload.js';
@@ -195,7 +196,7 @@ async function generateTeamFromWizard() {
         try { payload = await resp.json(); } catch { payload = null; }
 
         if (!resp.ok || payload?.error) {
-            throw new Error(payload?.error || `Team generation failed (${resp.status}).`);
+            throw new Error(await reasonOf(payload, `Team generation failed (${resp.status}).`));
         }
 
         // If backend returns a job_id, poll for results
@@ -232,7 +233,7 @@ function _startGeneratePolling(jobId) {
             _activeGenerateJobId = null;
 
             if (data.status === 'error') {
-                _handleGenerateError(data.error || 'Team generation failed.');
+                _handleGenerateError(await reasonOf(data, 'Team generation failed.'));
                 return;
             }
 

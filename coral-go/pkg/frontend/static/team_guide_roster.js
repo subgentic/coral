@@ -1,6 +1,7 @@
 // The team's Guides group of Team settings (#11457, the guide role's roster): the name agents see on each guide's messages. A guide is a person the owner gave a guide grant on this board in Coral Hub; this page only
 // names them (and cannot grant or cut anyone's access: that is Coral Hub's). The values are GET and PUT /api/board/{project}/guide-roster, `{"roster": {"hub-user-<8 hex>": "Name"}}`, at most 20 guides and 40 characters
 // a name; owner only, so a page that may not read it has no group (the server decides who may write; this page draws what it is told and says what the server refused). Labels are the only thing the Hub sends: no email.
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { boardFetch } from './server_base.js';
 import { setGuideRoster } from './guide_names.js';
@@ -72,7 +73,7 @@ export function createGuideRoster(team) {
             const r = await boardFetch(team, '/guide-roster', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roster }) });
             if (!r.ok) {
                 const j = await r.json().catch(() => ({}));
-                throw new Error(typeof j.error === 'string' && j.error ? j.error : await refusalOf(r, answeredLocally(team)));
+                throw new Error(await reasonOf(j, await refusalOf(r, answeredLocally(team)))); // a code in j.error is never shown as it is (#28946)
             }
             const j = await r.json().catch(() => ({ roster }));
             rows = Object.entries(j.roster || roster).map(([l, n]) => [l, String(n)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));

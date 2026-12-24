@@ -1,6 +1,7 @@
 const { computerUpdateError } = await importOnce('./computer_update_error.js');
 /* The Skills tab (#12078, goal #191): the Operator's list of skills (the shared data table, sortable, set column widths), the approval view with every file and its text, the scanner's warnings and the two-step
  * approval of a skill with scripts, and Import. Instructions use the strict Markdown renderer, including escaped HTML comments; raw files remain available as text. Local Coral only; an agent has none of these routes. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { renderMarkdownStrict, showView, showToast } from './utils.js';
@@ -48,7 +49,7 @@ async function readJson(path) {
     if (!id) { const e = new Error('No computer is linked to read skills from.'); e.status = 0; throw e; }
     const r = await serverFetch(id, path);
     const data = await r.json().catch(() => null);
-    if (!r.ok) { const update = computerUpdateError(id, r.status, data); if (update) throw update; const e = new Error((data && (data.error || data.message)) || (r.status === 403 ? 'Only the account this computer is linked to can read its skills through the Hub.' : 'The skills could not be read')); e.status = r.status; e.data = data; throw e; }
+    if (!r.ok) { const update = computerUpdateError(id, r.status, data); if (update) throw update; const e = new Error(await reasonOf(data, r.status === 403 ? 'Only the account this computer is linked to can read its skills through the Hub.' : 'The skills could not be read')); e.status = r.status; e.data = data; throw e; }
     return data;
 }
 const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b; };

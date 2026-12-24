@@ -1,6 +1,7 @@
 /* The Knowledge tab's one switch row (task #25680): "Distil team knowledge", off by default (task #25602). Turning it on takes a cron line (the reminder editors' field, task #25612, with its plain-words preview and next run);
  * turning it off is one click. Once on, the row says when it runs next and links to the automation that does it. The server's PUT/GET /api/teams/detail/{team}/daily-knowledge are the person's alone, so a Hub
  * view draws no row. Lazy: team_knowledge_page.js imports it. Everything is built with the DOM and textContent. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { teamFetch } from './server_base.js';
 const { cronField } = await importOnce('./reminder_cron_field.js');
@@ -42,7 +43,7 @@ export function dailySwitchRow(team, say = () => {}) {
         try {
             const r = await teamFetch(team, path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
             const j = await r.json().catch(() => ({}));
-            if (!r.ok) throw new Error(j.error?.message || j.error || j.message || `answer ${r.status}`);
+            if (!r.ok) throw new Error(j.error?.message || await reasonOf(j, `answer ${r.status}`));
             say(body.enabled ? 'Distilling is on.' : 'Distilling is off.'); editing = false;
         } catch (e) { say(`Could not save: ${e && e.message ? e.message : 'no answer'}`); } // a refused save keeps the field open
         sw.disabled = false; await read();

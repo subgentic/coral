@@ -1,4 +1,5 @@
 /* What the sidebar's menus do to one agent: stop, info, attach, restart, sleep and archive (moved out of render.js, #4996; no behaviour change). */
+import { reasonOf } from './request_json.js';
 import { relaunchNarrowing, wakeQuestion, permissionNarrowing, useFullAccessQuestion } from './codex_mode.js';
 import { state } from './state.js';
 import { serverFetch, serverForSession, sessionServer, normServer } from './server_base.js';
@@ -80,7 +81,7 @@ export async function setAgentAutoSleep(name, agentType, sessionId, mode) {
         const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(name)}/auto-sleep`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sessionId, agent_type: agentType, off }) });
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || !data.ok) { showToast(data.error || 'Could not change auto-sleep', true); return false; }
+        if (!resp.ok || !data.ok) { showToast(await reasonOf(data, 'Could not change auto-sleep'), true); return false; }
         const row = state.liveSessions.find(x => x.session_id === sessionId && sessionServer(x) === server);
         if (row) { if (off) row.auto_sleep_off = true; else delete row.auto_sleep_off; }
         redrawLiveList();
@@ -110,7 +111,7 @@ async function postKeepFullAccess(name, agentType, sessionId, server, on) {
         const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(name)}/keep-full-access`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ session_id: sessionId, agent_type: agentType, on }) });
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok || !data.ok) { showToast(data.error || 'Could not change the Full access setting', true); return false; }
+        if (!resp.ok || !data.ok) { showToast(await reasonOf(data, 'Could not change the Full access setting'), true); return false; }
         const row = state.liveSessions.find(x => x.session_id === sessionId && sessionServer(x) === server);
         if (row) row.keep_full_access = on;
         redrawLiveList();
@@ -135,7 +136,7 @@ export function toggleAgentSleep(name, agentType, sessionId, action) {
             if (action === 'wake' && confirmHome !== true && isHomeFolderAsk(resp.status, data)) { // the home folder itself (#13425): asked once, Wake anyway sends it again
                 return (await askHomeFolder('Wake', data.message)) ? doIt(true) : false;
             }
-            if (!data.ok) { showToast(data.error || 'Failed to toggle sleep', true); return false; }
+            if (!data.ok) { showToast(await reasonOf(data, 'Failed to toggle sleep'), true); return false; }
             const sleeping = !!data.sleeping;
             const s = state.liveSessions.find(s => s.session_id === sessionId && sessionServer(s) === server);
             if (s) {
@@ -222,7 +223,7 @@ export function toggleAgentArchive(name, agentType, sessionId, action, quiet) {
         try {
             const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(sessionId)}/${action}`, { method: 'POST' });
             const data = await resp.json();
-            if (!resp.ok || !data.ok) { showToast(data.error || `Failed to ${action} agent`, true); return false; }
+            if (!resp.ok || !data.ok) { showToast(await reasonOf(data, `Failed to ${action} agent`), true); return false; }
             const s = state.liveSessions.find(s => s.session_id === sessionId && sessionServer(s) === server);
             if (s) { s.archived = !!data.archived; s.sleeping = !!data.sleeping; }
             redrawLiveList();

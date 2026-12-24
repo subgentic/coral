@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { responseUpdateError } from './server_base.js';
 /* What agents asked to add to a team, and have not been decided (#11389): the list, read from GET /api/proposals, and the decisions. No page here, so the Inbox's badge can count them without loading the table:
@@ -72,7 +73,7 @@ export function dismissExpired(p) {
     items = items.filter(x => x.rowKey !== p.rowKey); changed();
 }
 
-const wordsOf = async (r, fallback) => { try { const j = await r.json(); return j.error || j.message || fallback; } catch { return fallback; } };
+const wordsOf = async (r, fallback) => { try { return await reasonOf(await r.json(), fallback); } catch { return fallback; } };
 
 /** Approve (edits: the words changed) or reject (reason) a proposal. Resolves to { ok, text, created }: the words to show either way. */
 export async function decide(p, action, body = {}) {
