@@ -541,3 +541,4 @@ node app_timers.test.mjs
 node dropbox_remote_cloud.test.js
 node test_branch_plan.test.mjs
 node box_slowdown_verdict.test.mjs
+node agy_chat_tools.test.mjs
