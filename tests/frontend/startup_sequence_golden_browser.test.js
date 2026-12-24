@@ -71,9 +71,8 @@ const RECORDER = `(() => {
         await waitFor(ranAll(['launch_disclosure.js']), 'the launch notice module, requested after the first paint', 20000); // the golden keeps it in the list: it is waited for, not dropped, so a slow first paint does not move the list
         await waitFor(ranAll(['status_groups.js', 'hub_indicator.js', 'operator_here.js', 'settings_remote_status.js']), 'the other modules the first draw and the start tasks ask for', 20000); // #21634: status_groups.js is asked for by the first list draw, a millisecond after launch_disclosure.js on a fast run; the snapshot was taken between the two and the golden lost it. They are all waited for too.
         await waitFor(ranAll(['data_table_modes.js', 'inbox_row.js', 'goal_task_words.js', 'goal_short.js', 'team_label_link.js', 'agent_link.js', 'more_menu.js']), 'the list row modules data_table.js fetches after start', 20000); // task #24716: data_table_modes.js is fetched a tick after start, then inbox_row.js and its imports; the stripped build on CI took the list before agent_link.js was in (task #24744), so the golden waits for the whole chain
-        // The Inbox registers its row keys after the first rows load. Snapshot the
-        // hook and the menu dependencies together, even on a throttled page.
-        await waitFor("window.__coralRowKeys && performance.getEntriesByType('resource').some(e => e.name.endsWith('/menu_above_bar.js'))", 'the Inbox row shortcuts and menus', 20000);
+        // v2.2.3 integration: #29118 waited here for the Inbox row keys hook and menu_above_bar.js, which only load when the grouped Needs you draws rows;
+        // #28914 made a fresh Needs you ungrouped, so neither loads on this page and the golden has neither.
         const got = await ev(`(() => {
             const log = window.__boot, text = a => a.join('\\n');
             const i1 = log.findIndex(l => l.startsWith('DOMContentLoaded handler') && l.endsWith('starts')), appStart = log.findIndex((l, i) => i >= i1 && /^fetch|^listen document:|^listen window:/.test(l));
