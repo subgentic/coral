@@ -8,6 +8,7 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 func (h *BoardHandler) GetWorkingMode(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,19 @@ func (h *BoardHandler) SetWorkingMode(w http.ResponseWriter, r *http.Request) {
 	if refuseGuestNewBoard(w, r, h.bs, urlParam(r, "project")) {
 		return
 	}
+	// A server collaborator chooses among the team's ways of working, and nothing more (task #28999, Security's MUST): the custom instructions and their pictures are typed into every agent of the team
+	// as its standing instructions, with no author on them, so they stay the owner's, as at a collaborator's launch (collab_launch.go). The text must be the stored one and no picture may be named.
+	if _, collab := collabCaller(r); collab {
+		stored, err := h.bs.GetWorkingMode(r.Context(), urlParam(r, "project"))
+		if err != nil {
+			errInternalServer(w, err.Error())
+			return
+		}
+		if strings.TrimSpace(mode.CustomInstructions) != stored.CustomInstructions || len(images) > 0 || in.ImagesDraft != "" {
+			writeError(w, http.StatusForbidden, "owner_only", "only the owner of this Coral can change a team's custom instructions")
+			return
+		}
+	}
 	pictures, ok := h.fieldPictures(w, r, urlParam(r, "project"), "instruction", in.ImagesDraft, images, h.recordedFieldImages(r, urlParam(r, "project"), board.FieldImagesWorkingMode, ""), "custom_instructions")
 	if !ok {
 		return
@@ -48,6 +62,7 @@ func (h *BoardHandler) SetWorkingMode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noteSettingsChange(h.bs, r, urlParam(r, "project"), workingModeShown(priorMode), workingModeShown(result))
+	noteCollabAction("working_mode", urlParam(r, "project"), urlParam(r, "project"), "Working mode", "", r) // a server collaborator's change is a row of the Operator's Activity under their own id (task #28999); nothing for the owner
 	lost := false
 	if len(pictures) > 0 {
 		if err := h.saveFieldImages(r.Context(), urlParam(r, "project"), board.FieldImagesWorkingMode, "", pictures); err != nil {
@@ -90,6 +105,10 @@ func (h *BoardHandler) SaveWorkflowPreset(w http.ResponseWriter, r *http.Request
 	if refuseGuestNewBoard(w, r, h.bs, urlParam(r, "project")) {
 		return
 	}
+	// A preset's text becomes a team's standing instructions when it is chosen: writing one is the owner's alone (task #28999, Security's MUST). The tunnel does not stamp a collaborator here either.
+	if refuseCollabInstructions(w, r) {
+		return
+	}
 	create := r.Method == http.MethodPost
 	id := chi.URLParam(r, "presetID")
 	if create {
@@ -113,6 +132,9 @@ func (h *BoardHandler) SaveWorkflowPreset(w http.ResponseWriter, r *http.Request
 	writeJSON(w, status, p)
 }
 func (h *BoardHandler) ResetWorkflowPreset(w http.ResponseWriter, r *http.Request) {
+	if refuseCollabInstructions(w, r) {
+		return
+	}
 	priorPreset := h.presetBefore(r.Context(), urlParam(r, "project"), chi.URLParam(r, "presetID"))
 	p, err := h.bs.ResetWorkflowPreset(r.Context(), urlParam(r, "project"), chi.URLParam(r, "presetID"))
 	if err != nil {
@@ -121,6 +143,15 @@ func (h *BoardHandler) ResetWorkflowPreset(w http.ResponseWriter, r *http.Reques
 	}
 	noteSettingsChange(h.bs, r, urlParam(r, "project"), priorPreset, presetShown(p))
 	writeJSON(w, http.StatusOK, p)
+}
+
+// refuseCollabInstructions answers 403 owner_only to a server collaborator who writes instruction text for a team's agents (a preset): that text reaches agents with no author on it.
+func refuseCollabInstructions(w http.ResponseWriter, r *http.Request) bool {
+	if _, collab := collabCaller(r); !collab {
+		return false
+	}
+	writeError(w, http.StatusForbidden, "owner_only", "only the owner of this Coral can write a team's working instructions")
+	return true
 }
 
 // workingModeShown is a working mode as the settings notice compares it: the choices, not the instruction text built from them.

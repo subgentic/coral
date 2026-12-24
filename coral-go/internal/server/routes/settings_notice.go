@@ -38,8 +38,12 @@ func settingShown(name, v string) string {
 }
 
 // settingsChanger is how the message names whoever made the change, and its member id (so an Orchestrator's own change is not told back to it): the Operator, the Operator through Coral Hub (with the hub user
-// when it has one), or a member's own name.
+// when it has one), or a member's own name. A server collaborator is named as one, by their own id, and never as the Operator (task #28999): the team is told whose change it is, and that it is
+// not the Operator's word.
 func settingsChanger(r *http.Request) (who, actorID string) {
+	if id, ok := collabCaller(r); ok {
+		return "A server collaborator, a person the owner invited and not the Operator (collab:" + id + "),", "collab:" + id
+	}
 	a := callerActor(r)
 	switch {
 	case a.Kind == ActorToken && a.Name != "":

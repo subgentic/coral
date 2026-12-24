@@ -122,6 +122,7 @@ A owner-sees POST /api/sessions/live/{name}/answer-prompt
 A owner-sees POST /api/sessions/live/{name}/kill
 A owner-sees POST /api/sessions/live/{name}/send
 A owner-sees PUT /api/board/{project}/tasks/{id}/goal
+A owner-sees PUT /api/board/{project}/working-mode
 D owner-only DELETE /api/artifacts/{hex64}
 D owner-only DELETE /api/artifacts/{hex64}/comments/lock
 D owner-only DELETE /api/artifacts/{hex64}/trust-preview
@@ -201,5 +202,4 @@ D owner-only-hub POST /api/hub-auto-accept
 D owner-sees POST /api/board/{project}/working-mode/presets
 D owner-sees POST /api/scheduled/runs/{id}/seen
 D owner-sees POST /api/workflows/runs/{id}/seen
-D owner-sees PUT /api/board/{project}/working-mode
 D owner-update GET /api/system/update
