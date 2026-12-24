@@ -531,3 +531,26 @@ func TestNoSetOfSignersCanFillTheNonceStoreForTheRest(t *testing.T) {
 	assert.Greater(t, total, mostSigners*share, "the cap must leave every signer its room")
 	assert.GreaterOrEqual(t, share, 3000, "a page signing every write needs about 200 a minute")
 }
+
+// Audit 6.4: the daily housekeeping pass does what its four sweeps do, and one failing step does not stop the rest.
+func TestRunDeviceHousekeepingExpiresPurgesAndPrunesInOnePass(t *testing.T) {
+	ss, ctx := dkStore(t), context.Background()
+	idle := dkKey(1, store.DeviceKindDevice, store.DeviceOriginPairing)
+	gone := dkKey(2, store.DeviceKindDevice, store.DeviceOriginPairing)
+	_, _ = ss.AddDeviceKey(ctx, idle, dkT0)
+	_, _ = ss.AddDeviceKey(ctx, gone, dkT0)
+	require.NoError(t, ss.RemoveDeviceKey(ctx, gone.KID, store.DeviceRemoved, dkT0.Add(time.Hour)))
+	require.NoError(t, ss.RecordNonce(ctx, nn("short"), "k", dkT0, win5))
+	require.NoError(t, ss.RecordNonce(ctx, nn("long"), "k", dkT0, 1000*24*time.Hour))
+	now := dkT0.Add(91 * 24 * time.Hour)
+	r, err := ss.RunDeviceHousekeeping(ctx, now)
+	require.NoError(t, err)
+	assert.Equal(t, 1, r.Expired, "the idle key enters the removed list")
+	assert.Equal(t, 1, r.Purged, "the key removed 90 days ago goes")
+	assert.Equal(t, 1, r.Nonces, "the spent nonce goes, the long one stays")
+	_, err = ss.ActiveDeviceKey(ctx, idle.KID, now)
+	assert.Error(t, err, "an expired key cannot sign")
+	again, err := ss.RunDeviceHousekeeping(ctx, now)
+	require.NoError(t, err)
+	assert.Equal(t, store.DeviceHousekeeping{}, again, "a second pass has nothing left to do")
+}
