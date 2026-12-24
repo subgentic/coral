@@ -18,7 +18,7 @@ const { coralReady } = require('./helpers/wait');
             const at = `${w}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await ev(`(() => { ['coral.inbox.tab', 'coral-inbox-group-mode', 'coral-inbox-group-review-goal', 'coral-inbox-needs-filters'].forEach(k => localStorage.removeItem(k));
+            await ev(`(() => { ['coral.inbox.tab', 'coral-inbox-group-review-goal', 'coral-inbox-needs-filters'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('coral-inbox-group-mode', 'goal');
                 const now = Date.now(), ago = n => new Date(now - n * 60000).toISOString(), G41 = 'Checkout redesign', G38 = 'Spring sale emails';
                 window.__asks = [
                     { id: 71, kind: 'ask', board: 'Shop site', asker: 'Frontend Dev', text: '@Operator Keep the phone number field?', at: ago(300), goal_id: 41, goal_title: G41 },
