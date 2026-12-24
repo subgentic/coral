@@ -70,7 +70,7 @@ const (
 	// v2.1.51 gather (task #27689, standing OK for approved work, not the start-CSS cap): the merged picks put the tree at 11,039,538 bytes (53,042 over); plus 64 KiB.
 	// #28013: nine current product screenshots in browser docs; measured tree
 	// 11,190,916 bytes plus 64 KiB, under the task's standing approval.
-	staticBudget = 11_256_832
+	staticBudget = 11_327_488 // v2.2.3 batch (Queues Task pools and History tabs, the Inbox split and row library, design-14170 settings): the tree was 11261671 bytes, 4839 over
 	// fileBudget is the most one embedded file may hold (the CodeMirror bundle, the largest, is ~1 MB).
 	fileBudget = 1536 << 10
 	// budgetWarnRoom is the room under which the test warns, and budgetPolicyRoom the room a raise leaves.

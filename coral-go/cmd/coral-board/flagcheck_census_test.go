@@ -38,7 +38,14 @@ var notChecked = map[string]map[string]string{
 const readyCommandWords = "printed in the ready-to-run task complete command (task_outputs.go completeHelp) or passed to git rev-parse; not an option of this command"
 
 // notRead: table entries the command's own code does not spell out as a literal, each with why.
-var notRead = map[string]map[string]string{}
+var notRead = map[string]map[string]string{
+	"resource": {
+		"--default-lease": "resource settings builds these four from a list of names (resource_config.go), so no literal spells them",
+		"--wait-stale":    "resource settings builds these four from a list of names (resource_config.go), so no literal spells them",
+		"--claim-window":  "resource settings builds these four from a list of names (resource_config.go), so no literal spells them",
+		"--aging-step":    "resource settings builds these four from a list of names (resource_config.go), so no literal spells them",
+	},
+}
 
 // source is this package's non-test, non-Windows files parsed: every function by name (a method by its name too), the dispatch switch of main.go and the table of flagcheck.go.
 type source struct {
