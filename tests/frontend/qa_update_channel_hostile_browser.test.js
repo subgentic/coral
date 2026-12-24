@@ -45,7 +45,10 @@ const base = { enabled: true, relaunch_available: true, installed: '1.4.141', st
     const pane = () => ev(`(() => { const q = s => document.querySelector('#update-pane-body ' + s);
         const w = q('.update-waiting');
         return { group: !!q('#update-channel'), checked: (document.querySelector('input[name=update-channel]:checked') || {}).value || '', waiting: !!w, cards: w ? [...w.querySelectorAll('.update-status b')].map(b => b.textContent) : [], autoNote: (q('.update-channel-auto') || {}).hidden, pwn: !!window.__pwn, imgs: document.querySelectorAll('#update-pane-body img').length }; })()`);
-    const apply = async () => { await ev(`window.applySettings(); true`); await settle(500); };
+    const pickChannel = async (id) => {
+        await ev(`(() => { const e = document.getElementById(${JSON.stringify(id)}); e.focus(); e.click(); return true; })()`);
+        await waitFor(`document.getElementById(${JSON.stringify(id)})?.dataset.saving !== '1'`, `channel save ${id}`, 6000);
+    };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await load({ ...base, channel: 'approved', approved: { version: '1.4.142', approved_at: day(1) } });
@@ -83,35 +86,33 @@ const base = { enabled: true, relaunch_available: true, installed: '1.4.141', st
         const geom = await ev(`(() => { const pre = document.querySelector('.update-notes pre'); const r = pre.getBoundingClientRect(); const d = document.getElementById('update-pane-body'); return { preH: r.height, pageScrollsSideways: document.documentElement.scrollWidth > innerWidth, bodyOverflowX: d.scrollWidth > d.clientWidth + 1 }; })()`);
         check(`400 lines of notes stay in a scrolling box (${Math.round(geom.preH)} px) with no sideways scroll`, geom.preH <= 200 && !geom.pageScrollsSideways && !geom.bodyOverflowX, JSON.stringify(geom));
 
-        // 3. radios without Apply: nothing saved, and a reopen shows the saved choice
+        // 3. choosing Agentic with no waiting list saves immediately on change and draws no waiting section
         await load({ ...base, channel: 'approved', approved: { version: '1.4.142', approved_at: day(1) } });
-        await ev(`document.getElementById('uc-agentic').click(); true`); await settle(150);
+        await ev(`window.__ch.puts.length = 0; true`);
+        await pickChannel('uc-agentic');
+        await waitFor(`window.__ch.puts.some(b => 'update_channel' in b)`, 'agentic PUT', 6000);
         p = await pane();
         check('choosing Agentic with no waiting list from the server draws no waiting section and shows the auto-install note', p.checked === 'agentic' && !p.waiting && p.autoNote === false);
-        check('nothing was sent before Apply', (await ev(`window.__ch.puts.length`)) === 0);
-        await ev(`import(${S} + 'update_settings.js').then(m => m.showUpdatesPane()).then(() => true)`); await settle(400);
-        p = await pane();
-        check('redrawing the pane without Apply shows the saved channel again', p.checked === 'approved');
 
-        // 4. the cold cache: Agentic saved, the first answer has no list; the list does not appear until the status is read again
+        // 4. the cold cache: Agentic saved, the first answer has no list; the list appears when the status is read again
         await load({ ...base, channel: 'approved', approved: { version: '1.4.142', approved_at: day(1) } });
-        await ev(`window.__ch.later = ${JSON.stringify({ ...base, channel: 'agentic', approved: { version: '1.4.142', approved_at: day(1) }, waiting: [{ version: '1.4.143', published_at: day(2), notes: '' }] })}; true`);
-        await ev(`document.getElementById('uc-agentic').click(); true`); await settle(150);
-        await apply();
+        await ev(`window.__ch.puts.length = 0; window.__ch.later = ${JSON.stringify({ ...base, channel: 'agentic', approved: { version: '1.4.142', approved_at: day(1) }, waiting: [{ version: '1.4.143', published_at: day(2), notes: '' }] })}; true`);
+        await pickChannel('uc-agentic');
+        await waitFor(`window.__ch.puts.some(b => 'update_channel' in b) && !!document.querySelector('#update-pane-body .update-waiting')`, 'the Waiting section after save', 6000);
         const putsSeen = await ev(`window.__ch.puts`);
         const chPuts = putsSeen.filter(b => 'update_channel' in b);
-        check(`Apply sent exactly one update_channel PUT, on its own (${JSON.stringify(chPuts)})`, chPuts.length === 1 && chPuts[0].update_channel === 'agentic' && Object.keys(chPuts[0]).length === 1);
+        check(`Row save sent exactly one update_channel PUT, on its own (${JSON.stringify(chPuts)})`, chPuts.length === 1 && chPuts[0].update_channel === 'agentic' && Object.keys(chPuts[0]).length === 1);
         p = await pane();
-        check(`after Apply, when the server already has the list, the open pane shows the Waiting section (${JSON.stringify(p.cards)})`, p.waiting && p.cards.length === 1);
+        check(`after row save, when the server already has the list, the open pane shows the Waiting section (${JSON.stringify(p.cards)})`, p.waiting && p.cards.length === 1);
         await ev(`import(${S} + 'update_settings.js').then(m => m.showUpdatesPane()).then(() => true)`); await settle(300);
         p = await pane();
         check('and a redraw of the pane shows it', p.waiting && p.cards.length === 1);
         await load({ ...base, channel: 'approved', approved: { version: '1.4.142', approved_at: day(1) } });
-        await ev(`window.__ch.later = ${JSON.stringify({ ...base, channel: 'agentic' })}; true`); // the server's cache is cold: channel only
-        await ev(`document.getElementById('uc-agentic').click(); true`); await settle(150);
-        await apply();
+        await ev(`window.__ch.puts.length = 0; window.__ch.later = ${JSON.stringify({ ...base, channel: 'agentic' })}; true`); // the server's cache is cold: channel only
+        await pickChannel('uc-agentic');
+        await waitFor(`window.__ch.puts.some(b => 'update_channel' in b)`, 'cold-cache channel PUT', 6000);
         p = await pane();
-        console.log('[INFO] after Apply with a COLD server cache (channel only): waiting section', p.waiting, 'group', p.group, 'checked', p.checked);
+        console.log('[INFO] after row save with a COLD server cache (channel only): waiting section', p.waiting, 'group', p.group, 'checked', p.checked);
         check('a cold-cache answer still draws the group with Agentic chosen and no error', p.group && p.checked === 'agentic');
         // the cold cache fills a moment later: the pane reads the status again and shows the list without a reopen
         await ev(`window.__ch.status = ${JSON.stringify({ ...base, channel: 'agentic', approved: { version: '1.4.142', approved_at: day(1) }, waiting: [{ version: '1.4.143', published_at: day(2), notes: '' }] })}; true`);
@@ -119,12 +120,13 @@ const base = { enabled: true, relaunch_available: true, installed: '1.4.141', st
         p = await pane();
         check(`when the server's cache fills after the switch, the open pane shows the Waiting section by itself (${JSON.stringify(p.cards)})`, p.waiting && p.cards.length === 1 && p.cards[0] === 'Coral 1.4.143');
 
-        // 5. a refused channel save: the failure toast, the choice is not claimed as saved
+        // 5. a refused channel save: row error is shown and the choice rolls back
         await load({ ...base, channel: 'approved', approved: { version: '1.4.142', approved_at: day(1) } });
-        await ev(`window.__ch.putStatus = 400; document.getElementById('uc-agentic').click(); true`); await settle(150);
-        await apply();
-        const toast = await ev(`/Failed to save settings/.test(document.body.innerText)`);
-        check('a refused channel save shows the failure toast', toast === true);
+        await ev(`window.__ch.putStatus = 400; window.__ch.puts.length = 0; true`);
+        await pickChannel('uc-agentic');
+        await waitFor(`window.__ch.puts.some(b => 'update_channel' in b) && !!document.querySelector('#update-pane-body .settings-save-status[data-error]')`, 'refused channel row error', 6000);
+        const refusedOk = await ev(`/Not saved/.test(document.querySelector('#update-pane-body .settings-save-status[data-error]')?.textContent || '') && document.getElementById('uc-approved').checked`);
+        check('a refused channel save shows the row error and rolls back to Approved', refusedOk === true);
 
     } catch (e) { check('suite ran without throwing', false, e && e.stack || String(e)); }
     try { await client.close(); } catch (e) { /* closing */ }

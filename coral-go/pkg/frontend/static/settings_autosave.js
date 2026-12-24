@@ -72,8 +72,13 @@ async function persist(e) {
         if (e.classList.contains('settings-model-text')) (await importOnce('./settings_model_pick.js')).syncModelPicks(); // a failed save puts the dropdown back on the saved model too, not only its box (#16772)
     } finally { group.forEach(i => { i.disabled = false; }); delete e.dataset.saving; refreshSettingsResets(e.closest('#settings-modal')); }
 }
+export function rememberAutosave(root) {
+    if (!root) return;
+    const list = root.matches?.('input,select,textarea') ? [root] : root.querySelectorAll('input,select,textarea');
+    for (const e of list) if (eligible(e) && e.dataset.saving !== '1') { remember(e); status(e.closest('.sv-row')); }
+}
 export function wireSettingsAutosave(modal) {
-    for (const e of modal.querySelectorAll('input,select,textarea')) if (eligible(e)) { remember(e); status(e.closest('.sv-row')); }
+    rememberAutosave(modal);
     wireSettingsResets(modal, async (e, value) => {
         if (e.type === 'checkbox') e.checked = value; else e.value = value;
         e.dispatchEvent(new Event('input', { bubbles: true }));

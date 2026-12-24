@@ -9,6 +9,7 @@ const settle = () => new Promise(r => setTimeout(r, 0));
 // A board of 120 messages with ids 1..120, served like the Go handler.
 let board = globalThis.__board = Array.from({ length: 120 }, (_, i) => ({ id: i + 1, content: `m${i + 1}`, job_title: 'Dev', created_at: '2026-10-01T00:00:00Z' }));
 const requests = [];
+let projectReads = 0;
 const otherBoard = Array.from({ length: 5 }, (_, i) => ({ id: 1000 + i, content: `o${i}`, job_title: 'QA', created_at: '2026-10-01T00:00:00Z' }));
 function serve(url) {
     const u = new URL(url, 'https://hub.example/');
@@ -37,6 +38,7 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 globalThis.fetch = window.fetch = async (url) => {
     const s = String(url);
     if (s.includes('/messages/all')) requests.push(s);
+    if (s.includes('/api/board/projects')) projectReads++;
     if (holdPolls && s.includes('after_id=')) await holdPolls.promise;
     if (holdEarlier && s.includes('before_id=')) await holdEarlier.promise;
     const body = s.includes('/messages/all') ? serve(s) : s.includes('/subscribers') ? [] : s.includes('/projects') ? [] : {};
@@ -125,7 +127,14 @@ for (let i = 0; i < 5; i++) await settle();
 holdPolls.resolve(); holdPolls = null;
 for (let i = 0; i < 3; i++) await settle();
 assert.deepEqual(renderedIds(), otherBoard.map(m => m.id), "board A's poll result never lands on board B");
+const { state } = await importUi('state');
+const prevHub = state.hub, prevServers = state.servers;
+state.hub = true; state.servers = [{ id: 'srv-1', status: 'online' }];
+projectReads = 0;
 mb.showMessageBoardProjects();
+for (let i = 0; i < 15; i++) await settle();
+state.hub = prevHub; state.servers = prevServers;
+assert.equal(projectReads, 1, 'showMessageBoardProjects reads /api/board/projects once (no dead sidebar duplicate, #28950)');
 
 // ── Board chat panel ──
 requests.length = 0;

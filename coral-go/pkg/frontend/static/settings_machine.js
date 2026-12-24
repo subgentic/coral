@@ -108,12 +108,6 @@ export async function loadDatabaseEncryptionStatus() {
     }
 }
 
-// True when the database encryption choice differs from what the dialog showed.
-export function databaseEncryptionChanged() {
-    const select = document.getElementById('settings-database-encryption');
-    return Boolean(select) && !select.disabled && select.dataset.shown !== undefined && select.value !== select.dataset.shown;
-}
-
 export async function saveDatabaseEncryptionSettings() {
     const select = document.getElementById('settings-database-encryption');
     if (!select || select.disabled) return true;
