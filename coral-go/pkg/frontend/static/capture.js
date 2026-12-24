@@ -6,7 +6,7 @@ import { getRenderer } from './renderers.js';
 import { renderTaskList } from './tasks.js';
 import { renderEventTimeline } from './agentic_state.js';
 import { getTerminalCols, isTerminalWsOpen, mayResizePane, isFollowingPane } from './xterm_renderer.js';
-import { platform, pageHidden } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 import { serverFetch, currentServer, isCloud, dropBody } from './server_base.js';
 import { sessionUnreachable, liveViewShown, backoffBlocked, backoffRecord } from './remote_health.js';
 import { pollEvery } from './overload.js';

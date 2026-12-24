@@ -8,7 +8,7 @@
 // 'coral:agent-view-hidden' or 'coral:agent-view-shown' on document. A poller asks agentViewVisible() each
 // tick (pollEvery's agentView option); the terminal closes its socket on hidden and reopens on shown.
 
-import { platform, pageHidden } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 
 /** True when the agent page is the view on screen: the live-session view is showing, the tab is visible,
  *  or this is an agent's own popout window (which has nothing else to show). */

@@ -36,7 +36,7 @@
 
 import { importOnce } from './import_once.js';
 import { agentViewVisible } from './agent_view.js';
-import { platform, pageHidden } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 
 const MIN_PAUSE_MS = 2000;
 const MAX_BACKOFF_MS = 30000;

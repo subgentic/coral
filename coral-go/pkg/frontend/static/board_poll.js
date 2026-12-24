@@ -4,7 +4,7 @@ import { fetchMessages, PAGE_SIZE, mergeMessages } from './board_fetch.js';
 const { isSelectMode } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
 import { applyAskUpdates, refreshAsk } from './board_table.js';
 import { pollEvery } from './overload.js';
-import { platform, pageHidden } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 import { bs } from './board_state.js';
 import { state } from './state.js';
 const { ROW, appendNewMessages, atLatest, renderMessages, updateBoardHeader } = await importOnce('./board_window.js'); // a part of the board page's group: loaded with it

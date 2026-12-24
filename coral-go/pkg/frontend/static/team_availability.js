@@ -4,7 +4,7 @@ import { bindNativeDialog } from './modal_chrome.js';
 import { escapeHtml } from './utils.js';
 import { state } from './state.js';
 import { boardFetch, dropBody, fetchValidated, inTeam, keyLabel, sessionTeamKey } from './server_base.js';
-import { platform, pageHidden } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 
 const availabilityCache = new Map();
 // Polling state per team: when the next background refresh is allowed and the
