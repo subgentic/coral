@@ -561,6 +561,9 @@
       "coral-go/pkg/frontend/static/reef_view.js",
       "coral-go/pkg/frontend/static/view_sandbox.js"
     ],
+    "import_cycle_census.test.mjs": [
+      "coral-go/pkg/frontend/static/**"
+    ],
     "import_hygiene.test.js": [
       "coral-go/pkg/frontend/static/app.js",
       "coral-go/pkg/frontend/static/docs.js",

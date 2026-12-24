@@ -19,6 +19,7 @@ node no_nan_ids.test.js
 node hub_file_ref.test.js
 node sqlite_busy.test.js
 node lint_undef_selfcheck.test.js
+node import_cycle_census.test.mjs
 node import_hygiene.test.js
 node vendor_manifest.mjs
 node run_folders.test.mjs
