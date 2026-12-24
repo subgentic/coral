@@ -505,5 +505,5 @@
 .nl-row.autoc-folded :is(.nl-question-box, .nl-other-text, .nl-body-extra, .ir-choices) { display: none; } /* a closed row is its title line and its meta line: the words, the card and every button wait for Show details (the Operator, #28842) */
 .nl-permission.autoc-folded :is(.nl-command, .nl-body-extra, .nl-actions) { display: none; } /* a permission's command and its Allow and No stay out of the closed line (the Operator, #28842) */
 .nl-row .autoc-toggle.btn { margin-left: 4px; position: relative; min-height: 0 !important; height: auto; padding-block: 0 !important; line-height: inherit; vertical-align: baseline; } /* a text-size button on the meta line, so a closed row stays as tall as a review row; its tap area reaches past it */
-.nl-row .autoc-toggle::after { content: ''; position: absolute; inset: -12px -4px; }
-.nl-row.autoc-folded [data-automation-state] { display: none; }
+.nl-row .autoc-toggle::after { content: ''; position: absolute; inset: -13px -4px; }
+.nl-row.autoc-folded :is([data-automation-state], .autoc-kind) { display: none; }

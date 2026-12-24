@@ -149,7 +149,7 @@ async function drawCard(a, box, name, hash, again) {
         head.textContent = title; row.setAttribute('aria-label', title);
         row.querySelector('.nl-other-text')?.remove(); row.querySelector('.nl-question-box')?.remove(); // the card says it all: the question's own words, repeated under it, are not drawn (task #28842)
         let meta = row.querySelector('.nl-meta'); if (!meta) body.append(meta = el('div', 'nl-meta'));
-        meta.prepend(el('span', 'inbox-kind-ask', 'Automation approval'), document.createTextNode(' \u00b7 '));
+        { const kind = el('span', 'autoc-kind'); kind.append(el('span', 'inbox-kind-ask', 'Automation approval'), document.createTextNode(' \u00b7 ')); meta.prepend(kind); } // closed, the title says it: the kind and the state wait for Show details
         meta.append(document.createTextNode(' '), chip);
         msg = el('div', 'autoc-msg'); meta.after(msg); foldRow(row, msg, meta, key);
     } else {

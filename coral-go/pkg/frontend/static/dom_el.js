@@ -10,7 +10,7 @@ export function foldRow(row, msg, host, key) {
     const toggle = el('button', 'btn btn-quiet btn-small autoc-toggle'); toggle.type = 'button'; toggle.setAttribute('data-automation-toggle', '');
     if (!msg.id) msg.id = 'autoc-' + key.replace(/[^a-z0-9]+/gi, '-');
     toggle.setAttribute('aria-controls', msg.id);
-    const sync = () => { const on = opened.has(key); row.classList.toggle('autoc-folded', !on); const bar = row.querySelector('.ir-choices > .ir-actions, .ir-side > .ir-actions'), side = row.querySelector('.ir-side'), choices = row.querySelector('.ir-choices'); if (bar && side && choices) (on ? choices : side).append(bar); /* the hover bar (More, Terminal) stays on the closed line, in the side column; opened, it sits with the choices again */ toggle.textContent = on ? 'Hide details' : 'Show details'; toggle.setAttribute('aria-expanded', String(on)); };
+    const sync = () => { const on = opened.has(key); row.classList.toggle('autoc-folded', !on); toggle.textContent = on ? 'Hide details' : 'Show details'; toggle.setAttribute('aria-expanded', String(on)); };
     toggle.addEventListener('click', e => { e.stopPropagation(); if (opened.has(key)) opened.delete(key); else opened.add(key); sync(); });
     sync(); host.append(document.createTextNode(' '), toggle);
 }

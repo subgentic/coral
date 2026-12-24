@@ -305,7 +305,7 @@ export function needsLedger(cfg) {
             actionNode = el('div', 'nl-actions nl-review-only'); actionNode.append(review);
         }
         const inline = !!(answerOnly || actionNode?.classList?.contains('nl-review-only')); // one compact action beside the strip, not a block of its own (task #26221)
-        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${inline ? ' nl-inline-act' : ''}${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
+        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', foldable: isPermission || (isQuestion && !ask && !wait), key, depth, title, cls: `nl-row${inline ? ' nl-inline-act' : ''}${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: n => openRow(row, n) }, context,
             body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: (wait ? wait.chip : statusOf(row, isQuestion, isPermission, fresh)) || undefined, unread: fresh, seen: !fresh && !row.waitItem, // seen but not answered: the row stays, dimmed (task #27631)
              time: at(row) ? { at: at(row) } : undefined, actions: hover, more };

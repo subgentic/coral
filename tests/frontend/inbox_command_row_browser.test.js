@@ -62,6 +62,7 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
                 // task #28842: closed, the permission row is one title line and one meta line (as tall as a review row): no command block, no buttons; its Show details opens them
                 closedRow = await ev(`(() => { const r = document.querySelector('#group-table-view .nl-row'), vis = n => !!n && n.getClientRects().length > 0; return { h: Math.round(r.getBoundingClientRect().height), block: vis(r.querySelector('.inbox-cmd-block')), buttons: [...r.querySelectorAll('.inbox-answers button')].filter(vis).length }; })()`);
                 await openFolded(ev, waitFor);
+                await ev(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => r(true), 0))))`); // opened, the block is measured again by its size observer: read the row after that report
             };
 
             // what the row draws: the block (every line of the command, wrapped), Claude's own line under it, the Yes sentence, and whether a Yes is on the row; the invariant: Yes is on the row exactly when the block is not clipped
