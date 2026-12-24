@@ -5,6 +5,7 @@ package tunnel
 import (
 	"net/http"
 	"regexp"
+	"strings"
 )
 
 // BodyLengthHeader carries the machine's declared response length across the (chunk-framed) tunnel.
@@ -101,9 +102,36 @@ func ForwardsHubServer(method, decodedPath string) bool {
 	return method == http.MethodPost && hubServerRoute.MatchString(decodedPath)
 }
 
-// hubTargetRoute is where X-Coral-Hub-Server means "the server this request was routed to" (#16032): the routes that act on one agent (type into it, set its goal, kill, restart, sleep, wake, dismiss its wait; #16074 added all but the first three). The hub routes by server id alone, so two computers that
-// share an agent name could be mixed up; the server checks the id the hub names against its own (HubTargetGuard).
-var hubTargetRoute = regexp.MustCompile(`^/api/sessions/live/(?:[^/]+/(?:send|keys|answer-prompt|goal|kill|restart|dismiss-wait|sleep|wake)|team/[^/]+/(?:sleep|wake))$`)
+// HubTargetPatterns is the ONE list of the routes where X-Coral-Hub-Server means "the server this request was routed to" (#16032, task #28939 item 5.4): the routes that act on one agent or one team (type into it, set its goal, kill, restart, reset, sleep, wake, resume, switch its model, send or dismiss what waits for it). A {name} matches one path segment. The hub routes by server id alone, so two computers that share an agent or team name could be mixed up; the server checks the id the hub names against its own. Both halves come from this list: the regex below (what the connector forwards) and the router's guard (routes.HubTargetByList), so a route added here is forwarded AND refused when it names another computer.
+var HubTargetPatterns = []string{
+	"/api/sessions/live/{name}/send",
+	"/api/sessions/live/{name}/keys",
+	"/api/sessions/live/{name}/answer-prompt",
+	"/api/sessions/live/{name}/goal",
+	"/api/sessions/live/{name}/kill",
+	"/api/sessions/live/{name}/restart",
+	"/api/sessions/live/{name}/dismiss-wait",
+	"/api/sessions/live/{name}/sleep",
+	"/api/sessions/live/{name}/wake",
+	"/api/sessions/live/{name}/model",
+	"/api/sessions/live/{name}/resume",
+	"/api/sessions/live/{name}/waiting/send",
+	"/api/sessions/live/team/{name}/sleep",
+	"/api/sessions/live/team/{name}/wake",
+	"/api/sessions/live/team/{name}/kill",
+	"/api/sessions/live/team/{name}/reset",
+}
+
+var hubTargetParam = regexp.MustCompile(`\\\{[^}]*\}`)
+
+// hubTargetRoute is the regex of HubTargetPatterns: each {name} is one non-empty path segment.
+var hubTargetRoute = func() *regexp.Regexp {
+	alts := make([]string, 0, len(HubTargetPatterns))
+	for _, p := range HubTargetPatterns {
+		alts = append(alts, hubTargetParam.ReplaceAllString(regexp.QuoteMeta(p), `[^/]+`))
+	}
+	return regexp.MustCompile(`^(?:` + strings.Join(alts, "|") + `)$`)
+}()
 
 // ForwardsHubTarget reports whether X-Coral-Hub-Server is forwarded as the routed-to server id: a POST to one of those agent routes (or a team's sleep or wake), and nothing else.
 func ForwardsHubTarget(method, decodedPath string) bool {

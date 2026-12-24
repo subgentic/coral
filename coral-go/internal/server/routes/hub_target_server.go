@@ -41,3 +41,18 @@ func HubTargetGuard(own func(context.Context) (string, error)) func(http.Handler
 		})
 	}
 }
+
+// HubTargetByList applies HubTargetGuard to every request the connector forwards the routed-to server id on, which is every route in tunnel.HubTargetPatterns (task #28939 item 5.4). The guard is derived from the one list the connector forwards from, so a team kill or reset, a model switch, resume and Send now are refused when the hub names another computer, and a route added to the list is guarded without anyone remembering to wrap it. The decoded path is read, as the connector reads it.
+func HubTargetByList(own func(context.Context) (string, error)) func(http.Handler) http.Handler {
+	guard := HubTargetGuard(own)
+	return func(next http.Handler) http.Handler {
+		guarded := guard(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if tunnel.ForwardsHubTarget(r.Method, r.URL.Path) {
+				guarded.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}

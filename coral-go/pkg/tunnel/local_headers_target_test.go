@@ -25,12 +25,12 @@ func TestScrubForwardsTheRoutedToServerOnlyOnTheTypingRoutes(t *testing.T) {
 		{"POST", "/api/sessions/live/team/lab/wake", true},
 		{"GET", "/api/sessions/live/worktree1/kill", false},
 		{"POST", "/api/sessions/live/team/lab/extra/wake", false},
-		{"POST", "/api/sessions/live/worktree1/resume", false},
+		{"POST", "/api/sessions/live/worktree1/resume", true}, // task #28939 item 5.4: resume, the model switch, Send now and a team kill or reset name the server too
 		{"POST", "/api/sessions/live/worktree1/auto-sleep", false},
 		{"POST", "/api/sessions/live/sleep-all", false},
 		{"POST", "/api/sessions/live/worktree1/send/extra", false},
 		{"POST", "/api/sessions/live/a/b/send", false},
-		{"POST", "/api/sessions/live/worktree1/waiting/send", false},
+		{"POST", "/api/sessions/live/worktree1/waiting/send", true},
 		{"POST", "/api/board/team/external-messages", true}, // the relay keeps its own rule
 		{"POST", "/api/board/team/messages", false},
 	}
