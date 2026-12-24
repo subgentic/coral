@@ -1,5 +1,5 @@
 /* The shared byline above human chat messages (#25365); the chat bar has no 'as' label (task #26821). */
-.chat-person-label { display: flex; align-items: center; max-width: 100%; margin-bottom: var(--space-md); text-transform: none; letter-spacing: normal; }
+.chat-person-label { display: flex; align-items: center; gap: var(--space-xs); max-width: 100%; margin-bottom: var(--space-md); text-transform: none; letter-spacing: normal; }
 .chat-person-label .by { max-width: 100%; }
 /* xterm owns the rows; this decoration adds no bytes and never shifts its grid. */
 .terminal-person-rule { border-top: 1px solid var(--accent); pointer-events: none; }
