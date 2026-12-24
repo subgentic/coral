@@ -49,12 +49,6 @@
       "type": "index"
     },
     {
-      "name": "idx_board_groups_project_group",
-      "sql": "CREATE INDEX idx_board_groups_project_group ON board_groups(project, group_id)",
-      "tbl_name": "board_groups",
-      "type": "index"
-    },
-    {
       "name": "idx_board_intakes_ext",
       "sql": "CREATE UNIQUE INDEX idx_board_intakes_ext ON board_intakes (source, ext_id) WHERE ext_id != ''",
       "tbl_name": "board_intakes",
@@ -4613,39 +4607,6 @@
               "seqno": 1
             },
             {
-              "cid": -1,
-              "coll": "BINARY",
-              "desc": 0,
-              "key": 0,
-              "name": null,
-              "seqno": 2
-            }
-          ],
-          "name": "idx_board_groups_project_group",
-          "origin": "c",
-          "partial": 0,
-          "seq": 0,
-          "unique": 0
-        },
-        {
-          "columns": [
-            {
-              "cid": 1,
-              "coll": "BINARY",
-              "desc": 0,
-              "key": 1,
-              "name": "project",
-              "seqno": 0
-            },
-            {
-              "cid": 2,
-              "coll": "BINARY",
-              "desc": 0,
-              "key": 1,
-              "name": "group_id",
-              "seqno": 1
-            },
-            {
               "cid": 3,
               "coll": "BINARY",
               "desc": 0,
@@ -4665,7 +4626,7 @@
           "name": "sqlite_autoindex_board_groups_1",
           "origin": "u",
           "partial": 0,
-          "seq": 1,
+          "seq": 0,
           "unique": 1
         }
       ]

@@ -226,6 +226,10 @@ func (d *DB) ensureSchema(ctx context.Context) error {
 	// every insert update three indexes instead of one (#3261).
 	d.ExecContext(ctx, `DROP INDEX IF EXISTS idx_call_metrics_agent`)
 	d.ExecContext(ctx, `DROP INDEX IF EXISTS idx_call_metrics_board`)
+	// Each is the prefix of another index of its table (task #28922, SQL audit 1.6): idx_git_snap_session_time(session_id, recorded_at) and the unique key subagents(session_id, subagent_id) answer the
+	// same lookups, so these only made every write dearer. An older Coral that opens the file creates them again.
+	d.ExecContext(ctx, `DROP INDEX IF EXISTS idx_git_snap_session`)
+	d.ExecContext(ctx, `DROP INDEX IF EXISTS idx_subagents_session`)
 
 	// Indexes on migrated columns cannot live in schemaSQL (see above).
 	// sourceDedup's NOT IN subquery reads every jsonl session id.

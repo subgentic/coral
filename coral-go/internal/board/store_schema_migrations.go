@@ -131,6 +131,8 @@ func (s *Store) createBoardLookupIndexes(ctx context.Context) {
 		"CREATE INDEX IF NOT EXISTS idx_board_tasks_parked_until ON board_tasks(parked_until) WHERE parked_until IS NOT NULL",
 		"CREATE INDEX IF NOT EXISTS idx_board_tasks_status_session ON board_tasks(status, session_id)",
 		"CREATE INDEX IF NOT EXISTS idx_board_messages_task ON board_messages(project, task_id, id) WHERE task_id IS NOT NULL",
+		// The unique key board_groups(project, group_id, session_id) starts with the same two columns and answers the same lookups (task #28922, SQL audit 1.6). An older Coral that opens the file creates it again.
+		"DROP INDEX IF EXISTS idx_board_groups_project_group",
 	} {
 		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
 			log.Printf("[board] index warning: %v", err)
