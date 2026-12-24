@@ -77,7 +77,7 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             // 1) a one-line command, with Claude's own line under it: whole, in code type, Yes and No
             const ONE = 'git status --short';
             await show(MENU({ target: ONE, target_note: 'This command requires approval' }), 2);
-            check(closedRow && !closedRow.block && closedRow.buttons === 0 && closedRow.h <= (w === 390 ? 115 : 85), `${at}a closed permission row is one compact line, no command block and no buttons: ` + JSON.stringify(closedRow));
+            check(closedRow && !closedRow.block && closedRow.buttons === 0 && closedRow.h <= (w === 390 ? 105 : 80), `${at}a closed permission row is one compact line, no command block and no buttons: ` + JSON.stringify(closedRow));
             let st = await rowState();
             check(st && st.text === ONE && st.note === 'This command requires approval' && st.mono && !st.clipped && st.yes === 1 && st.no === 1 && st.left >= 0 && st.right <= st.vw, `${at}a one-line command with Claude's line under it: ` + JSON.stringify(st));
             check(!/Yes lets it run/.test(st.sentence), `${at}mock v3: the permission row has no 'Yes lets it run this once' helper line (#20146): ` + JSON.stringify(st.sentence));
