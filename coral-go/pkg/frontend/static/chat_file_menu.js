@@ -4,8 +4,6 @@ import { serverFetch, sessionServer, serverUrl, currentServer, isCloud, isHub, i
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
 
-const ARTIFACT_URI = /^coral:\/\/artifacts\/[a-f0-9]{64}$/i;
-
 async function resolveFileRef(ref) {
     const s = state.currentSession;
     if (!s || s.type !== "live") return null;
@@ -21,9 +19,6 @@ async function resolveFileRef(ref) {
         const qs = new URLSearchParams({ filepath: ref, session_id: s.session_id || "" });
         const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/resolve-path?${qs}`);
         if (!resp.ok) {
-            // No such file in the agent's folder, and the team uploaded one under that name: the answer names it, and it opens as the artifact it is (task #29013).
-            const miss = resp.status === 404 ? await resp.clone().json().catch(() => ({})) : {};
-            if (miss && typeof miss.artifact === 'string' && ARTIFACT_URI.test(miss.artifact)) return { filepath: miss.artifact, line: 0, uploaded: true };
             const localArtifact = /^(?:file:\/\/)?(?:\/private\/tmp\/|\/tmp\/|~\/)/i.test(ref);
             showToast(localArtifact
                 ? `Artifact isn't reachable: ${ref}. Ask the agent for inline content or a durable URL.`
@@ -130,7 +125,7 @@ function closeFileRefMenu({ restoreFocus = false } = {}) {
 export async function showFileRefMenu(el) {
     closeFileRefMenu();
     const ref = el.dataset.fileRef;
-    let artifactRef = ARTIFACT_URI.test(ref || '');
+    const artifactRef = /^coral:\/\/artifacts\/[a-f0-9]{64}$/i.test(ref || '');
     el.classList.add("chat-file-ref-loading");
     let res, editors, reveal;
     try {
@@ -146,10 +141,8 @@ export async function showFileRefMenu(el) {
     const filepath = typeof res === "string" ? res : res.filepath;
     const line = typeof res === "object" && res.line ? res.line : 0;
     if (!filepath) return;
-    const uploaded = typeof res === "object" && res.uploaded === true; // the file is not in the folder: the team's uploaded copy stands in
-    if (uploaded) artifactRef = true;
 
-    const displayPath = uploaded ? `${ref} (uploaded to Coral)` : line > 0 ? `${filepath}:${line}` : filepath;
+    const displayPath = line > 0 ? `${filepath}:${line}` : filepath;
     const menu = document.createElement("div");
     menu.className = "menu chat-file-menu";
     menu.setAttribute("role", "menu");
@@ -182,7 +175,7 @@ export async function showFileRefMenu(el) {
         else if (btn.dataset.action === "browser") { if (!browserClosed()) openRefInBrowser(ref); }
         else if (btn.dataset.action === "reveal") revealRef(ref);
         else if (btn.dataset.action === "editor") openRefInEditor(ref, editors[btn.dataset.editor]);
-        else if (btn.dataset.action === "copy") artifactRef ? copyText(filepath).then(ok => { if (!ok) showToast('Could not copy', true); }) : window.copyFilePath?.(filepath);
+        else if (btn.dataset.action === "copy") artifactRef ? copyText(ref).then(ok => { if (!ok) showToast('Could not copy', true); }) : window.copyFilePath?.(filepath);
     });
     menu.querySelector("button").focus();
 }

@@ -35,14 +35,6 @@ func (h *SessionsHandler) ResolvePath(w http.ResponseWriter, r *http.Request) {
 	}
 	f, err := h.resolveFileRef(agentCtx(r), chi.URLParam(r, "name"), r.URL.Query().Get("session_id"), ref, strictBounds(r))
 	if err != nil {
-		// No such file in the agent's folder: a report the team uploaded under that name is offered in its place, by its
-		// artifact link and never as a path (task #29013). The answer stays 404, so a reader that knows nothing of it sees a missing file.
-		if err == errFileNotFound {
-			if id, fileName, ok := h.artifactForMissingRef(r, chi.URLParam(r, "name"), r.URL.Query().Get("session_id"), ref); ok {
-				writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error(), "artifact": artifactURIPrefix + id, "name": fileName})
-				return
-			}
-		}
 		writeResolveErr(w, err)
 		return
 	}
@@ -68,8 +60,11 @@ func writeResolveErr(w http.ResponseWriter, err error) {
 	}
 }
 
-// fileRefPathAndLine is the path a chat reference names and its line: percent-decoded, out of a file: URL, without a trailing :line, :line-line or #Lline.
-func fileRefPathAndLine(ref string) (string, int) {
+func (h *SessionsHandler) resolveFileRef(ctx context.Context, name, sessionID, ref string, strict bool) (resolvedFileRef, error) {
+	return h.resolveFileRefPolicy(ctx, name, sessionID, ref, strict, false)
+}
+
+func (h *SessionsHandler) resolveFileRefPolicy(ctx context.Context, name, sessionID, ref string, strict, noLinks bool) (resolvedFileRef, error) {
 	fp, line := strings.TrimSpace(ref), 0
 	if unescaped, err := url.PathUnescape(fp); err == nil {
 		fp = unescaped
@@ -85,15 +80,6 @@ func fileRefPathAndLine(ref string) (string, int) {
 	} else if idx := strings.Index(fp, "#"); idx != -1 {
 		fp = fp[:idx]
 	}
-	return fp, line
-}
-
-func (h *SessionsHandler) resolveFileRef(ctx context.Context, name, sessionID, ref string, strict bool) (resolvedFileRef, error) {
-	return h.resolveFileRefPolicy(ctx, name, sessionID, ref, strict, false)
-}
-
-func (h *SessionsHandler) resolveFileRefPolicy(ctx context.Context, name, sessionID, ref string, strict, noLinks bool) (resolvedFileRef, error) {
-	fp, line := fileRefPathAndLine(ref)
 	// A network path (file://server/share/x, \\server\share\x) is refused here, by its text,
 	// before anything touches the filesystem: resolving it would make Windows connect to the
 	// host and send the user's credentials. safefs.Resolve refuses it too, but no caller of
@@ -110,7 +96,6 @@ func (h *SessionsHandler) resolveFileRefPolicy(ctx context.Context, name, sessio
 	}
 
 	root := h.resolveGitRoot(ctx, name, "", sessionID)
-	inRepo := root != ""
 	if root == "" {
 		root = h.resolveWorkdir(ctx, name, "", sessionID)
 	}
@@ -176,16 +161,6 @@ func (h *SessionsHandler) resolveFileRefPolicy(ctx context.Context, name, sessio
 	for _, rel := range suffixMatches(ctx, root, wd, fp, h.changedFileSet(ctx, name, sessionID)) {
 		if f, ok := check(filepath.Join(root, rel)); ok {
 			return f, nil
-		}
-	}
-	// A folder that is no repository has no git list to search: look for the name in the folder itself, within bounds
-	// (task #29013). In a repository the git list above stays the only search, so an ignored file is still not searched.
-	// check still decides, so nothing outside the folder or sensitive resolves.
-	if !inRepo {
-		for _, rel := range walkSuffixMatches(root, fp) {
-			if f, ok := check(filepath.Join(root, filepath.FromSlash(rel))); ok {
-				return f, nil
-			}
 		}
 	}
 	return resolvedFileRef{}, errFileNotFound
