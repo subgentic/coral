@@ -97,7 +97,7 @@ export function taskRows(rows, o) {
         select: { ...all(), label: 'Select all tasks', onChange: on => { for (const t of rows) setSel(t, on); st.anchor = null; sync(); } } }));
     const goalTitleOf = t => t.goal_title || o.ctx.goalTitleOf(t.goal_id);
     const goalLink = (t) => { if (!t.goal_id) return null; const l = document.createElement('button'); l.type = 'button'; l.className = 'ir-link'; l.dataset.goalLink = String(t.goal_id); numbered(l, 'goal', t.goal_id, goalTitleOf(t)); l.prepend(parts.goalFlag()); l.addEventListener('click', e => { e.stopPropagation(); o.ctx.openGoal?.(t.goal_id); }); return l; };
-    const filesNode = (t) => { const n = filesOf(t); if (!n) return el('span', null, '—'); const b = document.createElement('button'); b.type = 'button'; b.className = 'ir-files'; b.dataset.taskFiles = String(t.id); b.setAttribute('aria-label', `${n} ${n === 1 ? 'artifact' : 'artifacts'}, open`); b.append(clip(), el('span', null, String(n))); b.addEventListener('click', e => { e.stopPropagation(); o.openFiles(t); }); return b; };
+    const filesNode = (t) => { const n = filesOf(t); if (!n) return el('span', 'tasks-files-placeholder', '—'); const b = document.createElement('button'); b.type = 'button'; b.className = 'ir-files'; b.dataset.taskFiles = String(t.id); b.setAttribute('aria-label', `${n} ${n === 1 ? 'artifact' : 'artifacts'}, open`); b.append(clip(), el('span', null, String(n))); b.addEventListener('click', e => { e.stopPropagation(); o.openFiles(t); }); return b; };
     const taskModel = (t, child) => {
         const s = stateOf(t), wait = o.held?.(t), who = TV.doerOf(t) || wait?.noOne || '', n = filesOf(t), tone = (R.taskState(s.key) || { tone: 'neutral' }).tone;
         const agent = who ? { name: who } : null;
