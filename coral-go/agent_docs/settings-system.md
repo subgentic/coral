@@ -262,7 +262,7 @@ One of `type` or `binary` must be provided.
   "found": false,
   "binary": "claude",
   "agent_type": "claude",
-  "install_command": "curl -fsSL https://claude.ai/install.sh | bash"
+  "install_command": "npm install -g @anthropic-ai/claude-code"
 }
 ```
 

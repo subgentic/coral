@@ -1,5 +1,5 @@
 /* Provider details inside an ordinary Needs you row. The row owns its spacing, title, actions and colours. */
-.first-team-content, .first-team-state { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.first-team-content, .first-team-state, .first-team-install { display:flex; flex-direction:column; gap:8px; min-width:0; }
 .first-team-content p, .first-team-content dl { margin:0; }
 .first-team-status { display:flex; gap:8px; line-height:var(--lh-ui); }
 .first-team-mark { flex:none; width:1em; }
@@ -10,27 +10,10 @@
 .first-team-facts { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:5px 10px; }
 .first-team-facts dd { margin:0; overflow-wrap:anywhere; }
 .first-team-error { color:var(--error); overflow-wrap:anywhere; }
-@media (max-width:600px) { .first-team-content .btn { min-height:var(--control-touch-height,44px); } }
-/* The connect screen (task #28972, the mock approved in task #28966): a title, one provider at a time, the desktop-app note, three numbered steps with one command, and the waiting line. */
-.first-team-content .first-team-title { margin:4px 0 0; font-size:var(--fs-lg, 1.15em); line-height:var(--lh-ui); color:var(--text-primary); }
-.first-team-narrow { display:none; }
-@media (max-width:600px) { .first-team-content .first-team-wide.first-team-wide { display:none; } .first-team-narrow { display:revert; } }
-.first-team-desktop { padding:10px 12px; border:1px solid color-mix(in srgb, var(--warning) 40%, transparent); border-radius:var(--radius-md); background:color-mix(in srgb, var(--warning) 10%, transparent); color:var(--text-primary); }
-.first-team-content .first-team-steps { list-style:none; counter-reset:ft-step; display:flex; flex-direction:column; gap:12px; margin:4px 0; padding:0; min-width:0; }
-.first-team-steps > li { counter-increment:ft-step; position:relative; min-width:0; padding-left:34px; line-height:var(--lh-ui); }
-.first-team-steps > li::before { content:counter(ft-step); position:absolute; left:0; top:-1px; box-sizing:border-box; width:22px; height:22px; border:1px solid var(--border); border-radius:50%; background:var(--bg-secondary); color:var(--text-secondary); font-size:var(--fs-sm, .85em); line-height:20px; text-align:center; }
-.first-team-hint { color:var(--text-muted); }
-.first-team-command { display:flex; align-items:center; gap:8px; min-width:0; margin-top:6px; padding:8px 8px 8px 12px; border:1px solid var(--border); border-radius:var(--radius-md); background:var(--bg-primary); }
-.first-team-command code { flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; white-space:nowrap; font-family:var(--font-mono); font-size:var(--fs-base); background:none; padding:0; }
-.first-team-command .btn { flex:none; margin:0; }
-.first-team-steps .first-team-note { margin-top:6px; }
-.first-team-state[data-state="none"] .first-team-mark.is-wait { color:var(--text-muted); animation:first-team-wait 1.2s ease-in-out infinite; }
-@keyframes first-team-wait { 50% { opacity:.3; } }
-@media (prefers-reduced-motion:reduce) { .first-team-state[data-state="none"] .first-team-mark.is-wait { animation:none; } }
-.first-team-row { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; }
-.first-team-content .first-team-row .btn { margin:0; }
-.first-team-content .first-team-pick > .btn { margin:0; }
-@media (max-width:600px) { .first-team-row .first-team-again { width:100%; } .first-team-pick { width:100%; } .first-team-pick > .btn { flex:1; } }
+.first-team-command { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.first-team-command code { min-width:0; overflow-wrap:anywhere; }
+.first-team-install h3 { font-size:var(--fs-base); margin:0; }
+@media (max-width:600px) { .first-team-command { align-items:flex-start; flex-direction:column; } .first-team-content .btn { min-height:var(--control-touch-height,44px); } }
 /* "Start the team on" (task #24512): radio options, a circle with a dot and the name; the chosen one is a filled dot, never a filled button. */
 .first-team-starts { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; min-width:0; }
 .first-team-starts-label { color:var(--text-secondary); font-size:var(--fs-base); }
@@ -54,5 +37,5 @@
 .first-team-programs > summary { cursor:pointer; color:var(--text-secondary); font-size:var(--fs-base); padding-block:4px; }
 .first-team-programs > summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @media (max-width:600px), (pointer:coarse) { .first-team-programs > summary { box-sizing:border-box; min-height:var(--control-touch-height,44px); align-content:center; } }
-.first-team-content .first-team-link { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--link-text); text-decoration: underline; cursor: pointer; } /* task #27946: the link to New team for the model, words in the note's line */
-.first-team-content .first-team-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+:is(.first-team-model, .first-team-signedout) .first-team-link { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: var(--link-text); text-decoration: underline; cursor: pointer; } /* task #27946: the link to New team for the model, words in the note's line */
+:is(.first-team-model, .first-team-signedout) .first-team-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }

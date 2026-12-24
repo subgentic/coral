@@ -151,11 +151,7 @@ func resolveAgents(entries []string) ([]agentInstall, error) {
 		if !pinRe.MatchString(ver) {
 			return nil, fmt.Errorf("agent %q: %q is not a version (x.y.z)", name, ver)
 		}
-		npm := info.InstallCommand
-		if info.NPMCommand != "" { // the table shows the vendor's installer script, which takes no version: the npm line is the one this builder pins (task #28972)
-			npm = info.NPMCommand
-		}
-		fields := strings.Fields(npm)
+		fields := strings.Fields(info.InstallCommand)
 		if len(fields) < 4 || fields[0] != "npm" || fields[1] != "install" || fields[2] != "-g" {
 			return nil, fmt.Errorf("agent %q: its install command is not an npm global install this builder can pin", name)
 		}
