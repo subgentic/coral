@@ -8,14 +8,14 @@
 // 'coral:agent-view-hidden' or 'coral:agent-view-shown' on document. A poller asks agentViewVisible() each
 // tick (pollEvery's agentView option); the terminal closes its socket on hidden and reopens on shown.
 
-import { platform } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 
 /** True when the agent page is the view on screen: the live-session view is showing, the tab is visible,
  *  or this is an agent's own popout window (which has nothing else to show). */
 export function agentViewVisible() {
     if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return true;
     // WKWebView can report document.hidden=true permanently (app_wiring.js, #28008).
-    if (!platform.isNative && document.hidden) return false;
+    if (pageHidden()) return false;
     if (document.body?.classList?.contains('popout-mode')) return true;
     const view = document.getElementById('live-session-view');
     return !view || view.style.display !== 'none'; // no such element: nothing hides the agent page

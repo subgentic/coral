@@ -50,3 +50,13 @@ export const platform = {
         }
     }
 };
+
+/** True when nothing of Coral is on screen. A browser reports it with document.hidden. The desktop app does not trust that
+ *  (WKWebView can say hidden for good, #28008): its shell sets window.__coralAppVisible = false while the window is minimised,
+ *  closed to the tray or fully covered, and true again when it shows (the coral:app-visibility event, task #28949). Until the
+ *  shell says anything the window counts as visible, so a shell without the signal polls as it always did. */
+export function pageHidden() {
+    if (typeof document === 'undefined') return false;
+    if (platform.isNative) return typeof window !== 'undefined' && window.__coralAppVisible === false;
+    return !!document.hidden;
+}

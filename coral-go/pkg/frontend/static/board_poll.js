@@ -4,7 +4,7 @@ import { fetchMessages, PAGE_SIZE, mergeMessages } from './board_fetch.js';
 const { isSelectMode } = await importOnce('./board_export.js'); // a part of the board page's group: loaded with it
 import { applyAskUpdates, refreshAsk } from './board_table.js';
 import { pollEvery } from './overload.js';
-import { platform } from './platform/detect.js';
+import { pageHidden } from './platform/detect.js';
 import { bs } from './board_state.js';
 import { state } from './state.js';
 const { ROW, appendNewMessages, atLatest, renderMessages, updateBoardHeader } = await importOnce('./board_window.js'); // a part of the board page's group: loaded with it
@@ -114,12 +114,12 @@ export function startBoardPoll() {
     // for a board the feed has no counter for.
     state.onTeamMsgsRev = () => {
         const rev = state.boardMsgsRev?.[bs.currentProject];
-        if (!pollTimer || rev === _pushRev || bs._loadedProject !== bs.currentProject || (!platform.isNative && document.hidden)) return;
+        if (!pollTimer || rev === _pushRev || bs._loadedProject !== bs.currentProject || pageHidden()) return;
         _pushRev = rev;
         _pollNewMessages();
     };
     pollTimer = pollEvery(() => {
-        if (bs.currentProject && (platform.isNative || !document.hidden)) {
+        if (bs.currentProject && !pageHidden()) {
             _pollNewMessages();
             // Refresh subscribers less often (every 30s instead of every 10s)
             _pollCount++;

@@ -171,7 +171,23 @@ _resetOverloadForTests();
         viewDisplay = 'flex';
         tickFn();
         assert.equal(runs, 2, 'native app resumes pollEvery when live view returns');
+
+        // The shell's own window signal (task #28949): hidden while minimised or covered, visible again when it shows.
+        // document.hidden=true with the signal true or unset still ticks (the #28008 guard).
+        globalThis.window = { __coralAppVisible: false };
+        assert.equal(agentViewVisible(), false, 'native app: a minimised window hides the agent view');
+        tickFn();
+        assert.equal(runs, 2, 'native app skips pollEvery while the shell says the window is hidden');
+        globalThis.window.__coralAppVisible = true;
+        assert.equal(agentViewVisible(), true, 'native app: the window shown again');
+        tickFn();
+        assert.equal(runs, 3, 'native app polls again once the shell says the window is visible, whatever document.hidden says');
+        pollEvery(() => { runs += 10; }, 1000, { whenHidden: true });
+        globalThis.window.__coralAppVisible = false;
+        tickFn();
+        assert.equal(runs, 13, 'whenHidden pollers still run in a hidden native window');
     } finally {
+        delete globalThis.window;
         platform.isNative = prevNative;
         globalThis.setInterval = prevInterval;
         if (prevDoc === undefined) delete globalThis.document; else globalThis.document = prevDoc;
