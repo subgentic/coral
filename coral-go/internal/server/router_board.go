@@ -160,6 +160,7 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	})
 	boardHandler.SetCheckTokens(s.cfg.CoralDir(), s.db)                                      // the snapshots of custom checks and the end of their run tokens (#20176)
 	boardHandler.SetAutomations(store.NewWorkflowStore(s.db), store.NewTeamStore(s.db), nil) // the workflows a team's Orchestrator proposes; the runner comes later (#21505)
+	boardHandler.SetGrantedAutomations(store.NewScheduleStore(s.db))                         // what an Orchestrator with the automations grant may make: without the job store every granted route answered 403 "not set up" (audit 1.3)
 	boardHandler.SetAutoAttacher(routes.NewAutoAttacher(s.cfg.CoralDir(), routes.AutoAttachEnabled(sessStore), routes.SessionDirs(sessStore)))
 	s.goBackground(boardHandler.RecoverTaskNotifications)
 	s.goBackground(boardHandler.RunWaitTimeouts)
