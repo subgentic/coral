@@ -1445,8 +1445,10 @@ function refreshGroupTable(kind) {
 function renderInboxNav(force = false) {
     if (document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) { openingReadRedrawHeld = true; return; }
     openingReadRedrawHeld = false;
-    HJ.loadJoinRequests(() => { updateInboxTab(); renderInboxNav(true); });
-    GR.refresh();
+    if (document.body.dataset.navTab === 'hub-inbox') {
+        HJ.loadJoinRequests(() => { updateInboxTab(); renderInboxNav(true); });
+        GR.refresh();
+    }
     syncReviewPagingControls();
     if (!document.querySelector('#artifact-viewer[data-hold-inbox-read="1"]:not([hidden])')) teamNeedsMount?.redraw();
     const list = $('inbox-nav-list');
@@ -1461,7 +1463,7 @@ function renderInboxNav(force = false) {
         needs.map(s => [sessionServer(s), s.session_id, s.display_name, s.trustGroup?.members.map(m => m.session.session_id), s.hooksGroup?.members.map(m => m.session.session_id), s.waiting_kind, s.waiting_since, teamOf(s), askOf(s), s.operatorAsk?.may_no_longer_apply, s.review ? [s.review.version, s.review.opened_version, s.review.new_comments, s.review.starred, s.review.goal_id, s.review.goal_title] : null]), tk.map(t => [t.project, t.id, t.title, t.priority, t.status, t.board, t.updated_at, t.artifact_count]), sv.map(f => [f.id, f.which, f.saved, f.state]), savedFiles().map(a => a.reviewKey), mutedWords(mutedReviewItems()), dayOldMutedFiles().map(a => a.hex)]); // the quiet Muted line is part of what the table shows: a change that only moves muted files redraws it (#12881)
     if (!force && key === _navKey) return;
     _navKey = key;
-    if (needsRows().some(s => s.waiting_since) && !_poll) _poll = pollEvery(() => { if (group === 'needs') { renderInboxNav(true); refreshAges($('group-table-view')); } }, 30000); // "waiting 4 min" in the Needs you table moves on while the tab is open: the tick repaints the ages of the table on screen and asks nothing (#9551 'never polled'). Reviews refresh when the server's artifact revision moves (inbox_reviews.js), proposals and goals with the live updates (inbox_tab.js updateInboxTab)
+    if (needsRows().some(s => s.waiting_since) && !_poll) _poll = pollEvery(() => { if (document.body.dataset.navTab === 'hub-inbox' && group === 'needs') { renderInboxNav(true); refreshAges($('group-table-view')); } }, 30000); // "waiting 4 min" in the Needs you table moves on while the tab is open: the tick repaints the ages of the table on screen and asks nothing (#9551 'never polled'). Reviews refresh when the server's artifact revision moves (inbox_reviews.js), proposals and goals with the live updates (inbox_tab.js updateInboxTab)
     if (_folders && list.contains(_folders)) VL.update(_folders, { sections, current: here });
     else { _folders = VL.build({ id: 'inbox-folders', label: 'Inbox views', sections, current: here, onPick: pickFolder }); list.replaceChildren(_folders); }
     const pageList = page && $('inbox-page')?.querySelector('[data-view-list="inbox-goal-folders"], [data-view-list="inbox-item-folders"]'); // an opened item's own folder list (a phone's select) follows the counts too: it was drawn once, with the counts of that moment (#8681)
