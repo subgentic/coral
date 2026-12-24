@@ -211,6 +211,9 @@ func extractContent(msg map[string]any) string {
 	return ""
 }
 
+// summarizerCLITimeout bounds one `claude --print` summary run.
+const summarizerCLITimeout = 2 * time.Minute
+
 // callClaude calls the Claude CLI to generate a summary.
 func callClaude(ctx context.Context, settings map[string]string, transcript string) (string, error) {
 	claudePath, err := agent.FindCLI(settings, at.Claude)
@@ -222,6 +225,10 @@ func callClaude(ctx context.Context, settings map[string]string, transcript stri
 	}
 
 	prompt := summarizerPrompt + "\n\nPlease summarize this coding session:\n\n" + transcript
+
+	// A hung CLI must not stop every later summary until a restart (#28940).
+	ctx, cancel := context.WithTimeout(ctx, summarizerCLITimeout)
+	defer cancel()
 
 	// The transcript goes on stdin, not argv, where it would show in the process list (#3519).
 	cmd := executil.Command(ctx, claudePath,

@@ -261,6 +261,12 @@ func (s *Store) releasePoolPlace(ctx context.Context, project string, id, review
 	if err != nil {
 		return
 	}
+	committed := false
+	defer func() { // a panic between begin and commit must not keep the single writer connection (#28940)
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
 	if w, err := loadWorkflow(ctx, tx, id); err == nil {
 		for i := range w.ReviewRounds {
 			r := &w.ReviewRounds[i]
@@ -292,6 +298,7 @@ func (s *Store) releasePoolPlace(ctx context.Context, project string, id, review
 	if err := tx.Commit(); err != nil {
 		return
 	}
+	committed = true
 	s.db.ExecContext(ctx, "UPDATE board_tasks SET status='skipped', completed_by=?, completion_message=?, completed_at=? WHERE id=? AND board_id=? AND status='pending'",
 		"Coral Task Queue", reviewer+" could not take this review; it is back in the pool", nowUTC(), reviewTaskID, project)
 }

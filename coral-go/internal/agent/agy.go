@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	"github.com/subgentic/coral/internal/logsafe"
@@ -123,8 +122,7 @@ func parseAgyTranscriptSession(convID, fpath string, mtime float64) (*IndexedSes
 	var fts FTSBodyBuilder
 	var coralSessionID string
 
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
@@ -174,6 +172,9 @@ func parseAgyTranscriptSession(convID, fpath string, mtime float64) (*IndexedSes
 				}
 			}
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
 	}
 	if msgCount == 0 {
 		return nil, nil

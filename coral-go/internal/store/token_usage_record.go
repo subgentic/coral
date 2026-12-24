@@ -67,6 +67,29 @@ type usageExecer interface {
 // writer, and a first scan of a long transcript has thousands of calls, which should not hold it for all of them.
 const usageBatchMax = 500
 
+// recordChunk records one transaction's worth of us into errs and commits tx. The rollback is deferred, so a
+// panic between begin and commit cannot keep the single writer connection for good (#28940).
+func (s *TokenUsageStore) recordChunk(ctx context.Context, tx *sqlx.Tx, us []*TokenUsage, errs []error) {
+	committed := false
+	defer func() {
+		if !committed {
+			_ = tx.Rollback()
+		}
+	}()
+	ex := &preparedExecer{tx: tx}
+	for i := range us {
+		errs[i] = s.recordUsageOn(ctx, ex, us[i])
+	}
+	ex.close()
+	if err := tx.Commit(); err != nil {
+		for i := range errs {
+			errs[i] = err
+		}
+		return
+	}
+	committed = true
+}
+
 // RecordUsageBatch records each of us as RecordUsage does (the same statements, the same duplicate and
 // timestamp rules, the thinking breakdown only for a call that was stored), many to a transaction instead
 // of one: on a first read of a long transcript the transaction per call was most of the token poller's time
@@ -83,17 +106,7 @@ func (s *TokenUsageStore) RecordUsageBatch(ctx context.Context, us []*TokenUsage
 			}
 			continue
 		}
-		ex := &preparedExecer{tx: tx}
-		for i := lo; i < hi; i++ {
-			errs[i] = s.recordUsageOn(ctx, ex, us[i])
-		}
-		ex.close()
-		if err := tx.Commit(); err != nil {
-			_ = tx.Rollback()
-			for i := lo; i < hi; i++ {
-				errs[i] = err
-			}
-		}
+		s.recordChunk(ctx, tx, us[lo:hi], errs[lo:hi])
 	}
 	return errs
 }

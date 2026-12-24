@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bufio"
 	"encoding/json"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/logsafe"
@@ -89,8 +88,7 @@ func parsePiSession(fpath string, mtime float64) (*IndexedSession, error) {
 	}
 	defer f.Close()
 
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+	scanner := newLineScanner(f)
 
 	var sessionID string
 	var firstTS, lastTS *string
@@ -146,6 +144,9 @@ func parsePiSession(fpath string, mtime float64) (*IndexedSession, error) {
 				}
 			}
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
 	}
 
 	// A Coral-launched Pi keeps its file in pi-sessions/<Coral session id>/: that folder's name is the id the live row, the chat and the token poller use, so the history row has it too.

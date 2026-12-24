@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/secfile"
 	"github.com/subgentic/coral/internal/transcriptlink"
@@ -374,30 +375,73 @@ func (a *ClaudeAgent) PrepareResume(sessionID, workingDir string) {
 		return // Already exists
 	}
 
-	// Search for the session file in other project dirs
+	// Search for the session file in other project dirs. When more than one holds it, the newest
+	// wins, not the first in name order (#28940).
 	entries, err := os.ReadDir(basePath)
 	if err != nil {
 		return
 	}
+	var bestDir string
+	var bestMod time.Time
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
 		}
-		source := filepath.Join(basePath, entry.Name(), sessionID+".jsonl")
-		if _, err := os.Stat(source); err == nil {
-			os.MkdirAll(targetProject, 0755)
-			if data, err := os.ReadFile(source); err == nil {
-				writeNoFollow(targetJSONL, data)
-			}
-			// Copy session directory if it exists
-			sourceDir := filepath.Join(basePath, entry.Name(), sessionID)
-			targetDir := filepath.Join(targetProject, sessionID)
-			if info, err := os.Stat(sourceDir); err == nil && info.IsDir() {
-				copyDir(sourceDir, targetDir)
-			}
-			return
+		info, err := os.Lstat(filepath.Join(basePath, entry.Name(), sessionID+".jsonl"))
+		if err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		if bestDir == "" || info.ModTime().After(bestMod) {
+			bestDir, bestMod = entry.Name(), info.ModTime()
 		}
 	}
+	if bestDir == "" {
+		return
+	}
+	source := filepath.Join(basePath, bestDir, sessionID+".jsonl")
+	if err := os.MkdirAll(targetProject, 0755); err != nil {
+		slog.Warn("resume: could not create the project folder", "dir", logsafe.Dir(targetProject), "error", err)
+		return
+	}
+	if err := copyFileAtomic(source, targetJSONL); err != nil {
+		slog.Warn("resume: could not copy the session transcript", "src", logsafe.Dir(source), "error", err)
+		return // no half-copied file left to count as "already exists" on the next launch
+	}
+	// Copy session directory if it exists
+	sourceDir := filepath.Join(basePath, bestDir, sessionID)
+	targetDir := filepath.Join(targetProject, sessionID)
+	if info, err := os.Stat(sourceDir); err == nil && info.IsDir() {
+		copyDir(sourceDir, targetDir)
+	}
+}
+
+// copyFileAtomic streams src into a new private temp file beside dst and renames it into place,
+// so dst is either complete or absent. The temp file is created exclusively and without following
+// a link (#3582, #4381); the rename replaces a link at dst, it never writes through one.
+func copyFileAtomic(src, dst string) (err error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmpPath := dst + ".resume-" + strconv.FormatInt(time.Now().UnixNano(), 36) + ".tmp"
+	out, err := os.OpenFile(tmpPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL|oNoFollow, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			out.Close()
+			os.Remove(tmpPath)
+		}
+	}()
+	if _, err = io.Copy(out, in); err != nil {
+		return err
+	}
+	if err = out.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmpPath, dst)
 }
 
 // ClaudeHooksRev is the revision of the hooks Coral installs in Claude (coralHooks). It goes up
