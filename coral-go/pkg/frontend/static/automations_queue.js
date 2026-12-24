@@ -110,14 +110,21 @@ export const waitWords = e => { const s = ago(e.enqueued_at); return Number.isFi
 /** A pool's hold is on the pool's list and on its member's (the member's slot is in use): it is one row, under the pool, so the member's group leaves it out of its rows (its count of slots in use still has it). */
 const ownHolders = r => (r.holders || []).filter(e => !(e.member && e.member === r.name));
 
-/** One row per holder and per waiting entry, a resource with nobody on it as one row that says all its slots are free. */
-export function queueItems() {
-    const rows = [];
+/** One row per holder and per waiting entry, a resource with nobody on it as one row that says all its slots are free.
+ * scope '' is the table of every resource (task #29014): a waiting entry is on the one line of every name that shares its slots (a pool and its computers, #24438), so each is a row once, under the
+ * resource it claimed, and a group's "waiting" is the rows it shows. A resource's own view keeps its whole line. A pool's own view also lists the holds on its computers, each saying which. */
+export function queueItems(scope = '') {
+    const rows = [], seen = new Set(), byName = new Map(resources.map(r => [r.name, r]));
     for (const r of resources) {
-        const holders = r.holders || [], queue = r.queue || [], head = { resource: r.name, machine: r.machine || '', slots: r.slots, used: holders.length, waiting: queue.length };
-        if (!holders.length && !queue.length) rows.push({ ...head, key: `${r.name}-free`, id: 0, state: 'free', agent: '', note: '', task: 0, place: 0, last: true, first: true });
-        ownHolders(r).forEach(e => rows.push({ ...head, key: `${r.name}-${e.id}`, id: e.id, state: 'holding', agent: e.agent, note: e.note || '', task: e.task || 0, project: e.project || '', goal_id: e.goal_id || 0, goal_title: e.goal_title || '', member: e.member || '', heldOn: e.machine || '', stuck: e.stuck || '', stuck_min: e.stuck_min || 0, place: 0, lease_until: e.lease_until, enqueued_at: e.enqueued_at, pinned: !!e.pinned }));
-        queue.forEach((e, i) => rows.push({ ...head, key: `${r.name}-${e.id}`, id: e.id, state: 'waiting', agent: e.agent, note: e.note || '', task: e.task || 0, project: e.project || '', goal_id: e.goal_id || 0, goal_title: e.goal_title || '', place: e.place || i + 1, first: i === 0, last: i === queue.length - 1, enqueued_at: e.enqueued_at, pinned: !!e.pinned }));
+        const holders = r.holders || [], queue = r.queue || [];
+        const mine = e => !!scope || (e.resource && byName.has(e.resource) ? e.resource === r.name : !seen.has(e.id)); // an entry that names a resource listed is that one's; one that does not is the first group's that has it
+        const shown = queue.filter(mine);
+        shown.forEach(e => seen.add(e.id));
+        const head = { resource: r.name, machine: r.machine || '', slots: r.slots, used: r.held ?? holders.length, waiting: shown.length }; // held: a pool counts the holds on its computers too (an older server does not say)
+        const onMembers = scope === r.name && (r.members || []).length ? r.members.flatMap(m => (byName.get(m)?.holders || []).filter(e => !holders.some(h => h.id === e.id)).map(e => ({ ...e, member: m }))) : [];
+        if (!holders.length && !onMembers.length && !queue.length) rows.push({ ...head, key: `${r.name}-free`, id: 0, state: 'free', agent: '', note: '', task: 0, place: 0, last: true, first: true });
+        [...ownHolders(r), ...onMembers].forEach(e => rows.push({ ...head, key: `${r.name}-${e.id}`, id: e.id, state: 'holding', agent: e.agent, note: e.note || '', task: e.task || 0, project: e.project || '', goal_id: e.goal_id || 0, goal_title: e.goal_title || '', member: e.member || '', heldOn: e.machine || '', stuck: e.stuck || '', stuck_min: e.stuck_min || 0, place: 0, lease_until: e.lease_until, enqueued_at: e.enqueued_at, pinned: !!e.pinned }));
+        queue.forEach((e, i) => { if (shown.includes(e)) rows.push({ ...head, key: `${r.name}-${e.id}`, id: e.id, state: 'waiting', agent: e.agent, note: e.note || '', task: e.task || 0, project: e.project || '', goal_id: e.goal_id || 0, goal_title: e.goal_title || '', place: e.place || i + 1, first: i === 0, last: i === queue.length - 1, enqueued_at: e.enqueued_at, pinned: !!e.pinned }); });
     }
     return rows;
 }
@@ -185,7 +192,7 @@ export function actionsCell(row) {
 }
 /** Where the keyboard goes after a kick: the next entry of the same resource, else the one before it. */
 function neighbour(row) {
-    const same = queueItems().filter(r => r.resource === row.resource && r.state !== 'free' && r.id !== row.id), after = same.find(r => r.state === 'waiting' && r.place > row.place) || same[same.length - 1] || null;
+    const same = queueItems(row.resource).filter(r => r.resource === row.resource && r.state !== 'free' && r.id !== row.id), after = same.find(r => r.state === 'waiting' && r.place > row.place) || same[same.length - 1] || null;
     return after ? [after.id, 'Kick'] : [row.id, 'Kick'];
 }
 
@@ -249,7 +256,7 @@ export function queueTable(rows, narrowed, opts = {}) {
             label: `Queue, ${rows.length}`, rows, oneLine: true, resize: true, keepOrder: true, rowKey: r => r.key, rowName: r => (r.state === 'free' ? `${r.resource}, all free` : `${r.agent}, ${stateWord(r)}, ${r.resource}`),
             groupBy: groupOf, decorate: opts.openHref ? openHeading(opts.openHref) : undefined,
             columns: [ // a narrow list drops the note (62 rem), then the task and the time (52): the data_table.css steps are 62, 52, 36, 28 and 16, no other number hides a column
-                { key: 'agent', label: 'Agent', primary: true, width: 'grow', cell: r => (r.state === 'free' ? DT.el('span', 'dt-time', 'All slots free') : queueReadOnly() ? DT.el('span', 'queue-agent', r.agent) : agentLink(r.agent, { board: r.project, cls: 'queue-agent' })) },
+                { key: 'agent', label: 'Agent', primary: true, width: 'grow', minWidth: 176, cell: r => (r.state === 'free' ? DT.el('span', 'dt-time', 'All slots free') : queueReadOnly() ? DT.el('span', 'queue-agent', r.agent) : agentLink(r.agent, { board: r.project, cls: 'queue-agent' })) },
                 { key: 'state', label: 'State', cell: r => (r.state === 'free' ? '' : (() => { const c = DT.chip(stateWord(r), r.state === 'holding' && !r.stuck ? 'goal-state-task-active' : ''); if (r.stuck) c.title = stuckWords(r) + '. The Orchestrator has been told.'; return c; })()) },
                 { key: 'why', label: 'Note', width: '12rem', dropAt: 62, tone: 'tertiary', cell: r => r.note || '' },
                 { key: 'task', label: 'Task', width: '5rem', dropAt: 52, cell: taskLink },
