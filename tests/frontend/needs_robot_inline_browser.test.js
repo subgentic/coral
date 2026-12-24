@@ -4,6 +4,7 @@
 // On the ledger (#22094): Coral's own row (Launch your first team, task #24471) is a ledger row (.nl-row; no other rows are drawn here), and the robot sat in the toolbar's tools after Filters (.nl-toolbar-actions).
 // Task #22678 (mock v4, the Orchestrator's ruling): Waiting on you has no robot. The control is now "Kind: All". Since #22925 the shared Inbox bar puts Filters last: Kind stays before it on the same line, with no extra white space.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { coralReady } = require('./helpers/wait');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -13,7 +14,7 @@ const BASE = require('./test_base').BASE;
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile] of [['1440', 1440, 900, false], ['390', 390, 844, true]]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { const real = window.fetch; window.fetch = (u, o = {}) => { const p = new URL(String(u), location.href).pathname; if (p === '/api/board/projects') return Promise.resolve(Response.json([])); if (p === '/api/settings' && o.method === 'PUT') return Promise.resolve(Response.json({ ok: true })); return real(u, o); };
                 window.T.state.settings = { ...window.T.state.settings, inbox_first_team: 'on' }; window.T.state.liveSessions = []; window.T.state.servers = []; window.switchNavTab('hub-inbox'); return true; })()`);
             await ev(`import((window.__coralStatic || '/static/') + 'welcome_items.js').then(m => { m.holdFirstTeam(true); return true; })`); // Coral's one own row (Launch your first team, task #24471), held due whatever this server has

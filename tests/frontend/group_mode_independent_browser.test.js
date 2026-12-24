@@ -43,9 +43,10 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
    assert.equal(await stored('coral-inbox-activity-group-mode'),'task',at+"Activity's choice is saved under its own key");
    assert.notEqual(await stored('coral-inbox-group-mode'),'task',at+"Activity's choice is not written to Needs you's key");
    await needs();
-   assert.equal(await value(N),'goal',at+'Needs you is still at its own default, Goal, after Activity changed'); // v19: Needs you starts grouped by goal
-   assert.ok(await ev(`document.querySelectorAll('.needs-ledger .nl-group-head.nl-goal').length>=1`),at+'Needs you draws its Goal headings');
+   assert.equal(await value(N),'none',at+'Needs you is still at its own default, None, after Activity changed'); // task #28914: a fresh Needs you is not grouped
+   assert.equal(await ev(`document.querySelectorAll('.needs-ledger .nl-group-head').length`),0,at+'Needs you draws no headings');
    // set Needs you: Activity stays
+   await set(N,'goal');await waitFor(`document.querySelectorAll('.needs-ledger .nl-group-head.nl-goal').length>=1`,at+'Needs you: Goal headings at Goal');
    await set(N,'none');await waitFor(`document.querySelectorAll('.needs-ledger .nl-group-head').length===0`,at+'Needs you: no headings at None');
    assert.equal(await stored('coral-inbox-group-mode'),'none',at+"Needs you's choice is saved under its key");
    assert.equal(await stored('coral-inbox-activity-group-mode'),'task',at+"Needs you's choice leaves Activity's key alone");

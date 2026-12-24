@@ -2,6 +2,7 @@
 // no field and no question. The provider answers are the page's stubs; the launch in the last pass is real, against the isolated server and its stand-in CLI: one click, nothing typed, the Orchestrator's chat
 // with the three suggestions, and the guide as the one item left. At 1280 and 390 px.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { quietLaunchNotice, restoreLaunchNotice } = require('./helpers/launch_notice');
@@ -26,7 +27,7 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             // a new install's page state, with the providers this computer "has" answered here; each state loads the page afresh, as the card's first look does
             const load = async (cli, unseen, slow, delayed = false) => {
-                await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
+                await seedNeedsDefaults(Page); await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
                 // the card is always drawn here: a laid Needs you row gets content-visibility: auto (needs_ledger.css + needs_ledger.js, tasks #27563, #28134), and headless Chrome decides that a row is in view only
                 // when it paints, so between paints the card read as its title alone; a screen paints every frame, and a capture of each such read showed the whole card (task #27946)

@@ -3,6 +3,7 @@
 // by its newest item: a question asked a minute ago sits above goals whose items are hours old, and a days-old loose question sits below them. At 1280 and 390, on the stubbed
 // /api/operator-asks route (as in needs_ledger_browser). CORAL_SCREENSHOT_DIR=<dir> saves a shot of each width.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -16,8 +17,8 @@ const { coralReady } = require('./helpers/wait');
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             const at = `${w}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
-            await ev(`(() => { ['coral.inbox.tab', 'coral-inbox-group-mode', 'coral-inbox-group-review-goal', 'coral-inbox-needs-filters'].forEach(k => localStorage.removeItem(k));
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await ev(`(() => { ['coral.inbox.tab', 'coral-inbox-group-review-goal', 'coral-inbox-needs-filters'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('coral-inbox-group-mode', 'goal');
                 const now = Date.now(), ago = n => new Date(now - n * 60000).toISOString(), G41 = 'Checkout redesign', G38 = 'Spring sale emails';
                 window.__asks = [
                     { id: 71, kind: 'ask', board: 'Shop site', asker: 'Frontend Dev', text: '@Operator Keep the phone number field?', at: ago(300), goal_id: 41, goal_title: G41 },

@@ -1,5 +1,6 @@
 // Task #23203 adds the task row over its items (.nl-task, Show tasks On): it is organization too, so its title is muted like a goal head's. Task #23171 (the Operator: mute the group titles so the items stand out): in Needs you a goal (or not-tied) group head's title and count are the muted secondary colour, not bold, no underline at rest, contrast 4.5:1, 1280 and 390, light and dark, while a file row's title stays strong. Drives Chrome over CDP through agent_view_harness.js.
 const fs = require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
@@ -20,7 +21,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         for (const [w, h, mobile, theme] of [[1280, 800, false, 'light'], [1280, 800, false, 'dark'], [390, 800, true, 'light'], [390, 800, true, 'dark']]) {
             const at = `${w} px ${theme}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             for (const t of [t1, t2, t3]) await ev(`fetch('/api/board/${t}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Review Writer', job_title: 'Writer' }) }).then(r => r.status)`);
             await ev(`localStorage.removeItem('coral-inbox-needs-filters'); true`);
             await ev(`(() => { const original = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));

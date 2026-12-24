@@ -4,6 +4,7 @@
 // paint, keeps them between draws, and Off draws no task rows and asks nothing. At 390: Group by and Show tasks said as two chips under the header (a tap opens the toolbar), the title beside ⋯ or ▾, and one strip under the lines, the time at its end, no sideways scroll.
 // The prompts sit under their goal and the goal's head carries no task progress (the Orchestrator's decisions A-C on task #22404). Drives Chrome over CDP through agent_view_harness.js.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -23,7 +24,7 @@ const team = 'row-' + Date.now().toString(36);
             const at = `${w} px: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Emulation.setEmulatedMedia({ features: [{ name: 'pointer', value: mobile ? 'coarse' : 'fine' }, { name: 'hover', value: mobile ? 'none' : 'hover' }] });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
             if (!goals) { // three goals with their drivers, as the mock: Active, Blocked, Active
                 for (const who of ['Orchestrator', 'Release Pilot', 'UI Dev', 'API Builder']) assert.equal(await ev(`fetch('/api/board/${team}/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'${who}',job_title:'${who}'})}).then(r=>r.status)`), 200);
                 goals = {};

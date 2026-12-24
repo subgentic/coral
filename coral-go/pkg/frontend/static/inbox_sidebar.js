@@ -447,16 +447,16 @@ const GROUP_MODES = ['none', 'goal', 'task'], GROUP_MODE_LABEL = { none: 'None',
 // Group by (#14729): None (default), Goal, Goal and task. Kept in this browser; old checkbox 'on' maps to Goal and task.
 let groupMode = GROUP_MODES.includes(browserLocal.get(GROUP_MODE_KEY)) ? browserLocal.get(GROUP_MODE_KEY) : (browserLocal.get(GROUP_REVIEW_KEY) === 'true' ? 'task' : 'none');
 let groupReviews = groupMode !== 'none', byTask = groupMode === 'task';
-// Show tasks (goal #347, task #22404): with Group by Goal, a task's row over its items; On unless turned Off in this browser.
+// Show tasks (goal #347, task #22404): with Group by Goal, a task's row over its items; Off unless turned On in this browser (task #28914).
 const SHOW_TASKS_KEY = 'coral-inbox-needs-show-tasks';
-let needsShowTasks = browserLocal.get(SHOW_TASKS_KEY) !== 'off', needsTaskTick = 0;
+let needsShowTasks = ['on', 'true'].includes(browserLocal.get(SHOW_TASKS_KEY)), needsTaskTick = 0;
 const setNeedsShowTasks = on => { needsShowTasks = !!on; browserLocal.set(SHOW_TASKS_KEY, on ? 'on' : 'off'); needsState.shown = null; renderInboxNav(true); };
 const setGroupMode = mode => { groupMode = GROUP_MODES.includes(mode) ? mode : 'none'; groupReviews = groupMode !== 'none'; byTask = groupMode === 'task'; browserLocal.set(GROUP_MODE_KEY, groupMode); browserLocal.set(GROUP_REVIEW_KEY, String(groupReviews)); needsState.shown = null; renderInboxNav(true); };
 // Activity keeps a Group by of its own (#22043): Needs you's key above stays Needs you's; the first load after the split copies today's shared choice into Activity's key once, then each page reads and saves only its own.
 const ACTIVITY_GROUP_MODE_KEY = 'coral-inbox-activity-group-mode';
 let activityGroupMode = (() => { const own = browserLocal.get(ACTIVITY_GROUP_MODE_KEY); if (GROUP_MODES.includes(own)) return own; browserLocal.set(ACTIVITY_GROUP_MODE_KEY, groupMode); return groupMode; })();
 // #22094: a fresh Needs you opens grouped by Goal; preserve explicit None and Activity's independently migrated choice.
-if (browserLocal.get(GROUP_MODE_KEY) === null && browserLocal.get(GROUP_REVIEW_KEY) === null) { groupMode = 'goal'; groupReviews = true; byTask = false; }
+// task #28914 (the Operator): a fresh Needs you is not grouped and shows no task rows; an explicit Group by or Show tasks choice is kept in this browser.
 const setActivityGroupMode = mode => { activityGroupMode = GROUP_MODES.includes(mode) ? mode : 'none'; browserLocal.set(ACTIVITY_GROUP_MODE_KEY, activityGroupMode); renderInboxNav(true); };
 /** The Group by option of a Filters panel: a labelled choice, named for a screen reader as a group of its own. `value` and `onChange` are the page's own choice (#22043). */
 const groupModeField = (id, cls, value = groupMode, onChange = setGroupMode) => { const label = DT.el('label', `list-bar-field ${cls}`), select = DT.el('select', 'field list-bar-select inbox-group-mode'); select.id = id; for (const m of GROUP_MODES) { const o = DT.el('option', null, GROUP_MODE_LABEL[m]); o.value = m; select.append(o); } select.value = value; select.addEventListener('change', () => onChange(select.value)); label.append(DT.el('span', 'list-bar-field-label', 'Group by'), select); return label; };

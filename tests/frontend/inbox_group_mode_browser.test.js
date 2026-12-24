@@ -1,4 +1,5 @@
 const { setNeedsToggle } = require('./helpers/needs_toggle');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 // Group by (#14729, then v19 and the row library, task #22474): Needs you's toolbar toggle has Goal (the default: one goal head per goal folding its rows, one list with no Questions / To review subheads,
 // and with Show tasks On a task's row over its items) and None (flat rows); the choice is kept in this browser (it survives a reload) and the old keys map to it. A phone draws no menu but says
 // "Group: Goal" and "Tasks: On" as chips above the list. 1280 and 390 px. Derived from inbox_task_threads_browser (its goal/task fixture).
@@ -20,7 +21,7 @@ const BASE = require('./test_base').BASE;
             const at = `${w}: `;
             const snap = async name => { const dir = process.env.CORAL_SCREENSHOT_DIR; if (!dir) return; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(`${dir}/task-threads-${name}-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'settings');
             await ev(`fetch('/api/board/${team}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Dev', job_title: 'Developer' }) }).then(r => r.status)`);
             await ev(`(() => { const original = window.fetch.bind(window), json = b => Promise.resolve(Response.json(b)), hex = n => n.toString(16).padStart(64, '0');
                 const file = (n, name, goal, task) => ({ id: hex(n), name, uri: 'coral://artifacts/' + hex(n), produced_by: 'Developer', session_id: 'p' + n, created_at: new Date(Date.now() - n * 60000).toISOString(), media_type: 'text/markdown', available: true, tags: ['for review'], goal_id: goal || null, goal_title: goal ? 'Threaded Needs you' : '', task_id: task || null, task_title: task === 11 ? 'Build the story' : task === 12 ? 'Write the docs' : '', series_id: 's' + n, version: 1 });
@@ -43,7 +44,7 @@ const BASE = require('./test_base').BASE;
             const counts = () => ev(`({ goals: document.querySelectorAll('#group-table-view .nl-group-head.nl-goal').length, tasks: document.querySelectorAll('.dt-group-task').length, rows: document.querySelectorAll('#group-table-view .nl-row').length })`);
             if (!mobile) {
             await waitFor(`!!${menuBtn}`, `${at}the Group by menu`, 8000);
-            check((await word()) === 'Group by goal', `${at}Group by reads Goal by default (a fresh browser groups by goal): ` + await word());
+            check((await word()) === 'Group by goal', `${at}Group by reads Goal (this test starts from a Goal browser, as a person who turned it on): ` + await word());
             check(await ev(`(() => { const b = ${menuBtn}, r = b.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1 && b.textContent === 'Group by goal' && b.getAttribute('aria-pressed') === 'true'; })()`), `${at}the toggle is on screen and named`);
             } else check(await ev(`!${menuBtn} || ${menuBtn}.getClientRects().length === 0`), `${at}the phone's Needs you draws no Group by menu (the v19 phone header has the count and Select only)`);
             let c = await counts();
@@ -80,7 +81,7 @@ const BASE = require('./test_base').BASE;
             check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'task')`) === 'Goal', `${at}an old Goal and task choice reads as Goal`);
             check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.setItem('coral-inbox-group-review-goal', 'true')`) === 'Goal', `${at}the old Group by goal key that was on is Goal`);
             check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.setItem('coral-inbox-group-review-goal', 'false')`) === 'None', `${at}the old key that was off is None`);
-            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal')`) === 'Goal', `${at}neither key is Goal (the v19 default)`);
+            check(await afterReload(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal')`) === 'None', `${at}neither key is None (a fresh Needs you is not grouped, task #28914)`);
             check(await afterReload(`localStorage.setItem('coral-inbox-group-mode', 'none'); localStorage.setItem('coral-inbox-group-review-goal', 'true')`) === 'None', `${at}the new key wins over the old one`);
             }
         }

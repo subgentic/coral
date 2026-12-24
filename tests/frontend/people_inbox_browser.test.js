@@ -103,7 +103,7 @@ const MAYA = ['lnk-25389a01', 'hub-user-0000b001'], JONAS = ['lnk-25389a02', 'hu
         const asks = [{ board: B, board_label: B, kind: 'ask', id: 777, asker: 'Orchestrator', goal_id: goalId, goal_title: 'Invoices export works for every customer', task_id: taskId, task_title: 'Export times out over 500 lines', text: 'Which database should the staging server use?', at: '2026-12-09T09:30:00Z' }];
         const needs = async (w, h, mobile) => {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`);
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); localStorage.setItem('coral-inbox-group-mode', 'goal'); localStorage.setItem('coral-inbox-needs-show-tasks', 'on'); true`); // task #28914: a fresh Needs you is not grouped; this suite reads the grouped list
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady();
             await ev(`(() => { const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(${JSON.stringify(asks)}), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);
             await ev(`window.switchNavTab('hub-inbox'); true`); await ev(`import((window.__coralStatic || '/static/') + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);

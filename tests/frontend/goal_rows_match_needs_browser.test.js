@@ -3,6 +3,7 @@
 // in light and dark. The header's count counts what the list shows: with Active picked, "N active" is the active rows drawn, not every computer's total (it said "19 goals · 54 active" over 15).
 // The goals are stood in at GET /api/goals (with a state_counts total larger than the list), the questions that make the Needs you heads at /api/operator-asks. CORAL_SCREENSHOT_DIR keeps a shot of each.
 const fs = require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 
@@ -37,7 +38,7 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
         for (const [label, w, h, mobile, mode, theme] of [['1280 Normal dark', 1280, 900, false, 'normal', 'dark'], ['1280 Compact dark', 1280, 900, false, 'compact', 'dark'], ['1280 Normal light', 1280, 900, false, 'normal', 'light'], ['1280 Compact light', 1280, 900, false, 'compact', 'light'], ['390 dark', 390, 844, true, 'normal', 'dark'], ['390 light', 390, 844, true, 'normal', 'light']]) {
             const slug = label.replace(/\s+/g, '-').toLowerCase();
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
             await ev(`try { localStorage.setItem('coral-row-size', '${mode}'); localStorage.setItem('coral-theme', '${theme}'); } catch {} true`);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
             await waitFor(`document.documentElement.dataset.theme === '${theme}' || ('${theme}' === 'dark' && document.documentElement.dataset.theme !== 'light')`, `${label}: the theme`, 8000);

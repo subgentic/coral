@@ -3,6 +3,7 @@
 // Each view at 1280 and 390: Needs you grouped by goal, Waiting on an agent, Activity by Goal, Goals, Files by goal. Every fold head's aria-expanded and its group's hidden are checked after each press,
 // and the button keeps a 44 px target on a phone. Invented data (fetch stubs), TZ=UTC; CORAL_SCREENSHOT_DIR saves each view before and after, dark and light.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -58,10 +59,10 @@ const TEAM = 'fold-' + Date.now().toString(36);
         for (const [w, h, mobile, theme] of runs) {
             const at = `${w}-${theme}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
             if (!seeded) { seeded = true; await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Orchestrator', job_title: 'Orchestrator' }) }).then(r => r.status)`); }
-            await ev(`(() => { Object.keys(localStorage).filter(k => /^coral-inbox|^coral-goals|^coral-team-artifacts|^coral-artifact/.test(k)).forEach(k => localStorage.removeItem(k));
+            await ev(`(() => { Object.keys(localStorage).filter(k => /^coral-inbox|^coral-goals|^coral-team-artifacts|^coral-artifact/.test(k)).forEach(k => localStorage.removeItem(k)); localStorage.setItem('coral-inbox-group-mode', 'goal'); localStorage.setItem('coral-inbox-needs-show-tasks', 'on'); localStorage.setItem('coral-inbox-activity-group-mode', 'none');
                 const original = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 const hex = n => n.toString(16).padStart(64, '0'), made = n => new Date(Date.now() - n * 3600000).toISOString();
                 const goalOf = n => n % 3 === 0 ? { goal_id: 104, goal_title: 'Checkout flow refresh' } : n % 3 === 1 ? { goal_id: 108, goal_title: 'Offline draft sync' } : { goal_id: 112, goal_title: 'Release notes' };

@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
 const {openBoardPage}=require('./helpers/team_board');
@@ -11,7 +12,7 @@ const BASE=require('./test_base').BASE;
  try{
   await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
-  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','settings');
+  await seedNeedsDefaults(Page); await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','settings');
   assert.equal((await api('POST',`/api/board/${board}/subscribe`,{subscriber_id:'glossary-writer',job_title:'Glossary Writer'})).status,200);
   const content='The slice is ready. This slice passes the gate. MUST means fix before landing. `mutant` stays code. [golden](https://example.invalid) stays a link. release/vNEXT and @mover stay plain.';
   assert.equal((await api('POST',`/api/board/${board}/messages`,{subscriber_id:'glossary-writer',content})).status,200);

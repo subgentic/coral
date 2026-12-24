@@ -1,6 +1,7 @@
 // task #24519 (the Operator, 12-05): Needs you grouped by goal says how many items are to review inside each goal in Compact too, muted on the goal's one line after its title, in the words
 // Normal puts under the title ("2 to review"); Normal keeps the count on the context line, and the phone (mock c504dec0, task #26221) only in the name's label. No count when zero.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -20,7 +21,7 @@ const team = 'gcount-' + Date.now().toString(36);
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Emulation.setEmulatedMedia({ features: [{ name: 'pointer', value: mobile ? 'coarse' : 'fine' }, { name: 'hover', value: mobile ? 'none' : 'hover' }] });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await ev(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.setItem('coral-inbox-needs-show-tasks', 'off'); localStorage.setItem('coral-row-size', '${size}'); true`);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');

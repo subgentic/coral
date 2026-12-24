@@ -3,6 +3,7 @@
 // left with goal heads and Select all; Compact indents checkbox+icon+title while right columns
 // stay locked; phone keeps >= 44 px tap targets and avoids squeezing titles.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
@@ -32,7 +33,7 @@ const team = 'indent-' + Date.now().toString(36);
                     { name: 'hover', value: mobile ? 'none' : 'hover' },
                 ],
             });
-            await Page.navigate({ url: BASE + '/' });
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' });
             await Page.loadEventFired();
             await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');

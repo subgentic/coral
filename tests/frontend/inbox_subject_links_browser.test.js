@@ -5,6 +5,7 @@
 // Needs you on the row library (#22245, task #22474): the goal is the row's group head (its Open goal hover button opens the goal in the Inbox; the title expands the group); with
 // Show tasks Off (set for this suite; On draws the task as its own row) the task is the "task #N Title" link on the row's context line (it opens the task in the Inbox).
 const assert=require('node:assert/strict');const fs=require('node:fs');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const {connect}=require('./agent_view_harness');const {removeBoards}=require('./helpers/board_cleanup');
 const {setupHubWorld}=require('./helpers/hub_world');
 const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').BASE;
@@ -16,7 +17,7 @@ const {coralReady}=require('./helpers/wait');const BASE=require('./test_base').B
  const api=(method,path,body)=>ev(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(body))}}).then(async r=>({status:r.status,data:await r.json()}))`);
  const shot=async name=>{const d=process.env.CORAL_SCREENSHOT_DIR;if(d){fs.mkdirSync(d,{recursive:true});fs.writeFileSync(d+'/'+name+'.png',Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}};
  const TASK='#group-table-view .nl-row.nl-question .ir-refs a[href*="/tasks/"]',OPEN_GOAL=t=>`((h)=>h&&([...h.querySelectorAll('.ir-actions button')].find(n=>n.textContent==='Open goal')))([...document.querySelectorAll('#group-table-view .nl-group-head')].find(h=>h.textContent.includes(${JSON.stringify(t)})))`,ROW='#group-table-view .nl-row.nl-question';
- const load=async()=>{await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');};
+ const load=async()=>{await seedNeedsDefaults(Page); await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');};
  const question=async()=>{
   await ev(`(()=>{window.__subjectWrites=[];window.__goalCountReadDone=false;const orig=window.fetch.bind(window);window.fetch=(u,o={})=>{const p=new URL(String(u),location.href).pathname;if(p==='/api/operator-asks')return Promise.resolve(new Response(JSON.stringify([{board:${JSON.stringify(board)},board_label:'Subject team',kind:'ask',id:441,asker:'Orchestrator',goal_id:${goal},goal_title:'Actual subject goal',task_id:${task},task_title:${JSON.stringify(longTitle)},text:'@Operator Please check the goal and task before answering.',at:new Date().toISOString()}]),{headers:{'Content-Type':'application/json'}}));if(p==='/api/goals')return new Promise((resolve,reject)=>{window.__releaseGoalCountRead=()=>orig(u,o).then(r=>{window.__goalCountReadDone=true;resolve(r);},reject);});if(o.method&&o.method!=='GET'&&p!=='/api/tracking/event')window.__subjectWrites.push({path:p,method:o.method});return orig(u,o);};return true;})()`);
   await ev(`window.switchNavTab('hub-inbox');import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>m.selectInboxTab('needs')).then(()=>true)`);

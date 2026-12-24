@@ -5,6 +5,7 @@
 // controls are two compact chips (the word "Sort by" stays for a screen reader); the count is unread attention while read cards remain visible; the footer notice is after the last card, never over it; nothing runs off the screen. 390 and 430 px,
 // dark and light, and 200% text. The review rows are stubbed through the owner list; the Inbox and its fold are real.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { INBOX_WORLD } = require('./helpers/inbox_world');
@@ -23,7 +24,7 @@ const { coralReady, nextFrame } = require('./helpers/wait');
         for (const [w, theme, font] of [[390, 'dark', 16], [430, 'dark', 16], [390, 'light', 16], [390, 'dark', 32], [320, 'dark', 16], [360, 'dark', 16]]) {
             const at = `${w} ${theme} ${font}px: `; let opened = false;
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             assert.equal(await ev(`fetch('/api/board/${board}/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Writer',job_title:'Writer'})}).then(r=>r.status)`), 200);
             assert.equal(await ev(`fetch('/api/board/${board}',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:'seedteam'})}).then(r=>r.status)`), 200);
             await ev(INBOX_WORLD);

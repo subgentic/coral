@@ -8,6 +8,7 @@
 // Group by and Show tasks are the mock's .tb-btn: no chevron, the search's 13 px words (the type scale has no 12.5). Every control is 32 px at a mouse and 44 px on a phone. A web page's kind icon is the mock's document with </> (the shared icon map).
 // Walked at 1280 dark, 1280 light and 390 dark against the isolated dev server; CORAL_SCREENSHOT_DIR saves a shot of each toolbar.
 const assert = require('node:assert/strict');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
@@ -38,10 +39,10 @@ const GOALS = [
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile, theme] of [['1280-dark', 1280, 900, false, 'dark'], ['1280-light', 1280, 900, false, 'light'], ['390-dark', 390, 844, true, 'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
             await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'UI/UX', job_title: 'Designer' }) }).then(r => r.status)`);
-            await ev(`(() => { ['coral-inbox-needs-filters', 'coral-inbox-goals-filters', 'coral-goals-flat', 'coral-inbox-group-mode', 'coral-inbox-needs-tab'].forEach(k => localStorage.removeItem(k));
+            await ev(`(() => { ['coral-inbox-needs-filters', 'coral-inbox-goals-filters', 'coral-goals-flat', 'coral-inbox-needs-tab'].forEach(k => localStorage.removeItem(k)); localStorage.setItem('coral-inbox-group-mode', 'goal');
                 const original = window.fetch, json = b => Promise.resolve(new Response(JSON.stringify(b), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                 const hex = n => n.toString(16).padStart(64, '0'), made = n => new Date(Date.now() - n * 3600000).toISOString();
                 const file = (n, name, type, tags) => ({ id: hex(n), name, media_type: type, size: 30, created_at: made(n), source: 'upload', available: true, tags, uri: 'coral://artifacts/' + hex(n), produced_by: 'UI Designer', version: 1 });
