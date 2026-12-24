@@ -72,7 +72,7 @@ func (s styledOnlyTerm) AgentScreenStyled(context.Context, string, string, strin
 func TestStyledPlaceholderIsHermesOnly(t *testing.T) {
 	screen := hermesScreen(true, "\x1b[38;5;230m❯ \x1b[3m\x1b[38;5;136mFrag irgendetwas\x1b[0m")
 	in := AutomatedInput{Term: styledOnlyTerm{screen: screen}, Name: "n"}
-	assert.True(t, in.styledSuggestionOnly(context.Background(), "hermes", "s"))
-	assert.False(t, in.styledSuggestionOnly(context.Background(), "claude", "s"))
-	assert.False(t, in.styledSuggestionOnly(context.Background(), "codex", "s"))
+	assert.True(t, in.styledSuggestionOnlyAt(context.Background(), "hermes", "s", ""))
+	assert.False(t, in.styledSuggestionOnlyAt(context.Background(), "claude", "s", ""))
+	assert.False(t, in.styledSuggestionOnlyAt(context.Background(), "codex", "s", ""))
 }

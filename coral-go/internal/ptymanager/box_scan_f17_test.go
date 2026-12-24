@@ -16,7 +16,7 @@ import (
 // blank line or a box border stops the walk. On a screen with no border and no blank line above
 // the box, the "box" therefore starts at any older line that happens to begin with a marker (a
 // wrapped "< > !bang", a quoted reply, an echoed prompt), and the notice echoed in between is
-// read as box text: boxTextState finds the notice's start in it and says boxOurs.
+// read as box text: a prefix match would find the notice's start in it and says boxOurs.
 //
 // Each case below holds a person's draft (or nothing) in the box; none of them holds the notice.
 
@@ -56,7 +56,7 @@ func TestF17_NoticeEchoedAboveABorderlessBoxIsNotInTheBox(t *testing.T) {
 	}
 	for name, c := range cases {
 		box, _ := inputBoxTextAny(c.screen)
-		got := inputBoxState(c.screen, f17Notice, false)
+		got := liveBoxState(c.screen, f17Notice)
 		assert.Equal(t, c.want, got, "%s: box read as %q", name, strings.TrimSpace(box))
 	}
 }
@@ -66,5 +66,5 @@ func TestF17_NoticeEchoedAboveABorderlessBoxIsNotInTheBox(t *testing.T) {
 func TestF17_ControlBorderedBoxIsReadCorrectly(t *testing.T) {
 	rule := strings.Repeat("─", 80)
 	screen := "> " + f17Notice + "\n\n⏺ On it.\n" + rule + "\n❯\u00a0xyz\n" + rule + "\n  ⏸ manual mode on\n"
-	assert.Equal(t, boxOther, inputBoxState(screen, f17Notice, false))
+	assert.Equal(t, boxOther, liveBoxState(screen, f17Notice))
 }

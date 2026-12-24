@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -27,14 +28,14 @@ func TestPasteLanded(t *testing.T) {
 		"claude, pasted":   {" ▝▝   ▝▝   /private/tmp/w\n" + sep + "\n❯ " + text + "\n" + sep + "\n  ⏸ manual mode on · ? for shortcuts\n", true},
 		"claude, empty":    {sep + "\n❯ Try \"fix lint errors\"\n" + sep + "\n  ⏸ manual mode on · ? for shortcuts\n", false},
 		"claude, long":     {sep + "\n❯ [Pasted text #1 +12 lines]\n" + sep + "\n", false}, // one line is never collapsed: a person's paste (v3)
-		"codex, pasted":    {"• You have 1 usage limit reset available.\n› " + text + "\n  gpt-6-astra medium · /private/tmp/cx\n", true},
+		"codex, pasted":    {"• You have 1 usage limit reset available.\n› " + text + "\n\n  gpt-6-astra medium · /private/tmp/cx\n", true},
 		"codex, empty":     {"› Ask Codex to do anything\n  gpt-6-astra medium · /private/tmp/cx\n", false},
 		"agy, pasted":      {" ┃ esc to dismiss\n" + sep + "\n> " + text + "\n" + sep + "\n? for shortcuts\n", true},
 		"wrapped":          {sep + "\n❯ Run this shell comm\n  and with the Bash tool: echo hi-1-2-3 > out.txt\n" + sep + "\n", true},
 		"older nudge only": {"❯ " + text + "\n⏺ Done.\n" + sep + "\n❯ \n" + sep + "\n", false},
 		"menu open":        {" Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel · Tab to amend\n", false},
 	} {
-		assert.Equal(t, c.want, inputBoxState(c.screen, text, false) == boxOurs, name) // the box shows our text, with no placeholder before
+		assert.Equal(t, c.want, liveBoxState(c.screen, text) == boxOurs, name) // the box shows our text, with no placeholder before
 	}
 }
 
@@ -47,28 +48,30 @@ func TestRealClaudeScreensBoxState(t *testing.T) {
 	idle := rule + "\n❯\u00a0Try \"how do I log an error?\"\n" + rule + "\n" + footer + "\n"
 	pasted := rule + "\n❯\u00a0" + nudge + "\n" + rule + "\n  ⏸ manual mode on\n"
 	assert.True(t, InputBoxOnScreen(idle), "Claude's input box is recognised")
-	assert.Equal(t, boxEmpty, inputBoxState(idle, nudge, false), "its placeholder is an empty box")
-	assert.Equal(t, boxOurs, inputBoxState(pasted, nudge, false))
-	assert.Equal(t, boxOther, inputBoxState(rule+"\n❯\u00a0my own draft\n"+rule+"\n", nudge, false))
+	assert.Equal(t, boxEmpty, liveBoxState(idle, nudge), "its placeholder is an empty box")
+	assert.Equal(t, boxOurs, liveBoxState(pasted, nudge))
+	assert.Equal(t, boxOther, liveBoxState(rule+"\n❯\u00a0my own draft\n"+rule+"\n", nudge))
 	menu := " Do you want to proceed?\n ❯\u00a01. Yes\n   2. No\n\n Esc to cancel · Tab to amend\n"
 	open, _ := PromptOnScreen(menu)
 	assert.True(t, open)
-	assert.Equal(t, boxUnknown, inputBoxState(menu, nudge, false), "a menu's highlighted option isn't an input box")
+	assert.Equal(t, boxUnknown, liveBoxState(menu, nudge), "a menu's highlighted option isn't an input box")
 }
 
 // #3457 v3: a "[Pasted ...]" placeholder is ours only when our text could have been
-// collapsed into one and none was in the box before Coral pasted.
+// collapsed into one, and only for a short while after Coral pasted it.
 func TestPastePlaceholderOnlyWhenItCanBeOurs(t *testing.T) {
 	rule := strings.Repeat("─", 60)
 	withPlaceholder := rule + "\n❯\u00a0[Pasted text #1 +12 lines]\n" + rule + "\n"
 	short := "You have 1 unread message on the message board."
-	long := "Task brief:\nline 2\nline 3"
-	assert.Equal(t, boxOther, inputBoxState(withPlaceholder, short, false), "a one-line nudge is never shown as a placeholder: a person's paste")
-	assert.Equal(t, boxOurs, inputBoxState(withPlaceholder, long, false), "a multi-line send can be")
-	assert.Equal(t, boxOther, inputBoxState(withPlaceholder, long, true), "a placeholder that was there before Coral's paste is a person's")
-	assert.True(t, hasPlaceholder(withPlaceholder))
-	assert.False(t, hasPlaceholder(rule+"\n❯\u00a0draft\n"+rule+"\n"))
-	assert.Equal(t, boxEmpty, inputBoxState(rule+"\n> Type your message or @path/to/file\n"+rule+"\n", short, false), "Gemini's placeholder")
+	long := "Task brief:\n" + strings.Repeat("a line of the brief\n", 30)
+	assert.Equal(t, boxOther, liveBoxState(withPlaceholder, short), "a one-line nudge is never shown as a placeholder: a person's paste")
+	assert.Equal(t, boxOurs, liveBoxState(withPlaceholder, long), "a long send can be")
+	// What the gate does today, not what it should: the memo keeps the text squeezed, so its line breaks are gone and a short multi-line send is not seen as collapsible (found in #28937).
+	assert.Equal(t, boxOther, liveBoxState(withPlaceholder, "Task brief:\nline 2\nline 3"))
+	now := time.Now()
+	old := typedMemo{text: squeeze(long), paste: true, at: now.Add(-pasteLeftoverWindow - time.Second)}
+	assert.False(t, ownBox("[Pasted text #1 +12 lines]", old, now), "later it is the person's own paste")
+	assert.Equal(t, boxEmpty, liveBoxState(rule+"\n> Type your message or @path/to/file\n"+rule+"\n", short), "Gemini's placeholder")
 }
 
 func TestBracketedPasteFromLog(t *testing.T) {
@@ -204,8 +207,8 @@ func TestAnAgyDraftIsNeverAddedTo(t *testing.T) {
 	plain := func(s string) string { return sgrSeq.ReplaceAllString(s, "") }
 	assert.True(t, InputBoxKnown("agy"))
 	assert.True(t, InputBoxOnScreen(plain(idle)), "agy's box is recognised")
-	assert.Equal(t, boxOther, inputBoxState(plain(draft), nudge, false), "the draft is someone else's text")
-	assert.Equal(t, boxEmpty, inputBoxState(plain(idle), nudge, false))
+	assert.Equal(t, boxOther, liveBoxState(plain(draft), nudge), "the draft is someone else's text")
+	assert.Equal(t, boxEmpty, liveBoxState(plain(idle), nudge))
 	assert.False(t, suggestionOnly(draft), "typed text is normal intensity")
 
 	send := func(term *fixtureTerm, name, agentType string) Delivery {

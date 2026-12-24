@@ -20,7 +20,6 @@ import (
 // restart. Nothing the hub or an agent reaches writes them: no route does, and the file routes refuse a path under the data directory.
 const (
 	StateFile    = "state.json"
-	AckUsedFile  = "ack_used.json"
 	maxStateSize = 1 << 20
 	maxHistory   = 50
 )
@@ -239,62 +238,4 @@ func unionVersions(a, b []string) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// AckStore is the set of relaunch tokens already used (#5245 section 13), kept in ack_used.json so a token used before a restart is still used.
-// Entries are kept until they would have expired.
-type AckStore struct {
-	dir string
-}
-
-type ackFile struct {
-	Used map[string]int64 `json:"used"` // token id -> unix seconds it expires
-}
-
-const maxAckEntries = 4096
-
-// newAckStore opens dir's store.
-func newAckStore(dir string) *AckStore { return &AckStore{dir: dir} }
-
-// Use marks id used until expires and reports whether it was unused: false is a repeat. An unreadable store is an error (fail closed: nothing is
-// treated as unused when the record of what was used cannot be read).
-func (a *AckStore) Use(id string, expires, now time.Time) (bool, error) {
-	if id == "" {
-		return false, errors.New("an empty token id")
-	}
-	path := filepath.Join(a.dir, AckUsedFile)
-	var f ackFile
-	b, err := readPrivate(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-	case err != nil:
-		return false, err
-	default:
-		if err := json.Unmarshal(b, &f); err != nil {
-			return false, fmt.Errorf("%w: %v", ErrCorrupt, err)
-		}
-	}
-	if f.Used == nil {
-		f.Used = map[string]int64{}
-	}
-	for k, exp := range f.Used {
-		if exp <= now.Unix() {
-			delete(f.Used, k)
-		}
-	}
-	if _, repeat := f.Used[id]; repeat {
-		return false, nil
-	}
-	if len(f.Used) >= maxAckEntries {
-		return false, errors.New("too many unexpired tokens")
-	}
-	f.Used[id] = expires.Unix()
-	out, err := json.Marshal(f)
-	if err != nil {
-		return false, err
-	}
-	if err := writePrivate(path, out); err != nil {
-		return false, err
-	}
-	return true, nil
 }

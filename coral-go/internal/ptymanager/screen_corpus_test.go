@@ -27,7 +27,7 @@ type screenLabel struct {
 	WhyPrefix      string `json:"why_prefix"`      // the start of PromptOnScreen's reason ("" when no prompt)
 	PromptHold     bool   `json:"prompt_hold"`     // isPromptHold: a real prompt, not a footer or busy screen
 	InputBox       bool   `json:"input_box"`       // InputBoxOnScreen
-	Box            string `json:"box"`             // inputBoxState for a one-line nudge: unknown, empty, ours, other
+	Box            string `json:"box"`             // liveBoxState for a one-line nudge: unknown, empty, ours, other
 	SuggestionOnly bool   `json:"suggestion_only"` // suggestionOnly on the styled screen
 	Login          bool   `json:"login,omitempty"` // ClaudeLoginOnScreen: one of Claude's sign-in screens (#3830)
 	Note           string `json:"note,omitempty"`
@@ -68,7 +68,7 @@ func readScreen(styled string) screenLabel {
 	l := screenLabel{
 		Prompt:         open,
 		InputBox:       InputBoxOnScreen(screen),
-		Box:            boxStateNames[inputBoxState(screen, corpusNudge, false)],
+		Box:            boxStateNames[liveBoxState(screen, corpusNudge)],
 		SuggestionOnly: suggestionOnly(styled),
 	}
 	l.Login, _ = ClaudeLoginOnScreen(screen)
