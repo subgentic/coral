@@ -31,7 +31,15 @@ let merges = null, mergesLoading = false;
 let deploys = null, deploysAsked = false; // the Deploys queues the sidebar lists (GET /api/merges/queues): null until read
 let spendView = null, spendLoading = false, spendName = ''; // the Spend queues (task #24844): their view loads with the tab, for the sidebar's Spend section; the queue picked ('' is the first)
 let chosen = 'local', active = false, wired = false, drawn = '', query = '', sideNav = null;
+let hist = null, histAsked = false;
 let spread = null, spreadAt = 0, spreadAsked = false; // this computer's spread report (GET /api/resources/spread): the last 4 hours, read at most every 30 s while the tab is open
+/** History tab (task #29058): its module loads when the tab is first picked; it reads the runs itself, when shown and on Refresh, and asks for a redraw when they arrive. */
+function historyView() {
+    if (hist || histAsked) return hist;
+    histAsked = true;
+    importOnce('./queue_history.js').then(m => { hist = m.createHistory(() => { if (active) drawQueueTab(); }); if (active) drawQueueTab(); }, () => { histAsked = false; });
+    return null;
+}
 async function readSpread() {
     if (!active || view !== 'resource' || resTab !== 'spread' || current() !== 'local' || document.hidden || spreadAsked || Date.now() - spreadAt < 30000) return;
     spreadAsked = true;
@@ -174,12 +182,12 @@ function queryNow() {
     if (view === 'spend') { const n = shownSpend(); return n ? `?spend=${encodeURIComponent(n)}` : ''; }
     const name = shownResource(), p = new URLSearchParams();
     if (name) p.set('resource', name);
-    if (resTab === 'spread') p.set('tab', 'spread');
+    if (resTab !== 'slots') p.set('tab', resTab);
     const q = p.toString(); return q ? `?${q}` : '';
 }
 function pickTab(tab) {
     if (tab === resTab) return;
-    resTab = tab; resName = shownResource();
+    resTab = tab; resName = shownResource(); hist?.stale(); // each time the History tab is picked it reads again
     note({ view: 'queue', query: queryNow() });
     drawQueueTab();
     document.getElementById(`queue-res-tab-${tab}`)?.focus({ preventScroll: true });
@@ -222,16 +230,17 @@ const emptyState = (line, hint) => { const box = el('div', 'empty-state'); box.s
 const NOTHING = ['Nothing is waiting for a computer', 'When an agent needs a shared computer, it lines up here: who holds it, who waits, and for how long. An Orchestrator defines a resource with coral-board resource.'];
 /** A view's title row: the title at the left, the Docs button at the right (task #24946; Resources and each resource open the resource queue's page, a Deploys queue the Merges view's). */
 const titleRow = (title, topic) => { const row = el('div', 'queue-tab-head'); row.append(title, docsButton(topic)); return row; };
-const RES_TABS = [['slots', 'Slots and line'], ['spread', 'Spread across computers']];
+const RES_TABS = [['slots', 'Slots and line'], ['history', 'History'], ['spread', 'Spread across computers']];
 /** A resource's tabs (the spec's mock 1): Slots and line, and Spread across computers, which was its own sidebar entry. Left and Right move between them. */
 function resourceTabs(name) {
+    const tabs = RES_TABS.filter(([key]) => name || key !== 'spread'); // All resources has no Spread: it is one pool's report
     const strip = el('div', 'tabs queue-res-tabs'); strip.setAttribute('role', 'tablist'); strip.setAttribute('aria-label', name ? `${name}: views` : 'Resource views');
-    for (const [key, label] of RES_TABS) {
+    for (const [key, label] of tabs) {
         const b = el('button', 'tab queue-res-tab', label); b.type = 'button'; b.id = `queue-res-tab-${key}`; b.dataset.tab = key;
         b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(resTab === key)); b.setAttribute('aria-controls', 'queue-res-panel'); b.tabIndex = resTab === key ? 0 : -1;
         if (resTab === key) b.classList.add('active');
         b.addEventListener('click', () => pickTab(key));
-        b.addEventListener('keydown', e => { if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); const i = RES_TABS.findIndex(t => t[0] === key), n = RES_TABS.length; pickTab(RES_TABS[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n][0]); });
+        b.addEventListener('keydown', e => { if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return; e.preventDefault(); const i = tabs.findIndex(t => t[0] === key), n = tabs.length; pickTab(tabs[e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n][0]); });
         strip.append(b);
     }
     return strip;
@@ -242,7 +251,7 @@ const spendSig = () => (spendView?.list() || []).map(q => [q.name, (q.budgets ||
 export function drawQueueTab() {
     const host = body(); if (!host) return;
     // Spread has no search filter; hide the sidebar row and refresh its phone mirror.
-    const noSearch = view === 'resource' && resTab === 'spread';
+    const noSearch = view === 'resource' && (resTab === 'spread' || resTab === 'history');
     const search = document.getElementById('queue-search')?.closest('.sidebar-search');
     if (search && search.hidden !== noSearch) { search.hidden = noSearch; repaintPhoneBarSearch(); }
     const id = current(); if (id !== AQ.queueMachine()) AQ.setQueueMachine(id);
@@ -284,7 +293,7 @@ export function drawQueueTab() {
     if (infoKey) I.addInfo(infoKey, [res.description]);
     parts.push(titleRow(infoKey ? I.titled('h2', 'queue-tab-title', name, infoKey) : el('h2', 'queue-tab-title', name || 'All resources'), 'resource-queue')); // the Docs button at the right (task #24946)
     if (res) parts.push(el('p', 'queue-tab-desc', `Resources · ${resourceKind(res)}${res.machine ? ` on ${res.machine}` : ''}`));
-    if (name) parts.push(resourceTabs(name));
+    parts.push(resourceTabs(name));
     if (choices().length > 1) {
         const bar = el('div', 'queue-tab-bar');
         bar.append(FM.filterMenu('queue-computer', { name: 'Computer', items: choices().map(c => ({ key: c, label: machineLabel(c) + (machineOnline(c) ? '' : ' (offline)') })), current: id, onPick: v => { chosen = v; drawQueueTab(); } })); // the one filter control (task #24554)
@@ -295,13 +304,16 @@ export function drawQueueTab() {
     const spec = AQ.queueTable(rows, !!query, name ? {} : { openHref: n => `?resource=${encodeURIComponent(n)}` }); // All resources: a resource's heading opens its own view
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
     if (resTab === 'spread' && id === 'local') readSpread();
-    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.contentSignature, query, isPhoneLayout(), all.length, deploys, spendSig()]);
+    const histNow = resTab === 'history' ? historyView() : null; histNow?.read(name, id);
+    const sig = JSON.stringify([view, resTab, name, res?.description, spread, id, choices().map(c => [c, machineLabel(c), machineOnline(c)]), statusLines(id), spec.contentSignature, histNow?.sig() ?? 0, query, isPhoneLayout(), all.length, deploys, spendSig()]);
     if (sig === drawn && host.firstChild) { AQ.updateQueueClocks(host, rows); return; }
     const drawnAs = `${view}:${resTab}:${name}`;
     if (drawnAs === drawnView && document.querySelector('#queue-tab-body .dt-mail-menu:not([hidden])')) return; // a phone's row menu is open: the next change draws it
     const panel = el('div', 'queue-res-panel'); panel.id = 'queue-res-panel';
-    if (name) { panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', `queue-res-tab-${resTab}`); }
-    if (resTab === 'slots' || !name) {
+    panel.setAttribute('role', 'tabpanel'); panel.setAttribute('aria-labelledby', `queue-res-tab-${resTab}`);
+    if (resTab === 'history') {
+        panel.append(histNow ? histNow.panel(name, id === 'local' ? '' : machineLabel(id)) : emptyState('Loading history…'));
+    } else if (resTab === 'slots' || !name) {
         if (!rows.length && !AQ.queueUnavailable()) panel.append(emptyState(...(!all.length && AQ.queueLoaded() ? NOTHING : [spec.empty.line, spec.empty.hint]))); // no entry: the page says why (a search that matches none, a queue not read yet, nothing defined)
         else { const wrap = el('div', 'queue-tab-table'); wrap.dataset.machine = id; wrap.append(spec.node()); panel.append(wrap); }
     } else {
@@ -337,7 +349,7 @@ export function showQueueTab() {
     const p = new URLSearchParams(window.location.search), picked = p.getAll('view'), one = picked.length === 1 ? picked[0] : '';
     if (p.has('spend')) { view = 'spend'; spendName = p.get('spend') || ''; } // ?spend=NAME: a Spend queue (task #24844)
     else if (p.has('deploy') || one === 'merges' || one === 'deploys') { view = 'deploy'; deployId = p.get('deploy') || ''; } // ?view=merges: the old address of the Merges view
-    else { view = 'resource'; resName = p.get('resource') || ''; resGroup = ''; resTab = one === 'spread' || p.get('tab') === 'spread' ? 'spread' : 'slots'; } // ?view=spread: the old address of Spread across computers, now the first pool's Spread tab
+    else { view = 'resource'; resName = p.get('resource') || ''; resGroup = ''; resTab = one === 'spread' || p.get('tab') === 'spread' ? 'spread' : p.get('tab') === 'history' ? 'history' : 'slots'; } // ?view=spread: the old address of Spread across computers, now the first pool's Spread tab
     active = true;
     if (view === 'deploy') loadMerges(); else stopMergesClock();
     readDeploys();

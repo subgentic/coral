@@ -116,3 +116,11 @@
 /* Finished tagged releases stay available without filling the current queue (#25341). */
 .queue-merges-shipped { margin-top: 16px; }
 .queue-merges-shipped > summary { display: list-item; cursor: pointer; padding: 12px; }
+
+/* History (task #29058): the recent runs under their own heading and Refresh, and how each one ended as a pill */
+.queue-hist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.queue-hist-head > h3 { margin: 0; }
+.queue-hist-why { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-small, 0.85em); white-space: nowrap; background: var(--bg-tertiary, var(--border)); color: var(--text-secondary); }
+.queue-hist-ok { background: rgba(var(--success-rgb, 46, 160, 67), 0.16); color: var(--success); }
+.queue-hist-warn { background: rgba(var(--accent-rgb), 0.16); color: var(--link-text, var(--accent)); }
+.queue-hist-bad { background: rgba(var(--error-rgb, 218, 54, 51), 0.16); color: var(--error); }
