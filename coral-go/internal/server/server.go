@@ -606,13 +606,6 @@ func (s *Server) AgentsSlept(ctx context.Context, sessionIDs []string) {
 	}
 }
 
-// CodexUpdated relaunches, off the reconciler's pass, a Codex agent whose CLI updated itself and exited (#28979).
-func (s *Server) CodexUpdated(ctx context.Context, sessionID string) {
-	if s.sessHandler != nil {
-		go s.sessHandler.RelaunchUpdatedCodex(context.WithoutCancel(ctx), sessionID)
-	}
-}
-
 // RunDialogWatch reads the awake agents' screens for a prompt that waits for the person (#11437) until ctx ends.
 func (s *Server) RunDialogWatch(ctx context.Context) {
 	if s.sessHandler != nil {
