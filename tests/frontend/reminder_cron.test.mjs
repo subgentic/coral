@@ -29,3 +29,11 @@ assert.equal(nextRun('0 0 29 2 *', new Date(2026, 0, 1)).getFullYear(), 2028);
 // the list says a cron reminder in words (the line is the tooltip, where it is drawn)
 assert.match(scheduleWords({ schedule_kind: 'cron', at: '0 9 * * 1-5', timezone: 'Europe/Berlin' }), /^Weekdays at .+ · Europe\/Berlin$/);
 console.log('PASS reminder_cron');
+
+// Sidebar reminder text shares the editor's schedule model but never its short auto-name cutoff.
+const { reminderText } = await importUi('agent_reminders');
+const full = 'A complete reminder instruction with more than sixty characters and its final words intact.';
+assert.deepStrictEqual(reminderText({ name: full.slice(0, 60), instruction: full }), { heading: full, body: '', named: false });
+assert.deepStrictEqual(reminderText({ name: 'Morning check', instruction: full }), { heading: 'Morning check', body: full, named: true });
+assert.equal(reminderText({ name: 'Legacy reminder' }).heading, 'Legacy reminder');
+assert.equal(reminderText({ name: 'Read the', instruction: 'Read\n the full text' }).body, '');

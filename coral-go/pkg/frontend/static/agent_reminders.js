@@ -19,6 +19,12 @@ export function whenWords(r) {
     return scheduleWords(r);
 }
 
+export function reminderText(r) {
+    const instruction = r.instruction || r.name || '';
+    const named = !!r.name && !instruction.replace(/\s+/g, ' ').trim().startsWith(r.name);
+    return { heading: named ? r.name : instruction, body: named ? instruction : '', named };
+}
+
 const button = (text, fn, cls = 'btn') => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
 
 /** Mounts the section on host for the agent (its team key, session id and the name the board knows it by). Resolves when the first read is done. */
@@ -48,7 +54,10 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         if (slots) slots.count.textContent = String(rows.length);
         if (!rows.length) cards.append(el('p', 'chief-check-hint', slots ? 'None. A reminder sends this agent a message at a time you choose.' : 'No reminders yet. Add one to start.'));
         for (const r of rows) {
-            const card = el('section', 'chief-check-card'); card.append(el('h4', '', r.name));
+            const card = el('section', 'chief-check-card');
+            const words = reminderText(r);
+            card.append(el('h4', '', words.heading));
+            if (words.body) card.append(el('p', 'agent-rem-instruction', words.body));
             const when = el('p', 'chief-check-hint', `${whenWords(r)}${r.paused ? ' · Off' : ''} · ${who}`);
             if (r.schedule_kind === 'cron') when.title = `Cron line: ${r.at}`; // the line behind the words (#21330)
             card.append(when);
@@ -70,14 +79,14 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
                 rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = 'Reminder deleted.';
             });
             remove.setAttribute('aria-label', `Delete the reminder ${r.name}`);
-            acts.append(remove); card.append(acts); cards.append(card);
+            acts.append(button('Edit', () => editor(r)), remove); card.append(acts); cards.append(card);
         }
     }
     /** Chief's check editor, for a reminder: the same dialog, fields, unsaved-changes guard and buttons. */
-    function editor() {
+    function editor(current = null) {
         const dialog = el('dialog', 'modal-content dlg-form chief-check-editor');
         dialog.setAttribute('aria-labelledby', 'agent-rem-editor-title');
-        const heading = el('h2', '', 'New reminder'); heading.id = 'agent-rem-editor-title';
+        const heading = el('h2', '', current ? 'Edit reminder' : 'New reminder'); heading.id = 'agent-rem-editor-title';
         const form = el('form', 'chief-check-form');
         let dirty = false, busy = false;
         const field = (label, input) => { const wrap = el('label', 'chief-check-field', label); wrap.append(input); form.append(wrap); return input; };
@@ -88,6 +97,8 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         const when = el('input'); field('Time', when);
         let save = null; const cron = cronField({ onRead: ok => { if (save) save.disabled = !ok; } }); form.append(cron.box); // a line that will not do keeps Save off
         form.append(el('p', 'chief-check-hint', `The reminder wakes ${who} and stays open until it marks it done.`));
+        const timezone = el('input'); timezone.value = current?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; field('Time zone', timezone);
+        const wake = el('input'); wake.type = 'checkbox'; wake.checked = current ? current.wake_if_asleep !== false : true; field('Wake the agent if asleep', wake);
         const error = el('p', 'chief-check-error'); error.setAttribute('role', 'alert'); error.hidden = true;
         const footer = el('div', 'chief-check-actions');
         const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button';
@@ -96,6 +107,15 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         footer.append(error, cancel, discard, save); form.append(footer); dialog.append(heading, form);
         const sync = () => { const k = kind.value; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; when.parentElement.hidden = k === 'every' || k === 'cron'; when.type = k === 'once' ? 'datetime-local' : 'time'; when.parentElement.firstChild.textContent = k === 'once' ? 'Date and time' : 'Time'; when.value = ''; cron.show(k === 'cron'); };
         kind.addEventListener('change', () => { sync(); if (kind.value === 'cron') cron.input.focus(); }); sync();
+        if (current) {
+            text.value = current.instruction || current.name || '';
+            kind.value = current.schedule_kind === 'interval' ? 'every' : current.schedule_kind; sync();
+            every.value = String(current.every_minutes);
+            const at = current.at || '';
+            if (current.schedule_kind === 'weekly') { day.value = at.split(' ')[0]; when.value = at.split(' ')[1] || ''; }
+            else if (current.schedule_kind === 'cron') { cron.input.value = at; cron.read(); }
+            else when.value = at;
+        }
         const closing = () => {
             if (busy) return;
             if (dirty) { error.hidden = false; error.textContent = 'You have unsaved changes. Keep editing or discard them.'; discard.hidden = false; discard.focus(); }
@@ -108,20 +128,20 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         form.addEventListener('input', () => { dirty = true; }); form.addEventListener('change', () => { dirty = true; });
         form.addEventListener('submit', async ev => {
             ev.preventDefault(); if (busy || !form.reportValidity()) return;
-            const body = { text: text.value.trim(), ...(board ? { board, to: agent.subscriber_id || agent.name } : { session_id: agent.session_id }), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
+            const body = { text: text.value.trim(), ...(current ? {} : board ? { board, to: agent.subscriber_id || agent.name } : { session_id: agent.session_id }), timezone: timezone.value.trim() || 'UTC', no_wake: !wake.checked, ...(current && reminderText(current).named ? { name: current.name } : {}) };
             if (!body.text) { error.hidden = false; error.textContent = 'Say what to remind it of.'; return; }
-            if (kind.value === 'every') { body.kind = 'every'; body.every_minutes = Number(every.value); body.timezone = 'UTC'; }
+            if (kind.value === 'every') { body.kind = 'every'; body.every_minutes = Number(every.value); if (!current) body.timezone = 'UTC'; }
             else if (kind.value === 'cron') { const line = cron.read(); if (!line) { cron.input.focus(); return; } body.kind = 'cron'; body.at = line; } // the line as the server keeps it, in this computer's zone
             else { if (!when.value) { error.hidden = false; error.textContent = 'Choose when.'; return; } body.kind = kind.value; body.at = (kind.value === 'weekly' ? `${day.value} ` : '') + when.value.slice(0, 16); }
             busy = true; save.disabled = cancel.disabled = discard.disabled = true; error.hidden = true; form.setAttribute('aria-busy', 'true');
             try {
-                const r = await fetch(list, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+                const r = await fetch(current ? `${list}/${encodeURIComponent(current.id)}` : list, { method: current ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
                 if (!r || !r.ok) {
                     const why = r ? (await r.json().catch(() => ({}))).error : '';
-                    error.hidden = false; error.textContent = why ? `Could not add it: ${why}` : 'Could not add the reminder. Try again.';
+                    error.hidden = false; error.textContent = why ? `Could not ${current ? 'save' : 'add'} it: ${why}` : `Could not ${current ? 'save' : 'add'} the reminder. Try again.`;
                     return;
                 }
-                rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = 'Reminder added.'; dirty = false; dialog.close();
+                rows = (await read()) || rows; draw(); say.className = 'chief-check-hint agent-rem-say'; say.textContent = current ? 'Reminder saved.' : 'Reminder added.'; dirty = false; dialog.close();
             } finally { busy = false; save.disabled = cancel.disabled = discard.disabled = false; form.removeAttribute('aria-busy'); if (kind.value === 'cron') cron.read(); }
         });
         document.body.append(dialog); dialog.showModal(); text.focus();
