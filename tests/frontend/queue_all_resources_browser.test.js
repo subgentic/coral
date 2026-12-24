@@ -40,7 +40,7 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             if (!mobile) assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key="resource:"] .view-list-sub, #queue-nav-list button[data-key="resource:"] .view-list-count')].map(e => e.textContent)`), ['2 resources', '1 waiting'], 'what All holds, under its name, and who waits across them');
             assert.equal(await current(), 'resource:', w + ': /queue opens All resources');
             assert.equal(await title(), 'All resources');
-            assert.equal(await ev(`!!document.querySelector('#queue-tab-body .queue-res-tabs')`), false, 'All has no Slots / Spread tabs');
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-res-tab')].map(b => b.textContent)`), ['Slots and line', 'History'], 'All has Slots and line and History, and no Spread (that is one pool\'s report; task #29058)');
             assert.deepEqual(await groups(), ['mac-heavy: 1 of 1 in use, 1 waiting, on Mac', 'mini: 0 of 2 in use, on mini'], w + ': every resource in the one table');
             assert.match(await ev(`document.getElementById('queue-tab-body').textContent`), /QA Engineer/);
             assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, 'no sideways page scroll');

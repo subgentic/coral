@@ -8,6 +8,7 @@ const { connect } = require('./agent_view_harness');
 const { compareGolden } = require('./helpers/builder_golden');
 const BASE = require('./test_base').BASE;
 const { ranJs } = require('./helpers/bundle_files');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults'); // task #28914: a fresh Needs you is ungrouped; this suite draws the grouped list
 // Since the page split (#27297, #27550) most lazy modules are served inside a merged file, so a module's own URL is never requested: wait until each has run.
 const ranAll = names => `Promise.all(${JSON.stringify(names)}.map(n => ${ranJs('${n}').replace("'./${n}'", "'./' + n")})).then(a => a.every(Boolean))`;
 const GOLDEN = path.join(__dirname, 'fixtures', 'startup_sequence_golden.json');
@@ -66,7 +67,7 @@ const RECORDER = `(() => {
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: RECORDER });
         await Emulation.setDeviceMetricsOverride({ width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+        await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
         await waitFor(`window.__coralReady && window.__coralReady.parts && ['liveList', 'liveListLoaded', 'feed', 'history', 'settings'].every(k => window.__coralReady.parts[k])`, 'the page to be ready', 20000); // the five required parts: the two optional ones (inboxListDrawn, hubFrameLoaded) stay false on this page (#12124)
         await waitFor(ranAll(['launch_disclosure.js']), 'the launch notice module, requested after the first paint', 20000); // the golden keeps it in the list: it is waited for, not dropped, so a slow first paint does not move the list
         await waitFor(ranAll(['status_groups.js', 'hub_indicator.js', 'operator_here.js', 'settings_remote_status.js']), 'the other modules the first draw and the start tasks ask for', 20000); // #21634: status_groups.js is asked for by the first list draw, a millisecond after launch_disclosure.js on a fast run; the snapshot was taken between the two and the golden lost it. They are all waited for too.

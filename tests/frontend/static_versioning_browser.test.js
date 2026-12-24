@@ -42,7 +42,8 @@ const UNVERSIONED_OK = new Set(['/static/sw.js', '/static/panel_host.html', '/st
         assert.equal(await ev('window.__coralStatic'), prefix, 'the page knows its static prefix');
 
         const order = await ev(`Array.from(document.querySelectorAll('script[type=module]')).map(s => s.src)`);
-        assert.deepEqual(order.map(u => new URL(u).pathname.split('/').pop()), ['app.js'], 'app.js is the one module tag (csp_compat.js is gone, #3645)');
+        assert.deepEqual(order.map(u => new URL(u).pathname.split('/').pop()).filter(n => n !== 'test_hooks.js'), ['app.js'], // a test-hooks page (this runner's) also loads test_hooks.js before the page does (#28941, #29118)
+             'app.js is the one module tag (csp_compat.js is gone, #3645)');
         // The startup graph is one file (the bundled family, #4228): its modules are not requests of their own, and a module that
         // is loaded later (importOnce) is the original file at the same prefix, importing the bundle's instances through its stub.
         const acts = cold.filter(r => r.url.endsWith('/actions.js'));

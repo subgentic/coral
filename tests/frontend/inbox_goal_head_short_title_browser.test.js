@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
+const { seedNeedsDefaults } = require('./helpers/needs_defaults'); // task #28914: a fresh Needs you is ungrouped; this suite draws the grouped list
 
 const GOAL = 'We are starting a small open-source tool called Tidepool. It reads tide tables from a CSV file, draws the next week as a chart and warns when a low tide falls in daylight, so people can plan rock-pool walks.';
 const SHORT = 'We are starting a small open-source tool called Tidepool';
@@ -21,7 +22,7 @@ const ASK = 'What private contact should the code of conduct give for reporting 
             const at = `${w}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Emulation.setEmulatedMedia({ features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`); // a fresh Needs you: grouped by Goal, Show tasks On
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await ev(`localStorage.clear(); sessionStorage.clear(); true`); // a fresh Needs you: grouped by Goal, Show tasks On
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady('startup', 'liveList', 'settings');
             await ev(`(() => { window.__asks = [{ board: 'tide-team', board_label: 'tide-team', kind: 'ask', id: 51, asker: 'Orchestrator', goal_id: 1, goal_title: ${JSON.stringify(GOAL)}, task_id: 1, task_title: ${JSON.stringify(GOAL)}, text: ${JSON.stringify('@Operator ' + ASK)}, at: new Date(Date.now() - 60000).toISOString() }];
                 const orig = window.fetch.bind(window); window.fetch = (u, o) => String(u) === '/api/operator-asks' ? Promise.resolve(new Response(JSON.stringify(window.__asks), { status: 200, headers: { 'Content-Type': 'application/json' } })) : orig(u, o); return true; })()`);

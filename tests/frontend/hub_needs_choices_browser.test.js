@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { setupHubWorld, BASE } = require('./helpers/hub_world');
 const { coralReady } = require('./helpers/wait');
+const { seedNeedsDefaults } = require('./helpers/needs_defaults'); // task #28914: a fresh Needs you is ungrouped; this suite draws the grouped list
 const CASES = [
     ['Yes/No', 'Run the migration?', [{ n: 1, label: 'Yes', action: 'select' }, { n: 2, label: 'No', action: 'select' }], ['Yes', 'No']],
     ['custom choices', 'Pick a color:', [{ n: 1, label: 'Red', action: 'select' }, { n: 2, label: 'Blue', action: 'select' }, { n: 3, label: 'Always pick Red from now on', action: 'select' }], ['Red', 'Blue']],
@@ -25,7 +26,7 @@ const CASES = [
                         if (m === 'GET' && /\\/api\\/sessions\\/live\\/[^/]+\\/chat$/.test(p)) return json({ messages: [], total: 0, prompt_options: { question: ${JSON.stringify(question)}, ask_id: 'ask-1', multi: false, options: ${JSON.stringify(options)} } });
                         return real(u, o); };
                 })()` });
-                await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev, 'startup', 'liveList', 'settings');
+                await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev, 'startup', 'liveList', 'settings');
                 if (mobile) { await ev(`document.getElementById('nav-select').click(); true`); await waitFor(`!!document.querySelector('#nav-more-menu [data-arg="hub-inbox"]')`, at + 'Inbox in the view dropdown', 8000); await ev(`document.querySelector('#nav-more-menu [data-arg="hub-inbox"]').click(); true`); }
                 else await ev(`window.switchNavTab('hub-inbox'); true`);
                 await ev(`import(${S}+'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
