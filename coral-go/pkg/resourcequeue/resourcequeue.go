@@ -1142,8 +1142,35 @@ func (q *Queue) abandoned(e *Entry) bool {
 // resumedAfter is how long Reap may go unrun before the silence of the waiting commands is no longer held against them: twice the stale window, far past the 15 s tick and past a slow pass.
 func resumedAfter(stale time.Duration) time.Duration { return 2 * stale }
 
+// goneAgents asks Config.Alive about each agent that holds or waits for a place, and returns the ones that are gone. Alive reads the board's database (is the agent still subscribed), so it is asked here with
+// the queue's lock free: Reap used to ask it under the lock, and a board read waiting for a reader connection then stopped every queue call, while the requests that held the reader connections waited
+// for the queue's lock: nothing moved until the server was restarted (#28631, the 2026-12-24 stall dump).
+func (q *Queue) goneAgents() map[string]bool {
+	if q.cfg.Alive == nil {
+		return nil
+	}
+	q.mu.Lock()
+	seen := map[string]bool{}
+	var agents []string
+	for _, e := range q.entries {
+		if a := e.Claimant.Agent; !seen[a] {
+			seen[a] = true
+			agents = append(agents, a)
+		}
+	}
+	q.mu.Unlock()
+	gone := map[string]bool{}
+	for _, a := range agents {
+		if !q.cfg.Alive(a) {
+			gone[a] = true
+		}
+	}
+	return gone
+}
+
 // Reap ends the holds whose lease ran out and drops the entries of agents that are no longer alive, then grants the waiting. Call it from a timer; every other call also keeps the line honest.
 func (q *Queue) Reap() (ended []Entry, err error) {
+	gone := q.goneAgents()
 	q.mu.Lock()
 	now := q.now()
 	if !q.swept.IsZero() && now.Sub(q.swept) > resumedAfter(q.cfg.WaitStale) {
@@ -1159,7 +1186,7 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 	var kept []*Entry
 	changed := false // nothing is written (an fsync) when the pass found nothing to do (#27680)
 	for _, e := range q.entries {
-		dead := q.cfg.Alive != nil && !q.cfg.Alive(e.Claimant.Agent)
+		dead := gone[e.Claimant.Agent] // asked above, outside the lock; an agent that came after that is alive
 		runsBefore := len(e.Runs)
 		expired := !e.Waiting() && !e.Lease.IsZero() && !now.Before(e.Lease)
 		orphaned := !e.Waiting() && !dead && e.dropDeadRuns(q.cfg.PidAlive)

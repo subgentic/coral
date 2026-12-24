@@ -453,3 +453,29 @@ func TestAPlaceTheHookMadeIsNotTakenForAbandonedForNotAsking(t *testing.T) {
 	st, _ := q.Status("mac")
 	assert.Equal(t, []string{"hooked"}, names(st.Holders), "the hook's place waited five minutes and still gets the slot")
 }
+
+// #28631: Reap asks Alive (a board database read) with the queue's lock free. Asked under the lock, a board read that waited for a reader connection stopped every queue call, while the requests that held the reader
+// connections waited for the queue's lock: the server hung until it was restarted.
+func TestReapAsksAliveWithTheQueueUnlocked(t *testing.T) {
+	var q *Queue
+	asked, held := 0, 0
+	alive := map[string]bool{"a": true, "b": true}
+	q, _ = fixture(t, Config{Alive: func(a string) bool {
+		asked++
+		if !q.mu.TryLock() {
+			held++
+			return alive[a]
+		}
+		q.mu.Unlock()
+		return alive[a]
+	}})
+	claim(t, q, "mac", "a", 0)
+	claim(t, q, "mac", "b", 0)
+	asked, held = 0, 0
+	alive["b"] = false
+	ended, err := q.Reap()
+	require.NoError(t, err)
+	assert.Equal(t, 2, asked, "each agent is asked once")
+	assert.Zero(t, held, "the queue's lock was free while Alive ran")
+	assert.Equal(t, []string{"b"}, names(ended), "and a gone agent still loses its place")
+}

@@ -3,6 +3,8 @@ package ptymanager
 import (
 	"testing"
 	"time"
+
+	"github.com/stretchr/testify/assert"
 )
 
 // A start spaced past MaxStartWait (the Codex first-start gap) keeps its mark for its whole delay (#18991).
@@ -42,4 +44,15 @@ func TestMarkStartPending_DoneNotesWhenItWasTyped(t *testing.T) {
 	if StartPending("s-18991-typed") {
 		t.Fatal("still pending")
 	}
+}
+
+// #28907: a start typed a moment ago still counts, for a grace; one typed long ago, or never, does not.
+func TestStartRecent_PendingThenTypedWithinGrace(t *testing.T) {
+	const name = "s-28907-recent"
+	assert.False(t, StartRecent(name, StartGrace), "no start was ever marked")
+	done := MarkStartPending(name+".0", 0)
+	assert.True(t, StartRecent(name, StartGrace), "scheduled and not typed")
+	done()
+	assert.True(t, StartRecent(name, StartGrace), "typed just now")
+	assert.False(t, StartRecent(name, 0), "a grace of nothing has run out at once")
 }

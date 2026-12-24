@@ -78,3 +78,24 @@ func StartPending(session string) bool {
 	}
 	return ok
 }
+
+// StartGrace is how long after a start line was typed its pane still shows the shell the CLI is about to replace: a reader that finds a bare shell inside it has not found an exit.
+const StartGrace = time.Minute
+
+// StartRecent reports whether a start for the session is scheduled and not typed yet, or was typed within grace (#28907). A wake or a failed send that finds a bare shell in
+// such a pane must not take it for an agent that exited: marking it asleep lets the next wake type a second launch line and mint a second token, which revokes the first one the running agent holds.
+func StartRecent(session string, grace time.Duration) bool {
+	if StartPending(session) {
+		return true
+	}
+	t, ok := StartTypedAt(session)
+	return ok && time.Since(t) < grace
+}
+
+// ResetStartMarks forgets every scheduled and typed start. A test server calls it so that one test's start does not hold a later test's session in its grace (#28907).
+func ResetStartMarks() {
+	pendingStarts.Lock()
+	defer pendingStarts.Unlock()
+	clear(pendingStarts.until)
+	clear(pendingStarts.typed)
+}

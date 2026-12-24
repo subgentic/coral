@@ -186,7 +186,9 @@ func (h *SessionsHandler) startAgentCLI(ctx context.Context, team, agentType, ta
 		d = g
 	}
 	if d <= 0 {
+		typed := ptymanager.MarkStartPending(target, 0) // a start typed at once is marked too, so the shell it leaves behind for a moment is not read as an exit (#28907)
 		err := sendLaunchCommand(h.withLaunchCLI(ctx, agentType), h.terminal, target, cmd)
+		typed()
 		if err == nil && agentType == at.Hermes {
 			h.deliverHermesFirstMessage(team, target) // what the agent is told is typed, not on the command line (hermes_runtime.go)
 		}
