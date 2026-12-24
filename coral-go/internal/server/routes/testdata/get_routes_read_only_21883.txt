@@ -95,6 +95,7 @@ GET /api/proposals view
 GET /api/queues view
 GET /api/resource-spread view
 GET /api/resources view
+GET /api/resources/history view
 GET /api/resources/{name} view
 GET /api/review-drafts/counts view
 GET /api/saved view

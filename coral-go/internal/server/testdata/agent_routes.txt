@@ -776,6 +776,7 @@ a PUT /api/spend-queues/{name}
 a DELETE /api/spend-queues/{name}
 a POST /api/spend-queues/{name}/spend
 a GET /api/resources
+b GET /api/resources/history
 a GET /api/resources/{name}
 a POST /api/resources/entries/{id}/move
 a POST /api/resources/{name}/claim

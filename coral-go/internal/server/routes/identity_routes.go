@@ -106,6 +106,7 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/analytics/outside-calls":                  "read how often agents called outside services, by service, agent, team and day (counts only, task #25490)",
 	"GET /api/analytics/waste":                          "read each agent's re-read share of input, cache expiries and idle compactions (names and counts only, #21057)",
 	"GET /api/analytics/resource-queue":                 "read how much the resource queue is used and whether it helps coordination (numbers only, #13671)",
+	"GET /api/resources/history":                        "read the runs the resource queue ended, newest first (names and times only, task #29057)",
 	"GET /api/chief":                                    "read which agent the Operator recorded as Chief (#11470)",
 	"GET /api/board/{project}/orchestrator-grant":       "read what a board's orchestrator may do",
 	"PUT /api/board/{project}/orchestrator-grant":       "change what a board's orchestrator may do (wake, sleep, archive (Stop), interrupt and start agents)",

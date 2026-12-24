@@ -87,6 +87,7 @@ GET /api/queues/{name} redact
 GET /api/record-actors redact
 GET /api/resource-spread redact
 GET /api/resources redact
+GET /api/resources/history redact
 GET /api/resources/{name} redact
 GET /api/review-drafts/counts redact
 GET /api/saved redact

@@ -75,6 +75,7 @@ GET /api/queues/templates view owner-only
 GET /api/queues/{name} view owner-only
 GET /api/resource-spread view owner-only
 GET /api/resources view owner-only
+GET /api/resources/history view owner-only
 GET /api/resources/{name} view owner-only
 GET /api/review-drafts/counts view owner-only
 GET /api/saved view owner-only
