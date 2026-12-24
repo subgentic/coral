@@ -120,6 +120,13 @@ func TestFileAndDiffReadsNeedTheSessionOfTheAgentNamed(t *testing.T) {
 			{"the matching id, named by its terminal session name", "claude-" + sidA, sidA, false},
 		} {
 			status, body := do(tc.name, mkCall(tc.sid))
+			if label == "open-in-editor" {
+				// A caller that is not the person at this computer's dashboard is refused before any session is read (task #28939 item 5.2), so a bounded caller never reaches the id check; the guard is the stricter refusal.
+				assert.Equal(t, http.StatusForbidden, status, "%s, %s: %s", label, tc.what, body)
+				assert.Contains(t, body, "Editors can only be opened by the person on this computer", "%s, %s", label, tc.what)
+				assert.NotContains(t, body, "agent b", "%s, %s: another agent's folder is never shown", label, tc.what)
+				continue
+			}
 			if tc.refused {
 				assert.Equal(t, http.StatusNotFound, status, "%s, %s: %s", label, tc.what, body)
 				assert.Contains(t, body, "live session not found", "%s, %s", label, tc.what)
