@@ -92,6 +92,42 @@ func (s *TaskStore) ListAgentTasksForSessions(ctx context.Context, sessionIDs []
 	return out, nil
 }
 
+// ListOpenAgentTaskStatesForSessions is ListAgentTasksForSessions for a caller that reads only an open task's id, agent name, title and status (the board status, #28920): the pending,
+// in progress, blocked and draft tasks of each session id, in sort order, with those four fields and the session id and nothing else. It is one query on the reader: the full read runs
+// several queries per task, finished ones included, on the writer connection. The status is the one the personal_task_update trigger projects into the completed column, read back.
+func (s *TaskStore) ListOpenAgentTaskStatesForSessions(ctx context.Context, sessionIDs []string) (map[string][]AgentTask, error) {
+	out := map[string][]AgentTask{}
+	if len(sessionIDs) == 0 {
+		return out, nil
+	}
+	ids, err := sessionIDsJSON(sessionIDs)
+	if err != nil {
+		return nil, err
+	}
+	var tasks []AgentTask
+	if err := s.reader().SelectContext(ctx, &tasks,
+		`SELECT id, agent_name, session_id, title, completed FROM agent_tasks
+		 WHERE session_id IN (SELECT value FROM json_each(?)) AND completed IN (0, 2, 4, 5) ORDER BY session_id, sort_order`, ids); err != nil {
+		return nil, err
+	}
+	for i := range tasks {
+		switch tasks[i].Completed {
+		case AgentTaskInProgress:
+			tasks[i].Status = "in_progress"
+		case AgentTaskBlocked:
+			tasks[i].Status = "blocked"
+		case AgentTaskDraft:
+			tasks[i].Status = "draft"
+		default:
+			tasks[i].Status = "pending"
+		}
+		if tasks[i].SessionID != nil {
+			out[*tasks[i].SessionID] = append(out[*tasks[i].SessionID], tasks[i])
+		}
+	}
+	return out, nil
+}
+
 // CreateAgentTask creates a new task with auto-incrementing sort order.
 // CreateAgentTask has no production caller: it is exported for the team-availability test in internal/server/routes.
 func (s *TaskStore) CreateAgentTask(ctx context.Context, agentName, title string, sessionID *string, displayName *string) (*AgentTask, error) {

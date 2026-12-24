@@ -290,7 +290,7 @@ func (h *SessionsHandler) loadBoardStatus(r *http.Request, trace *phaseTrace, na
 		snap.waitsBySubscriber[waits[i].SubscriberID] = &waits[i]
 	}
 	// Every listed agent's personal tasks in one query, not one per agent (#4154).
-	if snap.personalBySession, err = h.ts.ListAgentTasksForSessions(ctx, ids); err != nil {
+	if snap.personalBySession, err = h.ts.ListOpenAgentTaskStatesForSessions(ctx, ids); err != nil {
 		return nil, internal(err)
 	}
 	now := time.Now()

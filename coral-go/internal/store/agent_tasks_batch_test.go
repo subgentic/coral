@@ -49,3 +49,47 @@ func TestListAgentTasksForSessionsMatchesListAgentTasks(t *testing.T) {
 }
 
 func ptrInt(v int) *int { return &v }
+
+// #28920: the light read the board status uses gives, for the open tasks, what the full read gives
+// for the fields it keeps (id, agent, session, title, status), in the same order, with tasks in all
+// seven states and a task of another agent and of another session.
+func TestListOpenAgentTaskStatesMatchesTheFullRead(t *testing.T) {
+	db, err := openCopyOfTemplate(t, filepath.Join(t.TempDir(), "coral.db"))
+	require.NoError(t, err)
+	defer db.Close()
+	s := NewTaskStore(db)
+	ctx := context.Background()
+	one, two := "s-one", "s-two"
+	// The seven states, set on the board task as the engine does; the personal_task_update trigger projects each into the completed column.
+	for i, status := range []string{"pending", "completed", "in_progress", "skipped", "blocked", "draft", "review_pending"} {
+		task, err := s.CreateAgentTask(ctx, "dev", "task "+string(rune('A'+i)), &one, nil)
+		require.NoError(t, err)
+		_, err = s.db.ExecContext(ctx, "UPDATE board_tasks SET status=? WHERE id=?", status, task.ID)
+		require.NoError(t, err)
+	}
+	_, err = s.CreateAgentTask(ctx, "other", "O", &one, nil)
+	require.NoError(t, err)
+	_, err = s.CreateAgentTask(ctx, "dev", "T", &two, nil)
+	require.NoError(t, err)
+
+	full, err := s.ListAgentTasksForSessions(ctx, []string{one, two, "s-none"})
+	require.NoError(t, err)
+	light, err := s.ListOpenAgentTaskStatesForSessions(ctx, []string{one, two, "s-none", one})
+	require.NoError(t, err)
+	for _, sid := range []string{one, two, "s-none"} {
+		var want []AgentTask
+		for _, task := range full[sid] {
+			if task.Status == "pending" || task.Status == "in_progress" || task.Status == "blocked" || task.Status == "draft" {
+				want = append(want, AgentTask{ID: task.ID, AgentName: task.AgentName, SessionID: task.SessionID, Title: task.Title, Status: task.Status, Completed: task.Completed})
+			}
+		}
+		assert.Equal(t, want, light[sid], sid)
+	}
+	var statuses []string
+	for _, task := range light[one] {
+		if task.AgentName == "dev" {
+			statuses = append(statuses, task.Status)
+		}
+	}
+	assert.Equal(t, []string{"pending", "in_progress", "blocked", "draft"}, statuses, "done, skipped and review pending tasks are left out")
+}
