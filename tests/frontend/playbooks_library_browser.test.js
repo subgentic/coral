@@ -60,6 +60,17 @@ const BAD_TEXT="name: hotfix\nintake:\n  source: linear\n  match:\n    label: ho
    await ev(`history.pushState(null,'','/automations/playbooks');window.dispatchEvent(new PopStateEvent('popstate'));true`);
    await waitFor(`document.querySelector('.playbooks-list')?.textContent.includes('No playbook yet.')`,'empty library');
    assert.match(await ev(`document.querySelector('.playbooks-list').textContent`),/How to write a playbook/);
+   const guide=await ev(`(() => {
+    const box=document.querySelector('.playbooks-list .empty-state');
+    return {text:box.innerText,locations:[...box.querySelectorAll('dt')].map(label=>[label.textContent,label.nextElementSibling.querySelector('code')?.textContent]),
+      copy:box.querySelector('dd .pb-path button')?.textContent,overflow:box.scrollWidth-box.clientWidth};
+   })()`);
+   assert.match(guide.text,/reusable YAML template/);
+   assert.match(guide.text,/bug report/i);
+   assert.match(guide.text,/bug-report\.yaml/);
+   assert.deepEqual(guide.locations,[['Repository','.coral/playbooks/'],['Personal',own]]);
+   assert.equal(guide.copy,'Copy path');
+   assert.ok(guide.overflow<=1,'empty guide fits at '+width);
    await shot(Page)('playbooks-empty-'+width);await ev(`document.documentElement.setAttribute('data-theme','dark');true`);await fullShot('empty',width);
    await ev(`window.__pbFail=true;history.pushState(null,'','/automations/jobs');window.dispatchEvent(new PopStateEvent('popstate'));true`);
    await waitFor(`document.querySelector('#group-table-view')?.dataset.group==='automations:jobs'`,'leave before a failed read');
