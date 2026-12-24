@@ -43,7 +43,7 @@ const BASE = require('./test_base').BASE;
     assert.equal(v.noteHidden, true, 'no note while off');
 
     // Turning it on saves debug_input_log: true and shows the note at once.
-    await ev(`(async()=>{document.getElementById('settings-debug-input-log').checked=true;await Promise.resolve(window.applySettings())})()`);
+    await ev(`(async()=>{document.getElementById('settings-debug-input-log').checked=true;const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({debug_input_log:readSettingsForm(true).payload.debug_input_log});})()`);
     assert.equal(await ev(`window.__settingsPut[0].debug_input_log`), true);
     v = await view();
     assert.equal(v.noteHidden, false, 'the note shows once it is on');
@@ -53,7 +53,7 @@ const BASE = require('./test_base').BASE;
     assert.equal(v.deleteHidden, true, 'no Delete while it is on');
 
     // Turning it off saves false; the file is kept, and the note says so with a Delete button.
-    await ev(`(async()=>{document.getElementById('settings-debug-input-log').checked=false;await Promise.resolve(window.applySettings())})()`);
+    await ev(`(async()=>{document.getElementById('settings-debug-input-log').checked=false;const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({debug_input_log:readSettingsForm(true).payload.debug_input_log});})()`);
     assert.equal(await ev(`window.__settingsPut[1].debug_input_log`), false);
     v = await view();
     assert.equal(v.noteHidden, false);
@@ -88,9 +88,9 @@ const BASE = require('./test_base').BASE;
     assert.equal(v.checked, true);
     assert.equal(v.disabled, true, 'the setting cannot turn off an env/flag-forced log');
     assert.match(v.note, /CORAL_DEBUG_INPUT or --debug-input/);
-    // Applying Settings while forced keeps the SAVED value (off here): the forced state
+    // Reading form state while forced keeps the SAVED value (off here): the forced state
     // must not be saved, or the log would stay on after the env/flag is removed.
-    await ev(`Promise.resolve(window.applySettings())`);
+    await ev(`(async()=>{const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({debug_input_log:readSettingsForm(true).payload.debug_input_log});})()`);
     assert.equal(await ev(`window.__settingsPut[0].debug_input_log`), false, 'forced on is not saved as the setting');
 
     console.log('PASS debug input log toggle: off by default, saved live, visible note, forced state');

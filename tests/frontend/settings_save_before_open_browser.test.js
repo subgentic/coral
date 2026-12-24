@@ -26,18 +26,22 @@ const BASE = require('./test_base').BASE;
   try {
     await Page.enable(); await Page.navigate({ url: BASE }); await Page.loadEventFired();
     await ev(`new Promise(r=>{const t=setInterval(()=>{if(window.__coralStatic||document.readyState==='complete'){clearInterval(t);r(true)}},50)})`);
+    // Clearing cli_path_codex triggers recheckProviderCard('codex') -> /api/system/cli-check, which on an empty path would probe PATH codex and trip #4354.
+    await ev(`(() => { const orig = window.fetch; window.fetch = (u, o) => { if (new URL(String(u), location.href).pathname === '/api/system/cli-check') return Promise.resolve(new Response(JSON.stringify({ found: false, status: 'missing' }), { status: 200, headers: { 'Content-Type': 'application/json' } })); return orig(u, o); }; return true; })()`);
     original = await server();
     // This page knows the paths: they are in the settings it loaded.
     assert.equal(await put({ cli_path_claude: EXE1, cli_path_codex: EXE2 }), 200);
     await ev(`import(${MOD}+'settings_core.js').then(m=>m.loadSettings()).then(()=>true)`);
 
-    // Open the dialog and Save in the same breath, as a suite that does not wait for it: the fields are not filled yet.
+    // Open the dialog and save another row in the same breath, before the CLI path fields have filled.
     const filled = await ev(`(async () => {
       const m = await import(${MOD}+'modals.js');
+      const { saveSettingsRow } = await import(${MOD}+'settings_save.js');
       m.showSettingsModal();                       // not awaited
       const before = document.getElementById('settings-cli-path-claude').value;
-      document.getElementById('settings-fit-pane-width').checked = !document.getElementById('settings-fit-pane-width').checked;
-      await m.applySettings();
+      const box = document.getElementById('settings-fit-pane-width');
+      box.checked = !box.checked;
+      await saveSettingsRow({ fit_pane_width: box.checked });
       return before;
     })()`);
     assert.equal(filled, '', 'the CLI path field is not filled yet when the Save is made');
@@ -45,11 +49,10 @@ const BASE = require('./test_base').BASE;
     assert.equal(s.cli_path_claude, EXE1, 'a Save before the fields are filled leaves the CLI paths alone');
     assert.equal(s.cli_path_codex, EXE2);
 
-    // A path typed into the field (after the dialog filled it) is still saved, and one cleared on purpose is cleared.
+    // A path cleared on purpose (after the dialog filled it) is cleared via row autosave, leaving others untouched.
     await ev(`import(${MOD}+'modals.js').then(m=>m.showSettingsModal()).then(()=>true)`);
     await ev(`new Promise(r=>{const t=setInterval(()=>{if(document.getElementById('settings-cli-path-claude').value===${JSON.stringify(EXE1)}){clearInterval(t);r(true)}},50)})`);
-    await ev(`(()=>{const e=document.getElementById('settings-cli-path-codex');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));return true;})()`);
-    await ev(`import(${MOD}+'modals.js').then(m=>m.applySettings()).then(()=>true)`);
+    await ev(`(async()=>{const e=document.getElementById('settings-cli-path-codex');e.focus();e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('focusout',{bubbles:true}));for(let i=0;i<200&&(e.dataset.saving==='1'||e.closest('.sv-row')?.querySelector('.settings-save-status')?.textContent!=='Saved');i++)await new Promise(r=>setTimeout(r,20));return true;})()`);
     const s2 = await server();
     assert.equal(s2.cli_path_codex || '', '', 'a path cleared on purpose is cleared');
     assert.equal(s2.cli_path_claude, EXE1, 'and the other is untouched');

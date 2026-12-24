@@ -56,13 +56,14 @@ function refreshCLIPathFields() {
         const fresh = data && data.settings;
         // A different open since (the dialog was closed and opened again) has its own refresh.
         if (!fresh || settingsAtOpen() !== opened) return;
-        const update = {};
+        const update = {}, refreshed = [];
         for (const [key, id] of Object.entries(fields)) {
             const el = document.getElementById(id);
             if (!el || el.dataset.edited === '1') continue; // the person is editing it: leave it
             const now = fresh[key] || '';
             el.value = now;
             update[key] = now;
+            refreshed.push(el);
         }
         const agy = document.getElementById('settings-cli-path-agy');
         if (agy && agy.dataset.edited !== '1') {
@@ -70,9 +71,11 @@ function refreshCLIPathFields() {
             agy.value = now;
             update.cli_path_agy = fresh.cli_path_agy || '';
             update.cli_path_gemini = fresh.cli_path_gemini || '';
+            refreshed.push(agy);
         }
         Object.assign(settingsAtOpen(), update);
         state.settings = { ...state.settings, ...update };
+        if (refreshed.length) importOnce('./settings_autosave.js').then(m => refreshed.forEach(el => m.rememberAutosave(el))).catch(() => {});
     }).catch(() => { /* the dialog keeps what it opened with */ });
 }
 

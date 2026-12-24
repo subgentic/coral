@@ -53,20 +53,20 @@ const BASE = require('./test_base').BASE;
     // Saving Settings on a Coral that never set it sends false, not the old default true.
     await setup({});
     await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
-    await ev(`Promise.resolve(window.applySettings())`);
+    await ev(`(async()=>{const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({board_auto_attach:readSettingsForm(true).payload.board_auto_attach});})()`);
     assert.equal(await ev(`window.__settingsPut[0].board_auto_attach`), false, 'saved as off');
 
     // Turning it on from the dashboard saves true.
-    await ev(`(async()=>{document.getElementById('settings-board-auto-attach').checked=true;await Promise.resolve(window.applySettings())})()`);
+    await ev(`(async()=>{document.getElementById('settings-board-auto-attach').checked=true;const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({board_auto_attach:readSettingsForm(true).payload.board_auto_attach});})()`);
     assert.equal(await ev(`window.__settingsPut[1].board_auto_attach`), true, 'turned on');
 
-    // Saving with no switch on the page (Settings not rendered) keeps the stored state: off
+    // Reading with no switch on the page (Settings not rendered) keeps the stored state: off
     // when unset, on when saved on.
     for (const [settings, want] of [[{}, false], [{ board_auto_attach: 'True' }, true]]) {
       await setup(settings);
       await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
       await ev(`document.getElementById('settings-board-auto-attach').remove()`);
-      await ev(`Promise.resolve(window.applySettings())`);
+      await ev(`(async()=>{const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({board_auto_attach:readSettingsForm(true).payload.board_auto_attach});})()`);
       assert.equal(await ev(`window.__settingsPut[0].board_auto_attach`), want, `saved without the switch: ${JSON.stringify(settings)}`);
     }
 
