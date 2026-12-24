@@ -680,6 +680,19 @@ func TestProvisionRunWithoutTheHubsEULAMarkerDoesNothing(t *testing.T) {
 
 // startBriefly runs the real start step against the fake ssh, which starts nothing and so never has a key: the step is cut after a second, and what it asked of ssh is in the log.
 func startBriefly(pe *provEnv, plan string) {
+	// Run already started this plan's own goroutine, which writes the plan (Target.OS) and reads the Provisioner's version: the start step below is that goroutine's job in production, never a second one's.
+	// Wait for it to end first, so this call is the only one touching the plan (a data race under -race otherwise, #29215).
+	pl := pe.p.plan(plan)
+	pl.mu.Lock()
+	ended := pl.ended
+	pl.mu.Unlock()
+	if ended != nil {
+		select {
+		case <-ended:
+		case <-time.After(30 * time.Second):
+			panic("startBriefly: the plan's run did not end")
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	pe.p.version = "2.0.10" // a release name the remote command list accepts
