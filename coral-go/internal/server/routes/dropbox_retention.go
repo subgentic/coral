@@ -83,11 +83,14 @@ func (b *DropboxBackup) Retain(ctx context.Context) {
 	b.passMu.Lock()
 	defer b.passMu.Unlock()
 	days, last, err := b.d.store.Retention(ctx)
-	if err != nil || days <= 0 || b.d.appKey() == "" || b.d.looksLikeCopy(ctx) {
+	if err != nil || days <= 0 || b.d.appKey() == "" {
 		return
 	}
 	c, err := b.d.store.Get(ctx)
 	if err != nil || !c.Connected || c.AccountID == "" || c.State == store.DropboxStateReconnect { // quota_full runs: freeing space is the point
+		return
+	}
+	if b.d.looksLikeCopy(ctx) { // after "connected", as in Notice: the copy check reads this computer's id (task #28962)
 		return
 	}
 	if battery, metered := b.power(); battery || metered {

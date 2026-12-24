@@ -69,11 +69,16 @@ func (b *DropboxBackup) Notice(ctx context.Context) {
 	}
 	_, _ = b.edits.DropOtherAccounts(ctx, keep)
 	b.sweepHeld(ctx)
-	if b.d == nil || b.d.appKey() == "" || b.d.looksLikeCopy(ctx) {
+	if b.d.appKey() == "" {
 		return
 	}
 	c, err := b.d.store.Get(ctx)
 	if err != nil || !c.Connected || c.AccountID == "" || c.State == store.DropboxStateReconnect {
+		return
+	}
+	// The copy check comes after "connected": it reads this computer's id, which on Windows starts reg.exe, and a Coral that never connected Dropbox ran that every five minutes
+	// (task #28962). A connected copy still asks Dropbox nothing.
+	if b.d.looksLikeCopy(ctx) {
 		return
 	}
 	if battery, metered := b.power(); battery || metered {
