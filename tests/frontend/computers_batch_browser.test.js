@@ -12,14 +12,15 @@ function fixture() {
     }));
     const inner = window.fetch, reply = data => Promise.resolve(new Response(JSON.stringify(data), {headers:{'Content-Type':'application/json'}}));
     window.calls = [];
-    let plan;
+    const plans = {}; // one plan a computer: the page runs up to four at once (task #28908)
     window.fetch = async (url,o={}) => {
         const p = new URL(String(url), location.origin).pathname;
         if (p==='/api/health') return reply({...await (await inner(url,o)).json(),hub:true,version:'2.1.50'});
         if (p==='/api/servers') return reply(rows);
         if (p==='/api/servers/provision') return reply([]);
         if (!p.startsWith('/api/servers/')) return inner(url,o);
-        const op=p.split('/').pop();
+        const op=p.split('/').pop(), tok=p.split('/')[4];
+        let plan = plans[tok];
         if (op==='reconnect') {
             const id=p.split('/')[3];
             calls.push('reconnect '+id);
@@ -28,7 +29,7 @@ function fixture() {
         if (op==='plan') {
             const {action,server_id}=JSON.parse(o.body);
             calls.push(action+' '+server_id);
-            plan={kind:action,server_id,plan:'token',phase:'planned',hub_version:'2.1.50',remote_version:rows.find(r=>r.id===server_id).version};
+            plan=plans['token-'+server_id]={kind:action,server_id,plan:'token-'+server_id,phase:'planned',hub_version:'2.1.50',remote_version:rows.find(r=>r.id===server_id).version};
         }
         if (op==='connect') Object.assign(plan,{phase:'connected',host_keys:window.newKey?[{fingerprint:'unknown'}]:[]});
         if (op==='run') {
@@ -38,7 +39,7 @@ function fixture() {
                 window.reads=0;
             } else plan.phase='done';
         }
-        if (op==='token' && o.method==='GET' && plan.phase==='running') {
+        if (op===tok && tok.startsWith('token-') && o.method==='GET' && plan.phase==='running') {
             // the page shows a step for one second and reads again: the test lets that first read answer once it has seen the step (#28232: at CPU x4 its look came after the second)
             if (++window.reads===1) { if (!window.stepSeen) await new Promise(resolve=>window.nextStep=resolve); plan.steps[0].title='Installing package'; }
             else if (window.reads===3) {
@@ -108,7 +109,7 @@ function fixture() {
             assert.deepEqual(await ev('changes'),['mac-studio · Installing package']);
             assert.ok(await ev('stopButton.isConnected'));
             assert.match(await bar(),/Reloading.*waiting computers/i);
-            assert.match(await bar(),/1 done.*1 running.*1 waiting.*3 skipped/);
+            assert.match(await bar(),/2 done.*1 running.*3 skipped/); // the three upgrades run side by side (task #28908): two have finished while mac-studio is held
             if (width===390) await ev("document.querySelector('.batch-bar').scrollIntoView();true");
             await shot(width+'-running');
             await ev('resumeJob();true');
@@ -137,8 +138,8 @@ function fixture() {
             await all(); await click('.batch-upgrade'); await click('.batch-confirm');
             await waitFor('!!window.resumeJob','second upgrade before stop');
             await click('.batch-stop'); await ev('resumeJob();true'); await finished();
-            assert.match(await bar(),/1 upgraded.*1 failed.*4 skipped/);
-            assert.deepEqual(await ev('calls'),['upgrade build-box','run build-box','upgrade mac-studio','run mac-studio']);
+            assert.match(await bar(),/2 upgraded.*1 failed.*3 skipped/);
+            assert.deepEqual((await ev('calls')).sort(),['run build-box','run lab-linux','run mac-studio','upgrade build-box','upgrade lab-linux','upgrade mac-studio']); // side by side: the order between computers is not fixed (task #28908)
         }
     } finally { await client.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});
