@@ -33,7 +33,7 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
                 await ev(`document.head.append(Object.assign(document.createElement('style'), { textContent: '.needs-ledger .ir-row:has(.first-team-content) { content-visibility: visible !important; }' })); true`);
                 await ev(`window.__delayed = ${delayed}; window.__signins = []; window.__releaseNotice = null; window.__cli = ${JSON.stringify(cli)}; window.__slow = ${JSON.stringify(slow || {})}; window.__unseen = ${!!unseen}; window.__posts = []; window.__puts = []; window.__realFetch = window.fetch; window.fetch = (u, o) => { const s = String(u), json = b => Promise.resolve(new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json' } }));
                     const m = s.match(/\\/api\\/system\\/cli-check\\?type=(\\w+)(.*)$/);
-                    if (m) { const c = window.__cli[m[1]]; if (window.__delayed && c && m[2].includes('signin=1')) return new Promise(resolve => window.__signins.push(() => resolve(json({ found: true, supported: true, signed_in: c !== 'out' })))); if (c === 'notcli') return json({ found: false, supported: true, status: 'missing', configured: true, setting: 'cli_path_' + m[1], message: 'This is not ' + (m[1] === 'claude' ? 'Claude Code' : 'Codex') + ': asked for its version, the program did not answer with one. Set the CLI path in Settings > Providers to the ' + m[1] + ' program, or clear it to use the one on PATH.' }); if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'npm install -g @anthropic-ai/claude-code' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, path: '/fixture/bin/' + m[1], ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
+                    if (m) { const c = window.__cli[m[1]]; if (window.__delayed && c && m[2].includes('signin=1')) return new Promise(resolve => window.__signins.push(() => resolve(json({ found: true, supported: true, signed_in: c !== 'out' })))); if (c === 'notcli') return json({ found: false, supported: true, status: 'missing', configured: true, setting: 'cli_path_' + m[1], message: 'This is not ' + (m[1] === 'claude' ? 'Claude Code' : 'Codex') + ': asked for its version, the program did not answer with one. Set the CLI path in Settings > Providers to the ' + m[1] + ' program, or clear it to use the one on PATH.' }); if (!c) return json({ found: false, supported: false, install_command: m[1] === 'claude' ? 'curl -fsSL https://claude.ai/install.sh | bash' : m[1] === 'codex' ? 'npm install -g @openai/codex' : '' }); const ans = json({ found: true, supported: true, path: '/fixture/bin/' + m[1], ...(m[2].includes('signin=1') ? { signed_in: c !== 'out' } : {}) }); return m[2].includes('signin=1') && window.__slow[m[1]] ? new Promise(r => setTimeout(() => r(ans), window.__slow[m[1]])) : ans; }
                     if (s.includes('/api/system/cli-signin')) { window.__posts.push(s.slice(s.indexOf('/api/'))); return json({ started: true }); }
                     if (s.includes('/api/sessions/launch-team') && window.__fakeLaunch) { window.__posts.push(s.slice(s.indexOf('/api/'))); window.__launched = JSON.parse(o.body); return json({ ok: false, error: 'Stopped here by the test.' }); }
                     if (window.__unseen && s.includes('/api/launch-disclosure/ack')) { window.__posts.push('ack ' + o.body); window.__unseen = false; return json({ ok: true }); }
@@ -171,31 +171,59 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
             await ev(`window.fetch = window.__heldFetch; window.__releaseLaunch && window.__releaseLaunch(); window.__releaseLaunch = null; true`);
             await waitFor(`window.__launched && window.__launched.agent_type === 'codex' && JSON.stringify(window.__launched.agents[0].flags) === JSON.stringify(['--sandbox', 'workspace-write', '-a', 'never'])`, `${tag}: it launches on Codex, in Auto`, 8000);
 
-            // none: how to install, and Check again finds it
+            // none (task #28972, the connect screen approved in task #28966): one provider at a time, Claude Code first; the desktop app named as not enough; how to open a terminal; one command with Copy; Coral notices the install by itself
             await load({});
             const none = await text();
-            check(/Coral did not find Claude Code or Codex on this computer/.test(none) && /npm install -g @anthropic-ai\/claude-code/.test(none) && /npm install -g @openai\/codex/.test(none) && /Run claude once and sign in/.test(none) && /Settings > Providers/.test(none), `${tag}: none found: ` + none);
-            check(await ev(`(${card}).querySelector('.first-team-go').disabled`), `${tag}: the launch button waits for a provider`);
+            check((mobile ? /Install Claude Code/ : /Install Claude Code to start/).test(none) && /desktop app/.test(none) && /does not include/.test(none) && /curl -fsSL https:\/\/claude\.ai\/install\.sh \| bash/.test(none) && !/npm/.test(none) && /Open (Terminal|PowerShell|a terminal)/.test(none) && /Type claude/.test(none) && /Waiting for Claude Code…/.test(none), `${tag}: none found, the Claude Code tab: ` + none);
+            check(!/npm install -g @openai\/codex/.test(none) && !/Coral did not find/.test(none), `${tag}: one provider at a time: Codex's command is not on the Claude Code tab: ` + none);
+            check(mobile ? /Installing happens on the computer that runs Coral/.test(none) && !/Installed somewhere else/.test(none) : /Coral checks every few seconds and when you come back to this window/.test(none) && /Installed somewhere else\?/.test(none) && /press (Cmd\+Space|the Windows key)/.test(none) === /Open (Terminal|PowerShell)/.test(none), `${tag}: the card's words at this width: ` + none);
+            check(JSON.stringify(await ev(`[...(${card}).querySelectorAll('[role=radio]')].map(b => [b.textContent, b.getAttribute('aria-checked')])`)) === JSON.stringify([['Claude Code', 'true'], ['Codex', 'false']]), `${tag}: a choice of two, Claude Code chosen`);
+            check(await ev(`!(${card}).querySelector('.first-team-go') && (${card}).querySelectorAll('.first-team-steps > li').length === 3 && (${card}).querySelectorAll('.first-team-command').length === 1`), `${tag}: no Launch until a provider is there; three steps and one command`);
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: the install steps do not scroll sideways`);
-            check(await ev(`(() => { const row = (${card}).querySelector('.first-team-command'), code = row.querySelector('code'), copy = row.querySelector('button'), cr = code.getBoundingClientRect(), br = copy.getBoundingClientRect(); const fits = code.scrollWidth <= code.clientWidth + 1; return fits && (${mobile} ? br.top >= cr.bottom && br.height >= 44 : br.left >= cr.right - 1) ; })()`), `${tag}: the install command fits, with Copy below it on a phone`);
+            check(await ev(`(() => { const c = (${card}).getBoundingClientRect(), row = (${card}).querySelector('.first-team-command'), code = row.querySelector('code'), copy = row.querySelector('button'), rr = row.getBoundingClientRect(), cr = code.getBoundingClientRect(), br = copy.getBoundingClientRect(); return rr.right <= c.right + 1 && br.left >= cr.right - 1 && br.right <= rr.right + 1 && (!${mobile} || br.height >= 44); })()`), `${tag}: the command sits in its box inside the card, Copy at its right`);
+            await ev(`window.__copied = null; navigator.clipboard.writeText = t => { window.__copied = t; return Promise.resolve(); }; (${card}).querySelector('.first-team-command button').click(); true`);
+            await waitFor(`window.__copied === 'curl -fsSL https://claude.ai/install.sh | bash'`, `${tag}: Copy copies the command the check gave`, 4000);
             await shot(`first-team-none-${w}`);
+            // the Codex tab: its own title, note and command; a Homebrew command offers npm instead
+            await ev(`window.__brew = true; window.__realCheck = window.fetch; window.fetch = (u, o) => /cli-check\\?type=codex/.test(String(u)) && !window.__cli.codex ? Promise.resolve(new Response(JSON.stringify({ found: false, supported: false, install_command: 'brew install --cask codex', install_note: 'No Homebrew? With Node.js installed: npm install -g @openai/codex' }), { headers: { 'Content-Type': 'application/json' } })) : window.__realCheck(u, o); true`);
+            await button('Check now');
+            await ev(`[...(${card}).querySelectorAll('[role=radio]')].find(b => b.textContent === 'Codex').click(); true`);
+            await waitFor(`/brew install --cask codex/.test((${card}).innerText)`, `${tag}: the Codex tab shows the command the check gave`, 8000);
+            const codexTab = await text();
+            check(/Install Codex/.test(codexTab) && /Codex (app|app\?)/.test(codexTab) && /Type codex/.test(codexTab) && /No Homebrew\?/.test(codexTab) && /Waiting for Codex…/.test(codexTab) && !/claude\.ai|anthropic/.test(codexTab), `${tag}: the Codex tab: ` + codexTab);
+            await shot(`first-team-none-codex-${w}`);
+            await button('Use npm instead');
+            check(/npm install -g @openai\/codex/.test(await text()) && !/brew install/.test(await text()), `${tag}: Use npm instead swaps the command: ` + await text());
+            // the check every few seconds leaves the screen alone: the Codex tab and the npm choice are still there two polls later, and then it finds the install by itself
+            await ev(`window.__polls = 0; window.__pollFetch = window.fetch; window.fetch = (u, o) => { if (/cli-check\\?type=claude$/.test(String(u))) window.__polls++; return window.__pollFetch(u, o); }; true`);
+            await waitFor(`window.__polls >= 2`, `${tag}: Coral looks again by itself while the steps are shown`, 12000);
+            check(await ev(`(${card}).querySelector('[role=radio][aria-checked=true]').textContent === 'Codex'`) && /npm install -g @openai\/codex/.test(await text()), `${tag}: a check with the same answer does not redraw: the tab and the npm choice stay`);
+            await ev(`window.__cli = { codex: 'in' }; true`);
+            await waitFor(`/Codex found on this computer/.test((${card}).textContent) && !(${card}).querySelector('.first-team-go').disabled`, `${tag}: the install is noticed without a click`, 12000);
+            // one ready, the other not installed: "Add it" opens that one's steps, and Back returns
+            check(/Ready to launch/.test(await text()) && /Claude Code: not installed\./.test(await text()), `${tag}: ready, with the one that is missing named: ` + await text());
+            await button('Add it');
+            await waitFor(`/Install Claude Code/.test((${card}).innerText) && !(${card}).querySelector('[role=radio]')`, `${tag}: Add it shows Claude Code's steps, with no tab for the one that is there`, 5000);
+            await button('Back');
+            await waitFor(`/Codex found on this computer/.test((${card}).textContent)`, `${tag}: Back returns to the ready card`, 5000);
+            await ev(`window.fetch = window.__realCheck; true`);
             // a saved path that runs and is not the CLI (task #24752: /bin/echo as the Claude path): not found, with the plain sentence and the fix; never the green tick
             await load({ claude: 'notcli' });
             const notCli = await text();
-            check(/This is not Claude Code/.test(notCli) && /Settings > Providers/.test(notCli) && /npm install -g @anthropic-ai\/claude-code/.test(notCli), `${tag}: a path that is not Claude Code says so, with the fix and the install steps`);
-            check(!/found on this computer/.test(notCli) && await ev(`(${card}).querySelector('.first-team-go').disabled`), `${tag}: no green tick, Launch waits`);
+            check(/This is not Claude Code/.test(notCli) && /Settings > Providers/.test(notCli) && /Install Claude Code/.test(notCli), `${tag}: a path that is not Claude Code says so, with the fix and the install steps`);
+            check(!/found on this computer/.test(notCli) && await ev(`!(${card}).querySelector('.first-team-go')`), `${tag}: no green tick, no Launch`);
             check(await ev(`document.documentElement.scrollWidth <= window.innerWidth`), `${tag}: the sentence does not scroll sideways`);
             await shot(`first-team-notcli-${w}`);
             await require('./helpers/theme').swapTheme(ev, 'light'); await shot(`first-team-notcli-${w}-light`); await require('./helpers/theme').swapTheme(ev, 'dark');
             await load({});
             await ev(`window.__cli = { claude: 'in' }; true`);
-            await button('Check again');
-            await waitFor(`/Claude Code found on this computer/.test((${card}).textContent) && !(${card}).querySelector('.first-team-go').disabled`, `${tag}: Check again finds it`, 8000);
+            await button('Check now');
+            await waitFor(`/Claude Code found on this computer/.test((${card}).textContent) && !(${card}).querySelector('.first-team-go').disabled`, `${tag}: Check now finds it`, 8000);
 
             // installed, not signed in: one button opens the sign-in, and the team launches when it is done
             await load({ claude: 'out' });
             const out = await text();
-            check(out.includes('Claude Code is installed but not signed in.') && out.includes('Sign in to Claude Code') && out.includes('When you finish, your team launches.'), `${tag}: not signed in: ` + out);
+            check(out.includes('Claude Code is installed but not signed in.') && out.includes('Signing in to the Claude desktop app does not sign in this tool; it has its own sign-in.') && out.includes('Sign in to Claude Code') && out.includes('When you finish, your team launches.'), `${tag}: not signed in: ` + out);
             await shot(`first-team-signin-${w}`);
             await button('Sign in to Claude Code');
             await waitFor(`window.__posts.includes('/api/system/cli-signin?type=claude&terminal=1')`, `${tag}: the sign-in is asked for in a terminal`, 5000);
