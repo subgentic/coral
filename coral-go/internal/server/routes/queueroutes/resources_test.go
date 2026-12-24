@@ -57,6 +57,8 @@ func newResRigWith(t *testing.T, change func(*resources.Options)) *resRig {
 	r := chi.NewRouter()
 	r.Get("/api/resources", h.List)
 	r.Get("/api/resource-spread", h.Spread)
+	r.Get("/api/resource-policy", h.GetPolicy)
+	r.Put("/api/resource-policy", h.PutPolicy)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)

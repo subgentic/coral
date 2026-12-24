@@ -15,7 +15,6 @@ import (
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/resources"
 	"github.com/subgentic/coral/internal/server/routes"
-	"github.com/subgentic/coral/pkg/resourcequeue"
 )
 
 // registerResources serves the resource queue (#13613). Its state is one file under the data folder; a file that cannot be read leaves the routes out and says why, never an empty queue (an agent that holds
@@ -30,14 +29,19 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		}
 		r.Post("/api/resources/{name}/cleanup/approve", off)
 		r.Post("/api/resources/{name}/cleanup/deny", off)
+		r.Get("/api/resource-policy", off)
+		r.Put("/api/resource-policy", off)
 		return
 	}
 	stats := &resources.StatsBoard{}
 	s.resourceStats = stats
+	policy, perr := resources.OpenPolicy(filepath.Join(s.cfg.CoralDir(), "resource_policy.json")) // which agent types the hook holds and the veto floors (design-14170 Areas 8, 9)
+	if perr != nil {
+		slog.Warn("resource policy file not used, the defaults apply", "error", perr) // the defaults are what the queue always did: never a queue that enforces nothing
+		policy, _ = resources.OpenPolicy("")
+	}
 	mgr, err := resources.Open(resources.Options{
-		Veto: func(m resourcequeue.Resource, c resourcequeue.Entry) bool {
-			return stats.ClosedBelow(m.Machine, m.Where, resources.MinMemFloor(c.Resource, c.MinMemMB))
-		}, // a pool takes no new run on a box that is unreachable or out of memory or disk (#17586)
+		Veto:        policy.Veto(stats), // a pool takes no new run on a box that is unreachable or out of memory or disk (#17586), by the policy's floors
 		Path:        filepath.Join(s.cfg.CoralDir(), "resources.json"),
 		HistoryPath: filepath.Join(s.cfg.CoralDir(), "resource_history.db"), // the record of the queue's use (#13671): its own small file, so a file that fails loses analytics only
 		Priorities:  resources.BoardPriorities{Store: s.boardStore},
@@ -97,6 +101,7 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 	})
 	if sess != nil {
 		sess.SetResourceHook(hook)
+		sess.SetResourcePolicy(policy)
 	}
 	watch := resources.NewWatcher(mgr, resources.WatchOptions{
 		Signal: func(agent string) (string, time.Time) {
@@ -154,7 +159,7 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 			}
 		}
 	})
-	h := &routes.ResourcesHandler{M: mgr, Board: s.boardStore, Hook: hook, Watch: watch, Stats: stats}
+	h := &routes.ResourcesHandler{M: mgr, Board: s.boardStore, Hook: hook, Watch: watch, Stats: stats, Policy: policy}
 	h.Wake = func(ctx context.Context, agent, text string) bool { // read when a run ends: the board handler is made after the queue
 		return s.boardHandler != nil && s.boardHandler.WakeWaitingAgent(ctx, agent, text)
 	}

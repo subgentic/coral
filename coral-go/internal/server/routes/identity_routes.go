@@ -36,6 +36,8 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/artifacts/{id}/reveal":                "reveal a stored file on this computer",
 	"POST /api/resources/{name}/cleanup/approve":     "approve the shell line a resource runs when a slot goes back",
 	"POST /api/resources/{name}/cleanup/deny":        "drop a proposed cleanup line of a resource",
+	"GET /api/resource-policy":                       "read which agent types the shell hook holds and the veto floors of the resource queue",
+	"PUT /api/resource-policy":                       "change which agent types the shell hook holds and the veto floors of the resource queue",
 	"POST /api/intake":                               "post an ask that starts a team from a playbook",
 	"POST /api/intakes/{id}/callback/retry":          "send an ask's failed callback again",
 	"GET /api/quota":                                 "read the subscription quota of the agent providers",

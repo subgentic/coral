@@ -91,6 +91,7 @@ GET /api/board/{project}/guide-roster | board-claims | operator-only
 GET /api/board/{project}/health/checks | board-claims +token-session
 GET /api/board/{project}/health/items | board-claims +token-session
 GET /api/board/{project}/health/settings | board-claims +token-session
+GET /api/board/{project}/heavy-posts | board-claims +token-session
 GET /api/board/{project}/lifecycle-log | board-claims | operator-only
 GET /api/board/{project}/member-grants | board-claims | operator-only
 GET /api/board/{project}/messages | board-claims
@@ -406,6 +407,7 @@ PUT /api/board/{project}/glossary/{id} | board-claims
 PUT /api/board/{project}/guide-roster | board-claims | operator-only
 PUT /api/board/{project}/health/checks/{name} | board-claims +token-session
 PUT /api/board/{project}/health/settings | board-claims +token-session
+PUT /api/board/{project}/heavy-posts | board-claims +token-session
 PUT /api/board/{project}/orchestrator-grant | board-claims | operator-only
 PUT /api/board/{project}/pools/{poolID} | board-claims
 PUT /api/board/{project}/pools/{poolID}/launch | board-claims

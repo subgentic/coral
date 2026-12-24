@@ -46,6 +46,7 @@ var signInGuardedRoutes = []string{
 	"POST /api/board/{project}/health/ack",
 	"PUT /api/board/{project}/health/settings",
 	"PUT /api/board/{project}/review-size",
+	"PUT /api/board/{project}/heavy-posts",
 	"POST /api/board/{project}/pools",
 	"PUT /api/board/{project}/pools/{poolID}",
 	"PUT /api/board/{project}/pools/{poolID}/launch",

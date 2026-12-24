@@ -347,8 +347,16 @@ func (b *StatsBoard) Closed(machine, where string) bool { return b.ClosedBelow(m
 
 // ClosedBelow is Closed with the memory floor given in MB (task #28362: a browser pool needs more than go test does); 0 or less is the default 1 GB.
 func (b *StatsBoard) ClosedBelow(machine, where string, minMemMB int) bool {
+	return b.ClosedUnder(machine, where, minMemMB, 0)
+}
+
+// ClosedUnder is ClosedBelow with the disk floor given in GB too (the veto rules, design-14170 Area 9); 0 or less is the default for each.
+func (b *StatsBoard) ClosedUnder(machine, where string, minMemMB, minDiskGB int) bool {
 	if minMemMB <= 0 {
 		minMemMB = defaultMinMemMB
+	}
+	if minDiskGB <= 0 {
+		minDiskGB = defaultMinDiskGB
 	}
 	st := b.Cached(machine, where)
 	if st == nil {
@@ -358,7 +366,7 @@ func (b *StatsBoard) ClosedBelow(machine, where string, minMemMB int) bool {
 	case "unreachable":
 		return true
 	case "ok":
-		return (st.MemoryKnown || st.MemAvailMB > 0) && st.MemAvailMB < int64(minMemMB) || st.DiskFreeGB > 0 && st.DiskFreeGB < 2
+		return (st.MemoryKnown || st.MemAvailMB > 0) && st.MemAvailMB < int64(minMemMB) || st.DiskFreeGB > 0 && st.DiskFreeGB < float64(minDiskGB)
 	}
 	return false
 }

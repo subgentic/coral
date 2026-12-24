@@ -107,7 +107,8 @@ type sessionsHandlerPrompts struct {
 	// noticeInStep runs a close's notice in step with the close (tests); in Coral it runs on a goroutine outside the agent's lock (dialog_timeout.go afterClose).
 	noticeInStep bool
 
-	resourceHook *resources.Hook // the resource queue's shell hook (#13645); nil when the queue is off
+	resourceHook   *resources.Hook        // the resource queue's shell hook (#13645); nil when the queue is off
+	resourcePolicy *resources.PolicyStore // which agent types the hook holds, and the veto floors (design-14170 Areas 8, 9); nil: the default policy
 
 	codexPermissionWatches sync.Map // sanitized, unconfirmed Codex approval candidates (#8471)
 

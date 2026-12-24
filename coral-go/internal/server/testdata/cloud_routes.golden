@@ -153,6 +153,7 @@ GET /api/board/{project}/guide-roster launch
 GET /api/board/{project}/health/checks never
 GET /api/board/{project}/health/items never
 GET /api/board/{project}/health/settings never
+GET /api/board/{project}/heavy-posts never
 GET /api/board/{project}/lifecycle-log launch
 GET /api/board/{project}/member-grants never
 GET /api/board/{project}/messages view
@@ -266,6 +267,7 @@ GET /api/relayed-grant-notices never
 GET /api/reminders never
 GET /api/reminders/agents never
 GET /api/reminders/{reminderID} never
+GET /api/resource-policy never
 GET /api/resource-spread view
 GET /api/resources view
 GET /api/resources/{name} view
@@ -778,6 +780,7 @@ PUT /api/board/{project}/glossary/{id} never
 PUT /api/board/{project}/guide-roster launch
 PUT /api/board/{project}/health/checks/{name} never
 PUT /api/board/{project}/health/settings never
+PUT /api/board/{project}/heavy-posts never
 PUT /api/board/{project}/orchestrator-grant launch
 PUT /api/board/{project}/pools/{poolID} never
 PUT /api/board/{project}/pools/{poolID}/launch never
@@ -815,6 +818,7 @@ PUT /api/live/links/{id}/views never
 PUT /api/people/me/name interact
 PUT /api/people/{key}/name never
 PUT /api/queues/{name} never
+PUT /api/resource-policy never
 PUT /api/resources/{name} never
 PUT /api/scheduled/jobs/{jobID} never
 PUT /api/sessions/history/{sessionID}/notes never

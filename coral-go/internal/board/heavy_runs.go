@@ -2,7 +2,6 @@ package board
 
 import (
 	"context"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -21,7 +20,7 @@ type HeavyPost struct {
 // HeavyRun is one heavy run as its posts tell it.
 type HeavyRun struct {
 	Who      string
-	Machine  string // "mini" when the start post says mini, else "Mac"
+	Machine  string // the machine the start post is about: a resource it names, a machine word of the team's rules, or the rules' default
 	Start    time.Time
 	End      time.Time
 	Unclosed bool // no END post: End is Start plus UnclosedRunCap (or now, if sooner)
@@ -33,39 +32,11 @@ const UnclosedRunCap = 3 * time.Hour
 // SlotWaitCap is the longest gap from a slot-request post to the same poster's next START that counts as one wait.
 const SlotWaitCap = 2 * time.Hour
 
-// SlotRequestPhrases are the words that make a post a request for a machine slot (lower case, matched anywhere in the post): the posts the queue is meant to make unnecessary.
-var SlotRequestPhrases = []string{
-	"waiting for the orchestrator", "need the next isolated", "need the mac", "need the mini", "need a heavy run", "need the next slot",
-	"slot request", "waiting for your call", "call me for the mac", "call me for the mini", "may i run",
-}
-
-var heavyWordsRe = regexp.MustCompile(`(?i)heavy run (start|end)`)
-var miniRe = regexp.MustCompile(`(?i)\bmini\b`)
-var macMiniRe = regexp.MustCompile(`(?i)mac mini`)
-
-// heavyKind is "start", "end" or "" for a post: the words must not be quoted (a rule that tells people what to post) nor a pair written as START/END or a template with <what>.
-func heavyKind(text string) string {
-	for _, m := range heavyWordsRe.FindAllStringSubmatchIndex(text, -1) {
-		if m[0] > 0 && strings.ContainsRune("'\"`", rune(text[m[0]-1])) {
-			continue
-		}
-		if m[1] < len(text) && (text[m[1]] == '/' || text[m[1]] == '<') {
-			continue
-		}
-		return strings.ToLower(text[m[2]:m[3]])
+// Runs pairs each START with its poster's next END. now cuts a run still open. A nil matcher (the team has not turned the baseline on) finds none.
+func (m *HeavyMatcher) Runs(posts []HeavyPost, now time.Time) []HeavyRun {
+	if m == nil {
+		return nil
 	}
-	return ""
-}
-
-func machineOf(text string) string {
-	if miniRe.MatchString(text) && !macMiniRe.MatchString(text) {
-		return "mini"
-	}
-	return "Mac"
-}
-
-// HeavyRuns pairs each START with its poster's next END. now cuts a run still open.
-func HeavyRuns(posts []HeavyPost, now time.Time) []HeavyRun {
 	sorted := append([]HeavyPost(nil), posts...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
 	var runs []HeavyRun
@@ -79,12 +50,12 @@ func HeavyRuns(posts []HeavyPost, now time.Time) []HeavyRun {
 		}
 	}
 	for _, p := range sorted {
-		switch heavyKind(p.Text) {
+		switch m.kind(p.Text) {
 		case "start":
 			if i, ok := open[p.Who]; ok {
 				cut(i, p.At)
 			}
-			runs = append(runs, HeavyRun{Who: p.Who, Machine: machineOf(p.Text), Start: p.At})
+			runs = append(runs, HeavyRun{Who: p.Who, Machine: m.machineOf(p.Text), Start: p.At})
 			open[p.Who] = len(runs) - 1
 		case "end":
 			if i, ok := open[p.Who]; ok {
@@ -143,21 +114,14 @@ func OverlapMinutes(runs []HeavyRun) map[string]map[string]int {
 	return out
 }
 
-func isSlotRequest(text string) bool {
-	l := strings.ToLower(text)
-	for _, p := range SlotRequestPhrases {
-		if strings.Contains(l, p) {
-			return true
-		}
-	}
-	return false
-}
-
 // SlotRequestPosts counts, by UTC day, the posts that ask for a machine slot.
-func SlotRequestPosts(posts []HeavyPost) map[string]int {
+func (m *HeavyMatcher) SlotRequestPosts(posts []HeavyPost) map[string]int {
 	out := map[string]int{}
+	if m == nil {
+		return out
+	}
 	for _, p := range posts {
-		if heavyKind(p.Text) == "" && isSlotRequest(p.Text) {
+		if m.kind(p.Text) == "" && m.isSlotRequest(p.Text) {
 			out[p.At.UTC().Format("2006-01-02")]++
 		}
 	}
@@ -171,13 +135,16 @@ type SlotWait struct {
 }
 
 // SlotWaits pairs each slot-request post with its poster's next run start within SlotWaitCap (an estimate: nobody says "I am waiting" in the same words every time). One start answers one sample, the earliest request.
-func SlotWaits(posts []HeavyPost, runs []HeavyRun) []SlotWait {
+func (m *HeavyMatcher) SlotWaits(posts []HeavyPost, runs []HeavyRun) []SlotWait {
+	if m == nil {
+		return nil
+	}
 	sorted := append([]HeavyPost(nil), posts...)
 	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].At.Before(sorted[j].At) })
 	used := map[string]bool{}
 	var out []SlotWait
 	for _, p := range sorted {
-		if heavyKind(p.Text) != "" || !isSlotRequest(p.Text) {
+		if m.kind(p.Text) != "" || !m.isSlotRequest(p.Text) {
 			continue
 		}
 		var best *HeavyRun
@@ -200,12 +167,15 @@ func SlotWaits(posts []HeavyPost, runs []HeavyRun) []SlotWait {
 	return out
 }
 
-// HeavyPosts reads the posts of [since, until) that the baseline cares about (a HEAVY RUN post or a slot request), of team or of every team when it is "". Coral's own posts are left out. Only the poster's name, the text and
-// the time come back, for the functions above to reduce to numbers; the route never sends any of it.
-func (s *Store) HeavyPosts(ctx context.Context, team string, since, until time.Time) ([]HeavyPost, error) {
-	like := []string{"lower(m.content) LIKE '%heavy run%'"}
-	args := []any{}
-	for _, p := range SlotRequestPhrases {
+// HeavyPosts reads the posts of [since, until) that the baseline cares about (a marker post or a slot request, by the team's rules), of team or of every team when it is "". Coral's own posts are left out. A nil
+// matcher (the baseline is off for the team) reads nothing. Only the poster's name, the text and the time come back, for the functions above to reduce to numbers; the route never sends any of it.
+func (s *Store) HeavyPosts(ctx context.Context, team string, m *HeavyMatcher, since, until time.Time) ([]HeavyPost, error) {
+	if m == nil {
+		return nil, nil
+	}
+	like := []string{"lower(m.content) LIKE ?"}
+	args := []any{"%" + m.markerText + "%"}
+	for _, p := range m.slots {
 		like = append(like, "lower(m.content) LIKE ?")
 		args = append(args, "%"+p+"%")
 	}

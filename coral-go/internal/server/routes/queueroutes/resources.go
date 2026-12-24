@@ -48,6 +48,8 @@ type ResourcesHandler struct {
 	AgentPID func(sessionName string) int
 	// Wake tells an agent with an open `coral-board wait` that its run ended (task #24452); nil: nobody is told. It sends one private line and returns whether it was sent.
 	Wake func(ctx context.Context, agent, text string) bool
+	// Policy is which agent types the shell hook holds and when a machine is closed to a pool's runs (design-14170 Areas 8, 9); nil: the default policy, which cannot be changed.
+	Policy *resources.PolicyStore
 }
 
 type entryView struct {
@@ -1078,6 +1080,8 @@ func (h *ResourcesHandler) Clean(w http.ResponseWriter, r *http.Request) {
 func (h *ResourcesHandler) Register(r chi.Router) {
 	r.Get("/api/resources", h.List)
 	r.Get("/api/resource-spread", h.Spread)
+	r.Get("/api/resource-policy", h.GetPolicy)
+	r.Put("/api/resource-policy", h.PutPolicy)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)

@@ -546,6 +546,9 @@ func (h *SessionsHandler) ToolCallsInFlight(sessionID string) []string {
 // SetResourceHook wires the resource queue's shell hook (#13645).
 func (h *SessionsHandler) SetResourceHook(hook *resources.Hook) { h.resourceHook = hook }
 
+// SetResourcePolicy wires the resource queue's policy: which agent types the shell hook holds (design-14170 Area 8). Never set: the default policy.
+func (h *SessionsHandler) SetResourcePolicy(p *resources.PolicyStore) { h.resourcePolicy = p }
+
 // SetSpendMatch wires the spend queues' priced commands (task #24846): active says whether any budget prices a command (nothing is read when none does); match is PaidMatch.
 func (h *SessionsHandler) SetSpendMatch(active func(ctx context.Context) bool, match func(ctx context.Context, team, agent, command string) (string, func())) {
 	h.spendActive, h.spendMatch = active, match
@@ -595,6 +598,9 @@ func (h *SessionsHandler) resourceRefusal(ctx context.Context, owner *store.Sess
 		if refuse, record = h.spendMatch(ctx, *ls.BoardName, name, command); refuse != "" {
 			return refuse, ""
 		}
+	}
+	if resourceOn && !h.resourcePolicy.Get().Enforces(ls.AgentType) { // the Operator left this agent type out of the hook's enforce list: its commands run as they always did, never held
+		resourceOn = false
 	}
 	if resourceOn {
 		if ls.AgentType == at.Claude && tool == "Bash" { // Claude's PreToolUse can change the command it runs (updatedInput); the others are told to run `coral-board heavy run` themselves
