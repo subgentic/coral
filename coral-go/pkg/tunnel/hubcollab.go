@@ -22,6 +22,11 @@ const (
 // (checked on the connection and again on every stream).
 const CapServerCollab = "server_collab/1"
 
+// CapServerCollabControls is the capability "server_collab_controls/1" in Hello.Capabilities (task #28999): on this Coral a server collaborator is stamped on a team's working mode and its presets,
+// on a goal's driver and on attaching an approved skill to a running agent, each recorded under collab:<id>. A Coral without it answers those three 403 owner_only to a collaborator, so the Hub
+// offers them only where it reads this. It changes nothing else: a collaborator's launch still takes the computer's defaults only (collab_launch_override).
+const CapServerCollabControls = "server_collab_controls/1"
+
 // ErrCollabUnsupported: a collaborator stream was asked for on a connection that did not advertise CapServerCollab.
 var ErrCollabUnsupported = errors.New("tunnel: this computer does not take server collaborators")
 
@@ -81,9 +86,11 @@ var collabDeniedPrefixes = []string{
 	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
 	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
 }
-var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
+var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/", "/working-mode/presets", // a preset is instruction text for agents with no author on it: the owner's alone (task #28999, Security)
 	// Routes that speak or decide in the Operator's name (task #28710, Security): each stays denied until its own commit gives it a true collab:<id> attribution and tests.
-	"/working-mode", "/operator-artifacts", "/goals/{id}/driver", "/sessions/live/{name}/skills"}
+	// Opened so, each by its own commit (task #28999): /working-mode (the settings notice and the Activity row name the collaborator),
+	// /goals/{id}/driver (the board line names the collaborator; the Activity row is theirs), /sessions/live/{name}/skills (the skills access log and the Activity row name the collaborator).
+	"/operator-artifacts"}
 
 // CollabStampRoute reports whether the connector may stamp a server collaborator's identity on (method, decodedPath): an owner route whose mode lets the handler decide (OwnerRefuse, OwnerSees) and
 // that is not one of the denied routes above (and not the deletion of an artifact).

@@ -18,11 +18,11 @@ func TestCollabStampRouteEqualAuthority(t *testing.T) {
 		{http.MethodPost, "/api/board/team/proposals/7/reject", true},
 		{http.MethodPut, "/api/board/team/settings", true},
 		{http.MethodPost, "/api/board/team/artifacts/3/review", true},
+		{http.MethodPut, "/api/board/team/working-mode", true},
+		{http.MethodPost, "/api/board/team/goals/3/driver", true},
 		// still the owner's own
 		{http.MethodDelete, "/api/artifacts/" + hex64, false},
 		{http.MethodPut, "/api/board/team/orchestrator-grant", false},
-		{http.MethodPut, "/api/board/team/working-mode", false},
-		{http.MethodPost, "/api/board/team/goals/3/driver", false},
 		{http.MethodPut, "/api/board/team/cross-team/settings", false},
 		{http.MethodGet, "/api/system/update/check", false},
 		{http.MethodPost, "/api/cloud/collab-revoke", false},

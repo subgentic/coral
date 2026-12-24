@@ -1,11 +1,14 @@
 package skillsroutes
 
 import (
+	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
@@ -104,6 +107,9 @@ func (h *SkillsHandler) SearchSkillsMenu(w http.ResponseWriter, r *http.Request)
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"skills": out})
 }
 
+// skillActorCollaborator is the access log's actor_kind for a server collaborator's attach (task #28999); the actor beside it is "collab:<id>".
+const skillActorCollaborator = "collaborator"
+
 // skillUseLine is the fixed line the message carries: the skill's name cleaned to one plain line and its id, which is the only thing the agent runs.
 func skillUseLine(name, id string) string {
 	return "Use the skill " + routekit.NoteLine(name, 64) + " (coral-agent skills get --id " + id + ")."
@@ -163,7 +169,19 @@ func (h *SkillsHandler) AttachSkillToLive(w http.ResponseWriter, r *http.Request
 			routekit.ErrInternalServer(w, "could not attach the skill")
 			return
 		}
-		_ = h.ss.LogSkillAccess(r.Context(), "attach", newest.ID, newest.Digest, store.PublisherOperator, "operator", "session="+live.SessionID)
+		// Who attached it: the Operator, or a server collaborator by their own id (task #28999, Security's condition on task #28710): never the Operator's name for a collaborator's attach.
+		actorKind, actor := store.PublisherOperator, "operator"
+		if id := routekit.HubOwnerRequest(r); id.Collab && id.HubUserID != "" {
+			actorKind, actor = skillActorCollaborator, "collab:"+id.HubUserID
+			if h.activity != nil { // a row of the Operator's Activity under collab:<id> (the hook reads the actor from the verified request); the owner's attach writes none, as before
+				team := ""
+				if live.BoardName != nil {
+					team = *live.BoardName
+				}
+				_ = h.activity(context.WithoutCancel(r.Context()), hooks.ActivityMetaFor(r, newest.Name+" version "+strconv.Itoa(newest.Version), "session="+live.SessionID), board.ActCollabAction, "attach_skill", newest.ID, newest.Digest, team)
+			}
+		}
+		_ = h.ss.LogSkillAccess(r.Context(), "attach", newest.ID, newest.Digest, actorKind, actor, "session="+live.SessionID)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	routekit.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "attached": true, "already": already, "line": skillUseLine(newest.Name, newest.ID),

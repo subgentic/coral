@@ -83,9 +83,8 @@ func TestACollaboratorIsHeldToTheComputersMaximumMode(t *testing.T) {
 func TestCollabIsNeverStampedOnTheOperatorVoiceRoutes(t *testing.T) {
 	h := Header{ServerCollabID: "hub-uid-0123456789abcdef0123456789abcdef", CollabEpoch: "3"}
 	for _, c := range []struct{ m, p string }{
-		{"PUT", "/api/board/b/working-mode"}, {"POST", "/api/board/b/working-mode/presets"},
 		{"POST", "/api/board/b/operator-artifacts"}, {"POST", "/api/board/b/operator-artifacts/message"},
-		{"POST", "/api/board/b/goals/3/driver"}, {"POST", "/api/sessions/live/a/skills"},
+		{"POST", "/api/board/b/working-mode/presets"}, // task #28999: a preset is unsigned instruction text for agents
 	} {
 		assert.False(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
 		out := http.Header{}
@@ -94,7 +93,9 @@ func TestCollabIsNeverStampedOnTheOperatorVoiceRoutes(t *testing.T) {
 		assert.Empty(t, out.Get(HubCollabEpochHeader), c.m+" "+c.p)
 	}
 	for _, c := range []struct{ m, p string }{{"POST", "/api/sessions/live/a/send"}, {"GET", "/api/board/b/proposals"},
-		{"POST", "/api/board/b/proposals/7/approve"}, {"POST", "/api/board/b/proposals/7/reject"}} { // #28860: decided as themselves, the notice and Activity name the collaborator
+		{"POST", "/api/board/b/proposals/7/approve"}, {"POST", "/api/board/b/proposals/7/reject"}, // #28860: decided as themselves, the notice and Activity name the collaborator
+		{"PUT", "/api/board/b/working-mode"},
+		{"POST", "/api/board/b/goals/3/driver"}, {"POST", "/api/sessions/live/a/skills"}} { // task #28999: the settings notice and the Activity row name the collaborator
 		assert.True(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
 	}
 }
