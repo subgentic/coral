@@ -31,4 +31,18 @@ assert.equal(isStalenessDrift(rows, [], key), false, 'nothing changed is not a d
 assert.equal(isStalenessDrift(rows, undefined, key), false);
 assert.equal(isStalenessDrift(undefined, [row('a')], key), false, 'no rows yet');
 assert.equal(DRIFT_RENDER_MAX_AGE_MS, 10000, 'the sidebar is re-rendered at least every 10 s');
+
+import { installDom, importUi } from './helpers/jsdom_env.mjs';
+import feedMergeCase from './helpers/feed_merge_case.js';
+installDom({ mode: 'local' });
+const { state } = await importUi('state');
+const ws = await importUi('websocket');
+const { teamActivity } = await importUi('team_activity');
+for (const size of [144, 1000]) {
+    const result = feedMergeCase(state, ws, teamActivity, size);
+    assert.deepEqual(result.actual, result.expected);
+    assert.deepEqual(result.actualTeams, result.expectedTeams);
+    console.log(size, 'updates, identity reads', result.reads);
+    assert.ok(result.reads <= 8 * size, size + ' updates read old identities ' + result.reads + ' times');
+}
 console.log('feed_pacing.test.mjs: ok');

@@ -199,7 +199,7 @@ export function _resetWaitingSeedForTests() { _waitingSeeded = false; state.prev
 /** Apply one message from /ws/coral. Exported for tests (window._coralHandleWsMessage). */
 /** A diff of changed, removed and removed-remote rows, merged into the list and handed on as a full update. */
 function _mergeFeedDiff(data) {
-    let sessions = [...(state.liveSessions || [])];
+    let sessions = state.liveSessions || [];
 
     // A diff that only ages agents (staleness_seconds) changes nothing the sidebar shows beyond the "Ns ago"
     // text, so it may skip the full sidebar render, but never for longer than DRIFT_RENDER_MAX_AGE_MS.
@@ -208,16 +208,24 @@ function _mergeFeedDiff(data) {
         && Date.now() - _lastSidebarRenderAt < DRIFT_RENDER_MAX_AGE_MS;
 
     // Apply changed sessions (update existing or add new)
-    if (data.changed) {
+    if (data.changed?.length) {
+        // Index stable slots, not array offsets: inserting a restarted agent can shift
+        // every following row. As with findIndex, the first matching identity wins.
+        const byKey = new Map();
+        const slots = sessions.map(row => {
+            const key = _feedKey(row), slot = { row };
+            if (!byKey.has(key)) byKey.set(key, slot);
+            return slot;
+        });
         for (const raw of data.changed) {
             // A field-level diff (#3281) marks a row that carries only what changed.
             const { _partial: partial, ...changed } = raw;
             const key = _feedKey(changed);
-            const idx = sessions.findIndex(s => _feedKey(s) === key);
-            if (idx >= 0) {
+            const slot = byKey.get(key);
+            if (slot) {
                 // Omitted fields keep their previous value; explicit
                 // values (including null) overwrite.
-                sessions[idx] = mergeSession(sessions[idx], changed);
+                slot.row = mergeSession(slot.row, changed);
             } else if (partial) {
                 // Only part of a row this page no longer has: never shown half-built.
                 // Reload the list instead; the next diff after it fits.
@@ -225,13 +233,15 @@ function _mergeFeedDiff(data) {
             } else {
                 // New session: taken as-is, in its place. The list is in the order the agents' places were taken (list_at, #4943): a
                 // restarted agent has its predecessor's, a new agent or team the newest, so it goes before the first row with a later one.
-                const at = changed.list_at;
-                const next = at ? sessions.findIndex(s => s.list_at && s.list_at > at) : -1;
-                if (next >= 0) sessions.splice(next, 0, changed);
-                else sessions.push(changed);
+                const at = changed.list_at, added = { row: changed };
+                byKey.set(key, added);
+                const next = at ? slots.findIndex(({ row }) => row.list_at && row.list_at > at) : -1;
+                if (next >= 0) slots.splice(next, 0, added);
+                else slots.push(added);
             }
         }
-    }
+        sessions = slots.map(slot => slot.row);
+    } else sessions = [...sessions];
 
     // Remove sessions that no longer exist
     if (data.removed) {
