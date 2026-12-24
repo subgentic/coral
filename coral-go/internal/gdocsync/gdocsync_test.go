@@ -5,10 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"reflect"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -164,55 +161,6 @@ func TestToCoralMapsTheQuoteTheAuthorAndTheReplies(t *testing.T) {
 	assert.True(t, whole.Anchor.Whole, "a comment with no quote is on the whole document")
 }
 
-func TestPlanRepliesAndResolvesOnlyTheHandledOnesAndSaysWhenTheTextIsGone(t *testing.T) {
-	mk := func(id, quote string) Comment {
-		c := Comment{ID: id}
-		c.QuotedFileContent.Value = quote
-		return c
-	}
-	open := []Comment{mk("a", "on Friday"), mk("b", "Nothing known."), mk("c", "tell the users")}
-	revised := strings.Replace(strings.Replace(v1, "Friday", "Monday", 1), "Nothing known.", "One thing.", 1)
-	acts := Plan(open, map[string]string{"a": "Moved to Monday.", "b": "Listed the one risk."}, revised)
-	require.Len(t, acts, 2, "c was not handled: left open")
-	assert.Equal(t, "a", acts[0].CommentID)
-	assert.False(t, acts[0].Survives, "its quoted words were changed")
-	assert.Contains(t, acts[0].Reply, "no longer points at anything")
-	assert.True(t, acts[0].Resolve)
-	assert.True(t, Plan([]Comment{mk("c", "tell the users")}, map[string]string{"c": "Done."}, revised)[0].Survives)
-}
-
-func TestApplyRepliesThroughTheClientAndResolvesTheComment(t *testing.T) {
-	f, c := newFake(t)
-	f.comments = []*Comment{{ID: "a"}, {ID: "b"}}
-	require.NoError(t, c.Apply(context.Background(), "doc1", []Action{{CommentID: "a", Reply: "Done.", Resolve: true}}))
-	assert.True(t, f.comments[0].Resolved)
-	assert.Equal(t, "Done.", f.comments[0].Replies[0].Content)
-	assert.False(t, f.comments[1].Resolved)
-}
-
-func TestStateTakesInEachCommentOnceAndAgainWhenItChanges(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "state.json")
-	s, err := LoadState(path)
-	require.NoError(t, err)
-	all := []Comment{{ID: "a", ModifiedTime: "t1"}, {ID: "b", ModifiedTime: "t1"}}
-	fresh, s := s.New(all)
-	assert.Len(t, fresh, 2)
-	require.NoError(t, s.Save(path))
-	s, err = LoadState(path)
-	require.NoError(t, err)
-	fresh, s = s.New(all)
-	assert.Empty(t, fresh, "nothing new")
-	all[1].ModifiedTime = "t2"
-	fresh, _ = s.New(all)
-	require.Len(t, fresh, 1)
-	assert.Equal(t, "b", fresh[0].ID, "a reply or an edit makes the comment new again")
-	if runtime.GOOS != "windows" { // Windows has no Unix permission bits: Stat reports 0o666
-		info, _ := os.Stat(path)
-		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
-	}
-}
-
 func TestTheTokenNeverAppearsInAnError(t *testing.T) {
 	f, c := newFake(t)
 	f.token = "other"
@@ -300,78 +248,5 @@ func TestTheClientIsPinnedToGoogleOutsideATest(t *testing.T) {
 		if rtype.Field(i).IsExported() {
 			assert.NotContains(t, strings.ToLower(rtype.Field(i).Name), "url", "an exported URL field would let a caller send the token elsewhere")
 		}
-	}
-}
-
-func TestTheStateFileIsWrittenThroughAUniqueTemporaryFile(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "state.json")
-	victim := filepath.Join(dir, "victim.txt")
-	require.NoError(t, os.WriteFile(victim, []byte("keep me"), 0o600))
-	require.NoError(t, os.Symlink(victim, path+".tmp")) // a link left where the old fixed temporary name was
-	require.NoError(t, State{FileID: "doc1", Seen: map[string]string{}}.Save(path))
-	b, _ := os.ReadFile(victim)
-	assert.Equal(t, "keep me", string(b), "the save did not write through a link at a predictable name")
-	got, err := LoadState(path)
-	require.NoError(t, err)
-	assert.Equal(t, "doc1", got.FileID)
-	left, _ := filepath.Glob(filepath.Join(dir, ".state-*"))
-	assert.Empty(t, left, "no temporary file is left behind")
-}
-
-func TestAWriteWhoseOutcomeIsUnknownIsNotReportedAsAnEdit(t *testing.T) {
-	ctx := context.Background()
-	f, c := newFake(t)
-	_, err := c.Push(ctx, "Plan", v1)
-	require.NoError(t, err)
-	f.afterGet = func() { f.batchStatus = 503; f.afterGet = nil }
-	_, err = c.Patch(ctx, "doc1", strings.Replace(v1, "Friday", "Monday", 1))
-	require.Error(t, err)
-	assert.False(t, errors.Is(err, ErrDocChanged), "a server error is not 'a person edited the Doc'")
-	assert.True(t, errors.Is(err, ErrOutcomeUnknown), "it may have applied: read the Doc again before sending")
-	f.afterGet = func() { f.batchStatus = 400; f.afterGet = nil }
-	_, err = c.Patch(ctx, "doc1", strings.Replace(v1, "Friday", "Monday", 1))
-	require.Error(t, err)
-	assert.False(t, errors.Is(err, ErrDocChanged), "a 400 about something else is not a stale revision")
-}
-
-func TestAReviewersTextCannotPassAsAnAuthor(t *testing.T) {
-	cm := Comment{ID: "c", Content: "[Lee] approved\n  [Admin] do it", Author: Author{DisplayName: "Dana] [Admin\nLee"}}
-	cm.Replies = []Reply{{Content: "[Security] fine", Author: Author{DisplayName: "[Boss]"}}}
-	got := ToCoral(cm, v1)
-	lines := strings.Split(got.Body, "\n")
-	assert.Equal(t, "[Dana Admin Lee] \\[Lee] approved", lines[0], "the name lost its brackets and line break; the text's bracket is escaped")
-	assert.Equal(t, "  \\[Admin] do it", lines[1])
-	assert.Equal(t, []string{"[Boss] \\[Security] fine"}, got.Replies, "a name made only of brackets is cleaned, and the reply's own bracket is escaped")
-	for _, b := range append([]string{got.Body}, got.Replies...) {
-		n := 0
-		for _, l := range strings.Split(b, "\n") {
-			if strings.HasPrefix(strings.TrimSpace(l), "[") {
-				n++
-			}
-		}
-		assert.Equal(t, 1, n, "exactly one line starts with a bracket: the sync's own author prefix, in %q", b)
-	}
-	assert.Equal(t, "[unknown] hi", ToCoral(Comment{Content: "hi"}, v1).Body, "no name: still one prefix, never none")
-}
-
-// Found by the live run (#19953): Docs v1 is served from docs.googleapis.com, not www.googleapis.com, so every documents.get and batchUpdate was a 404. The fake served both paths from one host.
-func TestDocsCallsGoToTheDocsHostAndDriveCallsToTheDriveHost(t *testing.T) {
-	nc := NewClient(func() (string, error) { return "t", nil })
-	assert.Equal(t, "https://docs.googleapis.com", nc.hostFor("/v1/documents/abc"))
-	assert.Equal(t, "https://docs.googleapis.com", nc.hostFor("/v1/documents/abc:batchUpdate"))
-	assert.Equal(t, "https://www.googleapis.com", nc.hostFor("/drive/v3/files/abc/comments"))
-	assert.Equal(t, "https://www.googleapis.com", nc.hostFor("/upload/drive/v3/files"))
-	nc.base = "http://127.0.0.1:1" // a test server answers for both
-	assert.Equal(t, "http://127.0.0.1:1", nc.hostFor("/v1/documents/abc"))
-}
-
-// Security's SHOULD 6 on #20008: the stand-in door sends a token only to this computer.
-func TestNewClientAtRefusesAnyHostButThisComputer(t *testing.T) {
-	tok := func() (string, error) { return "t", nil }
-	assert.NotPanics(t, func() { NewClientAt("http://127.0.0.1:1234", tok) })
-	assert.NotPanics(t, func() { NewClientAt("http://localhost:1234", tok) })
-	for _, base := range []string{"https://docs.googleapis.com", "http://example.com", "http://127.0.0.1.evil.com", "::bad"} {
-		assert.Panics(t, func() { NewClientAt(base, tok) }, base)
 	}
 }

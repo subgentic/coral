@@ -280,12 +280,8 @@ func ownBox(box string, memo typedMemo, now time.Time) bool {
 	return squeeze(box) == memo.text
 }
 
-// styledSuggestionOnly: Claude's faint prompt suggestion is an empty box (#3468); read from the styled screen when the terminal has one.
-func (in AutomatedInput) styledSuggestionOnly(ctx context.Context, agentType, sessionID string) bool {
-	return in.styledSuggestionOnlyAt(ctx, agentType, sessionID, "")
-}
-
-// styledSuggestionOnlyAt is styledSuggestionOnly that may reuse the styled screen read for the same log stamp (look's; "" reads the pane).
+// styledSuggestionOnlyAt: Claude's faint prompt suggestion is an empty box (#3468); read from the styled screen when the terminal has one.
+// It may reuse the styled screen read for the same log stamp (look's; "" reads the pane).
 func (in AutomatedInput) styledSuggestionOnlyAt(ctx context.Context, agentType, sessionID, stamp string) bool {
 	if ss, ok := in.Term.(StyledScreenReader); ok {
 		styled, err := "", error(nil)

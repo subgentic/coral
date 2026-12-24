@@ -226,28 +226,6 @@ func TestEstimateCost_UnknownModel(t *testing.T) {
 	assert.Equal(t, 0.0, cost, "unknown model should return zero cost")
 }
 
-// ── extractCodexUsage Tests (existing, for completeness) ────
-
-func TestExtractCodexUsage_EmptyFile(t *testing.T) {
-	path := writeTestJSONL(t, "")
-	usage := extractCodexUsage(path)
-	assert.Nil(t, usage)
-}
-
-func TestExtractCodexUsage_NonexistentFile(t *testing.T) {
-	usage := extractCodexUsage("/nonexistent/path.jsonl")
-	assert.Nil(t, usage)
-}
-
-func TestExtractCodexUsage_NoTokenCounts(t *testing.T) {
-	jsonl := `{"type":"session_meta","timestamp":"2026-01-01T00:00:00Z","payload":{"cwd":"/tmp"}}
-{"type":"turn_context","payload":{"model":"gpt-4o","cwd":"/tmp"}}
-`
-	path := writeTestJSONL(t, jsonl)
-	usage := extractCodexUsage(path)
-	assert.Nil(t, usage)
-}
-
 // ── model recorded per usage row ─────────────────────────────
 
 type usageRow struct {

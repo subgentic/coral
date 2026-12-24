@@ -44,8 +44,7 @@ type Config struct {
 	coralDir string
 
 	// Database
-	DBPath          string
-	DBBusyTimeoutMS int
+	DBPath string
 
 	// Server
 	// Host is the --host value: one address or a comma list (Hosts, ListenHosts; #3594).
@@ -79,7 +78,6 @@ type Config struct {
 	BoardNotifierIntervalS int
 	TaskIdleReminderS      int
 	TaskIdleEscalationS    int
-	RemotePollerIntervalS  int
 
 	// HubMode turns this server into a multi-server hub: the remote server
 	// registry, the /api/remote proxy and merged remote agents. Off by default;
@@ -152,7 +150,6 @@ type Config struct {
 	WSRemoteDebounce time.Duration
 
 	// Task dependencies
-	MaxTaskDependencyDepth int
 }
 
 // Load reads configuration from environment variables with sensible defaults.
@@ -191,7 +188,6 @@ func Load(dataDir ...string) *Config {
 		AllowHubUpdate:   Truthy(os.Getenv("CORAL_ALLOW_HUB_UPDATE")),
 		coralDir:         coralDir,
 		DBPath:           filepath.Join(coralDir, "sessions.db"),
-		DBBusyTimeoutMS:  5000,
 
 		Host:         envOrDefault("CORAL_HOST", "127.0.0.1"),
 		HostExplicit: strings.TrimSpace(os.Getenv("CORAL_HOST")) != "",
@@ -206,11 +202,8 @@ func Load(dataDir ...string) *Config {
 		BoardNotifierIntervalS: 30,
 		TaskIdleReminderS:      envIntOrDefault("CORAL_TASK_IDLE_REMINDER_SECONDS", 1800),
 		TaskIdleEscalationS:    envIntOrDefault("CORAL_TASK_IDLE_ESCALATION_SECONDS", 3600),
-		RemotePollerIntervalS:  30,
 
 		WSPollIntervalS: 5,
-
-		MaxTaskDependencyDepth: 3,
 	}
 
 	return cfg

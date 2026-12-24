@@ -41,7 +41,7 @@ func TestPiEditorIsReadBetweenItsRules(t *testing.T) {
 	assert.True(t, TextInInputBox(piWith("You have 3 unread messages on team. Run coral-board read"), "You have 3 unread messages on team. Run coral-board read"))
 	box, _ = inputBoxText(piWith("first line of a draft", "and a second"))
 	assert.Equal(t, "first line of a draft and a second", box, "a wrapped or multi-line editor is one text")
-	assert.Equal(t, boxOurs, inputBoxState(piWith("You have 3 unread messages"), "You have 3 unread messages", false))
+	assert.Equal(t, boxOurs, liveBoxState(piWith("You have 3 unread messages"), "You have 3 unread messages"))
 
 	// Only Pi's footer makes the lines between two rules an editor: another screen's rules are not.
 	_, ok = inputBoxText("some output\n" + piRule + "\ntext between\n" + piRule + "\nfooter line\n")

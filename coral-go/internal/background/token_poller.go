@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/subgentic/coral/internal/config"
 	"github.com/subgentic/coral/internal/logsafe"
-	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -261,28 +260,6 @@ type codexUsageData struct {
 	SessionStartAt string
 }
 
-// extractCodexUsage reads a Codex rollout JSONL file and extracts ALL
-// cumulative token_count entries. The caller computes deltas using tracked state.
-func extractCodexUsage(path string) *codexUsageData {
-	f, err := transcriptlink.OpenRollout(path) // never through a symlink (#3599)
-	if err != nil {
-		return nil
-	}
-	data, err := io.ReadAll(f)
-	f.Close()
-	if err != nil {
-		return nil
-	}
-	var p codexParser
-	for _, line := range strings.Split(string(data), "\n") {
-		p.line(line)
-	}
-	if len(p.Calls) == 0 {
-		return nil
-	}
-	return &p.codexUsageData
-}
-
 // findCodexRollout finds the Codex rollout file for a live session, by what names the session
 // (its link, its id in the file name, its Coral marker): never by working directory or time
 // (#4590). Another Codex session in the same folder and CODEX_HOME would be picked up as this
@@ -469,23 +446,6 @@ func (p *TokenPoller) pollClaudeSubagents(ctx context.Context, ls *store.LiveSes
 	}
 }
 
-// extractClaudeUsage reads a Claude JSONL file and extracts per-turn token usage
-// from assistant entries. Unlike Codex (cumulative), Claude values are per-turn.
-func extractClaudeUsage(path string) *claudeUsageData {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var p claudeParser
-	for _, line := range strings.Split(string(data), "\n") {
-		p.line(line)
-	}
-	if len(p.Calls) == 0 {
-		return nil
-	}
-	return &p.claudeUsageData
-}
-
 // resolveClaudeTranscriptPath finds the Claude JSONL file for a session: the one jsonl finds for the chat (the folder as named and with its links resolved, the one written last).
 func resolveClaudeTranscriptPath(sessionID, workingDir string) string {
 	return jsonl.ResolveClaudeTranscript(sessionID, workingDir)
@@ -617,21 +577,6 @@ func piRecordModel(turn string, launched *string) string {
 		m = strings.ToValidUTF8(m[:maxPiModelLen], "")
 	}
 	return m
-}
-
-func extractPiUsage(path string) *piUsageData {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var p piParser
-	for _, line := range strings.Split(string(data), "\n") {
-		p.line(line)
-	}
-	if len(p.Calls) == 0 {
-		return nil
-	}
-	return &p.piUsageData
 }
 
 // resolvePiSessionPath finds the Pi JSONL file for a Coral session.

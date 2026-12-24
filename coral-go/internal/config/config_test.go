@@ -31,7 +31,6 @@ func TestLoadDefaults(t *testing.T) {
 	assert.Equal(t, DefaultPort, cfg.Port) // 8420, or 8450 on Windows (defaults_windows.go)
 	assert.Equal(t, "127.0.0.1", cfg.Host, "this computer only unless remote access is turned on (#5124)")
 	assert.False(t, cfg.HostExplicit)
-	assert.Equal(t, 5000, cfg.DBBusyTimeoutMS)
 	assert.Equal(t, 120, cfg.IndexerIntervalS)
 	assert.Equal(t, 120, cfg.GitPollerIntervalS)
 	assert.Equal(t, 30, cfg.BoardNotifierIntervalS)

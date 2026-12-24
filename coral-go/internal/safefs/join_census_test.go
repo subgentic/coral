@@ -244,7 +244,6 @@ var joinSites = map[string]joinEntry{
 	"internal/server/routes/relaunch_real.go\tNewRealUpdater":                                {1, joinOwn, "the data folder the server was started with and the constant folder name updates"},
 	"internal/server/routes/relaunch_real.go\tprogramPath":                                   {1, joinOwn, "the folder of the running program (symlinks resolved) and the constant file name coral-update: no request or setting names it"},
 	"internal/server/routes/system_update_relaunch_wire.go\tNewUpdateRelaunchHandler":        {1, joinOwn, "the updates folder name, a constant, under the data folder"},
-	"internal/updater/verify/state.go\tAckStore.Use":                                         {1, joinOwn, "the used-token file name, a constant, in the updater's folder"},
 	"internal/updater/verify/state.go\tLoadState":                                            {1, joinOwn, "the state file name, a constant, in the updater's folder"},
 	"internal/updater/verify/state.go\tSaveState":                                            {1, joinOwn, "the state file name, a constant, in the updater's folder"},
 	"cmd/coral-app/loghint.go\tserverLogPath":                                                {2, joinOwn, "a program-made or constant name in its own folder (mock-agent is a test tool; launch-coral builds names from checked ids)"},

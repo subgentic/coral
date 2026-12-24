@@ -19,13 +19,9 @@ import (
 	"net/http"
 	"net/textproto"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/subgentic/coral/internal/fsreplace"
 )
 
 const (
@@ -370,111 +366,4 @@ func head(s string, n int) string {
 		s = s[:n]
 	}
 	return s
-}
-
-// Action is one thing to do on the Google side after the Markdown was revised.
-type Action struct {
-	CommentID string
-	Reply     string
-	Resolve   bool
-	Survives  bool // the quoted text is still in the new Markdown
-}
-
-// Plan decides the replies for the comments an agent handled: each open, handled comment gets a reply and is resolved. A comment whose quoted text is gone from the new
-// Markdown is told so (it can no longer point at anything); one whose text survives is told it was handled. Comments not named in handled are left open and untouched.
-func Plan(open []Comment, handled map[string]string, newMarkdown string) []Action {
-	var acts []Action
-	for _, c := range open {
-		note, ok := handled[c.ID]
-		if !ok || c.Resolved {
-			continue
-		}
-		q := strings.TrimSpace(c.QuotedFileContent.Value)
-		survives := q == "" || strings.Contains(newMarkdown, q)
-		reply := note
-		if !survives {
-			reply = strings.TrimSpace(note + " (The text this comment was on has changed, so it no longer points at anything; it is resolved.)")
-		}
-		acts = append(acts, Action{CommentID: c.ID, Reply: reply, Resolve: true, Survives: survives})
-	}
-	return acts
-}
-
-// Apply sends the actions, resolving as it replies, and stops at the first error so a retry starts from what is still open.
-func (c *Client) Apply(ctx context.Context, fileID string, acts []Action) error {
-	for _, a := range acts {
-		action := ""
-		if a.Resolve {
-			action = "resolve"
-		}
-		if err := c.Reply(ctx, fileID, a.CommentID, a.Reply, action); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// State is what a sync remembers between runs: the Doc, the artifact series it follows and which remote comments were already taken into Coral (by their modified time), so a
-// run takes in only the new and the changed ones and never twice. It holds no token.
-type State struct {
-	FileID   string            `json:"file_id"`
-	SeriesID string            `json:"series_id"`
-	Seen     map[string]string `json:"seen"`
-}
-
-// LoadState reads the state file; a missing file is an empty state.
-func LoadState(path string) (State, error) {
-	s := State{Seen: map[string]string{}}
-	b, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return s, nil
-	}
-	if err != nil {
-		return s, err
-	}
-	if err := json.Unmarshal(b, &s); err != nil {
-		return State{Seen: map[string]string{}}, fmt.Errorf("gdocsync: state file %s is not valid", filepath.Base(path))
-	}
-	if s.Seen == nil {
-		s.Seen = map[string]string{}
-	}
-	return s, nil
-}
-
-// Save writes the state file through a temporary file so a crash never leaves half of it.
-func (s State) Save(path string) error {
-	b, _ := json.MarshalIndent(s, "", "  ")
-	// a unique temporary name made with O_EXCL (CreateTemp), never a fixed one a link could be planted at (#19950)
-	f, err := os.CreateTemp(filepath.Dir(path), ".state-*")
-	if err != nil {
-		return err
-	}
-	tmp := f.Name()
-	_, werr := f.Write(b)
-	cerr := f.Close()
-	if werr != nil || cerr != nil {
-		os.Remove(tmp)
-		return errors.Join(werr, cerr)
-	}
-	if err := fsreplace.Rename(tmp, path); err != nil { // the module's one way to replace a file (TestNoBareRename, #9738)
-		os.Remove(tmp)
-		return err
-	}
-	return nil
-}
-
-// New returns the comments not yet taken in (new, or modified since), and records them as seen in a copy of the state.
-func (s State) New(all []Comment) ([]Comment, State) {
-	next := State{FileID: s.FileID, SeriesID: s.SeriesID, Seen: map[string]string{}}
-	for k, v := range s.Seen {
-		next.Seen[k] = v
-	}
-	var fresh []Comment
-	for _, c := range all {
-		if s.Seen[c.ID] != c.ModifiedTime || c.ModifiedTime == "" {
-			fresh = append(fresh, c)
-		}
-		next.Seen[c.ID] = c.ModifiedTime
-	}
-	return fresh, next
 }

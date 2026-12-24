@@ -7,44 +7,6 @@ import (
 	"unicode/utf8"
 )
 
-// MissingCommandIn reports whether out holds a shell's "no such command" error for binary. It is the backup under the CLI checks (#353): the refusal before the launch line is typed is the
-// main guard, and this reads the error a typed line leaves in the pane. The wordings, with where each comes from:
-//   - Windows PowerShell 5.1: "The term 'codex' is not recognized as the name of a cmdlet, function, script file, or operable program."
-//   - PowerShell 7: "The term 'codex' is not recognized as a name of a cmdlet, function, script file, or executable program." (PowerShell's own DiscoveryExceptions.resx,
-//     https://github.com/PowerShell/PowerShell/blob/master/src/System.Management.Automation/resources/DiscoveryExceptions.resx, key CommandNotFoundException)
-//   - cmd: "'codex' is not recognized as an internal or external command, operable program or batch file."
-//   - POSIX shells: "bash: codex: command not found", "zsh: command not found: codex", "sh: 1: codex: not found".
-//
-// These are English: a Windows or a shell in another language words them differently and the backup does not match. A pane narrower than the sentence wraps it, so the PowerShell and cmd
-// phrases are matched on the text with its whitespace and line breaks collapsed. An error about another command does not count.
-func MissingCommandIn(out, binary string) bool {
-	b := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(binary)), ".exe")
-	if b == "" || out == "" {
-		return false
-	}
-	q := regexp.QuoteMeta(b)
-	name := `['"` + "`" + `]?` + q + `(?:\.(?:exe|cmd|bat|ps1))?['"` + "`" + `]?`
-	low := strings.ToLower(out)
-	collapsed := strings.Join(strings.Fields(low), " ")
-	for _, re := range []*regexp.Regexp{
-		regexp.MustCompile(`the term ` + name + ` is not recognized as (?:the|a) name of a`),
-		regexp.MustCompile(`(?:^| )` + name + ` is not recognized as an internal or external command`),
-	} {
-		if re.MatchString(collapsed) {
-			return true
-		}
-	}
-	for _, re := range []*regexp.Regexp{
-		regexp.MustCompile(`(?m)^(?:[^\n:]*:\s*)*` + q + `: (?:command )?not found\s*$`),
-		regexp.MustCompile(`(?m)^[^\n]*command not found: ` + q + `\s*$`),
-	} {
-		if re.MatchString(low) {
-			return true
-		}
-	}
-	return false
-}
-
 // promptEnd is how a shell's prompt ends, after any trailing blanks: "$", "#", "%" or ">" (bash, sh, zsh, PowerShell's "PS C:\\w>", cmd's
 // "C:\\w>"), and the marks of common custom prompts.
 var promptEnd = regexp.MustCompile(`(?:[$#%>]|❯|λ|»)$`)
@@ -79,6 +41,15 @@ const answerLines = 24
 // error for binary (#353's safety net; the coral-go-team Security's INFO on #173). Coral's quiet launch clears the screen, so the line it typed is
 // not there to anchor on; the bottom is. The prompt the shell came back to is the last row, with the rows above it that it wrapped from (a row as
 // wide as the pane continues on the next); the error must END the block of rows right above it, a blank row ending the block.
+// It is the backup under the CLI checks (#353): the refusal before the launch line is typed is the main guard. The wordings read, with where each comes from:
+//   - Windows PowerShell 5.1: "The term 'codex' is not recognized as the name of a cmdlet, function, script file, or operable program."
+//   - PowerShell 7: "The term 'codex' is not recognized as a name of a cmdlet, function, script file, or executable program." (PowerShell's own DiscoveryExceptions.resx,
+//     https://github.com/PowerShell/PowerShell/blob/master/src/System.Management.Automation/resources/DiscoveryExceptions.resx, key CommandNotFoundException)
+//   - cmd: "'codex' is not recognized as an internal or external command, operable program or batch file."
+//   - POSIX shells: "bash: codex: command not found", "zsh: command not found: codex", "sh: 1: codex: not found".
+//
+// They are English: a Windows or a shell in another language words them differently and this does not match.
+//
 // A pane breaks a long line at its last column, mid-word or not, so the block is compared with its row breaks and all spacing taken out. The same
 // words higher up, or followed by any other output or a typed command, are not the shell's latest answer and do not count.
 func MissingCommandAtBottom(screen, binary string) bool {

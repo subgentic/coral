@@ -78,9 +78,8 @@ func FuzzInputBox(f *testing.F) {
 		}
 		for _, st := range []string{"", "hello", text, strings.Repeat("x", 300)} {
 			s := time.Now()
-			_ = inputBoxState(screen, st, false)
-			_ = inputBoxState(screen, st, true)
-			within(t, "inputBoxState", s)
+			_ = liveBoxState(screen, st)
+			within(t, "liveBoxState", s)
 		}
 	})
 }

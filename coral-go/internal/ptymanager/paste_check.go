@@ -18,9 +18,8 @@ import (
 // 0.155.1 and agy: a menu (a permission prompt, an update or trust question) ignores a
 // bracketed paste, digits, CR and LF included, where a typed "4" picks option 4. So
 // the gate pastes automated text instead of typing it, and a prompt that opens just
-// before the paste can't take it as an answer. An ignored paste is dropped, not
-// queued, so the gate checks that the text reached the input box before its Enter,
-// and holds the send (to paste again) when it didn't.
+// before the paste can't take it as an answer. A send reads the input box first: a
+// person's draft there is never typed over (AutomatedInput.look).
 
 // RenderedScreen is implemented by terminals whose AgentScreen is the rendered pane
 // (tmux's pane, a PTY session's vtscreen render, #4543), not raw output, so the input
@@ -164,48 +163,6 @@ func inputBoxTextAny(screen string) (text string, ok bool) {
 	return strings.Join(parts, " "), true
 }
 
-// boxState is what an agent's input box holds, for a send's text.
-type boxState int
-
-const (
-	boxUnknown boxState = iota // no input box on screen (a prompt, or output in the way)
-	boxEmpty                   // empty, or the agent's placeholder
-	boxOurs                    // the text (its start), or the placeholder for a long paste
-	boxOther                   // something else: a person's draft, or text Coral can't place
-)
-
-// inputBoxState reads screen's input box for text. hadPlaceholder says the box held
-// a "[Pasted ...]" placeholder before Coral pasted: then one is never taken as ours,
-// it is a person's paste (#3457 v3).
-func inputBoxState(screen, text string, hadPlaceholder bool) boxState {
-	box, ok := inputBoxText(screen)
-	if !ok {
-		return boxUnknown
-	}
-	return boxTextState(box, text, hadPlaceholder)
-}
-
-// boxTextState is inputBoxState for the box's text box.
-func boxTextState(box, text string, hadPlaceholder bool) boxState {
-	if strings.Contains(box, pastePlaceholder) {
-		if !hadPlaceholder && collapsible(text) {
-			return boxOurs
-		}
-		return boxOther
-	}
-	want := []rune(squeeze(text))
-	if len(want) > pastePrefixRunes {
-		want = want[:pastePrefixRunes]
-	}
-	if len(want) > 0 && strings.Contains(squeeze(box), string(want)) {
-		return boxOurs
-	}
-	if boxPlaceholder(box) {
-		return boxEmpty
-	}
-	return boxOther
-}
-
 // TextInInputBox reports whether screen's input box (read under anything drawn above it) holds text: a person's
 // message typed but not submitted (#4587). All of a short text and nothing else (a box that merely contains it, as
 // Codex's placeholder "Ask Codex to do anything" contains "do", is not it), the start of a long one, or the
@@ -279,12 +236,6 @@ const pastePlaceholder = "[Pasted"
 // than one line, or long). A one-line nudge never is, so a placeholder can't be it.
 func collapsible(text string) bool {
 	return strings.Contains(strings.TrimRight(text, "\n"), "\n") || len(text) > 400
-}
-
-// hasPlaceholder reports whether screen's input box shows a paste placeholder.
-func hasPlaceholder(screen string) bool {
-	box, ok := inputBoxText(screen)
-	return ok && strings.Contains(box, pastePlaceholder)
 }
 
 // boxPlaceholder: an empty box, or the hint an agent shows in it (seen on Claude
