@@ -33,7 +33,7 @@ It claims the pool (waiting in line if it is busy), runs the command there, stre
 code and gives the slot back. On this machine the command runs here. On a remote machine your worktree (git's file list, minus
 secret-looking names and links that leave it) is sent and the command runs in a fresh private folder there with a
 small allowlisted environment; the folder is deleted afterwards. One argument is a shell line; several are quoted.
-Commands for this machine only (those that name ~/.coral or port 8420) are refused on a remote machine: claim a resource of this machine and run them yourself.
+A command that holds one of the resource's refuse pieces (set with coral-board resource define <name> --refuse <text>) is for the machine it was typed on: it is refused on a remote machine; claim a resource of this machine and run it yourself.
 A resource that does not say where it runs (here or remote) is refused: the Operator or an Orchestrator defines it with coral-board resource define <name> ... --here or --remote.`
 
 var heavyWord = regexp.MustCompile(`^[A-Za-z0-9_./:=@%+,-]+$`)
@@ -62,9 +62,6 @@ func heavyRunCommand(args []string) string {
 	}
 	return command
 }
-
-// heavyMacOnly: a command that names the person's Coral folder or its port is for this machine (a guard against mistakes, not a boundary: the boundary is the restricted account).
-var heavyMacOnly = regexp.MustCompile(`(^|[ /~="'])\.coral(/|\b)|\b8420\b`)
 
 func cmdHeavy() {
 	args := os.Args[2:]
@@ -111,6 +108,9 @@ func cmdHeavy() {
 		Entry   struct {
 			Member     string                       `json:"member"`
 			Machine    string                       `json:"machine"`
+			Host       string                       `json:"host"`
+			Label      string                       `json:"label"`
+			Refuse     []string                     `json:"refuse"`
 			Where      string                       `json:"where"`
 			LeaseUntil string                       `json:"lease_until"`
 			Handouts   []resourcequeue.HandoutValue `json:"handouts"`
@@ -151,11 +151,15 @@ retry:
 	machine := res.Entry.Machine
 	if machine == "" && res.Entry.Member == "" {
 		var rv struct {
-			Machine string `json:"machine"`
-			Where   string `json:"where"` // here or remote, from the same definition (#14354)
+			Machine string   `json:"machine"`
+			Host    string   `json:"host"`
+			Label   string   `json:"label"`
+			Refuse  []string `json:"refuse"`
+			Where   string   `json:"where"` // here or remote, from the same definition (#14354)
 		}
 		if data, status, err := resourceCall("GET", "/"+*pool, nil); err == nil && status == http.StatusOK && json.Unmarshal(data, &rv) == nil {
 			machine = rv.Machine
+			res.Entry.Host, res.Entry.Label, res.Entry.Refuse = rv.Host, rv.Label, rv.Refuse
 			if res.Entry.Where == "" {
 				res.Entry.Where = rv.Where // the claim's answer said nothing of where: the resource's own definition does
 			}
@@ -164,6 +168,14 @@ retry:
 	where := machine
 	if where == "" {
 		where = res.Entry.Member
+	}
+	dest := where // the host a remote run is reached by: the resource's host, else its machine (or member)
+	if res.Entry.Host != "" {
+		dest = res.Entry.Host
+	}
+	shown := where // what people read for it: the label, else the machine
+	if res.Entry.Label != "" {
+		shown = res.Entry.Label
 	}
 	// Where the run happens is what the granted resource's definition says (#14354), never a name in this code: remote goes through the Operator's ssh alias for the machine, here runs in this folder, and a resource
 	// that says neither is refused, so a run is never silently done on the wrong machine (epoch-go once ran on the Mac). #14262 kept: a run is never done on this Mac under a claim for another machine either
@@ -180,9 +192,9 @@ retry:
 		return
 	}
 	remote := res.Entry.Where == resourcequeue.WhereRemote
-	if remote && heavyMacOnly.MatchString(command) {
+	if piece, refused := refusedBy(res.Entry.Refuse, command); remote && refused {
 		release()
-		fmt.Printf("[heavy] the pool gave you %s, and this command is for this machine only (it names ~/.coral or port 8420): claim a resource of this machine and run it yourself.\n", plainText(where))
+		fmt.Printf("[heavy] the pool gave you %s, and this command is for the machine it was typed on (it holds %q, which this resource refuses to send away): claim a resource of this machine and run it yourself.\n", plainText(shown), plainText(piece))
 		exitFn(2)
 		return
 	}
@@ -202,7 +214,7 @@ retry:
 	if logPath != "" {
 		fmt.Println("[coral] the full output of this run is kept in " + logPath)
 	}
-	fmt.Printf("[heavy] %s: running on %s (%s)\n", *pool, plainText(where), how)
+	fmt.Printf("[heavy] %s: running on %s (%s)\n", *pool, plainText(shown), how)
 	// the slot is a lease: a run longer than it renews it while it runs (or the next agent is given the machine under it), and a run that has lost the slot is stopped
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
@@ -231,7 +243,7 @@ retry:
 	var code int
 	var outcome heavy.Outcome
 	if remote {
-		code = heavyRunRemoteOutcome(runCtx, handoutExports(resourcequeue.HandoutEnv(res.Entry.Handouts))+command, runLimit(command, *timeout), where, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
+		code = heavyRunRemoteOutcome(runCtx, handoutExports(resourcequeue.HandoutEnv(res.Entry.Handouts))+command, runLimit(command, *timeout), dest, 0, nil, &outcome, boxOf(res.Entry.Member, *pool))
 		if outcome.SetupFault != "" && res.Entry.Member != "" && attempt == 0 && ctx.Err() == nil {
 			// The box failed before the command could start (Security's MUST 8: a command that started is never tried again). Close the box for 15 minutes, give the slot back, and ask the pool once more;
 			// the pool never gives the closed box, and if no other box can take it the claim waits in the pool's line, never on a heavier queue or this Mac.
@@ -455,4 +467,9 @@ func preludeOf(member string) string {
 		return ""
 	}
 	return v.Prelude
+}
+
+// refusedBy is the first of a resource's refuse pieces that command holds, or "", false (design-14170 area 6: what a command may not be sent away with is the resource's own configuration).
+func refusedBy(refuse []string, command string) (string, bool) {
+	return resourcequeue.Resource{Refuse: refuse}.RefusedBy(command)
 }

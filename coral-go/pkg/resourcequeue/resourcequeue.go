@@ -39,7 +39,13 @@ type Resource struct {
 	Drained bool   // no new grants; existing holds and renewals continue
 	Key     string // the name: unique in one Queue ("mac-heavy"; a server-qualified id is the caller's business)
 	Slots   int    // how many may hold it at once
-	Machine string // where it is, for people to read; not interpreted
+	Machine string // where it is: the machine's id; for a resource with no Host it is also the name a remote run is reached by (see SSHHost)
+	// Host is the ssh alias a remote run goes through and the host name an `ssh <host> ...` command is mapped to this resource by; empty: Machine is used, as it was before this field (design-14170, area 1).
+	Host string
+	// Label is the name people see for the machine, when it is not the id; empty: Machine.
+	Label string
+	// Refuse are plain pieces of text: a command that holds one of them is not sent to another machine under this resource (it is for the machine it was typed on). Empty: nothing is refused.
+	Refuse []string
 	// Where says where a run through this resource happens (#14354): WhereHere (on the machine the queue lives on) or WhereRemote (on another one, through the Operator's ssh alias for it), set by the Operator or an
 	// Orchestrator when they define it. Empty says nothing: a heavy run on it is refused, never run here by default.
 	Where    string
@@ -65,6 +71,32 @@ type Resource struct {
 	// OverflowFor names the resources whose waiting claimants are told this one has a free slot (#27099): a box Coral cannot send a run to, run by hand. A redefine that leaves it out keeps it; OverflowNone clears it.
 	OverflowFor []string
 	Match       []string // shell commands that claim it by themselves (the hook, #13645): each a list of words that must appear in order in one simple command, such as "go test ./..."; empty: no hook
+}
+
+// SSHHost is the host a remote run through r is reached by: its Host, or its Machine when it has none.
+func (r Resource) SSHHost() string {
+	if r.Host != "" {
+		return r.Host
+	}
+	return r.Machine
+}
+
+// DisplayName is what people read for r's machine: its Label, or its Machine when it has none.
+func (r Resource) DisplayName() string {
+	if r.Label != "" {
+		return r.Label
+	}
+	return r.Machine
+}
+
+// RefusedBy is the first of r's Refuse pieces that command holds, or "", false.
+func (r Resource) RefusedBy(command string) (string, bool) {
+	for _, p := range r.Refuse {
+		if p != "" && strings.Contains(command, p) {
+			return p, true
+		}
+	}
+	return "", false
 }
 
 // Claimant is who asks, and how much it matters.
@@ -392,6 +424,56 @@ func ValidMatch(match []string) error {
 	return nil
 }
 
+var hostRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+// ErrBadHost says what a resource's host must look like.
+var ErrBadHost = errors.New("resourcequeue: a host is an ssh alias or name of letters, digits and . _ -, up to 128 characters, not starting with a dash")
+
+// ErrBadLabel says what a resource's label must look like.
+var ErrBadLabel = errors.New("resourcequeue: a label is plain text of at most 128 characters, with no control character")
+
+// ErrBadRefuse says what a resource's refuse list must look like.
+var ErrBadRefuse = errors.New("resourcequeue: refuse is at most 20 pieces of plain text, each 1 to 100 characters with no control character")
+
+// ValidHost checks a resource's host ("" is allowed: Machine is used).
+func ValidHost(h string) error {
+	if h != "" && !hostRe.MatchString(h) {
+		return ErrBadHost
+	}
+	return nil
+}
+
+// ValidLabel checks a resource's label.
+func ValidLabel(l string) error {
+	if len(l) > 128 || !utf8.ValidString(l) {
+		return ErrBadLabel
+	}
+	for _, r := range l {
+		if r < 0x20 || r == 0x7f {
+			return ErrBadLabel
+		}
+	}
+	return nil
+}
+
+// ValidRefuse checks a resource's refuse list.
+func ValidRefuse(refuse []string) error {
+	if len(refuse) > 20 {
+		return ErrBadRefuse
+	}
+	for _, p := range refuse {
+		if p == "" || len(p) > 100 || !utf8.ValidString(p) {
+			return ErrBadRefuse
+		}
+		for _, r := range p {
+			if r < 0x20 || r == 0x7f {
+				return ErrBadRefuse
+			}
+		}
+	}
+	return nil
+}
+
 // PreludeNone, as a redefine's prelude, clears the box's prelude.
 const PreludeNone = "none"
 
@@ -418,8 +500,18 @@ func ValidPrelude(p string) error {
 func (q *Queue) Define(r Resource) error {
 	pool := len(r.Members) > 0
 	clearMachine, clearAllowed, clearMatch := r.Machine == ClearWord, len(r.Allowed) == 1 && r.Allowed[0] == ClearWord, len(r.Match) == 1 && r.Match[0] == ClearWord
+	clearHost, clearLabel, clearRefuse := r.Host == ClearWord, r.Label == ClearWord, len(r.Refuse) == 1 && r.Refuse[0] == ClearWord
 	if clearMachine {
 		r.Machine = ""
+	}
+	if clearHost {
+		r.Host = ""
+	}
+	if clearLabel {
+		r.Label = ""
+	}
+	if clearRefuse {
+		r.Refuse = nil
 	}
 	if clearAllowed {
 		r.Allowed = nil
@@ -434,6 +526,15 @@ func (q *Queue) Define(r Resource) error {
 		return ErrBadResource
 	}
 	if err := ValidMatch(r.Match); err != nil {
+		return err
+	}
+	if err := ValidHost(r.Host); err != nil {
+		return err
+	}
+	if err := ValidLabel(r.Label); err != nil {
+		return err
+	}
+	if err := ValidRefuse(r.Refuse); err != nil {
 		return err
 	}
 	if r.Prelude != PreludeNone {
@@ -478,6 +579,7 @@ func (q *Queue) Define(r Resource) error {
 	cp.Members = append([]string(nil), r.Members...)
 	cp.Allowed = append([]string(nil), r.Allowed...)
 	cp.Match = append([]string(nil), r.Match...)
+	cp.Refuse = append([]string(nil), r.Refuse...)
 	cp.Needs = append([]string(nil), r.Needs...)
 	cp.OverflowFor = append([]string(nil), r.OverflowFor...)
 	if len(r.OverflowFor) == 1 && r.OverflowFor[0] == OverflowNone {
@@ -500,6 +602,15 @@ func (q *Queue) Define(r Resource) error {
 		// then sent runs to a box that no longer said where it runs. "none" clears machine, allow and match; a lease is changed by giving one; where is changed by --here or --remote.
 		if r.Machine == "" && !clearMachine {
 			cp.Machine = old.Machine
+		}
+		if r.Host == "" && !clearHost {
+			cp.Host = old.Host
+		}
+		if r.Label == "" && !clearLabel {
+			cp.Label = old.Label
+		}
+		if len(r.Refuse) == 0 && !clearRefuse {
+			cp.Refuse = append([]string(nil), old.Refuse...)
 		}
 		if r.Where == "" {
 			cp.Where = old.Where

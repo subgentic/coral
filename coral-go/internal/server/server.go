@@ -663,7 +663,7 @@ func (s *Server) OrphanReports() []background.OrphanReport {
 			continue
 		}
 		seen[r.Machine] = true
-		sample := s.resourceStats.Cached(r.Machine, r.Where)
+		sample := s.resourceStats.Cached(r.SSHHost(), r.Where)
 		if sample == nil {
 			continue
 		}

@@ -30,14 +30,14 @@ func HostSamples(all []resourcequeue.Status, get func(machine, where string) *St
 		if len(r.Members) > 0 || r.Where == "" {
 			continue
 		}
-		key := r.Where + ":" + r.Machine
+		key := r.Where + ":" + r.SSHHost()
 		s, ok := byKey[key]
 		if !ok {
 			s = &HostSample{Key: key, Machine: r.Machine}
 			if s.Machine == "" {
 				s.Machine = r.Key
 			}
-			if got := get(r.Machine, r.Where); got != nil {
+			if got := get(r.SSHHost(), r.Where); got != nil {
 				s.Stats = *got
 			}
 			byKey[key] = s

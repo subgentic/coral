@@ -69,6 +69,9 @@ type entryView struct {
 	IdleMin   *int                         `json:"idle_min,omitempty"`   // #14079: minutes with nothing running under the claim (0 is shown too); absent: working, or not a claim Coral can look at
 	Member    string                       `json:"member,omitempty"`     // a pool's hold: the member it was granted (#13719)
 	Machine   string                       `json:"machine,omitempty"`    // and that member's machine, for people to read
+	Host      string                       `json:"host,omitempty"`       // the host a remote run is reached by (the resource's host, or its machine when it has none)
+	Label     string                       `json:"label,omitempty"`      // the machine's name for people, when it is not the id
+	Refuse    []string                     `json:"refuse,omitempty"`     // a command holding one of these is not sent to another machine under this grant
 	Where     string                       `json:"where,omitempty"`      // here or remote, of the resource that was granted (the member's for a pool): what heavy run decides by (#14354)
 	Stage     string                       `json:"stage,omitempty"`      // #23727: a run sent to another machine that has not started its command yet: how far it got
 	StageMin  *int                         `json:"stage_min,omitempty"`  // and for how many minutes
@@ -102,7 +105,10 @@ type resourceView struct {
 	Slots           int         `json:"slots"`
 	Drained         bool        `json:"drained,omitempty"`
 	Machine         string      `json:"machine,omitempty"`
-	Where           string      `json:"where,omitempty"` // here or remote; empty says nothing (#14354)
+	Host            string      `json:"host,omitempty"`   // the ssh alias a remote run goes through; empty: the machine's id
+	Label           string      `json:"label,omitempty"`  // the machine's name for people; empty: the id
+	Refuse          []string    `json:"refuse,omitempty"` // a command holding one of these is not sent to another machine under this resource
+	Where           string      `json:"where,omitempty"`  // here or remote; empty says nothing (#14354)
 	MaxLease        int         `json:"max_lease_seconds"`
 	Members         []string    `json:"members,omitempty"` // a pool: its members, in the order they are tried
 	Allowed         []string    `json:"allowed,omitempty"`
@@ -142,7 +148,7 @@ func viewStatus(st resourcequeue.Status) resourceView {
 	for _, d := range st.Resource.Dirty {
 		dirty = append(dirty, dirtyView{Slot: d.Slot, Failed: d.Failed, Why: d.Why})
 	}
-	v := resourceView{Drained: st.Resource.Drained, Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Held: st.Held, Holders: []entryView{}, Queue: []entryView{}}
+	v := resourceView{Drained: st.Resource.Drained, Cleanup: st.Resource.Cleanup, CleanupProposed: st.Resource.CleanupProposed, Dirty: dirty, Prelude: st.Resource.Prelude, Name: st.Resource.Key, Slots: st.Resource.Slots, Machine: st.Resource.Machine, Host: st.Resource.Host, Label: st.Resource.Label, Refuse: st.Resource.Refuse, Where: st.Resource.Where, MaxLease: int(lease / time.Second), Members: st.Resource.Members, Allowed: st.Resource.Allowed, Match: st.Resource.Match, Description: st.Resource.Description, Facts: st.Resource.Facts, Weight: st.Resource.Weight, Needs: st.Resource.Needs, OverflowFor: st.Resource.OverflowFor, Handouts: st.Resource.Handouts, Held: st.Held, Holders: []entryView{}, Queue: []entryView{}}
 	for _, e := range st.Holders {
 		v.Holders = append(v.Holders, viewEntry(e, 0))
 	}
@@ -454,6 +460,9 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 	if ms, err := h.M.Queue().Status(granted); err == nil {
 		ev.Machine = ms.Resource.Machine // the grant says which machine it is on: a pool member's, or the resource's own (#14262: a claim for the mini named no machine, and heavy run took it for the Mac; #14354: heavy run builds the ssh alias from it)
 		ev.Where = ms.Resource.Where     // and whether that is here or remote
+		ev.Host = ms.Resource.SSHHost()  // design-14170 area 1: what a remote run is reached by
+		ev.Label = ms.Resource.Label
+		ev.Refuse = ms.Resource.Refuse
 	}
 	out := map[string]any{"granted": res.Granted, "place": res.Place, "entry": ev}
 	var all []resourcequeue.Status
@@ -586,7 +595,10 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		Slots     int      `json:"slots"`
 		Drained   *bool    `json:"drained"`
 		Machine   string   `json:"machine"`
-		Where     string   `json:"where"` // here or remote (#14354)
+		Host      string   `json:"host"`   // the ssh alias of the machine; left out keeps the old one, "none" clears it
+		Label     string   `json:"label"`  // the machine's name for people; left out keeps the old one, "none" clears it
+		Refuse    []string `json:"refuse"` // left out keeps the old list, ["none"] clears it
+		Where     string   `json:"where"`  // here or remote (#14354)
 		MaxLeaseS int      `json:"max_lease_seconds"`
 		Allowed   []string `json:"allowed"`
 		Match     []string `json:"match"`
@@ -653,10 +665,10 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 	}
 	desc := cleanDescription(body.Description)
 	if _, missing := h.M.Queue().Status(name); missing != nil && desc == "" {
-		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
+		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh buildbox) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Drained: drained, Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Drained: drained, Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Host: cleanText(body.Host, 128), Label: cleanText(body.Label, 128), Refuse: body.Refuse, Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -965,7 +977,7 @@ func (h *ResourcesHandler) addStats(views []resourceView) {
 	}
 	for i := range views {
 		if len(views[i].Members) == 0 {
-			views[i].Stats = h.Stats.Get(views[i].Machine, views[i].Where)
+			views[i].Stats = h.Stats.Get(hostOfView(views[i]), views[i].Where)
 			if views[i].Stats != nil {
 				views[i].Orphans = resources.Orphans(views[i].Stats.Busy, resources.HeldAges(h.M.Queue().All(), views[i].Machine, time.Now()))
 			}
@@ -1128,4 +1140,12 @@ func clampMinMem(mb int) int {
 		return 65536
 	}
 	return mb
+}
+
+// hostOfView is the host a resource's machine is sampled and reached by: its host, or its machine when it has none.
+func hostOfView(v resourceView) string {
+	if v.Host != "" {
+		return v.Host
+	}
+	return v.Machine
 }

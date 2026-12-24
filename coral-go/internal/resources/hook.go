@@ -666,11 +666,11 @@ func (h *Hook) slotWhere(res resourcequeue.Resource, e *resourcequeue.Entry) (st
 	}
 	switch ms.Resource.Where {
 	case resourcequeue.WhereRemote:
-		return ms.Resource.Machine, whereRemote
+		return ms.Resource.DisplayName(), whereRemote
 	case resourcequeue.WhereHere:
-		return ms.Resource.Machine, whereHere
+		return ms.Resource.DisplayName(), whereHere
 	}
-	return ms.Resource.Machine, whereUnknown
+	return ms.Resource.DisplayName(), whereUnknown
 }
 
 // attachHeavyRun ties the agent's pool hold to the heavy-run call that follows a redirect: the slot is then the call's, kept while it runs and given back when it ends.

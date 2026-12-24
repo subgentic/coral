@@ -2,6 +2,7 @@ package resources
 
 import (
 	"strings"
+	"sync/atomic"
 
 	"github.com/subgentic/coral/internal/shellkill"
 	"github.com/subgentic/coral/pkg/resourcequeue"
@@ -188,9 +189,39 @@ func hasFileRedirect(command string) bool {
 // refusal text and the agent decides. A word of that name anywhere in the line counts (a `grep env` too): the refusal is the safe side.
 var wrappers = map[string]bool{"env": true, "sudo": true, "doas": true, "xargs": true, "exec": true, "nohup": true, "nice": true, "time": true, "timeout": true, "stdbuf": true, "setsid": true, "command": true, "builtin": true, "eval": true, "watch": true, "su": true}
 
+// extraWrappers are the wrapper words a team adds to the built-in list above (design-14170 area 2: a team's own launcher, such as "bazel-run" or "devbox", must not be sent away under its agent either). It only ever
+// ADDS words, so a bad setting can make the hook more careful, never less. Set it once at start or on a settings change; a read takes no lock.
+var extraWrappers atomic.Pointer[map[string]bool]
+
+// SetExtraWrappers replaces the added wrapper words (plain words only: no blanks, quotes or shell characters; others are dropped) and returns the ones it kept.
+func SetExtraWrappers(words []string) []string {
+	m := map[string]bool{}
+	kept := []string{}
+	for _, w := range words {
+		w = strings.TrimSpace(w)
+		if w == "" || len(w) > 64 || strings.ContainsAny(w, " \t\n;|&()`'\"\\$<>*?") || m[w] {
+			continue
+		}
+		m[w] = true
+		kept = append(kept, w)
+	}
+	extraWrappers.Store(&m)
+	return kept
+}
+
+func isWrapper(w string) bool {
+	if wrappers[w] {
+		return true
+	}
+	if m := extraWrappers.Load(); m != nil {
+		return (*m)[w]
+	}
+	return false
+}
+
 func hasWrapper(command string) bool {
 	for _, w := range strings.FieldsFunc(command, func(r rune) bool { return strings.ContainsRune(" \t\n;|&()`'\"", r) }) {
-		if wrappers[w] {
+		if isWrapper(w) {
 			return true
 		}
 	}
