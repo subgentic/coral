@@ -2,6 +2,7 @@ package tmux
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/subgentic/coral/internal/logsafe"
 	"log"
@@ -69,6 +70,28 @@ func (c *Client) ResizePane(ctx context.Context, agentName string, columns int, 
 func (c *Client) HasSession(ctx context.Context, name string) bool {
 	_, err := c.run(ctx, "has-session", "-t", name)
 	return err == nil
+}
+
+// SessionExists is HasSession that tells "there is no such session" from "could not ask" (#28934):
+// false with a nil error only when tmux itself answered it can't find the session (or that no server
+// is running); a failed fork, a stalled server, a cancelled context or a missing tmux is an error,
+// and the caller must not take it for "gone".
+func (c *Client) SessionExists(ctx context.Context, name string) (bool, error) {
+	_, err := c.run(ctx, "has-session", "-t", name)
+	if err == nil {
+		return true, nil
+	}
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		stderr := strings.ToLower(string(exitErr.Stderr))
+		if strings.Contains(stderr, "can't find session") || noServer(stderr) {
+			return false, nil
+		}
+	}
+	return false, err
 }
 
 // NewSession creates a new detached tmux session.

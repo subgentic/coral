@@ -437,19 +437,25 @@ func (b *TmuxBackend) Attach(name, subscriberID string) (<-chan []byte, error) {
 
 	ch := make(chan []byte, 256)
 
+	// The subscriber is added while b.mu is still held (b.mu, then tail.mu: the order Unsubscribe takes them), so a last viewer leaving at the same moment
+	// cannot stop this tail and close this channel between the lookup and the add (#28934).
 	b.mu.Lock()
 	tail, exists := b.tails[name]
 	if !exists {
-		tail = b.startTail(name, naming.SessionName(sess.info.AgentType, sess.info.SessionID), logPath)
+		var err error
+		tail, err = b.startTail(name, naming.SessionName(sess.info.AgentType, sess.info.SessionID), logPath)
+		if err != nil {
+			b.mu.Unlock()
+			return nil, err
+		}
 		b.tails[name] = tail
 	}
-	b.mu.Unlock()
-
 	tail.mu.Lock()
 	tail.subscribers[subscriberID] = ch
 	delete(tail.lagged, subscriberID)
 	tail.start[subscriberID] = tail.pos // this stream carries every byte from here on (task #26663)
 	tail.mu.Unlock()
+	b.mu.Unlock()
 
 	return ch, nil
 }
@@ -506,13 +512,14 @@ func (b *TmuxBackend) Lagged(name, subscriberID string) bool {
 // Unsubscribe removes a subscriber. When the last subscriber leaves,
 // the tail goroutine is stopped.
 func (b *TmuxBackend) Unsubscribe(name, subscriberID string) {
-	b.mu.RLock()
+	// b.mu is held across the removal and the decision to stop, and the tail leaves the map in the same step, so a viewer attaching meanwhile starts a
+	// fresh tail instead of joining one that is being stopped (#28934).
+	b.mu.Lock()
 	tail, ok := b.tails[name]
-	b.mu.RUnlock()
 	if !ok {
+		b.mu.Unlock()
 		return
 	}
-
 	tail.mu.Lock()
 	if ch, exists := tail.subscribers[subscriberID]; exists {
 		close(ch)
@@ -522,9 +529,14 @@ func (b *TmuxBackend) Unsubscribe(name, subscriberID string) {
 	delete(tail.start, subscriberID)
 	remaining := len(tail.subscribers)
 	tail.mu.Unlock()
+	if remaining == 0 {
+		delete(b.tails, name)
+	}
+	b.mu.Unlock()
 
 	if remaining == 0 {
-		b.stopTail(name)
+		tail.cancel()
+		<-tail.done
 	}
 }
 
@@ -672,7 +684,7 @@ func (b *TmuxBackend) Close() error {
 // to the log after startTail returns are observed: if the seek-to-EOF ran
 // asynchronously, a write racing with goroutine startup could land before the
 // seek and be skipped. Caller must hold b.mu write lock.
-func (b *TmuxBackend) startTail(name, tmuxName, logPath string) *logTail {
+func (b *TmuxBackend) startTail(name, tmuxName, logPath string) (*logTail, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	tail := &logTail{
 		subscribers: make(map[string]chan []byte),
@@ -686,16 +698,14 @@ func (b *TmuxBackend) startTail(name, tmuxName, logPath string) *logTail {
 	if err != nil {
 		log.Printf("tail: open %s: %v", logsafe.Dir(logPath), err)
 		cancel()
-		close(tail.done)
-		return tail
+		return nil, fmt.Errorf("open the terminal log: %w", err)
 	}
 	offset, err := f.Seek(0, io.SeekEnd)
 	if err != nil {
 		log.Printf("tail: seek %s: %v", logsafe.Dir(logPath), err)
 		f.Close()
 		cancel()
-		close(tail.done)
-		return tail
+		return nil, fmt.Errorf("seek the terminal log: %w", err)
 	}
 	tail.pos = offset
 	watcher, err := fsnotify.NewWatcher()
@@ -703,16 +713,14 @@ func (b *TmuxBackend) startTail(name, tmuxName, logPath string) *logTail {
 		log.Printf("tail: fsnotify init: %v", err)
 		f.Close()
 		cancel()
-		close(tail.done)
-		return tail
+		return nil, fmt.Errorf("watch the terminal log: %w", err)
 	}
 	if err := watcher.Add(logPath); err != nil {
 		log.Printf("tail: watch %s: %v", logsafe.Dir(logPath), err)
 		watcher.Close()
 		f.Close()
 		cancel()
-		close(tail.done)
-		return tail
+		return nil, fmt.Errorf("watch the terminal log: %w", err)
 	}
 
 	go func() {
@@ -727,7 +735,7 @@ func (b *TmuxBackend) startTail(name, tmuxName, logPath string) *logTail {
 		b.watchSession(ctx, name, tmuxName, tail)
 	}()
 
-	return tail
+	return tail, nil
 }
 
 // tailSessionCheckEvery is how often an attached terminal's tmux session is
@@ -752,12 +760,19 @@ func (b *TmuxBackend) watchSession(ctx context.Context, name, tmuxName string, t
 			return
 		case <-t.C:
 		}
-		if b.client.HasSession(ctx, "="+tmuxName) {
+		exists, err := b.client.SessionExists(ctx, "="+tmuxName)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
+			// tmux could not be asked (fork failure, a stalled server): that says nothing about the session, so it is not a miss (#28934).
+			log.Printf("[tmux] session %s: could not check that it still exists: %v", tmuxName, err)
 			misses = 0
 			continue
 		}
-		if ctx.Err() != nil {
-			return
+		if exists {
+			misses = 0
+			continue
 		}
 		if misses++; misses < tailSessionMisses {
 			continue

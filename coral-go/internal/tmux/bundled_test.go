@@ -286,8 +286,9 @@ func TestProtocolMismatchIsSurfacedAndTheOldServerIsNeverKilled(t *testing.T) {
 echo "protocol version mismatch (client 8, server 7)" >&2
 exit 1`)
 	c := NewClient(t.TempDir())
+	// A server that cannot be asked is not "no panes" (#28934): the listing says so, and the old server is still never killed.
 	panes, err := c.ListPanes(context.Background())
-	require.NoError(t, err)
+	require.Error(t, err)
 	assert.Empty(t, panes)
 	_, err = c.run(context.Background(), "has-session", "-t", "x")
 	assert.Error(t, err)
