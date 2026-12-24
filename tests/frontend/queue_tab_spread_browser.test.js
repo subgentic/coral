@@ -86,9 +86,9 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread')`, 'reload keeps Spread', 10000);
             await ev(framesJs(2));
             if (await searchVisible()) problems.push(w + ': reload shows ineffective Search');
-            // the Left arrow goes back to Slots and line
-            await ev(`document.getElementById('queue-res-tab-spread').focus(); document.getElementById('queue-res-tab-spread').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); true`);
-            await waitFor(`location.search === '?resource=heavy' && !!document.querySelector('#queue-tab-body .queue-tab-table') && document.activeElement?.id === 'queue-res-tab-slots'`, 'Left arrow to Slots and line', 10000);
+            // Home goes back to Slots and line (Left is History now, task #29058)
+            await ev(`document.getElementById('queue-res-tab-spread').focus(); document.getElementById('queue-res-tab-spread').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); true`);
+            await waitFor(`location.search === '?resource=heavy' && !!document.querySelector('#queue-tab-body .queue-tab-table') && document.activeElement?.id === 'queue-res-tab-slots'`, 'Home key to Slots and line', 10000);
             await ev(framesJs(2));
             assert.equal(await searchVisible(), true, w + ': Slots and line restores Search');
             await ev(`history.back(); true`);
