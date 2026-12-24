@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 
+	"github.com/jmoiron/sqlx"
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/logsafe"
 )
@@ -88,14 +89,14 @@ func (s *ScheduleStore) ListScheduledJobs(ctx context.Context, enabledOnly bool)
 		query += " AND enabled = 1"
 	}
 	query += " ORDER BY name"
-	err := s.db.SelectContext(ctx, &jobs, query)
+	err := s.reader().SelectContext(ctx, &jobs, query)
 	return jobs, err
 }
 
 // GetScheduledJob returns a job by ID.
 func (s *ScheduleStore) GetScheduledJob(ctx context.Context, jobID int64) (*ScheduledJob, error) {
 	var job ScheduledJob
-	err := s.db.GetContext(ctx, &job, "SELECT * FROM scheduled_jobs WHERE id = ?", jobID)
+	err := s.reader().GetContext(ctx, &job, "SELECT * FROM scheduled_jobs WHERE id = ?", jobID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -269,7 +270,7 @@ func (s *ScheduleStore) GetRunsForJob(ctx context.Context, jobID int64, limit in
 // GetRunsForJobPage is a page of a job's runs, newest first: limit runs after the first offset.
 func (s *ScheduleStore) GetRunsForJobPage(ctx context.Context, jobID int64, limit, offset int) ([]ScheduledRun, error) {
 	var runs []ScheduledRun
-	err := s.db.SelectContext(ctx, &runs,
+	err := s.reader().SelectContext(ctx, &runs,
 		"SELECT * FROM scheduled_runs WHERE job_id = ? ORDER BY scheduled_at DESC, id DESC LIMIT ? OFFSET ?",
 		jobID, limit, offset)
 	return runs, err
@@ -278,14 +279,14 @@ func (s *ScheduleStore) GetRunsForJobPage(ctx context.Context, jobID int64, limi
 // CountRunsForJob is how many runs a job has had.
 func (s *ScheduleStore) CountRunsForJob(ctx context.Context, jobID int64) (int, error) {
 	var n int
-	err := s.db.GetContext(ctx, &n, "SELECT COUNT(*) FROM scheduled_runs WHERE job_id = ?", jobID)
+	err := s.reader().GetContext(ctx, &n, "SELECT COUNT(*) FROM scheduled_runs WHERE job_id = ?", jobID)
 	return n, err
 }
 
 // GetLastRunForJob returns the most recent run for a job.
 func (s *ScheduleStore) GetLastRunForJob(ctx context.Context, jobID int64) (*ScheduledRun, error) {
 	var run ScheduledRun
-	err := s.db.GetContext(ctx, &run,
+	err := s.reader().GetContext(ctx, &run,
 		"SELECT * FROM scheduled_runs WHERE job_id = ? ORDER BY scheduled_at DESC, id DESC LIMIT 1", jobID)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -297,7 +298,7 @@ func (s *ScheduleStore) GetLastRunForJob(ctx context.Context, jobID int64) (*Sch
 // the job's next slot.
 func (s *ScheduleStore) GetLastCronRunForJob(ctx context.Context, jobID int64) (*ScheduledRun, error) {
 	var run ScheduledRun
-	err := s.db.GetContext(ctx, &run,
+	err := s.reader().GetContext(ctx, &run,
 		"SELECT * FROM scheduled_runs WHERE job_id = ? AND COALESCE(trigger_type, 'cron') <> ? ORDER BY scheduled_at DESC, id DESC LIMIT 1", jobID, TriggerManual)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -308,7 +309,7 @@ func (s *ScheduleStore) GetLastCronRunForJob(ctx context.Context, jobID int64) (
 // GetActiveRunForJob returns the currently pending/running run for a job.
 func (s *ScheduleStore) GetActiveRunForJob(ctx context.Context, jobID int64) (*ScheduledRun, error) {
 	var run ScheduledRun
-	err := s.db.GetContext(ctx, &run,
+	err := s.reader().GetContext(ctx, &run,
 		`SELECT * FROM scheduled_runs WHERE job_id = ? AND status IN ('pending', 'running')
 		 ORDER BY scheduled_at DESC, id DESC LIMIT 1`, jobID)
 	if err == sql.ErrNoRows {
@@ -320,7 +321,7 @@ func (s *ScheduleStore) GetActiveRunForJob(ctx context.Context, jobID int64) (*S
 // ListAllRecentRuns returns recent runs across all jobs with job name.
 func (s *ScheduleStore) ListAllRecentRuns(ctx context.Context, limit int) ([]ScheduledRun, error) {
 	var runs []ScheduledRun
-	err := s.db.SelectContext(ctx, &runs,
+	err := s.reader().SelectContext(ctx, &runs,
 		`SELECT r.*, `+runJobNameSQL+` as job_name
 		 FROM scheduled_runs r JOIN scheduled_jobs j ON j.id = r.job_id
 		 ORDER BY r.scheduled_at DESC, r.id DESC LIMIT ?`, limit)
@@ -340,7 +341,7 @@ func (s *ScheduleStore) MarkScheduledRunSeen(ctx context.Context, runID int64, a
 // GetScheduledRun returns a single run by ID.
 func (s *ScheduleStore) GetScheduledRun(ctx context.Context, runID int64) (*ScheduledRun, error) {
 	var run ScheduledRun
-	err := s.db.GetContext(ctx, &run, "SELECT * FROM scheduled_runs WHERE id = ?", runID)
+	err := s.reader().GetContext(ctx, &run, "SELECT * FROM scheduled_runs WHERE id = ?", runID)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -396,7 +397,7 @@ func (s *ScheduleStore) CreateOneshotRun(ctx context.Context, scheduledAt string
 // ListActiveRuns returns all pending/running runs with job name.
 func (s *ScheduleStore) ListActiveRuns(ctx context.Context) ([]ScheduledRun, error) {
 	var runs []ScheduledRun
-	err := s.db.SelectContext(ctx, &runs,
+	err := s.reader().SelectContext(ctx, &runs,
 		`SELECT r.*, `+runJobNameSQL+` as job_name
 		 FROM scheduled_runs r LEFT JOIN scheduled_jobs j ON j.id = r.job_id
 		 WHERE r.status IN ('pending', 'running')
@@ -407,7 +408,7 @@ func (s *ScheduleStore) ListActiveRuns(ctx context.Context) ([]ScheduledRun, err
 // getRunningCount returns the count of pending/running runs.
 func (s *ScheduleStore) getRunningCount(ctx context.Context) (int, error) {
 	var count int
-	err := s.db.GetContext(ctx, &count,
+	err := s.reader().GetContext(ctx, &count,
 		"SELECT COUNT(*) FROM scheduled_runs WHERE status IN ('pending', 'running')")
 	return count, err
 }
@@ -415,7 +416,7 @@ func (s *ScheduleStore) getRunningCount(ctx context.Context) (int, error) {
 // getAllJobSessionIDs returns session_ids for all runs (for filtering from live sessions).
 func (s *ScheduleStore) getAllJobSessionIDs(ctx context.Context) (map[string]bool, error) {
 	var ids []string
-	err := s.db.SelectContext(ctx, &ids,
+	err := s.reader().SelectContext(ctx, &ids,
 		"SELECT session_id FROM scheduled_runs WHERE session_id IS NOT NULL")
 	if err != nil {
 		return nil, err
@@ -448,7 +449,7 @@ func (s *ScheduleStore) ListOneshotRunsPage(ctx context.Context, limit int, stat
 		args = append(args, *status)
 	}
 	var total int
-	if err := s.db.GetContext(ctx, &total, "SELECT COUNT(*) FROM scheduled_runs"+where, args...); err != nil {
+	if err := s.reader().GetContext(ctx, &total, "SELECT COUNT(*) FROM scheduled_runs"+where, args...); err != nil {
 		return nil, 0, err
 	}
 	query := "SELECT * FROM scheduled_runs" + where
@@ -459,14 +460,14 @@ func (s *ScheduleStore) ListOneshotRunsPage(ctx context.Context, limit int, stat
 	query += " ORDER BY scheduled_at DESC, id DESC LIMIT ?"
 	args = append(args, limit)
 	var runs []ScheduledRun
-	err := s.db.SelectContext(ctx, &runs, query, args...)
+	err := s.reader().SelectContext(ctx, &runs, query, args...)
 	return runs, total, err
 }
 
 // ListRunsWithWorktree returns the runs that recorded a worktree folder, newest first, with their job's name (the worktrees list, #6736). Whether the folder is still there is the caller's to check.
 func (s *ScheduleStore) ListRunsWithWorktree(ctx context.Context) ([]ScheduledRun, error) {
 	var runs []ScheduledRun
-	err := s.db.SelectContext(ctx, &runs,
+	err := s.reader().SelectContext(ctx, &runs,
 		`SELECT r.*, j.name AS job_name FROM scheduled_runs r LEFT JOIN scheduled_jobs j ON j.id = r.job_id
 		 WHERE r.worktree_path IS NOT NULL AND r.worktree_path != '' ORDER BY r.id DESC`)
 	return runs, err
@@ -483,7 +484,7 @@ func (s *ScheduleStore) SessionsOfFinishedRuns(ctx context.Context, sessionIDs [
 		return nil, err
 	}
 	var rows []string
-	if err := s.db.SelectContext(ctx, &rows,
+	if err := s.reader().SelectContext(ctx, &rows,
 		`SELECT s.value FROM json_each(?) s WHERE EXISTS (SELECT 1 FROM scheduled_runs r WHERE r.session_id = s.value AND r.status NOT IN ('pending', 'running'))`, string(ids)); err != nil {
 		return nil, err
 	}
@@ -508,3 +509,6 @@ func quietRunText(fields map[string]interface{}) {
 		}
 	}
 }
+
+// reader is the read connection: lists and pages do not wait for the writer (task #28923).
+func (s *ScheduleStore) reader() *sqlx.DB { return s.db.Reader() }
