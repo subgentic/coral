@@ -63,10 +63,11 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
         }; return true;
     })()`;
 
- const open=async width=>{
+ const open=async(width,setup='')=>{
   await Emulation.setDeviceMetricsOverride({width,height:width===390?844:800,deviceScaleFactor:1,mobile:width===390});
   await Emulation.setTouchEmulationEnabled({enabled:width===390});
   await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);await ev(fixture);
+  if(setup) await ev(setup);
   await ev(`window.__png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aS9sAAAAASUVORK5CYII='; true`);
   await ev(`import(${S}+'artifact_viewer.js').then(m=>m.openArtifactViewer('${HEX}',{filename:'Release plan',board:'draft-test'}))`);
   await waitFor(`!!document.querySelector('.ac-composer textarea') && document.getElementById('artifact-viewer').hasAttribute('data-document-review')`,'review composer'); if(await ev(`innerWidth<768`)){await waitFor(`!!document.querySelector('#artifact-viewer .ac-toggle')`,'Comments entry');await ev(`(()=>{const p=document.querySelector('#artifact-viewer .ac-panel');if(p.inert||!p.getBoundingClientRect().width)document.querySelector('#artifact-viewer .ac-toggle').click();return true})()`);await waitFor(`(()=>{const p=document.querySelector('#artifact-viewer .ac-panel'),r=p.getBoundingClientRect();return r.width>0&&r.height>0&&!p.inert})()`,'the phone Comments pane is open (the viewer phone layout, task #23425)');await ev(framesJs(12));}await ev(framesJs(3));
@@ -83,7 +84,7 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
    const labels=await ev(`[...document.querySelectorAll('.ac-composer-row button')].map(b=>b.getAttribute('aria-label') || b.textContent)`);
    assert.deepEqual(labels,['Add image','Cancel','Save','Send comment']);
    assert.ok(await ev(`!document.querySelector('.ac-composer .ac-send').classList.contains('btn-primary') && document.querySelector('.ac-save-send').classList.contains('btn-primary')`));
-   assert.match(await ev(`document.querySelector('.ac-draft-save-hint').textContent`),/^Save keeps this comment private until you send it\. Send delivers it to the agent now\.$/); // task #23300 (beta walk 1): the hint read 'Send comments or Send delivers it'
+   assert.match(await ev(`document.querySelector('.ac-draft-save-hint').textContent`),/^Save keeps this comment private until you send it\. Send delivers it to Builder now\.$/); // task #29053: composer names the recipient agent(s) instead of generic 'the agent'
    assert.ok(await ev(`(()=>{const buttons=[...document.querySelectorAll('.ac-composer-row button')],r=buttons.map(b=>b.getBoundingClientRect()),field=document.querySelector('.ac-composer textarea').getBoundingClientRect();return buttons.every(b=>getComputedStyle(b).fontSize===getComputedStyle(buttons[0]).fontSize)&&r.every(b=>Math.abs(b.y-r[0].y)<1&&Math.abs(b.height-r[0].height)<1)&&Math.abs(r[0].left-field.left)<1&&Math.abs(r.at(-1).right-field.right)<1;})()`),'text actions share one baseline, size, and field edges');
    if(width===390){
     await ev(`document.querySelector('.ac-composer textarea').focus();true`);
@@ -127,6 +128,23 @@ const HEX='d'.repeat(64), OTHER='e'.repeat(64);
    assert.equal(await ev('window.__batches.length'),3);
 
   }
-  console.log('PASS Save and send: whole and passage comments, full batch with pictures, failed send retains draft, retry without duplication, Cmd Return stays private at 1280/390');
+  // Task #29053: multi-target and empty-target fallback in composer hint, draft bar, and send-drafts confirmation modal.
+  await open(1280,`window.__targets=['Builder','QA Reviewer 2']; window.__drafts=[{id:51,body:'Check metrics',source:'owner'}]; window.__revision=5; true`);
+  assert.equal(await ev(`document.querySelector('.ac-draft-save-hint').textContent`),'Save keeps this comment private until you send it. Send delivers it to Builder, QA Reviewer 2 now.');
+  assert.equal(await ev(`document.querySelector('.ac-draft-recipients').textContent`),'To: Builder, QA Reviewer 2');
+  await ev(`import(${S}+'artifact_review.js').then(m=>{m.approveRow('draft-test',window.__reviewRow).catch(()=>{});}); true`);
+  await waitFor(`document.getElementById('confirm-modal').style.display==='flex'`,'multi-target send-drafts modal');
+  assert.ok(await ev(`document.getElementById('confirm-modal').textContent.includes('Send 1 draft comment to Builder, QA Reviewer 2 with this decision as one review message.')`),'send-drafts modal names multi-target recipients: '+await ev(`document.getElementById('confirm-modal').textContent`));
+  await click('#confirm-modal button:not(.btn-primary)');
+  await waitFor(`document.getElementById('confirm-modal').style.display!=='flex'`,'closed multi-target modal');
+
+  await open(1280,`window.__targets=[]; window.__drafts=[{id:52,body:'Fallback check',source:'owner'},{id:53,body:'Second draft',source:'owner'}]; window.__revision=6; true`);
+  assert.equal(await ev(`document.querySelector('.ac-draft-save-hint').textContent`),'Save keeps this comment private until you send it. Send delivers it to the agent now.');
+  assert.equal(await ev(`document.querySelector('.ac-draft-recipients').textContent`),'To: the agent');
+  await ev(`import(${S}+'artifact_review.js').then(m=>{m.approveRow('draft-test',window.__reviewRow).catch(()=>{});}); true`);
+  await waitFor(`document.getElementById('confirm-modal').style.display==='flex'`,'empty-target send-drafts modal');
+  assert.ok(await ev(`document.getElementById('confirm-modal').textContent.includes('Send all 2 draft comments to the agent with this decision as one review message.')`),'send-drafts modal falls back to the agent: '+await ev(`document.getElementById('confirm-modal').textContent`));
+  await click('#confirm-modal button:not(.btn-primary)');
+  console.log('PASS Save and send: whole and passage comments, full batch with pictures, failed send retains draft, retry without duplication, Cmd Return stays private, and recipient names shown at 1280/390');
  }finally{await client.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

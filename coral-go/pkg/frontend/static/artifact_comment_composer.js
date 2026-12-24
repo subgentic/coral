@@ -7,6 +7,7 @@ import { loadStyles } from './lazy_styles.js';
 await loadStyles('artifact_comment_composer.css');
 let hintSeq = 0;
 const api = await importOnce('./artifact_comments_api.js');
+const { reviewRecipientLabel } = await importOnce('./artifact_review_drafts_api.js');
 const { createFieldPictures, savedWords } = await importOnce('./field_pictures.js');
 const imgs = await importOnce('./artifact_comment_images.js'); // pictures in a comment (#11651)
 const { leaveTextBox } = await importOnce('./escape_layer.js');
@@ -61,7 +62,8 @@ export function createComposer({ st, render, run, ownHex }) {
         if (hintEl) { hintEl.id = `ac-hint-${++hintSeq}`; const on = !!st.hintOn?.(); hintEl.hidden = !on; if (on) ta.setAttribute('aria-describedby', `${hintEl.id} ${how.id}`); } // a screen reader hears it where the person types
         const elsewhereNote = elsewhere && st.reviewDrafts ? el('p', 'ac-note ac-old-reply-note', 'Reply posts to that thread now; it is not kept with your drafts.') : null;
         if (elsewhereNote) { elsewhereNote.id = `ac-old-reply-${++hintSeq}`; ta.setAttribute('aria-describedby', `${elsewhereNote.id} ${how.id}`); }
-        const draftHint = draft ? el('p', 'ac-draft-save-hint', 'Save keeps this comment private until you send it. Send delivers it to the agent now.') : null;
+        const draftHintText = data => `Save keeps this comment private until you send it. Send delivers it to ${reviewRecipientLabel(data?.targets)} now.`;
+        const draftHint = draft ? el('p', 'ac-draft-save-hint', draftHintText(review.snapshot().data)) : null;
         if (draftHint) { draftHint.id = `ac-draft-hint-${++hintSeq}`; ta.setAttribute('aria-describedby', `${draftHint.id} ${how.id}`); }
         box.append(ta, ...(elsewhereNote ? [elsewhereNote] : []), ...(draftHint ? [draftHint] : []), ...(hintEl ? [hintEl] : []), how, ...(tray ? editOf ? [tray.node] : [tray.node, tray.hint()] : []), err, row);
         if (cm.orphan) { const n = el('p', 'ac-note ac-orphan-note', `The comment ${cm.orphan} was deleted. Your words are here as a new comment.`); n.id = `ac-orphan-${++hintSeq}`; n.setAttribute('role', 'status'); ta.before(n); ta.setAttribute('aria-describedby', `${n.id} ${ta.getAttribute('aria-describedby')}`); }
@@ -71,6 +73,7 @@ export function createComposer({ st, render, run, ownHex }) {
             const blocked = !!tray && (tray.busy() || tray.failed()); send.disabled = blocked;
             if (!saveSend) return;
             const { data, pending } = review.snapshot();
+            if (draftHint) draftHint.textContent = draftHintText(data);
             // Older computers report can_send=false without a reason until a draft exists.
             // Save first, then use the refreshed server capability for the actual send.
             const allowed = data?.can_send || (data?.can_write && !data.count && !data.reason);
@@ -96,7 +99,7 @@ export function createComposer({ st, render, run, ownHex }) {
                     // The draft is durable before delivery: on a send failure, show
                     // the saved card and existing send error, never a duplicate editor.
                     st.composing = null; st.wholeComposer = null;
-                    const targets = review.snapshot().data?.targets?.join(', ') || '';
+                    const targets = reviewRecipientLabel(review.snapshot().data?.targets, '');
                     const outcome = await review.send();
                     return outcome.status === 'queued' ? { queuedFor: targets || 'the agent' } : targets;
                 }
