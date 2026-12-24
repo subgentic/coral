@@ -77,7 +77,7 @@ func collabStamped(h Header) bool { return h.ServerCollabID != "" && h.collabStr
 // modes, the Orchestrator's access, the people lists, analytics, queues, Live and automations. Without the stamp such a request is ordinary Hub traffic and the route answers 403 owner_only, as for a
 // grantee. A route not named here, and in the owner table as OwnerRefuse or OwnerSees, is stamped; TestEveryOwnerRouteHasACollabDecision makes each new owner route choose.
 var collabDeniedPrefixes = []string{
-	"/api/analytics/", "/api/queues", "/api/spend-queues", "/api/merges", "/api/live/", "/api/scheduled/", "/api/workflows", "/api/automations/",
+	"/api/analytics/", "/api/queues", "/api/task-pools", "/api/spend-queues", "/api/merges", "/api/live/", "/api/scheduled/", "/api/workflows", "/api/automations/",
 	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
 	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
 }

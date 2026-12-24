@@ -152,6 +152,7 @@ GET /api/spend-queues/{name} redact
 GET /api/system/hub-operator redact
 GET /api/system/update redact
 GET /api/tags redact
+GET /api/task-pools redact
 GET /api/tasks/active redact
 GET /api/tasks/runs redact
 GET /api/tasks/runs/{runID} redact

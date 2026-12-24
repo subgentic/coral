@@ -47,6 +47,22 @@ func (h *BoardHandler) ListPools(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"pools": pools})
 }
 
+// TaskPoolsOverview: GET /api/task-pools. Every team's task pools in one answer (task #29054, the Queues page's Task pools section): each pool with its members and what they are doing, the tasks that
+// wait in it for a free member, and its parked and in-progress counts. The Operator's at this computer (operatorOnlyRoutes refuses an agent's token: the list names every team's agents, tasks and
+// goals), and through Coral Hub the owner's alone (403 owner_only for a grantee, a viewer, a guide or the service; a server collaborator is not stamped on it, as on the queues). Archived teams are
+// left out. It takes no query and writes nothing: one pass over the read pool (board.PoolsOverview).
+func (h *BoardHandler) TaskPoolsOverview(w http.ResponseWriter, r *http.Request) {
+	if refuseNonOwner(w, r) {
+		return
+	}
+	pools, err := h.bs.PoolsOverview(r.Context())
+	if err != nil {
+		errInternalServer(w, "could not read the task pools")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"pools": pools})
+}
+
 // CreatePool: POST /api/board/{project}/pools {"name"}.
 func (h *BoardHandler) CreatePool(w http.ResponseWriter, r *http.Request) {
 	project := urlParam(r, "project")

@@ -97,6 +97,7 @@ GET /api/skills/{id} view owner-only
 GET /api/spend-queues view owner-only
 GET /api/spend-queues/{name} view owner-only
 GET /api/system/update view owner-update
+GET /api/task-pools view owner-only
 GET /api/tasks/runs view owner-only
 GET /api/tasks/runs/{runID} view owner-only
 GET /api/team-artifacts view owner-only

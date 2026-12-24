@@ -161,6 +161,7 @@ GET /api/system/hooks-status launch
 GET /api/system/hub-operator view
 GET /api/system/update view
 GET /api/tags view
+GET /api/task-pools view
 GET /api/tasks/active view
 GET /api/tasks/runs view
 GET /api/tasks/runs/{runID} view

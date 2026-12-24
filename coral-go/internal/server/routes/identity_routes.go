@@ -592,6 +592,7 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/board/tasks":                               "list the tasks of every board",
 	"GET /api/goals":                                     "list the goals of every board",
 	"GET /api/team-artifacts":                            "list the artifacts of every team",
+	"GET /api/task-pools":                                "list the task pools of every team",
 	"GET /api/teams/detail/{name}/knowledge":             "read a team's knowledge",
 	"GET /api/teams/detail/{name}/knowledge/{agentName}": "read an agent's knowledge",
 	"POST /api/teams/detail/{name}/resurrect":            "bring a team back",

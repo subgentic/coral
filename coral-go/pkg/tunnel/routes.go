@@ -354,6 +354,8 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/resources")),
 	// The unified queue summary (#24848): the owner may read counts through the Hub. Detail and mutation routes remain unclassified (never).
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/queues")),
+	// Every team's task pools for the Queues page (task #29054): the owner's alone, as the queues above. It names every team's agents, tasks and goals, takes no query and changes nothing.
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/task-pools")),
 	// The queue detail reads through Coral Hub (task #25576, the Operator's ask relayed by coral-hub): the owner's alone, as the list above. One queue with its items, the templates a new queue starts from, the spend queues
 	// and the deploys queue definitions: each answered only for the stamped owner (the machine refuses a grantee, viewer or service before it reads anything), each with a closed list of query keys. Held back at the
 	// machine, not here: a deploys queue's repository folder, a resource's setup line, and an agent's free-text note unless it passes the secret rules. Writes (PUT, POST, PATCH, DELETE) stay "never".
