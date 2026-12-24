@@ -4,6 +4,7 @@ package routes
 import (
 	"context"
 	crand "crypto/rand"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -749,16 +750,59 @@ func lastMessageField(m *lastMessageSource, _ bool) map[string]any {
 	if m == nil || m.Text == "" {
 		return nil
 	}
-	text := m.Text
-	if out, err := secrets.Redactor().Text([]byte(text)); err == nil {
-		text = string(out)
-	} else {
+	text, ok := lastMessageClean(m.Text)
+	if !ok {
 		return nil // a text that cannot be checked is not passed on
 	}
+	return map[string]any{"role": m.Role, "text": text, "at": m.At}
+}
+
+// lastMessageRulesID names the redaction rules the cache below was filled under: an entry made under other rules is never used (task #29005). Rules are fixed for a process today; a test seam
+// and the key keep it so if they ever are not.
+var lastMessageRulesID = func() string { return secrets.RulesVersion }
+
+// lastMessageScan is the redaction scan of one text; the unit test counts its calls.
+var lastMessageScan = func(text string) ([]byte, error) { return secrets.Redactor().Text([]byte(text)) }
+
+// lastMessageCleanCap bounds the cache: when it is full it starts over (the live agents' last messages are re-read at once, a few hundred microseconds each).
+const lastMessageCleanCap = 8192
+
+var lastMessageCleaned = struct {
+	sync.Mutex
+	m map[[sha256.Size]byte]string
+}{m: map[[sha256.Size]byte]string{}}
+
+// lastMessageClean is a last message's text as a row carries it: redacted, then cut at the first lastMessageMaxChars characters. The secret scan is the cost of a live list rebuild at many agents (#29005),
+// and an agent's last message rarely changes between rebuilds, so the result is kept by a hash of the rules' id and the raw text: an unchanged message is not scanned again, and a change of text or of rules
+// is a different key. A failed scan is not kept (it is tried again, and the text stays out of the row meanwhile).
+func lastMessageClean(raw string) (string, bool) {
+	h := sha256.New()
+	h.Write([]byte(lastMessageRulesID()))
+	h.Write([]byte{0})
+	h.Write([]byte(raw))
+	var key [sha256.Size]byte
+	h.Sum(key[:0])
+	lastMessageCleaned.Lock()
+	text, hit := lastMessageCleaned.m[key]
+	lastMessageCleaned.Unlock()
+	if hit {
+		return text, true
+	}
+	out, err := lastMessageScan(raw)
+	if err != nil {
+		return "", false
+	}
+	text = string(out)
 	if r := []rune(text); len(r) > lastMessageMaxChars {
 		text = string(r[:lastMessageMaxChars])
 	}
-	return map[string]any{"role": m.Role, "text": text, "at": m.At}
+	lastMessageCleaned.Lock()
+	if len(lastMessageCleaned.m) >= lastMessageCleanCap {
+		clear(lastMessageCleaned.m)
+	}
+	lastMessageCleaned.m[key] = text
+	lastMessageCleaned.Unlock()
+	return text, true
 }
 
 // lastMessageOf reads a session's last message (cached by its file, see jsonl.LastMessage); nil when it has none.
