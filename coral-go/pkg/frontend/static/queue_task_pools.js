@@ -102,7 +102,7 @@ export function createTaskPoolsView() {
         const have = new Set(ms.map(m => m.name.toLowerCase())), names = (candidates.get(p.board) || []).filter(n => !have.has(n.toLowerCase()));
         const bar = el('div', 'queue-pool-add');
         const sel = el('select', 'field'); sel.id = 'queue-pool-add-select'; sel.setAttribute('aria-label', `Add an agent to ${words(p.name)}`);
-        sel.append(new Option(candidates.get(p.board) === null || !candidates.has(p.board) ? 'Reading the team’s agents…' : names.length ? 'Add an agent…' : 'Everyone on the team is in this pool', ''));
+        sel.append(new Option(candidates.get(p.board) === null || !candidates.has(p.board) ? 'Reading the team’s agents…' : names.length ? 'Add an agent…' : candidates.get(p.board).length ? 'Everyone on the team is in this pool' : 'No other agent on the team to add', ''));
         for (const n of names) sel.append(new Option(words(n), n));
         sel.disabled = !names.length || isCloud();
         const add = el('button', 'btn btn-small', 'Add'); add.type = 'button'; add.disabled = true;

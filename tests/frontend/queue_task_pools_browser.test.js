@@ -113,7 +113,7 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             await waitFor(`location.search === '?task_pool=Web%20app/9' && document.querySelector('#queue-tab-body h2')?.textContent === 'Frontend'`, 'the empty pool', 10000);
             assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['0Members', '0Idle', '0Waiting', '0Parked']);
             assert.match(await text('#queue-tab-body'), /No agent is in this pool yet\..*No ready task is waiting in this pool\./);
-            assert.equal(await ev(`document.querySelector('#queue-pool-add-select option').textContent`), 'Reading the team’s agents…', 'a team the stub has no agents for stays reading: no crash');
+            await waitFor(`document.querySelector('#queue-pool-add-select option')?.textContent === 'No other agent on the team to add'`, 'a team with no agents to add says so', 10000);
 
             // reload keeps the pool
             await ev(`document.querySelector('${nav} button[data-key="pool:coral-go-team@3"]').click(); true`);
