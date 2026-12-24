@@ -1,5 +1,26 @@
 # Release Notes
 
+## v2.2.0 — Server collaboration: a Coral server can be shared with a collaborator through a Hub
+
+Task numbers in brackets. Built on v2.1.60. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Server collaborators** (#28585): a Coral server can now be shared with a collaborator through the Hub. The tunnel carries the collaborator's identity, and decisions are attributed to them by name. This release speaks `server_collab/1`.
+- **A collaborator cannot speak as the Operator** (#28585): routes that speak in the Operator's name refuse a collaborator, and typed input names the collaborator. Launch bodies are an allowlist, and a truncated write changes nothing.
+- **Revocation and team deletion** (#28585, #28810): revoking a collaborator closes their open streams, and the browser gets close code 4403. A team deleted through the Hub is recorded as a pair.
+- **A collaborator's answer resolves an ordinary question** (#28835), but never a playbook sign-off question: that stays the Operator's (#28838).
+- **Hub proxy** (#28656): per-frame hooks and a read-only, close-on-withdrawal stream policy for proxied WebSockets.
+
+### Test and gate fixes in this release
+
+- hubproxy tests use deadline channels instead of elapsed-time asserts (#28825).
+- The goroutine and RFC3339Nano census lists cover the new code (#28861).
+- The v2.1.60 release digests are pinned for `coral machine launch`.
+- Gate: gofmt, go-tests, go-race, cross-build and the browser gate are green on the gated commit. The browser gate passed with one retried suite, needs_save_later_icon_browser, which is not in this release.
+
 ## v2.1.60 — No stray horizontal scrollbar in the Agents sidebar, and Claude's auto-mode setup dialog is left alone
 
 Task numbers in brackets. Built on v2.1.59. A prerelease until the Operator promotes it.
