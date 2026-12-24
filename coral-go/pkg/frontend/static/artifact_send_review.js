@@ -4,6 +4,7 @@
  *   DELETE /api/board/<team>/artifacts/<id>/review                  -> { id, tags }
  * The server applies an upload's own rules (a file Needs you cannot show inline is refused, the question is cleaned and cut at 140 characters) and answers in words for a person. The question is optional
  * here: it is the Operator's own file. Lazy: the pages import it when the action is used. */
+import { reasonOf } from './request_json.js';
 import { boardFetch } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('send_review_dialog.css'); // the dialog's own placement and type (it is drawn only here)
@@ -13,7 +14,7 @@ const QUESTION_MAX = 140;
 async function call(project, hex, method, body) {
     const r = await boardFetch(project, `/artifacts/${hex}/review`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.error || `Coral said ${r.status}`);
+    if (!r.ok) throw new Error(await reasonOf(d, `Coral said ${r.status}`));
     return d;
 }
 

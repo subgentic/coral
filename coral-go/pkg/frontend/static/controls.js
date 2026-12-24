@@ -1,4 +1,5 @@
 // Keep the original dependency evaluation order (#8372).
+import { reasonOf } from './request_json.js';
 import { rawKeyOk, rawKeySeq } from './raw_keys.js';
 import { importOnce, loadedModule } from './import_once.js';
 import './session_overlay.js';
@@ -583,7 +584,7 @@ function requestGoal(name, agentType, sessionId) {
             return;
         }
         const data = await resp.json().catch(() => ({}));
-        showToast(data.error || "Failed to update goal", true);
+        showToast(await reasonOf(data, "Failed to update goal"), true);
     }).catch(() => {
         showToast("Failed to update goal", true);
     });

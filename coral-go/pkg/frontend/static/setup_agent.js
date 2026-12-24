@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { copyText } from './utils.js';
 /* Get an agent ready (#18752): the Inbox's "Get set up" row and the New agent / New team buttons open this when none of Claude, Codex or Antigravity is installed. Its own file: the start does not carry it.
  * "Ready" is what the launch form already asks the server (GET /api/system/cli-check): that agent's CLI is found. The install lines are the ones Coral shows on a missing CLI. */
@@ -62,7 +63,7 @@ function pathField(type, label, recheck, settings, server) {
             const key = `cli_path_${type}`;
             const r = await serverFetch(server, '/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [key]: path }) });
             if (!r.ok) {
-                let why = ''; try { const d = await r.json(); why = String(d.error || d.message || ''); } catch { /* said below */ }
+                let why = ''; try { const d = await r.json(); why = String(await reasonOf(d, '')); } catch { /* said below */ }
                 note.textContent = `Not saved. ${why || `Coral answered ${r.status}.`} Enter the full path to the ${label} program file, or set it in Settings > Providers.`;
                 return;
             }

@@ -7,6 +7,7 @@
  * Everything from the hub, and through it from the far Coral (its version), is set as text, never as markup. The key the person pasted is sent to the hub only, and is not kept on the page once
  * the computer is saved or the flow is left. */
 
+import { reasonOf } from './request_json.js';
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
 
@@ -42,7 +43,7 @@ async function api(method, path, body) {
     return { ok: resp.ok, status: resp.status, data };
 }
 
-const sayError = (r, fallback) => (r.data && (r.data.error || r.data.message)) || fallback;
+const sayError = (r, fallback) => reasonOf(r.data, fallback);
 
 function button(label, cls, onClick, disabled = false) {
     const b = el('button', `btn ${cls || ''}`.trim(), label);
@@ -158,7 +159,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         body.label = name(); // the name the field shows as its placeholder when nothing is typed: the host, as the mock's row names it
         const r = await api('POST', '/api/servers/provision/plan', body);
         if (st.dead) return;
-        if (!r.ok) { st.busy = false; st.error = sayError(r, 'Could not start the connect.'); return draw(); }
+        if (!r.ok) { st.busy = false; st.error = await sayError(r, 'Could not start the connect.'); return draw(); }
         st.plan = r.data;
         await connect();
     }
@@ -167,7 +168,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         st.step = 'checking'; st.busy = true; draw();
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/connect`);
         if (st.dead) return;
-        if (!r.ok) return fail('ssh', { error: sayError(r, '') });
+        if (!r.ok) return fail('ssh', { error: await sayError(r, '') });
         st.plan = r.data;
         if (st.plan.phase === 'needs_keys') { st.step = 'keys'; st.keysOk = false; st.busy = false; return draw(); }
         if (st.plan.phase === 'failed') return fail(st.plan.key_changed ? 'key_changed' : 'ssh', { error: st.plan.error || '' });
@@ -181,7 +182,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         if (acceptKeys) { body.accept_keys = true; body.key_fingerprints = (st.plan.host_keys || []).map(k => k.fingerprint); }
         const r = await api('POST', `/api/servers/connect-ssh/${encodeURIComponent(st.plan.plan)}/check`, body);
         if (st.dead) return;
-        if (!r.ok) return fail('other', { error: sayError(r, 'The check did not finish.') });
+        if (!r.ok) return fail('other', { error: await sayError(r, 'The check did not finish.') });
         st.plan = r.data;
         if (st.plan.phase === 'failed') return fail(st.plan.key_changed ? 'key_changed' : 'ssh', { error: st.plan.error || '' });
         if (st.plan.check_failure === 'key_unreadable') { st.keyWhy = st.plan.key_read_reason || ''; return toPaste(); }
@@ -193,7 +194,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         st.busy = true; draw();
         const r = await api('POST', `/api/servers/connect-ssh/${encodeURIComponent(st.plan.plan)}/save`);
         if (st.dead) return;
-        if (!r.ok) return fail('other', { error: sayError(r, 'Could not save the computer.') });
+        if (!r.ok) return fail('other', { error: await sayError(r, 'Could not save the computer.') });
         st.plan = r.data;
         if (st.plan.check_failure) return fail(st.plan.check_failure, { version: st.plan.remote_version || '', existingLabel: st.plan.existing_label || '', existingHow: st.plan.existing_how || '' });
         if (st.plan.phase !== 'done') return fail('other', { error: 'Could not save the computer.' });
@@ -206,7 +207,7 @@ export function mountSshConnect(host, { onClose = () => {}, onChanged = () => {}
         st.busy = true; draw();
         const r = await api('POST', `/api/servers/provision/${encodeURIComponent(st.plan.plan)}/forget-key`);
         if (st.dead) return;
-        if (!r.ok) return fail('other', { error: sayError(r, 'Could not forget the key.') });
+        if (!r.ok) return fail('other', { error: await sayError(r, 'Could not forget the key.') });
         st.plan = r.data;
         await connect(); // the computer's key now is shown to confirm
     }

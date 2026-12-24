@@ -1,4 +1,5 @@
 /* Personal task prose (#20844): capture the agent and computer before opening. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { serverFetch } from './server_base.js';
 import { el } from './dom_el.js';
@@ -31,7 +32,7 @@ export function openPersonalTaskEditor({ task, session, server, onSaved }) {
             save.disabled = cancel.disabled = true;
             const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(session.name)}/tasks/${Number(task.id)}?session_id=${encodeURIComponent(session.session_id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
             const kept = await resp.json();
-            if (!resp.ok) throw new Error(kept.error || 'Could not save the task.');
+            if (!resp.ok) throw new Error(await reasonOf(kept, 'Could not save the task.'));
             dlg.close(); showToast(savedWords(kept, 'Task saved'), !!kept.pictures_not_saved); await onSaved?.();
         } catch (ex) { error.textContent = ex.message; save.disabled = cancel.disabled = false; }
     });

@@ -1,4 +1,5 @@
 /* Nudging a task's assignee and the reminder on a task (moved out of tasks.js, #4996; no behaviour change). */
+import { reasonOf } from './request_json.js';
 import { showToast } from './utils.js';
 import { importOnce } from './import_once.js';
 import { pathId, boardFetch } from './server_base.js';
@@ -18,7 +19,7 @@ export async function nudgeBoardTask(taskId) {
     try {
         const resp = await boardFetch(boardProject, `/tasks/${pathId(taskId)}/nudge?subscriber_id=Operator`, { method: 'POST' });
         const data = await resp.json().catch(() => ({}));
-        if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+        if (!resp.ok) throw new Error(await reasonOf(data, `HTTP ${resp.status}`));
         showToast(`Nudged ${data.assignee || 'the assignee'}`);
     } catch (e) {
         showToast(e.message || 'Failed to nudge', true);
@@ -42,7 +43,7 @@ export async function remindBoardTask(taskId) {
                     body: JSON.stringify({ interval_seconds: seconds, subscriber_id: 'Operator' }),
                 });
                 const data = await resp.json().catch(() => ({}));
-                if (!resp.ok) return { ok: false, error: data.error || `HTTP ${resp.status}` };
+                if (!resp.ok) return { ok: false, error: await reasonOf(data, `HTTP ${resp.status}`) };
                 showToast(`Periodic reminders started for ${data.assignee || 'the assignee'}`);
                 return { ok: true };
             } catch (e) { return { ok: false, error: e.message || 'Failed to start reminders' }; }

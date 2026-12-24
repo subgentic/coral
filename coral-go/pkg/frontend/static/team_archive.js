@@ -1,6 +1,7 @@
 /* Archive team and Restore team (#17491, #21850): a team is put away or brought back as one. Loaded when one is chosen, not at start. The server does it (POST and DELETE /api/board/<team>/archive): every awake agent
    is put to sleep and archived, the board is marked archived and paused, and nothing is deleted. An archived team is nowhere in the sidebar (render.js leaves out rows with team_archived); it is listed under
    Archived teams on the Teams page, where Restore team is. Restore wakes nothing: each agent comes back asleep. */
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { boardFetch, inTeam, keyLabel } from './server_base.js';
 import { showToast } from './utils.js';
@@ -37,7 +38,7 @@ export function archiveTeam(board) {
         showConfirmModal(`Archive team "${name}"?`, archiveWords(name, awake, list.length), async () => {
             try {
                 const r = await boardFetch(board, '/archive', { method: 'POST' }), d = await r.json().catch(() => ({}));
-                if (!r.ok || !d.ok) { showToast(d.error || `Team "${name}" was not archived.`, true); resolve(false); return; }
+                if (!r.ok || !d.ok) { showToast(await reasonOf(d, `Team "${name}" was not archived.`), true); resolve(false); return; }
                 followRows(board, true);
                 showToast(`Team "${name}" is archived. Restore team is on the Teams page, under Archived teams.`);
                 resolve(true);
@@ -55,7 +56,7 @@ export async function restoreTeam(board) {
     const name = keyLabel(board);
     try {
         const r = await boardFetch(board, '/archive', { method: 'DELETE' }), d = await r.json().catch(() => ({}));
-        if (!r.ok || !d.ok) { showToast(d.error || `Team "${name}" was not restored.`, true); return false; }
+        if (!r.ok || !d.ok) { showToast(await reasonOf(d, `Team "${name}" was not restored.`), true); return false; }
         for (const s of members(board)) { s.team_archived = false; s.archived = false; s.sleeping = true; }
         followRows(board, false); // the live feed's next tick brings the rows back to the sidebar
         showToast(`Team "${name}" is back, asleep. Wake team starts it.`);

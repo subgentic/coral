@@ -1,10 +1,11 @@
 /* Local person-only API. No credential or connector configuration is accepted. */
+import { reasonOf } from './request_json.js';
 import { serverFetch, pathId } from './server_base.js';
 async function request(path, options = {}) {
     const response = await serverFetch('local', path, { credentials: 'same-origin', cache: 'no-store', ...options });
     let data;
     try { data = await response.json(); } catch { throw new Error('Coral returned an unreadable reply. Try again.'); }
-    if (!response.ok) throw new Error(data.error || `The request failed (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(await reasonOf(data, `The request failed (HTTP ${response.status}).`));
     return data;
 }
 const json = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

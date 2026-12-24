@@ -7,6 +7,7 @@ const { beginInboxAction } = await importOnce('./inbox_action_feedback.js');
  * answers is a button, and the row says so; the server refuses an Allow for it too.
  * A row never grants more than this one time (#10400, Security): the choices that say "don't ask again", "always", "allow all", "this session", "switch to ..." are left to Open. The click re-reads the card and
  * sends only when it is still the ask the row was drawn for (the ask_id the chat reply carries, checked again by the server); otherwise the row is drawn again and says so. A viewer through the Hub has no buttons. */
+import { reasonOf } from './request_json.js';
 import { serverFetch, sessionServer } from './server_base.js';
 const { recognizedArrowApproval } = await importOnce('./inbox_approval_menu.js');
 import { showToast } from './utils.js';
@@ -218,7 +219,7 @@ async function answer(s, o, ask, cell, step = '', trustFolder = '', rateLimitMod
                 showToast(`Sent ${o.label} to ${resolveSessionIdentity(s)}, but its question is still open. It stays in Needs you until the agent moves on.`, true, 10000); // said, not only drawn in the row (Beta Tester 3 walk)
                 return;
             }
-            throw new Error(why.error || 'HTTP 409'); // nothing was sent (the selection did not move, Submit was not reached): the buttons stay, and the person is told
+            throw new Error(await reasonOf(why, 'HTTP 409')); // nothing was sent (the selection did not move, Submit was not reached): the buttons stay, and the person is told
         }
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         answered.add(answerKey); if (answered.size > 100) answered.delete(answered.values().next().value);

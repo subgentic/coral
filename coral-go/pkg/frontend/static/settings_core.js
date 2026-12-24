@@ -4,6 +4,7 @@
  * the settings, launch and team dialogs (modals.js) loads the first time one
  * opens. */
 
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { updateTerminalTheme, applySettingsFont } from './xterm_renderer.js';
 import { browserLocal } from './safe_storage.js';
@@ -93,7 +94,7 @@ export async function deleteDebugInputLog() {
     try {
         const resp = await fetch('/api/system/debug-input-log', { method: 'DELETE' });
         const body = await resp.json().catch(() => ({}));
-        if (!resp.ok) throw new Error(body.error || `delete failed (${resp.status})`);
+        if (!resp.ok) throw new Error(await reasonOf(body, `delete failed (${resp.status})`));
         if (state.privacyStatus) state.privacyStatus.debug_input_log = body.debug_input_log;
         renderDebugInputLogStatus({ debug_input_log: body.debug_input_log });
     } catch (error) {

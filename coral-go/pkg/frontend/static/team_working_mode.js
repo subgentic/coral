@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { escapeHtml, escapeAttr } from './utils.js';
 const { infoButton, infoBox } = await importOnce('./info_toggle.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
@@ -23,7 +24,7 @@ export function showTeamWorkingModeWorkspace(team, options = {}) {
 }
 
 export function jsonError(response, fallback) {
-    return response.json().catch(() => ({})).then(data => data.error || fallback);
+    return response.json().catch(() => ({})).then(data => reasonOf(data, fallback));
 }
 
 // What the preset form shows for a preset's name and instructions.

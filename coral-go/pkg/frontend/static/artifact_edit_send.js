@@ -1,4 +1,5 @@
 /* The saved file's own team/computer stays fixed for the lifetime of its picker. */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
@@ -42,7 +43,7 @@ export function openEditSend({ context, filename, onSent = () => {}, onThread = 
             const reply = await API.sendSavedEdit(context, [...picked]); if (dead) return;
             commentId = reply.commentId || commentId;
             results = reply.results.length ? reply.results : null;
-            error = reply.ok ? '' : (reply.error || 'The send did not complete. Check each recipient’s result.');
+            error = reply.ok ? '' : (await reasonOf(reply, 'The send did not complete. Check each recipient’s result.'));
             const count = reply.results.filter(r => r.state === 'sent').length, already = reply.results.filter(r => r.state === 'already_sent').length;
             if (count || already) { say(count ? `Sent to ${count} agent${count === 1 ? '' : 's'}.${reply.omitted ? ' The diff was too large; both version links were included.' : ' They can reply in this thread.'}` : 'These agents already have this edit. Nothing was sent again.'); onSent(reply); }
             else say(reply.ok ? 'No delivery was confirmed. Check the thread before trying again.' : 'Nothing new was confirmed. Check the recipient results.');

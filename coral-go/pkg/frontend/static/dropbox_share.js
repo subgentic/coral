@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 /* Share via Dropbox (#14944, design v3, mock v4 approved by the Operator on #197874): the dialog the file's More actions menu opens (and, for a
  * board chat, the chat's own menu). It asks every time who can open the copy: Specific people (by email, the default), People in your team (only
@@ -235,7 +236,7 @@ async function fileStep(f, opts) {
     if (!dialog.open || !f.body.isConnected) return;
     f.body.replaceChildren();
     if (res.status === 403 && res.body.code === 'private') { f.body.append(mk('p', null, 'A private file is not shared.')); return; }
-    if (res.status !== 200) { f.body.append(mk('p', null, String(res.body.error || "Couldn't read this file's sharing. Try again."))); return; }
+    if (res.status !== 200) { f.body.append(mk('p', null, String(await reasonOf(res.body, "Couldn't read this file's sharing. Try again.")))); return; }
     if (!res.body.connected) {
         const hub = res.body.hub;
         if (hub && hub.offered === true && safeHubPage(hub.url)) { hubView(f, hex, hub, opts.filename); return; } // no Dropbox here: through Coral Hub (#16109)
@@ -275,7 +276,7 @@ async function chatStep(f, opts) {
     const res = await call('POST', CHAT + encodeURIComponent(project) + '/preview', { ids });
     if (!dialog.open || !f.body.isConnected) return;
     f.body.replaceChildren();
-    if (res.status !== 200) { f.body.append(mk('p', null, String(res.body.error || "Couldn't make the page. Try again."))); return; }
+    if (res.status !== 200) { f.body.append(mk('p', null, String(await reasonOf(res.body, "Couldn't make the page. Try again.")))); return; }
     if (!res.body.connected) { connectView(f, 'this chat', () => chatStep(f, opts)); return; }
     const p = res.body;
     p.providers = await loadProviders();
@@ -519,7 +520,7 @@ function form(f, info, send, whatText) {
         if (res.status === 200) { shared(f, res.body, a, mine); return; }
         if (res.body.code === 'sign_in_again') { signInAgain(f); return; }
         if (res.body.code === 'provider_not_connected') { mine.connected = false; mine.reconnect = res.body.reconnect === true; } // its sign-in is gone: the box offers Connect, and the refusal stays said below
-        sayIt(f.say, String(res.body.error || `${mine.label} did not share it. Try again.`));
+        sayIt(f.say, String(await reasonOf(res.body, `${mine.label} did not share it. Try again.`)));
         sync();
     });
     name.focus();
@@ -580,7 +581,7 @@ async function stopOne(f, id) {
         f.acts.querySelector('button')?.focus();
         return;
     }
-    sayIt(f.say, String(res.body.error || 'Dropbox did not stop sharing it yet; its link may still work. Try again.'));
+    sayIt(f.say, String(await reasonOf(res.body, 'Dropbox did not stop sharing it yet; its link may still work. Try again.')));
 }
 
 // signInAgain is an older Dropbox sign-in (it predates sharing): one way on, the existing Reconnect.
@@ -593,7 +594,7 @@ function signInAgain(f) {
         if (!f.body.isConnected) return;
     busy(false);
         const url = String(res.body.authorize_url || '');
-        if (res.status !== 200 || !url.startsWith('https://www.dropbox.com/')) { sayIt(f.say, String(res.body.error || "Dropbox sign-in didn't start. Try again from Settings.")); return; }
+        if (res.status !== 200 || !url.startsWith('https://www.dropbox.com/')) { sayIt(f.say, String(await reasonOf(res.body, "Dropbox sign-in didn't start. Try again from Settings."))); return; }
         window.open(url, '_blank', 'noopener');
         f.body.replaceChildren(mk('p', null, 'Click Allow in the Dropbox tab, then share again.'));
         f.acts.replaceChildren(primary('Done', close));

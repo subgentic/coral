@@ -1,4 +1,5 @@
 // File-reference options load on the first click, keeping them off startup.
+import { reasonOf } from './request_json.js';
 import { escapeHtml, showToast, copyText } from './utils.js';
 import { serverFetch, sessionServer, serverUrl, currentServer, isCloud, isHub, isLocalServer, normServer } from './server_base.js';
 import { state } from './state.js';
@@ -61,7 +62,7 @@ async function openRefInEditor(ref, editor) {
         });
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            showToast(err.error || `Could not open in ${editor.name}`, true);
+            showToast(await reasonOf(err, `Could not open in ${editor.name}`), true);
         }
     } catch {
         showToast(`Could not open in ${editor.name}`, true);
@@ -79,7 +80,7 @@ async function revealRef(ref) {
         });
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            showToast(err.error || "Could not show the file", true);
+            showToast(await reasonOf(err, "Could not show the file"), true);
         }
     } catch {
         showToast("Could not show the file", true);
@@ -98,7 +99,7 @@ async function openRefInBrowser(ref) {
         });
         if (!resp.ok) {
             const error = await resp.json().catch(() => ({}));
-            showToast(error.error || 'Could not open the file in your browser', true);
+            showToast(await reasonOf(error, 'Could not open the file in your browser'), true);
         }
     } catch { showToast('Could not open the file in your browser', true); }
 }

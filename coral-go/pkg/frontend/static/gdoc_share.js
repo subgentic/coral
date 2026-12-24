@@ -3,6 +3,7 @@
  * Operator only (the server refuses everyone else), only for a Markdown file, and only while the experimental switch "Google sharing (experimental)" is on in Settings.
  * First press: a new Doc is made from the file; a later press on a newer version changes only what differs in the same Doc. The sign-in is kept on this computer; where it
  * is not, the dialog says so. Google's own words never reach the page. */
+import { reasonOf } from './request_json.js';
 import { el as mk } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
 
@@ -84,7 +85,7 @@ export async function openGdocDialog(opts) {
         if (!f.body.isConnected) return;
         go.disabled = false; note.textContent = '';
         if (r.status === 200) { done(f, r.body); return; }
-        sayIt(f.say, String(r.body.error || 'Not shared. Try again.'));
+        sayIt(f.say, String(await reasonOf(r.body, 'Not shared. Try again.')));
     });
     const note = mk('p', 'settings-hint'); note.setAttribute('role', 'status');
     if (res.body.shared && url) {
@@ -102,7 +103,7 @@ export async function openGdocDialog(opts) {
             const r = await call('POST', `/api/artifacts/${hex}/gdoc/sync`, { paused: !paused });
             if (!f.body.isConnected) return;
             if (r.status === 200) { openGdocDialog(opts); return; }
-            pause.disabled = false; sayIt(f.say, String(r.body.error || 'Not changed. Try again.'));
+            pause.disabled = false; sayIt(f.say, String(await reasonOf(r.body, 'Not changed. Try again.')));
         });
         const stop = btn('Stop sharing', 'btn', async () => {
             sayIt(f.say, ''); stop.disabled = true;
@@ -113,7 +114,7 @@ export async function openGdocDialog(opts) {
                 const d = primary('Done', close); f.acts.replaceChildren(d); d.focus();
                 return;
             }
-            stop.disabled = false; sayIt(f.say, String(r.body.error || 'Not stopped. Try again.'));
+            stop.disabled = false; sayIt(f.say, String(await reasonOf(r.body, 'Not stopped. Try again.')));
         });
         f.acts.replaceChildren(btn('Close', 'btn', close), stop, pause, docLink(url), go);
         go.hidden = paused; // a press of Share is refused while paused

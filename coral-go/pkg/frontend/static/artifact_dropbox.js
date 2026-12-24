@@ -4,6 +4,7 @@
  * later (Settings lists those). Routes: GET /api/dropbox/artifact/{id}, POST /api/dropbox/remove|resend/{id}; all are this computer's alone,
  * so through Coral Hub the read is refused and nothing is drawn. The server decides: the typed confirm when another Coral keeps the file only in
  * Dropbox (the last 4 characters of each), and "Remove anyway" at the rev a file edited in Dropbox has now. Every word is ours, set as text. */
+import { reasonOf } from './request_json.js';
 import { serverUrl } from './server_base.js';
 
 const HEX_RE = /^[a-f0-9]{64}$/;
@@ -64,7 +65,7 @@ export function dropboxBlock(hex, server, details) {
             const r = await post(path, body);
             go.disabled = false;
             if (r.status === 409 && r.body.code === 'others_offloaded') { ask(path, r.body, anyway); say.textContent = typed ? 'Those are not the right characters. Nothing was removed.' : 'Another Coral keeps this file only in Dropbox: type the characters shown to go on.'; return; }
-            if (r.status !== 200) { say.textContent = String(r.body.note || r.body.error || 'Not removed: Coral could not reach Dropbox. Try again.'); return; }
+            if (r.status !== 200) { say.textContent = String(r.body.note || await reasonOf(r.body, 'Not removed: Coral could not reach Dropbox. Try again.')); return; }
             const edited = Array.isArray(r.body.edited) ? r.body.edited.filter(e => e && e.path && e.rev) : [];
             if (edited.length) { ask(path, null, edited); say.textContent = 'A file was edited in Dropbox and kept: Remove anyway, or Cancel.'; return; }
             confirmBox.hidden = true;
@@ -89,7 +90,7 @@ export function dropboxBlock(hex, server, details) {
             const r = await post(UNDO, { confirm: true });
             go.disabled = false;
             confirmBox.hidden = true;
-            say.textContent = r.status === 200 ? 'The edit was undone: the version before it is the newest again.' : String(r.body.error || 'Not undone: Coral could not change the file.');
+            say.textContent = r.status === 200 ? 'The edit was undone: the version before it is the newest again.' : String(await reasonOf(r.body, 'Not undone: Coral could not change the file.'));
             if (r.status === 200) await load(true);
             (acts.querySelector('button') || trigger)?.focus?.(); // the buttons were drawn again: a live one, never the removed trigger
         });

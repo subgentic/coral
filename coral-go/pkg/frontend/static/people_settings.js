@@ -2,6 +2,7 @@
  * of the person looking and, at this computer, everyone who has used this Coral: their mark and name, where they come from (set by Coral), who gave the name, when last active, and a Rename button. The
  * person at this computer can correct any name (an empty name goes back to "Operator"); a Coral Hub person's email is not typed here. Through a Hub the pane shows only the person's own name. A Coral
  * nobody shares is unchanged. On the Hub's dashboard the pane shows the person's own name on the computer whose team is open. Names are set as text, never as HTML. Loaded with the Settings dialog. */
+import { reasonOf } from './request_json.js';
 import { escapeHtml, escapeAttr } from './html_escape.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
@@ -32,7 +33,7 @@ async function put(key, name) {
     try {
         const r = await fetch(`/api/people/${encodeURIComponent(key)}/name`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }); // this computer's dashboard names anyone here (the Hub's dashboard never: saveMyName)
         const d = await r.json().catch(() => ({}));
-        return r.ok ? { ok: true } : { ok: false, why: String(d.error || 'Coral could not save that name.') };
+        return r.ok ? { ok: true } : { ok: false, why: String(await reasonOf(d, 'Coral could not save that name.')) };
     } catch { return { ok: false, why: 'Coral could not be reached. Try again.' }; }
 }
 

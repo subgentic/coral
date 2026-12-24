@@ -1,4 +1,5 @@
 /* A single agent's question (#18106): the Operator's answer is typed into that agent's conversation. Loaded only when such a row is answered. */
+import { reasonOf } from './request_json.js';
 import { serverFetch } from './server_base.js';
 import { refreshOperatorAsks } from './operator_asks.js';
 
@@ -9,7 +10,7 @@ export async function answerAgentAsk(a, text) {
     const resp = await serverFetch(a.server, `/api/agent-asks/${encodeURIComponent(a.id)}/answer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer: body }) });
     if (!resp.ok) {
         let why = '';
-        try { const b = await resp.json(); why = b.message || b.error || ''; } catch { /* not JSON */ }
+        try { const b = await resp.json(); why = b.message || await reasonOf(b, ''); } catch { /* not JSON */ }
         throw new Error(why ? `Not sent: ${why}` : `Not sent (HTTP ${resp.status}).`);
     }
     refreshOperatorAsks(true);

@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { publishArtifactsRev } from './artifacts_feed.js';
 import { importOnce } from './import_once.js';
 import { bindNativeDialog } from './modal_chrome.js';
@@ -210,7 +211,7 @@ export const remindAgent = async (team, subscriber, existing = null, onChanged =
         onSubmit: async ({ message, seconds }) => {
             const response = await boardFetch(team, `/reminder`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({subscriber_id:subscriber,message,interval_seconds:seconds}) });
             const data = await response.json().catch(() => ({}));
-            if (!response.ok) return { ok: false, error: data.error || 'Could not start the reminder' };
+            if (!response.ok) return { ok: false, error: await reasonOf(data, 'Could not start the reminder') };
             window.showToast?.('Agent reminder started');
             if (typeof onChanged === 'function') await onChanged();
             return { ok: true };
@@ -223,7 +224,7 @@ export const stopAgentReminder = async (team, subscriber, onChanged = null) => {
         const response = await boardFetch(team, `/reminder`, { method:'DELETE', headers:{'Content-Type':'application/json'}, body:JSON.stringify({subscriber_id:subscriber}) });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
-            window.showToast?.(data.error || 'Could not remove reminder', true);
+            window.showToast?.(await reasonOf(data, 'Could not remove reminder'), true);
             return false;
         }
         window.showToast?.('Agent reminder removed');

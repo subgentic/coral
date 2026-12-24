@@ -1,4 +1,5 @@
 /* Session-scoped generated panels. Frames never receive ambient Coral privileges. */
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { addPendingMessage } from './live_chat.js';
 import { serverFetch, serverForSession, isCloud, dropBody } from './server_base.js';
@@ -78,7 +79,7 @@ function createRequestForm(sid) {
             });
             const result = await response.json();
             if ((!response.ok || !result.delivered) && result.retryable === false) value.blockedRequest = request;
-            if (!response.ok || !result.delivered) throw new Error(result.error || `Request was not delivered (${response.status}).`);
+            if (!response.ok || !result.delivered) throw new Error(await reasonOf(result, `Request was not delivered (${response.status}).`));
             if (result.session_id !== sid || result.request_id !== attempt.id || typeof result.notification !== 'string' || !result.notification.startsWith('[Coral UI panel request ')) throw new Error('Could not confirm delivery. Retry to check this request.');
             addPendingMessage(sid, result.notification, sentAt);
             value.draft=''; value.attempt=null; value.message='Request sent. Your agent will publish the panel here when it is ready.';
@@ -203,7 +204,7 @@ export async function refreshAgentUI() {
                     const response = await serverFetch(serverForSession(null, sid), endpoint(sid, panel.id), { method: 'DELETE' });
                     if (!response.ok) {
                         const result = await response.json().catch(() => ({}));
-                        throw new Error(result.error || `Delete failed (${response.status})`);
+                        throw new Error(await reasonOf(result, `Delete failed (${response.status})`));
                     }
                     item.close?.();
                     // Take the card off the page too: a refresh only removes cards it still finds in mounted,
@@ -316,7 +317,7 @@ export function initAgentUI() {
                 method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
             });
             result = await response.json();
-            if (!response.ok) throw new Error(result.error || `Interaction failed (${response.status})`);
+            if (!response.ok) throw new Error(await reasonOf(result, `Interaction failed (${response.status})`));
             item.eventCount += 1;
             item.metric.textContent = `${item.eventCount} event${item.eventCount === 1 ? '' : 's'}`;
             item.status.textContent = result.notified

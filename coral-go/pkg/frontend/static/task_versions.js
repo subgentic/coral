@@ -1,4 +1,5 @@
 /* Immutable task text versions; all task/user strings are written as text. */
+import { reasonOf } from './request_json.js';
 import { boardFetch, pathId } from './server_base.js';
 export async function taskVersionHistory(project, task, reload) {
     const root = document.createElement('details'); root.className = 'task-version-history';
@@ -31,7 +32,7 @@ export async function taskVersionHistory(project, task, reload) {
                         restore.disabled = true;
                         try {
                             const response = await boardFetch(project, `/tasks/${pathId(task.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', restore_version: v.version, base_version: task.version }) });
-                            if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(error.error || 'Restore failed'); }
+                            if (!response.ok) { const error = await response.json().catch(() => ({})); throw new Error(await reasonOf(error, 'Restore failed')); }
                             reload('Task text restored as a new version');
                         } catch (e) { const error = document.createElement('p'); error.setAttribute('role', 'alert'); error.textContent = e.message; item.append(error); restore.disabled = false; }
                     });

@@ -3,6 +3,7 @@
  * menu button's (menu_button.js): arrows move, Escape, a click elsewhere or a choice closes it, and the focus goes back to Share. The file manager is local only. Remote files can be copied here and shared via this computer’s Dropbox;
  * Coral through the Hub has neither item. Share via Dropbox shows connected or not (the Operator, task #24297): its dialog says
  * how to connect. */
+import { reasonOf } from './request_json.js';
 import { state } from './state.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { copyText, showToast } from './utils.js';
@@ -65,7 +66,7 @@ async function reveal(filepath, s) {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ filepath, session_id: s.session_id || '' }),
         });
-        if (!resp.ok) { const err = await resp.json().catch(() => ({})); showToast(err.error || 'Could not show the file', true); }
+        if (!resp.ok) { const err = await resp.json().catch(() => ({})); showToast(await reasonOf(err, 'Could not show the file'), true); }
     } catch { showToast('Could not show the file', true); }
 }
 

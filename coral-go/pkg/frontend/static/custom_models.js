@@ -2,6 +2,7 @@
  * Operator only: the PUT replaces the whole list in one step) and the server adds them to the one catalog every model picker reads (GET /api/agent-models), so launch, team, workflow steps, the defaults and a running agent's model switcher all
  * show them. The form edits a draft; Add model, Update model and Remove save that action immediately. The server checks every id and level again; the
  * id rule here only lets the form say what is wrong before the save. */
+import { reasonOf } from './request_json.js';
 import { requestJson } from './api.js';
 import { importOnce } from './import_once.js';
 import { mountSettingsView } from './settings_view.js';
@@ -166,7 +167,7 @@ export async function applyCustomModels() {
     try { data = await requestJson('PUT', ROUTE, customModelsPayload()); } catch (e) {
         // the server names the row and the field that it refused ("custom model 2 (codex "--x"), value: ..."): Settings shows that, nothing was saved
         const d = (e && e.data) || {};
-        e.userMessage = typeof d.error === 'string' && d.error ? d.error : (typeof d.message === 'string' ? d.message : 'the custom models were not saved');
+        e.userMessage = await reasonOf(d, 'the custom models were not saved');
         throw e;
     }
     savedRevision++;

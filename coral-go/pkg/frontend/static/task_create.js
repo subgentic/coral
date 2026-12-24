@@ -1,4 +1,5 @@
 /* Creating a task: the dialog and its submit (moved out of tasks.js, #5082; no behaviour change). */
+import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { readTaskChoices } from './tasks_view.js';
@@ -174,7 +175,7 @@ async function submitValues(values) {
         const resp = await boardFetch(boardProject, `/tasks`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         if (!resp.ok) {
             const data = await resp.json().catch(() => ({}));
-            throw new Error(data.error || `HTTP ${resp.status}`);
+            throw new Error(await reasonOf(data, `HTTP ${resp.status}`));
         }
         const created = await resp.json();
         hideCreateTaskModal();
@@ -203,7 +204,7 @@ async function _createSoloAgentTask(title, body, values) {
         body: JSON.stringify({ title, body, priority: values.priority || 'medium', session_id: session.session_id, notify, ...picturesModule.picturePayload(...pictureFields) }),
     });
     const task = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(task.error || `HTTP ${resp.status}`);
+    if (!resp.ok) throw new Error(await reasonOf(task, `HTTP ${resp.status}`));
     if (task.notify_error) throw new Error(`The task was added, but telling the agent failed: ${task.notify_error}`);
     if (task.notified) addPendingMessage(session.session_id, task.notified);
     hideCreateTaskModal();

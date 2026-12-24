@@ -4,6 +4,7 @@
  * /api/remote/<id>, #12653); adding and removing them is the Operator's. Open folder (the home page and the +New chooser) pins a
  * folder; any folder's menu pins or unpins it. */
 
+import { reasonOf } from './request_json.js';
 import { showToast } from './utils.js';
 import { unpinWords } from './agent_words.js';
 import { identityKey, LOCAL_SERVER, serverFetch, normServer, isLocalServer, splitKey, isCloud } from './server_base.js';
@@ -90,7 +91,7 @@ export async function pinFolder(path, server) {
     try {
         const { ok, body } = await send('POST', path, server);
         if (!ok) {
-            showToast(body.error ? `Not pinned: ${body.error}` : 'Could not pin the folder', true);
+            showToast(body.error ? `Not pinned: ${await reasonOf(body, 'it was refused')}` : 'Could not pin the folder', true);
             return null;
         }
         await loadPinnedFolders();
@@ -107,7 +108,7 @@ export async function unpinFolder(path, server) {
     try {
         const { ok, body } = await send('DELETE', path, server);
         if (!ok) {
-            showToast(body.error ? `Not unpinned: ${body.error}` : 'Could not unpin the folder', true);
+            showToast(body.error ? `Not unpinned: ${await reasonOf(body, 'it was refused')}` : 'Could not unpin the folder', true);
             return false;
         }
         await loadPinnedFolders();

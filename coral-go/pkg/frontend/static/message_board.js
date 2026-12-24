@@ -1,3 +1,4 @@
+import { reasonOf } from './request_json.js';
 import { fetchAllBoardMessages, fetchAllHistory, fetchAllLiveChat, fetchProjects } from './board_fetch.js';
 import { emptyState } from './dom_write.js';
 import { escapeAttr, escapeHtml, showView, OPERATOR_ID, showToast } from './utils.js';
@@ -288,7 +289,7 @@ export async function deleteTeam(project) {
             const resp = await boardFetch(project, ``, { method: 'DELETE' });
             if (!resp.ok) {
                 const out = await resp.json().catch(() => ({}));
-                showToast(out.error || 'The team was not removed.', true);
+                showToast(await reasonOf(out, 'The team was not removed.'), true);
                 return;
             }
             document.dispatchEvent(new CustomEvent('coral:team-removed', { detail: { team: project } })); // the Inbox drops the team's "Goal closed" rows now, not at its next read (#16895)

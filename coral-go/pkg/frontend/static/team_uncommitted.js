@@ -1,4 +1,5 @@
 /* The team page's line about work an agent left uncommitted (#17203): "Files changed in <folder>, not committed: N changed, M new" with Review changes (the list) and Commit (one local commit, never pushed). Lazy, loaded by the team page. */
+import { reasonOf } from './request_json.js';
 import { teamFetch, boardFetch, splitKey, isCloud, boardLabel, hasBoardLabel, onBoardLabelsChanged } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_uncommitted.css'); // the line's layout: not at start
@@ -91,7 +92,7 @@ function buildForm(team, repo, form, commitBtn, title) {
             const r = await teamFetch(team, (n) => `/api/teams/detail/${encodeURIComponent(n)}/commit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ folder: repo.folder, message, include_secret_like: !!(tick && tick.checked) }) });
             const d = await r.json().catch(() => ({}));
             if (r.ok) { form.hidden = true; refreshUncommitted(team, form.closest('[data-uncommitted-host]')); return; }
-            err.textContent = d.error || 'The commit did not happen.'; err.hidden = false;
+            err.textContent = await reasonOf(d, 'The commit did not happen.'); err.hidden = false;
             if (d.output) { out.textContent = d.output; out.hidden = false; }
         } catch { err.textContent = 'The commit did not happen: Coral could not be reached.'; err.hidden = false; }
         go.disabled = false;
