@@ -586,6 +586,11 @@ async function _readCostDashboard({ force = false } = {}) {
             _renderSpendChart(buckets);
             _renderSparklines(buckets);
             _renderBurnRate(buckets, hoursAgo);
+        } else if (!updateErrors.length) {
+            _renderSpendChart([]); // first, so a resize does not redraw the old range's line
+            _notRead('cost-spend-chart', 'the spend over time');
+            document.getElementById('cost-spark-cost')?.replaceChildren();
+            _setText('cost-burn-rate', '\u2014');
         }
 
         // Render team breakdown
@@ -595,6 +600,8 @@ async function _readCostDashboard({ force = false } = {}) {
             noteBoardLabels(data.teams, 'board_name'); // the team's current name from the answer itself: a board this page has not met by another route shows its name, not its id (#10936)
             _renderTeamTable(_teamRows(data.teams));
             importOnce('./analytics_limit_waits.js').then(m => m.addTeams((data.teams || []).map(r => r.board_name))).catch(() => {}); // the Team select lists every team with spend, not only those with a limit wait
+        } else if (!updateErrors.length) {
+            _tableNotRead('team', 'the spend by team');
         }
 
         // Render branch breakdown
@@ -602,12 +609,26 @@ async function _readCostDashboard({ force = false } = {}) {
             const data = await branchResp.json();
             if (readServer !== machineNow()) return;
             _renderBranchTable(data.branches || []);
+        } else if (!updateErrors.length) {
+            _tableNotRead('branch', 'the spend by branch');
         }
 
         if (taskResp) _showTaskCosts(taskResp);
     } catch (e) {
         console.error('[cost-dashboard] refresh error:', e);
     }
+}
+
+/** A read that failed, said where its chart or table was (task #28945): the last range's figures do not stand under the new label. */
+function _notRead(id, what) {
+    const c = document.getElementById(id);
+    if (c) emptyState(c, `Could not load ${what}. Refresh to try again.`, 'empty-state');
+}
+function _tableNotRead(table, what) {
+    delete _drawn[table];
+    _rawData[table] = [];
+    document.getElementById(`cost-series-${table}`)?.replaceChildren();
+    _notRead(`cost-by-${table}`, what);
 }
 
 const TOTAL_FIGURES = ['cost-total-cost', 'cost-input-tokens', 'cost-output-tokens', 'cost-cache-read', 'cost-cache-write', 'cost-total-requests'];
