@@ -45,7 +45,8 @@ func TestTheBeforeAfterCutSplitsTheGoLiveDayAtTheCutAndNeverCountsAnEventOnBothS
 	runs := []board.HeavyRun{{Who: "A", Machine: "Mac", Start: day(14, 0), End: day(18, 0)}, {Who: "B", Machine: "Mac", Start: day(15, 0), End: day(17, 0)}}
 	now := day(20, 0)
 	since := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
-	out := h.beforeAfter(runs, posts, nil, true, since, now)
+	teams := []heavyTeam{{m: board.HeavyRules{Enabled: true, SlotPhrases: []string{"waiting for the orchestrator", "need the next isolated"}}.Matcher(), posts: posts}}
+	out := h.beforeAfter(runs, teams, nil, true, since, now)
 	b, s := out["before"].(rqSpan), out["since"].(rqSpan)
 	assert.InDelta(t, 1.0, b.SlotPostsPerDay*b.Days, 0.1, "one slot post before the cut (rates are rounded)")
 	assert.InDelta(t, 2.0, s.SlotPostsPerDay*s.Days, 0.1, "two after it")
@@ -57,7 +58,7 @@ func TestTheBeforeAfterCutSplitsTheGoLiveDayAtTheCutAndNeverCountsAnEventOnBothS
 
 	// a range that begins after the go-live has no before side at all, and since starts at the range
 	later := time.Date(2026, 11, 5, 17, 0, 0, 0, time.UTC)
-	out = h.beforeAfter(runs, posts, nil, true, later, now)
+	out = h.beforeAfter(runs, teams, nil, true, later, now)
 	b, s = out["before"].(rqSpan), out["since"].(rqSpan)
 	assert.Equal(t, 0.0, b.Days, "nothing of the range is before the queue")
 	assert.InDelta(t, 3.0/24, s.Days, 0.01, "since is only the range's own three hours")

@@ -1,10 +1,12 @@
 package analyticsroutes
 
 import (
+	"context"
 	"log/slog"
 	"math"
 	"net/http"
 	"sort"
+	"strconv"
 	"sync"
 	"time"
 
@@ -113,10 +115,17 @@ type rqDay struct {
 	Refused     int            `json:"refused"`
 	Kicked      int            `json:"kicked"`
 	Expired     int            `json:"expired"`
-	ByResource  map[string]int `json:"by_resource"` // claims granted that day, for each resource
-	OverlapMac  int            `json:"overlap_mac_min"`
-	OverlapMini int            `json:"overlap_mini_min"`
+	ByResource  map[string]int `json:"by_resource"`                  // claims granted that day, for each resource
+	OverlapMac  int            `json:"overlap_mac_min"`              // legacy: the minutes on the machine a team's rules call "Mac" (the page still draws these two); overlap_by_machine has every machine
+	OverlapMini int            `json:"overlap_mini_min"`             // legacy: the machine they call "mini"
+	OverlapBy   map[string]int `json:"overlap_by_machine,omitempty"` // minutes two or more heavy runs were on a machine, for each machine the posts name
 	SlotPosts   int            `json:"slot_posts"`
+}
+
+// heavyTeam is one team that turned the post baseline on: its rules, ready, and the posts they read.
+type heavyTeam struct {
+	m     *board.HeavyMatcher
+	posts []board.HeavyPost
 }
 
 // rqSpan is one side of the cut.
@@ -177,27 +186,28 @@ func (h *ResourceQueueAnalyticsHandler) Read(w http.ResponseWriter, r *http.Requ
 	}
 	out["resources"], out["by_agent"], out["by_pattern"], out["per_day"], out["by_hour"], out["queue_wait_s"] = h.fromHistory(m, evs, since, until, now)
 
-	var posts []board.HeavyPost
-	if h.bs != nil {
-		var err error
-		if posts, err = h.bs.HeavyPosts(r.Context(), "", since, until); err != nil {
-			slog.Error("resource queue baseline read failed", "error", err)
-			routekit.ErrInternalServer(w, "the read failed")
-			return
+	teams, runs, err := h.heavyTeams(r.Context(), m, since, until, now) // only the teams that turned the board-post baseline on (design-14170 Area 7): none by default
+	if err != nil {
+		slog.Error("resource queue baseline read failed", "error", err)
+		routekit.ErrInternalServer(w, "the read failed")
+		return
+	}
+	overlap := board.OverlapMinutes(runs)
+	slots := map[string]int{}
+	for _, t := range teams {
+		for day, n := range t.m.SlotRequestPosts(t.posts) {
+			slots[day] += n
 		}
 	}
-	runs := board.HeavyRuns(posts, now)
-	overlap := board.OverlapMinutes(runs)
-	slots := board.SlotRequestPosts(posts)
 	unclosed := 0
 	for _, r := range runs {
 		if r.Unclosed {
 			unclosed++
 		}
 	}
-	out["heavy"] = map[string]any{"runs": len(runs), "unclosed": unclosed, "overlap_by_day": overlap, "slot_posts_by_day": slots}
+	out["heavy"] = map[string]any{"runs": len(runs), "unclosed": unclosed, "overlap_by_day": overlap, "slot_posts_by_day": slots, "teams_reading_posts": len(teams)}
 	out["per_day"] = mergeDays(out["per_day"].([]rqDay), overlap, slots, since, until)
-	out["before_after"] = h.beforeAfter(runs, posts, evs, m != nil && m.History() != nil, since, now)
+	out["before_after"] = h.beforeAfter(runs, teams, evs, m != nil && m.History() != nil, since, now)
 	routekit.WriteJSON(w, http.StatusOK, out)
 }
 
@@ -216,6 +226,9 @@ func mergeDays(days []rqDay, overlap map[string]map[string]int, slots map[string
 			row = *x
 		}
 		row.OverlapMac, row.OverlapMini, row.SlotPosts = overlap[k]["Mac"], overlap[k]["mini"], slots[k]
+		if len(overlap[k]) > 0 {
+			row.OverlapBy = overlap[k]
+		}
 		out = append(out, row)
 	}
 	return out
@@ -368,7 +381,7 @@ func (h *ResourceQueueAnalyticsHandler) fromHistory(m *resources.Manager, evs []
 // beforeAfter cuts the range at QueueGoLive, to the minute: the posts and run minutes before the cut are one side, those from the cut on the other (a run or an overlap that crosses the cut is split, a post at the cut
 // is "since"), so nothing is counted on both sides. A side with nothing of the range in it says so by Days = 0. recorded says whether the queue's own record is available: without it the since wait is unavailable,
 // never "no samples".
-func (h *ResourceQueueAnalyticsHandler) beforeAfter(runs []board.HeavyRun, posts []board.HeavyPost, evs []resourcequeue.Event, recorded bool, since, now time.Time) map[string]any {
+func (h *ResourceQueueAnalyticsHandler) beforeAfter(runs []board.HeavyRun, teams []heavyTeam, evs []resourcequeue.Event, recorded bool, since, now time.Time) map[string]any {
 	cut := QueueGoLive
 	side := func(from, to time.Time, queueWaits bool) rqSpan {
 		var sp rqSpan
@@ -377,9 +390,10 @@ func (h *ResourceQueueAnalyticsHandler) beforeAfter(runs []board.HeavyRun, posts
 		}
 		sp.Days = math.Round(to.Sub(from).Hours()/24*100) / 100
 		days := to.Sub(from).Hours() / 24
-		in := board.PostsIn(posts, from, to)
 		sp.OverlapMin = board.OverlapMinutesIn(runs, from, to)
-		sp.SlotPosts = countPosts(board.SlotRequestPosts(in))
+		for _, t := range teams {
+			sp.SlotPosts += countPosts(t.m.SlotRequestPosts(board.PostsIn(t.posts, from, to)))
+		}
 		sp.OverlapMinPerDay = math.Round(float64(sp.OverlapMin)/days*10) / 10
 		sp.SlotPostsPerDay = math.Round(float64(sp.SlotPosts)/days*10) / 10
 		for _, r := range runs {
@@ -400,8 +414,10 @@ func (h *ResourceQueueAnalyticsHandler) beforeAfter(runs []board.HeavyRun, posts
 				}
 			}
 		} else {
-			for _, w := range board.SlotWaits(in, runs) {
-				ws = append(ws, w.Wait)
+			for _, t := range teams {
+				for _, w := range t.m.SlotWaits(board.PostsIn(t.posts, from, to), runs) {
+					ws = append(ws, w.Wait)
+				}
 			}
 		}
 		sp.WaitSamples = len(ws)
@@ -420,6 +436,50 @@ func (h *ResourceQueueAnalyticsHandler) beforeAfter(runs []board.HeavyRun, posts
 		beforeEnd = now
 	}
 	return map[string]any{"cut": cut.Format(time.RFC3339), "before": side(since, beforeEnd, false), "since": side(after, now, true)}
+}
+
+// heavyTeams reads the board posts of each team that turned the baseline on, by that team's own rules, and pairs them into runs. The machine of a run is derived from the resource queue first: a post that names a
+// resource the queue defines (its name or its machine) is that resource's machine; the team's machine words and default come after. A team that never turned it on has no post read.
+func (h *ResourceQueueAnalyticsHandler) heavyTeams(ctx context.Context, m *resources.Manager, since, until, now time.Time) ([]heavyTeam, []board.HeavyRun, error) {
+	if h.bs == nil {
+		return nil, nil, nil
+	}
+	rules, err := h.bs.HeavyRulesByTeam(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	words := map[string]string{}
+	if m != nil {
+		for _, st := range m.Queue().All() {
+			machine := st.Resource.Machine
+			if machine == "" {
+				machine = st.Resource.Key
+			}
+			words[st.Resource.Key] = machine
+			if st.Resource.Machine != "" {
+				words[st.Resource.Machine] = machine
+			}
+		}
+	}
+	names := make([]string, 0, len(rules))
+	for team := range rules {
+		names = append(names, team)
+	}
+	sort.Strings(names)
+	var teams []heavyTeam
+	var runs []board.HeavyRun
+	for _, team := range names {
+		r := rules[team]
+		r.ResourceMachines = words
+		matcher := r.Matcher()
+		posts, err := h.bs.HeavyPosts(ctx, team, matcher, since, until)
+		if err != nil {
+			return nil, nil, err
+		}
+		teams = append(teams, heavyTeam{m: matcher, posts: posts})
+		runs = append(runs, matcher.Runs(posts, now)...)
+	}
+	return teams, runs, nil
 }
 
 func countPosts(byDay map[string]int) int {

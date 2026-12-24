@@ -11,10 +11,20 @@ import (
 
 // #13671: the "before the queue" baseline comes from the board's own HEAVY RUN START / END posts: runs by poster and machine, the minutes two of them overlapped, and the slot-request posts.
 
+// coralExample is the words the first Coral team used on its own board: an example of a team's setting, not a default.
+func defaultMatcher() *HeavyMatcher {
+	return HeavyRules{
+		Enabled:        true,
+		SlotPhrases:    []string{"waiting for the orchestrator", "need the next isolated", "need the mac", "need the mini", "call me for the mac", "call me for the mini", "may i run"},
+		Machines:       []MachineWord{{Word: "mac mini", Machine: "Mac"}, {Word: "mini", Machine: "mini"}},
+		DefaultMachine: "Mac",
+	}.Matcher()
+}
+
 func at(h, m int) time.Time { return time.Date(2026, 11, 4, h, m, 0, 0, time.UTC) }
 
 func TestHeavyRunsPairAStartWithItsPostersNextEndAndReadTheMachine(t *testing.T) {
-	runs := HeavyRuns([]HeavyPost{
+	runs := defaultMatcher().Runs([]HeavyPost{
 		{Who: "QA", Text: "@Orchestrator HEAVY RUN START: QA, mini, heap_growth x10", At: at(9, 0)},
 		{Who: "Dev", Text: "HEAVY RUN START: Dev, Mac, go test ./...", At: at(9, 10)},
 		{Who: "QA", Text: "HEAVY RUN END: QA, mini, lock released", At: at(9, 40)},
@@ -27,7 +37,7 @@ func TestHeavyRunsPairAStartWithItsPostersNextEndAndReadTheMachine(t *testing.T)
 }
 
 func TestAStartWithNoEndIsCutAndMarkedAndAQuotedRuleIsNotARun(t *testing.T) {
-	runs := HeavyRuns([]HeavyPost{
+	runs := defaultMatcher().Runs([]HeavyPost{
 		{Who: "Orchestrator", Text: "Before starting one, post 'HEAVY RUN START <what>' and wait", At: at(8, 0)},
 		{Who: "Dev", Text: "HEAVY RUN START: Dev, Mac", At: at(9, 0)},
 	}, at(23, 0))
@@ -53,9 +63,9 @@ func TestSlotRequestPostsAreCountedByDayFromANamedList(t *testing.T) {
 		{Who: "B", Text: "Need the next isolated perf slot", At: at(11, 0)},
 		{Who: "C", Text: "unrelated post", At: at(12, 0)},
 	}
-	n := SlotRequestPosts(posts)
+	n := defaultMatcher().SlotRequestPosts(posts)
 	assert.Equal(t, 2, n["2026-11-04"])
-	assert.NotEmpty(t, SlotRequestPhrases)
+	assert.NotEmpty(t, DefaultHeavyRules().SlotPhrases)
 }
 
 func TestWaitForAMachineIsFromASlotRequestToThePostersNextStartAndCutAtTwoHours(t *testing.T) {
@@ -64,7 +74,7 @@ func TestWaitForAMachineIsFromASlotRequestToThePostersNextStartAndCutAtTwoHours(
 		{Who: "B", Text: "need the next isolated perf slot", At: at(9, 0)},
 	}
 	runs := []HeavyRun{{Who: "A", Machine: "Mac", Start: at(9, 20), End: at(9, 50)}, {Who: "B", Machine: "Mac", Start: at(13, 0), End: at(13, 10)}}
-	w := SlotWaits(posts, runs)
+	w := defaultMatcher().SlotWaits(posts, runs)
 	require.Len(t, w, 1, "B's start is beyond two hours: no sample")
 	assert.Equal(t, 20*time.Minute, w[0].Wait)
 	assert.Equal(t, "2026-11-04", w[0].Day)
@@ -77,7 +87,7 @@ func TestHeavyPostsReadsThePostsOfAWindowAndNeverASystemPost(t *testing.T) {
 	require.NoError(t, err)
 	_, err = s.PostMessage(ctx, "team", "Dev", "just chatting about lunch", nil)
 	require.NoError(t, err)
-	got, err := s.HeavyPosts(ctx, "", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+	got, err := s.HeavyPosts(ctx, "", defaultMatcher(), time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	assert.Contains(t, got[0].Text, "HEAVY RUN START")
@@ -106,7 +116,7 @@ func TestPostsInAWindowAreThoseWithinItsEdges(t *testing.T) {
 
 func TestARunStillOpenIsCountedUpToTheWindowsEnd(t *testing.T) { // Lead's SHOULD: an open run is not dropped
 	now := at(16, 30)
-	runs := HeavyRuns([]HeavyPost{
+	runs := defaultMatcher().Runs([]HeavyPost{
 		{Who: "A", Text: "HEAVY RUN START: A, Mac", At: at(15, 0)},
 		{Who: "B", Text: "HEAVY RUN START: B, Mac", At: at(16, 0)},
 	}, now)

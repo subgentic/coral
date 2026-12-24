@@ -60,6 +60,8 @@ func newResRigWith(t *testing.T, change func(*resources.Options)) *resRig {
 	r.Get("/api/resource-settings", h.Settings)
 	r.Put("/api/resource-settings", h.SetSettings)
 	r.Post("/api/resource-import", h.Import)
+	r.Get("/api/resource-policy", h.GetPolicy)
+	r.Put("/api/resource-policy", h.PutPolicy)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)

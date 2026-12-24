@@ -176,6 +176,30 @@ A resource defined with `--match` claims itself when a Claude agent's Bash comma
 - When your turn comes and you do not run the command within about 2 minutes, the slot passes to the next in line. A slot taken by the hook is never held longer than twice the resource's lease, whatever is running. A session that ends gives its slot back. On Windows the hook has no command lines to read: it keeps the slot while a program a pattern starts with (`go`, `node`) still runs below the agent, from one process snapshot of the agent's own process tree.
 - The queue shows the claim as `auto: <the pattern>`; the command itself is never shown, stored or put in the message. If the queue is off or anything fails, the command simply runs: this is a guard against overlap, not a gate. It applies to Claude, Codex and Pi agents (a CLI that does not honour the hold just runs the command, and its place in line then goes when the call ends; Pi's bash calls wait at most 1.5 seconds for Coral's answer, then run); others use `resource claim`.
 
+## The hook contract (for any agent type's adapter)
+
+The shell hook is one server-side check, not Claude-only code. An agent type with a hook that runs before a shell call and after it can use it. The contract (design-14170 Area 8):
+
+1. **Before the call.** The adapter posts the call to `POST /api/sessions/live/{agent}/pending-tool` with the agent's own session token: `{"session_id": "...", "tool_use_id": "<unique per call>", "tool_name": "<the shell tool: Bash, bash, shell, exec_command or local_shell>", "tool_input": {"command": "<the command line, one string>"}}`. Add `"gate_only": true` when the adapter only wants the answer and Coral should record nothing about the call (Pi's extension does).
+2. **The answer is JSON.** `{"ok": true}` means run the command. `{"ok": true, "refuse": "<text>"}` means do not run it: show the text to the agent as the reason (it names the resource and the place in line, never the command). `{"ok": true, "run": "<command>"}` means run this command instead (a slot on another machine); an adapter that cannot change the command ignores it and the agent is told to use `coral-board heavy run`. Any other answer, an error or no answer means run the command: the hook is a guard against overlap, never a gate that can stop an agent.
+3. **After the call.** The call's end must reach Coral as the agent's `tool_use` event with the same `tool_use_id`. That gives a hook's slot back. A `stop` or `prompt_submit` event ends the turn and gives back a hold whose call never reported, and `session_end` or `session_reset` gives back everything the session held.
+4. **Which agent types.** The server enforces it only for the agent types in the policy's `enforce` list. A type that is not listed is never held: its commands are not read and take no place in line. The default list is `claude`, `codex` and `pi`: the three that have an adapter today. A type with no adapter cannot be listed.
+
+## The resource policy (which agents are held, when a machine is closed)
+
+Two things that were fixed in code are the Operator's setting now, at `GET` and `PUT /api/resource-policy` (the Operator, at this computer; never an agent, never through Coral Hub). The PUT body is the whole policy, and a field it leaves out takes its default:
+
+```json
+{"enforce": ["claude", "codex", "pi"],
+ "veto": {"min_mem_mb": 1024, "min_disk_gb": 2, "max_ask_mb": 65536, "pool_min_mem_mb": {"browser-pool": 4096}}}
+```
+
+- **`enforce`** is the list in the hook contract above. An empty list holds no agent.
+- **`veto`** decides when a machine takes no new run through a pool: always when it is unreachable, and when its last sample shows less free memory or disk than the floor. `min_mem_mb` and `min_disk_gb` are every pool's floors, `pool_min_mem_mb` gives a named pool a higher memory floor (a browser pool needs room for Chrome), and a claim's `--min-mem` raises it for that claim, never above `max_ask_mb`. A machine can carry its own floors as resource **facts**, `--facts min_mem_mb=3000 min_disk_gb=10`: a machine's fact wins over the pool's floor and the rules'.
+- The default is what the queue always did, so nothing changes until the policy is changed; the file is `resource_policy.json` in Coral's data folder. A file that cannot be read is logged and the defaults apply.
+
+**Heavy-run posts (the "before the queue" numbers on the Analytics tab).** Reading the board's own HEAVY RUN START/END posts and slot-request posts is a **team setting, off by default** (`GET` and `PUT /api/board/{project}/heavy-posts`, the team's Orchestrator or the Operator): `{"enabled": true, "marker": "heavy run", "slot_phrases": ["need the box"], "machines": [{"word": "box9", "machine": "box9"}], "default_machine": "box9"}`. A list left empty takes the default once it is on. A run's machine comes from the resource its post names (a resource's name or its machine, as the queue defines it), then from the team's machine words, then the default.
+
 ## The HTTP API
 
 `GET /api/resources`, `GET /api/resources/{name}`, `GET /api/resource-spread`, `GET` and `PUT /api/resource-settings`, `POST /api/resource-import`, `POST /api/resources/{name}/claim|release|renew` (body `{"subscriber_id": "...", "note": "..."}`; `claim` answers 200 when granted and 202 with the place in line when not), `PUT` and `DELETE /api/resources/{name}`, `POST /api/resources/entries/{id}/move` (`{"how": "first|up|down"}`), `DELETE /api/resources/entries/{id}`. Through Coral Hub, `GET /api/resources` and `GET /api/resources/{name}` are served read-only (View tier) to the computer's linked owner only; all write routes are local to this computer only.

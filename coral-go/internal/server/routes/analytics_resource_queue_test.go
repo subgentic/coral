@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/resources"
 	"github.com/subgentic/coral/pkg/resourcequeue"
@@ -117,4 +118,51 @@ func TestTheResourceQueueReadIsThePersonsAloneAndThisComputersAndCutsDays(t *tes
 		code, _ := getRQ(t, srv.URL, bad, nil)
 		assert.Equal(t, http.StatusBadRequest, code, bad)
 	}
+}
+
+// Design-14170 Area 7: the board-post baseline is off until a team turns it on, reads the team's own words, and counts a run on the machine of the resource its post names (derived from the queue, with no word list).
+func TestThePostBaselineIsOffByDefaultAndDerivesTheMachineFromTheResource(t *testing.T) {
+	rig := newCmtRig(t)
+	srv, m, clk := rqServer(t, rig, true)
+	ctx := context.Background()
+	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "cargo-box", Slots: 1, Machine: "buildhost"}))
+	_, err := rig.h.bs.PostMessage(ctx, "team", "DevA", "BUILD SLOT START cargo-box, secret-text-a", nil)
+	require.NoError(t, err)
+	_, err = rig.h.bs.PostMessage(ctx, "team", "DevB", "BUILD SLOT START cargo-box, secret-text-b", nil)
+	require.NoError(t, err)
+	clk.t = time.Now().UTC().Add(2 * time.Hour) // both runs are still open: each lasts to "now", two hours of overlap
+
+	code, out := getRQ(t, srv.URL, "?days=7", nil)
+	require.Equal(t, http.StatusOK, code, out)
+	heavy := out["heavy"].(map[string]any)
+	assert.EqualValues(t, 0, heavy["runs"], "no team turned it on: the posts are not read")
+	assert.EqualValues(t, 0, heavy["teams_reading_posts"])
+
+	_, err = rig.h.bs.SetHeavyRules(ctx, "team", board.HeavyRules{Enabled: true, Marker: "build slot"})
+	require.NoError(t, err)
+	code, out = getRQ(t, srv.URL, "?days=7", nil)
+	require.Equal(t, http.StatusOK, code, out)
+	heavy = out["heavy"].(map[string]any)
+	assert.EqualValues(t, 2, heavy["runs"], "the team's own marker is read")
+	assert.EqualValues(t, 1, heavy["teams_reading_posts"])
+	raw, _ := json.Marshal(out)
+	assert.NotContains(t, string(raw), "secret-text", "no post text in the numbers")
+	total, mac, mini := 0.0, 0.0, 0.0
+	for _, d := range out["per_day"].([]any) {
+		row := d.(map[string]any)
+		if by, ok := row["overlap_by_machine"].(map[string]any); ok {
+			assert.Len(t, by, 1, "one machine")
+			total += by["buildhost"].(float64)
+		}
+		mac += row["overlap_mac_min"].(float64)
+		mini += row["overlap_mini_min"].(float64)
+	}
+	assert.InDelta(t, 120.0, total, 1, "both runs were on the resource's machine, not on a word's")
+	assert.Zero(t, mac+mini, "nothing is called Mac or mini by default any more")
+
+	// another team that never turned it on adds nothing
+	_, err = rig.h.bs.PostMessage(ctx, "other", "DevC", "BUILD SLOT START cargo-box", nil)
+	require.NoError(t, err)
+	_, out = getRQ(t, srv.URL, "?days=7", nil)
+	assert.EqualValues(t, 2, out["heavy"].(map[string]any)["runs"])
 }

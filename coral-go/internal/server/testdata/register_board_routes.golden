@@ -58,6 +58,7 @@ GET /api/board/{project}/guide-roster | (*BoardHandler).GuideRoster-fm
 GET /api/board/{project}/health/checks | (*BoardHandler).ListHealthChecksRoute-fm
 GET /api/board/{project}/health/items | (*BoardHandler).ListHealthItems-fm
 GET /api/board/{project}/health/settings | (*BoardHandler).GetHealthSettings-fm
+GET /api/board/{project}/heavy-posts | (*BoardHandler).GetHeavyPostRules-fm
 GET /api/board/{project}/lifecycle-log | (*SessionsHandler).LifecycleLog-fm
 GET /api/board/{project}/member-grants | (*BoardHandler).MemberGrants-fm
 GET /api/board/{project}/messages | (*BoardHandler).ReadMessages-fm
@@ -219,6 +220,7 @@ PUT /api/board/{project}/glossary/{id} | github.com/subgentic/coral/internal/ser
 PUT /api/board/{project}/guide-roster | (*BoardHandler).GuideRoster-fm
 PUT /api/board/{project}/health/checks/{name} | (*BoardHandler).ChangeHealthCheckRoute-fm
 PUT /api/board/{project}/health/settings | (*BoardHandler).PutHealthSettings-fm
+PUT /api/board/{project}/heavy-posts | (*BoardHandler).PutHeavyPostRules-fm
 PUT /api/board/{project}/orchestrator-grant | (*SessionsHandler).OrchestratorGrant-fm
 PUT /api/board/{project}/pools/{poolID} | (*BoardHandler).RenamePool-fm
 PUT /api/board/{project}/pools/{poolID}/launch | (*BoardHandler).SetPoolLaunch-fm
