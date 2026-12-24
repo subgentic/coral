@@ -430,6 +430,9 @@ func (s *Server) SetScheduler(sched *background.JobScheduler) {
 	if s.schedHandler != nil {
 		s.schedHandler.SetScheduler(sched)
 	}
+	if s.boardHandler != nil {
+		s.boardHandler.SetGrantedScheduler(sched) // Run now of a job the team's Orchestrator made (audit 1.3)
+	}
 	if s.sessHandler != nil {
 		s.sessHandler.SetKnowledgeScheduler(s.bgCtx, sched)
 	}
