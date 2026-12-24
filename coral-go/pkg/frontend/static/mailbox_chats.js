@@ -1,7 +1,5 @@
-import { responseUpdateError } from './server_base.js';
-
 import { inboxSources, serverColumns, multipleServers, serverLabel, serverOf } from './inbox_servers.js';
-import { serverFetch, isCloud, nativeInbox, sessionServer, identityKey, keyLabel, hasBoardLabel } from './server_base.js';
+import { serverFetch, apiFetch, isCloud, nativeInbox, sessionServer, identityKey, keyLabel, hasBoardLabel } from './server_base.js';
 /* The mailbox's chat folders (#7776, UI/UX's mock #7773): All chats, Teams, With notes, Starred, Active now and Archived; by CLI (Claude, Codex, Antigravity, Pi); and the chat tags. One chat is one line of
  * the one table (data_table.js): the chat's title, the agent, when it last spoke (and the server with more than one): one line per chat (#8961); the days are its dividers, the list grows as it is read (the footer scrolls into view),
  * and the folders' counts come from one grouped read (GET /api/sessions/history/counts). A chat is starred or archived with its own two quiet buttons (PATCH /api/sessions/history/{id}/flags: only the person).
@@ -107,9 +105,8 @@ async function loadUnread() {
     try {
         const day = new Date(IR.readSince() - 86400000).toISOString().slice(0, 10); // a day early: the stamps are compared exactly below
         const settled = await Promise.allSettled(inboxSources().map(async server => {
-            const r = await serverFetch(server, `/api/sessions/history?${new URLSearchParams({ date_from: day, page: '1', page_size: '200' })}`);
-            if (!r.ok) throw new Error('History unavailable'); // a read that failed is not "nothing is unread": the numbers stay as they were (unknown at start)
-            const d = await r.json(); return (d.sessions || []).map(row => ({ ...row, server }));
+            const d = await apiFetch(`/api/sessions/history?${new URLSearchParams({ date_from: day, page: '1', page_size: '200' })}`, { server }); // a read that failed is not "nothing is unread": the numbers stay as they were (unknown at start)
+            return (d.sessions || []).map(row => ({ ...row, server }));
         }));
         const replies = settled.filter(r => r.status === 'fulfilled').map(r => r.value); // a computer that does not answer must not blank the others' numbers
         if (!replies.length && settled.length) return;
@@ -151,7 +148,7 @@ function dropStaleLists() {
 export async function loadChatCounts(redraw) {
     try {
         const sources = inboxSources();
-        const read = async server => { const r = await serverFetch(server, `/api/sessions/history/counts${showAutomated() ? '?show_automated=1' : ''}`); if (!r.ok) throw new Error('Chat counts unavailable'); return r.json(); };
+        const read = server => apiFetch(`/api/sessions/history/counts${showAutomated() ? '?show_automated=1' : ''}`, { server });
         // one computer that does not answer must not blank the others' counts on a Hub (the folders add up what answered); a local Coral's one source still fails as a whole
         const replies = isCloud() ? (await Promise.allSettled(sources.map(read))).filter(r => r.status === 'fulfilled').map(r => r.value) : await Promise.all(sources.map(read));
         counts = { ...replies[0], by_agent_type: Object.create(null) };
@@ -177,9 +174,8 @@ async function readPage(page, folder, q, extra) {
     const sources = inboxSources().filter(server => (!selected || server === selected) && (!p.has('tag_ids') || server === 'local'));
     if (!inboxSources().length) throw new Error('No computers online.'); // a Hub with none linked or none online: say so, not "No chats"
     const replies = await Promise.all(sources.map(async server => {
-        const r = await serverFetch(server, `/api/sessions/history?${p}`);
-        if (!r.ok) throw await responseUpdateError(r, server) || new Error('Chats could not be read');
-        const d = await r.json(); return { ...d, sessions: (d.sessions || []).map(row => ({ ...row, server })) };
+        const d = await apiFetch(`/api/sessions/history?${p}`, { server });
+        return { ...d, sessions: (d.sessions || []).map(row => ({ ...row, server })) };
     }));
     const rows = replies.flatMap(d => d.sessions);
     if (q && rows.some(s => s.snippet)) await prepareSnippets();
@@ -211,7 +207,7 @@ function wholeWithout(key, folder, q, extra, redraw) {
     const { server: selected, ...query } = rest, p = new URLSearchParams({ ...query, ...folder.params, page: '1', page_size: '1' });
     if (q) p.set('q', q);
     const sources = inboxSources().filter(server => (!selected || server === selected) && (!p.has('tag_ids') || server === 'local'));
-    Promise.all(sources.map(async server => { const r = await serverFetch(server, `/api/sessions/history?${p}`); if (!r.ok) throw new Error('no count'); const d = await r.json(); return Number(d.total); }))
+    Promise.all(sources.map(server => apiFetch(`/api/sessions/history?${p}`, { server }).then(d => Number(d.total))))
         .then(ns => { if (ns.every(Number.isFinite)) { wholes.set(k, ns.reduce((a, b) => a + b, 0)); redraw?.(); } }, () => {});
     return null;
 }

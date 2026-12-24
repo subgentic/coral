@@ -1,5 +1,5 @@
 // The server's durable device-key notices, shown only to the person here.
-import { isCloud, serverFetch, LOCAL_SERVER } from './server_base.js';
+import { isCloud, apiFetch, LOCAL_SERVER } from './server_base.js';
 import { state } from './state.js';
 import { browserLocal } from './safe_storage.js';
 import { el } from './dom_el.js';
@@ -23,9 +23,7 @@ export function refresh(force = false) {
             // busy day cannot hide an older trust notice behind other items.
             let cursor = '1970-01-01T00:00:00Z'; const all = [];
             for (let page = 0; page < 20; page++) {
-                const r = await serverFetch(LOCAL_SERVER, `/api/needs-you?kind=device_key&limit=50&after=${encodeURIComponent(cursor)}`, { signal: AbortSignal.timeout(15000) });
-                if (!r.ok) throw Error('Notice read failed');
-                const body = await r.json(), items = Array.isArray(body.items) ? body.items : null;
+                const body = await apiFetch(`/api/needs-you?kind=device_key&limit=50&after=${encodeURIComponent(cursor)}`, { server: LOCAL_SERVER, signal: AbortSignal.timeout(15000) }), items = Array.isArray(body.items) ? body.items : null;
                 if (!items) throw Error('Invalid notice list');
                 all.push(...items.filter(n => n?.kind === 'device_key' && typeof n.id === 'string' && typeof n.line === 'string'));
                 if (items.length < 50) { readOutcome('device access notices', 'local', true); break; }

@@ -5,7 +5,7 @@ await loadStyles('skill_mention.css');
 
 import { state } from './state.js';
 import { createMentionList, findTriggerStart, highlightRuns } from './mention_list.js';
-import { serverFetch, serverForSession, isCloud, LOCAL_SERVER } from './server_base.js';
+import { serverFetch, apiFetch, serverForSession, isCloud, LOCAL_SERVER } from './server_base.js';
 import { showToast } from './utils.js';
 import { go } from './nav.js';
 import { importOnce } from './import_once.js';
@@ -73,9 +73,7 @@ async function fallback(words) {
     const cur = state.currentSession, mine = ++_asked, idx = list.start;
     if (!cur || cur.type !== 'live' || !_all) return;
     try {
-        const r = await serverFetch(_all.at, `/api/skills/search?q=${encodeURIComponent(words)}&session_id=${encodeURIComponent(cur.session_id || '')}`);
-        if (!r.ok) throw new Error(String(r.status));
-        const j = await r.json();
+        const j = await apiFetch(`/api/skills/search?q=${encodeURIComponent(words)}&session_id=${encodeURIComponent(cur.session_id || '')}`, { server: _all.at });
         if (mine !== _asked || list.start !== idx || _words !== words) return; // the words moved on
         const skills = Array.isArray(j.skills) ? j.skills : [];
         if (skills.length) showRows(skills, words, ''); else list.hide();

@@ -10,7 +10,7 @@ import { importOnce } from './import_once.js';
 const { keepPlace } = await importOnce('./keep_place.js');
 import { formatLastSeen } from './server_status.js';
 import { loadStyles } from './lazy_styles.js';
-import { isCloud } from './server_base.js';
+import { isCloud, apiRead, LOCAL_SERVER } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
 const { poolNavItems, queryOfKey, keyOfQuery } = await importOnce('./task_pools_data.js'); // the Task pools' addresses and sidebar rows (task #29055): pure, the view itself loads with the tab
@@ -46,8 +46,7 @@ async function readSpread() {
     if (!active || view !== 'resource' || resTab !== 'spread' || current() !== 'local' || document.hidden || spreadAsked || Date.now() - spreadAt < 30000) return;
     spreadAsked = true;
     try {
-        const r = await fetch('/api/resource-spread?since=4h', { cache: 'no-store' });
-        const next = r.ok ? await r.json() : null;
+        const next = await apiRead('/api/resource-spread?since=4h', { server: LOCAL_SERVER, cache: 'no-store' });
         spreadAt = Date.now();
         if (JSON.stringify(next) !== JSON.stringify(spread)) { spread = next; if (active) drawQueueTab(); }
     } catch { spreadAt = Date.now(); } finally { spreadAsked = false; }
@@ -58,8 +57,8 @@ async function readDeploys() {
     if (deploysAsked) return;
     deploysAsked = true;
     try {
-        const r = await fetch('/api/merges/queues', { cache: 'no-store' });
-        const next = r.ok ? ((await r.json()).queues || []).map(q => ({ id: String(q.id), name: String(q.name || ''), stages: (q.definition?.stage_list || []).length || 3 })) : []; // a queue with no list of its own has the three of Merges
+        const raw = await apiRead('/api/merges/queues', { server: LOCAL_SERVER, cache: 'no-store' });
+        const next = raw ? (raw.queues || []).map(q => ({ id: String(q.id), name: String(q.name || ''), stages: (q.definition?.stage_list || []).length || 3 })) : []; // a queue with no list of its own has the three of Merges
         if (JSON.stringify(next) !== JSON.stringify(deploys)) { deploys = next; if (active) drawQueueTab(); }
     } catch { if (!deploys) { deploys = []; if (active) drawQueueTab(); } } finally { deploysAsked = false; }
 }

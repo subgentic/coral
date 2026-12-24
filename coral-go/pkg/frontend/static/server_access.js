@@ -1,6 +1,7 @@
 import { setAccessCacheReader } from './hub_access.js';
 /* Cloud server access policy and cached lookups; independent of the Servers view. */
 import { accessBlockedMessage } from './hub_access.js';
+import { apiRead } from './server_base.js';
 
 export const MODES = ['view', 'interact', 'launch'];
 
@@ -67,10 +68,8 @@ export function invalidateServerAccess() { _modeCache = { at: 0, byId: _modeCach
 async function _serverRow(serverId) {
     const now = Date.now();
     if (!_modeCache.byId || now - _modeCache.at > 15000) {
-        _modeCache.pending = _modeCache.pending || fetch('/api/servers', { credentials: 'same-origin', quiet: true })
-            .then(r => (r.ok ? r.json() : null))
+        _modeCache.pending = _modeCache.pending || apiRead('/api/servers', { credentials: 'same-origin', quiet: true })
             .then(d => { _modeCache.byId = d && Array.isArray(d.servers) ? Object.fromEntries(d.servers.map(x => [x.id, x])) : (_modeCache.byId || {}); _modeCache.at = Date.now(); })
-            .catch(() => { _modeCache.byId = _modeCache.byId || {}; _modeCache.at = Date.now(); })
             .finally(() => { _modeCache.pending = null; });
         await _modeCache.pending;
     } else if (_modeCache.pending) {

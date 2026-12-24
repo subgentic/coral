@@ -2,7 +2,7 @@
  * "ready (detected)" and Settings > Providers said only "Installed". The three now ask the same question (GET /api/system/cli-check?type=<t>&signin=1, for the CLIs that can be asked: Claude and Codex) and,
  * when the CLI says it is signed out, say the same words with the same action: Sign in to <name> opens a Coral terminal on this computer that runs the CLI's own sign-in (POST /api/system/cli-signin?terminal=1),
  * then Check again asks once more. An answer that does not come is not "signed out": nothing is said and nothing is blocked. Lazy: the provider cards and Settings > Providers import it. */
-import { serverFetch, LOCAL_SERVER, normServer, isCloud } from './server_base.js';
+import { serverFetch, apiRead, LOCAL_SERVER, normServer, isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
@@ -16,8 +16,7 @@ const NAMES = { claude: 'Claude Code', codex: 'Codex' }; // the first-team card'
 export async function askSignedIn(server, type, recheck = false) {
     if (!SIGNIN_TYPES.includes(type)) return undefined;
     try {
-        const r = await serverFetch(server, `/api/system/cli-check?type=${encodeURIComponent(type)}&signin=1${recheck ? '&source=cli_recheck' : ''}`, { cache: 'no-store' });
-        const d = r.ok ? await r.json() : null;
+        const d = await apiRead(`/api/system/cli-check?type=${encodeURIComponent(type)}&signin=1${recheck ? '&source=cli_recheck' : ''}`, { server, cache: 'no-store' });
         const v = d && d.found === true && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
         if (v === true) closeSigninTerminal(type);
         return v;

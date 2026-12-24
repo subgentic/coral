@@ -1,6 +1,6 @@
 /* Folder-level tags: load, render, dropdown picker, add/remove */
 
-import { serverFetch, splitKey, isCloud } from './server_base.js';
+import { serverFetch, apiFetch, splitKey, isCloud } from './server_base.js';
 import { inboxSources } from './inbox_servers.js';
 import { state } from './state.js';
 import { escapeHtml, escapeAttr, showToast, tagColor } from './utils.js';
@@ -13,9 +13,7 @@ const allFolderTags = new Map();
 export async function loadAllFolderTags(onlyServer = null) {
     await Promise.all((onlyServer ? [onlyServer] : inboxSources()).filter(server => !isCloud() || server !== 'local').map(async server => {
         try {
-            const resp = await serverFetch(server, '/api/folder-tags');
-            if (!resp.ok) throw new Error('Folder tags unavailable');
-            const data = await resp.json();
+            const data = await apiFetch('/api/folder-tags', { server });
             allFolderTags.set(server, data);
         } catch (e) {
             console.warn('Failed to load folder tags:', e); // retain this computer's last successful answer

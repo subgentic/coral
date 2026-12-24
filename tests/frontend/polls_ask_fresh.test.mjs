@@ -9,7 +9,7 @@ assert.ok(/\/\^\\\/api\\\/cloud\\\/status\$\//.test(SHARED) && /distill-knowledg
 
 const editions = read('editions.js');
 const loop = editions.slice(editions.indexOf('LOADING_TRIES; i++'));
-assert.ok(/fetch\('\/api\/cloud\/status', \{ cache: 'no-store' \}\)/.test(loop.slice(0, 400)), "editions.js: the first-launch check's loading poll asks fresh");
+assert.ok(/(?:fetch|apiRead)\('\/api\/cloud\/status', \{ cache: 'no-store' \}\)/.test(loop.slice(0, 400)), "editions.js: the first-launch check's loading poll asks fresh");
 
 const distill = read('knowledge_distill.js');
 const fn = distill.slice(distill.indexOf('async function _fetchStatus'), distill.indexOf('function _stopPoll'));

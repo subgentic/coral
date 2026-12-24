@@ -3,7 +3,7 @@
  * (GET /api/system/cli-check?type=pi&signin=1) when Pi is chosen. A notice under the provider, not a block: Launch stays on, because the status can be minutes old and the agent's own chat says what to do
  * the moment it needs it (needs_input_card.js). "How to sign in" opens the steps; a person who signs in first does not need them. */
 import { claudeSignedIn, askSigninSoon, onSigninChange } from './signin_line.js';
-import { serverFetch, LOCAL_SERVER, normServer } from './server_base.js';
+import { apiRead, LOCAL_SERVER, normServer } from './server_base.js';
 import { el } from './dom_el.js';
 
 const WORDS = {
@@ -40,11 +40,8 @@ export function mountLaunchSigninNotice({ slot, before, form, server, types = ['
     const askPi = async () => {
         if (!local || Date.now() - piAskedAt < PI_ASK_GAP_MS) return;
         piAskedAt = Date.now();
-        try {
-            const r = await serverFetch(server, '/api/system/cli-check?type=pi&signin=1', { cache: 'no-store' });
-            const d = r.ok ? await r.json() : null;
-            piKnown = d && d.found !== false && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
-        } catch { piKnown = undefined; }
+        const d = await apiRead('/api/system/cli-check?type=pi&signin=1', { server, cache: 'no-store' });
+        piKnown = d && d.found !== false && typeof d.signed_in === 'boolean' ? d.signed_in : undefined;
         if (box.isConnected) sync();
     };
     select.addEventListener('change', () => { sync(); if (kind() === 'pi') askPi(); });
