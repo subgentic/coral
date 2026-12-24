@@ -899,6 +899,10 @@
       "coral-go/pkg/frontend/static/render.js",
       "coral-go/pkg/frontend/static/team_agents_page.js"
     ],
+    "team_availability_polling.test.mjs": [
+      "coral-go/pkg/frontend/static/team_agents_page.js",
+      "coral-go/pkg/frontend/static/team_page.js"
+    ],
     "team_health_all_clear_line.test.mjs": [
       "coral-go/pkg/frontend/static/team_health_fields.js"
     ],

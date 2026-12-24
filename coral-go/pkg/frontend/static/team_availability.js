@@ -95,6 +95,13 @@ export async function refreshTeamAvailability(team, force = false) {
     }
 }
 
+/** The team page's own timers (the Agents tab's 15 s poll, the header's 3 s / 30 s read, task #28948): not a user action, so no request of their own. They
+ *  join the one in flight (the sidebar's, or each other's) and otherwise send the last answer's validator, so a status that did not change is a 304. Throws
+ *  on error like force, since the page shows its own failed state. */
+export function pollTeamAvailability(team) {
+    return availabilityInFlight.get(team) || fetchTeamAvailability(team, true);
+}
+
 function availabilitySignature(data) {
     return JSON.stringify((data?.agents || []).map(a => [a.session_id, a.subscriber_id, a.name, a.availability, !!a.reminder, a.reminder_interval_seconds || 0]));
 }
