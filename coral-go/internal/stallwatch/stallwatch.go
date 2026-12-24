@@ -42,6 +42,7 @@ type Config struct {
 	MinGap    time.Duration // the least time between two dumps (default 10 min)
 	Keep      int           // dumps kept, newest first (default 5)
 	Probes    []Probe
+	Extra     func() string // text for the dump's header (Go's memory, GC share, rebuilds and database waits, #29003); nil: none
 	now       func() time.Time
 }
 
@@ -53,6 +54,7 @@ type probeState struct {
 	started  time.Time
 	reported bool          // this stall already has a dump (or was skipped by MinGap)
 	last     time.Duration // how long its last completed run took
+	max      time.Duration // the longest run completed since MaxWait last reset it
 }
 
 // SlowThreshold is how long a probe may take before the machine counts as stalled for the
@@ -209,6 +211,9 @@ func (w *Watchdog) probe(ctx context.Context, p Probe, st *probeState) {
 	d := w.cfg.now().Sub(st.started)
 	w.mu.Lock()
 	st.last = d
+	if d > st.max {
+		st.max = d
+	}
 	w.latencies = append(w.latencies, d)
 	if len(w.latencies) > latencyWindow {
 		w.latencies = w.latencies[len(w.latencies)-latencyWindow:]
@@ -233,6 +238,9 @@ func (w *Watchdog) dump(now time.Time, stuck []string) (string, error) {
 	}
 	fmt.Fprintf(f, "Coral stall dump %s\nStuck: %s\nGoroutines: %d\nThreshold: %s\n\n",
 		now.UTC().Format(time.RFC3339), strings.Join(stuck, "; "), runtime.NumGoroutine(), w.cfg.Threshold)
+	if w.cfg.Extra != nil {
+		fmt.Fprintf(f, "%s\n", w.cfg.Extra())
+	}
 	if p := pprof.Lookup("goroutine"); p != nil {
 		err = p.WriteTo(f, 2) // every goroutine's full stack, with how long it has waited
 	}
@@ -263,4 +271,30 @@ func (w *Watchdog) Dumps() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.dumps
+}
+
+// MaxWait is the longest run of the named probes since it last reset: a run still going counts with its elapsed time, so a probe that never returns shows its whole wait. reset starts the next window.
+func (w *Watchdog) MaxWait(reset bool, names ...string) (string, time.Duration) {
+	now := w.cfg.now()
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var on string
+	var longest time.Duration
+	for _, n := range names {
+		st := w.state[n]
+		if st == nil {
+			continue
+		}
+		d := st.max
+		if st.running && now.Sub(st.started) > d {
+			d = now.Sub(st.started)
+		}
+		if d > longest {
+			on, longest = n, d
+		}
+		if reset {
+			st.max = 0
+		}
+	}
+	return on, longest
 }

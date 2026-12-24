@@ -15,6 +15,7 @@ import (
 
 	"github.com/subgentic/coral/internal/background"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/runtimestats"
 )
 
 // Every /ws/coral connection used to rebuild the session list on its own tick
@@ -233,6 +234,7 @@ func (h *SessionsHandler) buildWSLocalPartMode(r *http.Request, hasRemotes bool,
 	if h.wsBuildHook != nil {
 		h.wsBuildHook()
 	}
+	runtimestats.CountRebuild() // the minute's rebuilds per second (#29003)
 	ctx, cancel := context.WithTimeout(context.Background(), wsListBuildTimeout)
 	defer cancel()
 	sessions, err := h.buildSessionListForWSMode(r.Clone(ctx), !fast)

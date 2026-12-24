@@ -158,3 +158,25 @@ func TestStallWatchRules(t *testing.T) {
 		assert.True(t, strings.HasPrefix(filepath.Base(p), FilePrefix))
 	}
 }
+
+// #29003: MaxWait is the longest run since it was last reset, and counts a run that has not returned.
+func TestMaxWaitAndTheDumpHeader(t *testing.T) {
+	dir := t.TempDir()
+	c := newClock()
+	release := make(chan struct{})
+	slow := Probe{Name: "slow", Check: func(ctx context.Context) error { <-release; return nil }}
+	quick := Probe{Name: "quick", Check: func(ctx context.Context) error { return nil }}
+	w := New(Config{Dir: dir, Threshold: 30 * time.Second, Probes: []Probe{slow, quick}, Extra: func() string { return "Runtime: heap_live=1MB" }, now: c.now})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w.Tick(ctx)
+	c.add(31 * time.Second)
+	on, d := w.MaxWait(false, "slow", "quick")
+	assert.Equal(t, "slow", on, "a run that has not returned counts with its elapsed time")
+	assert.Equal(t, 31*time.Second, d)
+	path := w.Tick(ctx)
+	require.NotEmpty(t, path)
+	b, _ := os.ReadFile(path)
+	assert.Contains(t, string(b), "Runtime: heap_live=1MB")
+	close(release)
+}

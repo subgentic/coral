@@ -384,7 +384,9 @@ func Start(ctx context.Context, cfg *config.Config, opts Options) (*RunningServe
 	// Start all background services
 	workflows, scheduler := startBackgroundServices(ctx, db, cfg, srv, agentRT)
 	startPprof(ctx)
-	wd := startStallWatch(ctx, cfg.CoralDir(), srv.Router(), db, srv.BoardStore(), inflight)
+	rs := newRuntimeStats(db, srv.BoardStore())
+	wd := startStallWatch(ctx, cfg.CoralDir(), srv.Router(), db, srv.BoardStore(), inflight, rs)
+	rs.Start(ctx, time.Minute) // one line a minute, and the same numbers in a stall dump (#29003)
 	srv.StartMachineHealth(ctx, wd)
 
 	serveListeners(httpServer, lns, cfg, tlsConfig != nil, opts.OnServerError)
