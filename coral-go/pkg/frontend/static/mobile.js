@@ -95,10 +95,8 @@ function mobileBack() {
 
     showView('mobile-agent-list');
 
-    // Hide panel overlay and panel tab
+    // Hide panel overlay
     if (agenticState) agenticState.classList.remove('mobile-panel-overlay');
-    const panelTab = document.getElementById('mobile-tab-panel');
-    if (panelTab) panelTab.style.display = 'none';
 
     document.querySelectorAll('.mobile-tab').forEach(t => {
         t.classList.toggle('active', t.dataset.tab === 'agents');

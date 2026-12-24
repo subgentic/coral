@@ -36,7 +36,7 @@ const inMenu = t => !!t && t instanceof Element && !!t.closest('[role="menu"], [
 const SIDE_LISTS = ['live-sessions-list', 'inbox-nav-list', 'automations-nav-list', 'skills-nav-list', 'queue-nav-list', 'docs-nav-list', 'cost-nav-list', 'history-sessions-list'];
 const sideRoot = () => SIDE_LISTS.map($).find(e => e && shown(e)) || null;
 const itemRoot = () => {
-    const detail = vis('.inbox-item-body, .goals-detail-col, .inbox-detail-pane, #agentic-detail-pane, #wf-detail-container, #wf-run-detail-container')[0];
+    const detail = vis('.inbox-item-body, .inbox-detail-pane, #agentic-detail-pane, #wf-detail-container, #wf-run-detail-container')[0];
     return detail || (shown($('command-input')) ? $('command-pane') || $('command-input') : null);
 };
 const control = row => row.querySelector('.dt-primary') || [...row.querySelectorAll('button, a[href]')].find(b => !b.disabled && !b.classList.contains('dt-star') && shown(b)) || null;

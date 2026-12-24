@@ -12,7 +12,7 @@ import { toggleAgenticPanel, toggleSidebarRail, focusSidebarSearch } from './sid
 import { connectTerminalWs, disconnectTerminalWs } from './xterm_renderer.js';
 import { saveNotes, generateSummary, toggleNotesEdit, cancelNotesEdit, switchHistoryTab } from './notes.js';
 import { addTagToSession, removeTagFromSession, showTagDropdown, hideTagDropdown, createTag } from './tags.js';
-import { hideTaskDetailModal, showCreateTaskModal, hideCreateTaskModal, completeAgentTask, _doCompleteAgentTask, showAgentTaskDetailModal } from './tasks.js';
+import { hideTaskDetailModal, showCreateTaskModal, completeAgentTask, _doCompleteAgentTask, showAgentTaskDetailModal } from './tasks.js';
 import { openFilePreview, openFileEdit, refreshChangedFiles, copyFilePath, turnOnLiveFiles } from './changed_files.js';
 import { activateCustomView } from './custom_views.js';
 
@@ -312,7 +312,7 @@ Object.assign(window, {
     copyFilePath, 
     // tasks
     hideTaskDetailModal,
-    showCreateTaskModal, hideCreateTaskModal,
+    showCreateTaskModal,
     completeAgentTask, _doCompleteAgentTask, showAgentTaskDetailModal,
     // agent_notes
     // agentic_state
@@ -320,7 +320,7 @@ Object.assign(window, {
     // live_chat
     showTerminalView, showChatView,
     // scheduler
-    showJobModal, hideJobModal,
+    showJobModal,
     // preview_pane
     // sidebar
     toggleAgenticPanel, toggleSidebarRail,

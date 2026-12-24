@@ -11,14 +11,16 @@ import (
 )
 
 // #596: New agent's setup check read the agent type from #launch-type, an element that had been gone since the launch form became the agent
-// config form, so the lookup found nothing and the check always asked about Claude. Every element id the Where step (launch_where.js) looks up
+// config form, so the lookup found nothing and the check always asked about Claude. Every literal element id the launch dialog and its Where step look up
 // must be one the page has: written in a template, or given by a static script.
 var (
 	byIDCall   = regexp.MustCompile(`getElementById\(([^()]*)\)`)
 	quotedID   = regexp.MustCompile(`'([A-Za-z][\w-]*)'|"([A-Za-z][\w-]*)"`)
 	hashInText = regexp.MustCompile(`['"\x60]#([A-Za-z][\w-]*)`)
 	idInMarkup = regexp.MustCompile(`\bid\s*=\s*\\?["']([A-Za-z][\w-]*)\\?["']`)
-	idInScript = regexp.MustCompile(`\.id\s*=\s*['"]([A-Za-z][\w-]*)['"]|\bid:\s*['"]([A-Za-z][\w-]*)['"]`)
+	idInScript = regexp.MustCompile(`\.id\s*=\s*['"]([A-Za-z][\w-]*)['"]|\b(?:id|selectId):\s*['"]([A-Za-z][\w-]*)['"]`)
+	// A launch warning chooses one of two ids when another blocker is already present.
+	idChoice = regexp.MustCompile(`\.id\s*\|\|=\s*\([^;\n]*\?\s*['"]([\w-]+)['"]\s*:\s*['"]([\w-]+)['"]\s*\)`)
 )
 
 // idsLookedUp: the literal ids a script asks for, by getElementById (each quoted id in its argument, so both ids of a ternary) and by a
@@ -76,6 +78,7 @@ func pageIDs(t *testing.T) map[string]bool {
 			add(idInMarkup, b)
 			if filepath.Ext(p) == ".js" {
 				add(idInScript, b)
+				add(idChoice, b)
 			}
 			return nil
 		})
@@ -87,18 +90,20 @@ func pageIDs(t *testing.T) map[string]bool {
 }
 
 func TestLaunchWhereLooksUpOnlyIDsThePageHas(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("static", "launch_where.js"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	ids := pageIDs(t)
-	looked := idsLookedUp(string(src))
-	if len(looked) < 3 {
-		t.Fatalf("found only %d ids looked up in launch_where.js (%v): the patterns no longer match the script", len(looked), looked)
-	}
-	for _, id := range looked {
-		if !ids[id] {
-			t.Errorf("launch_where.js looks up #%s, but no template writes that id and no static script gives it: the lookup finds nothing (#596: #launch-type made New agent check Claude whatever was picked)", id)
+	for _, name := range []string{"launch_where.js", "launch_dialog.js"} {
+		src, err := os.ReadFile(filepath.Join("static", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		looked := idsLookedUp(string(src))
+		if len(looked) < 3 {
+			t.Fatalf("found only %d ids looked up in %s (%v): check the patterns", len(looked), name, looked)
+		}
+		for _, id := range looked {
+			if !ids[id] {
+				t.Errorf("%s looks up #%s, but no template or script gives an element that id", name, id)
+			}
 		}
 	}
 }

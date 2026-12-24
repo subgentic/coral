@@ -1758,27 +1758,6 @@ body[data-deep~="d-modal-open"]:not(._) #warning-toasts { display: none; } /* a 
 }
 .cli-verify-why[hidden] { display: none; }
 
-/* ── Overflow Menu ─────────────────────────────────────────── */
-
-.overflow-menu-trigger {
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    color: var(--text-secondary);
-    cursor: pointer;
-    padding: 5px 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.15s;
-    height: 30px;
-}
-
-.overflow-menu-trigger:hover {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-}
-
 /* A team action this account may not take through the Coral Hub (#3443): shown, not usable,
    with a short visible note; the full reason is the title. */
 .overflow-menu-item.overflow-menu-blocked,
@@ -1978,14 +1957,6 @@ div.overflow-menu-note { margin: 0; padding: 6px 12px 2px; } /* a row menu's fir
 
 .team-advanced-body {
     padding: 0 12px 12px;
-}
-
-.mobile-launch-section {
-    min-width: 0;
-}
-
-.mobile-launch-section summary {
-    display: none;
 }
 
 .team-wizard-body {
@@ -2293,14 +2264,6 @@ div.overflow-menu-note { margin: 0; padding: 6px 12px 2px; } /* a row menu's fir
 /* ── Team Agent Reorder ──────────────────────────────────── */
 
 /* The first card cannot move up and the last cannot move down (#3770). */
-
-/* ── CLI Check Warning ───────────────────────────────────── */
-
-.cli-check-warning {
-    font-size: var(--fs-sm);
-    color: var(--warning);
-    margin-top: 2px;
-}
 
 /* ── Color Picker Popover ────────────────────────────────── */
 
@@ -3540,16 +3503,6 @@ li:has(> .row-btn:focus-visible) { outline: 2px solid var(--accent); outline-off
 /* Settings panes with several parts (#7040): a small heading over each group of rows (Agents: Defaults, Behaviour, Team and board, Tools) */
 /* The Inbox (#7122): a High chip on an urgent task. */
 .ibx-chip-high { margin-right: 8px; border: 1px solid var(--warning); color: var(--warning); vertical-align: middle; }
-
-/* New Agent's second step (#7066, UI/UX's #7059): Name is one field above "More options" (the Persona and the sections); a wide window shows the sections open and without the summary, as it always did, a phone has them
-   closed. The summary's rows are whole targets on a phone, and their Change wraps under the value instead of leaving the screen at large text. */
-.launch-more-options { display: flex; flex: 1; min-height: 0; flex-direction: column; width: 100%; }
-.launch-more-options > .settings-shell { flex: 1; min-height: 0; }
-.launch-more-options > summary { display: none; }
-@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
-    .launch-more-options > summary { display: list-item; cursor: pointer; font-weight: var(--fw-strong); font-size: var(--fs-md); line-height: var(--control-touch-height, 44px); padding: 0 1rem; border-top: 1px solid var(--border); }
-    .launch-more-options:not([open]) { flex: none; }
-}
 
 .ibx-task-metarow:has(.ibx-goal) { justify-content: flex-start; }
 .ibx-task-metarow .ibx-goal { background: none; border: 0; padding-inline: 0; font: inherit; font-size: var(--fs-sm, 0.8125rem); font-weight: var(--fw-regular); color: var(--link-text); text-decoration: underline; cursor: pointer; text-align: left; max-width: 100%; overflow-wrap: anywhere; }

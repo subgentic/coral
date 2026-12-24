@@ -23,7 +23,7 @@ export const CLI_INSTALL_INSTRUCTIONS = {
     hermes: { name: 'hermes', label: 'Hermes', cmd: 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash', url: 'https://hermes-agent.nousresearch.com', note: 'The installer puts hermes in ~/.local/bin and its files in ~/.hermes (about 2.4 GB), and takes several minutes. Coral looks in ~/.local/bin too, so it finds hermes either way. Coral never runs the installer for you.' },
 };
 
-export function _checkAgentCLI(agentType, warning = document.getElementById('cli-check-warning'), force = false) {
+export function _checkAgentCLI(agentType, warning, force = false) {
     // The CLI must exist on the server the agent will run on.
     const server = _acfServer(warning && warning.closest ? warning.closest('[data-acf-uid]') : null);
     const info = CLI_INSTALL_INSTRUCTIONS[agentType];

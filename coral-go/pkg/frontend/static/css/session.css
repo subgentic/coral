@@ -123,11 +123,6 @@
     background: var(--warning);
     animation: pulse-waiting 1.5s ease-in-out infinite;
 }
-/* Legacy class: never green. Kept neutral so an old caller cannot signal health. */
-.session-dot.done {
-    background: var(--text-muted);
-}
-
 /* Ready for input: no dot. The empty slot keeps names aligned; the tooltip and
    aria-label carry the state. */
 .session-dot.your-turn {

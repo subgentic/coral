@@ -404,11 +404,6 @@ body.panel-dragging .sidebar {
     display: none;
 }
 
-.section-count-badge {
-    color: var(--text-muted);
-    background: var(--bg-tertiary);
-}
-
 .sidebar-new-btn-full {
     width: 100%;
     padding: 8px 0;

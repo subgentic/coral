@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 const CDP = require('./helpers/cdp');
 const staticRoot = path.resolve(__dirname, '../../coral-go/pkg/frontend/static');
-const html = '<!doctype html><html><body><input id="command-input"><section data-section="live-sessions"><span class="section-count-badge"></span><ul id="live-sessions-list"></ul></section></body></html>';
+const html = '<!doctype html><html><body><input id="command-input"><section data-section="live-sessions"><ul id="live-sessions-list"></ul></section></body></html>';
 (async () => {
     const server = http.createServer(async (req, res) => {
         if (req.url === '/') {res.setHeader('Content-Type','text/html');res.end(html);return;}
@@ -52,13 +52,12 @@ const html = '<!doctype html><html><body><input id="command-input"><section data
             window.inspect=()=>({
                 state:s.liveSessions.map(x=>({id:x.session_id,name:x.display_name,team:x.board_project})),
                 rows:[...document.querySelectorAll('#live-sessions-list .session-group-item[data-session-id]')].map(x=>({id:x.dataset.sessionId,text:x.textContent,team:x.closest('.desktop-team-row')?.querySelector('.desktop-team-label strong')?.textContent})),
-                badge:document.querySelector('.section-count-badge').textContent
             });
         })()`);
         assert.equal(await ev('load()'),true);
         await require('./helpers/expand_desktop_teams')(ev);
         const before=await ev('inspect()');
-        assert.equal(before.rows.length,2);assert.equal(before.badge,'2');
+        assert.equal(before.rows.length,2);
         for(const [id,name] of [['fixture-lead','Lead Developer'],['fixture-ui','UI Specialist']]) {
             const row=before.rows.find(x=>x.id===id);
             assert.ok(row,id+' row rendered');assert.ok(row.text.includes(name));assert.ok(row.team.includes('coral-task-workflows'));
@@ -74,7 +73,7 @@ const html = '<!doctype html><html><body><input id="command-input"><section data
         await require('./helpers/expand_desktop_teams')(ev);
         const after=await ev('inspect()');
         assert.deepEqual(after.state,[{id:'fixture-lead',name:'Lead Updated',team:'recovered-team'}]);
-        assert.equal(after.rows.length,1);assert.equal(after.badge,'1');
+        assert.equal(after.rows.length,1);
         assert.ok(after.rows[0].text.includes('Lead Updated'));assert.ok(after.rows[0].team.includes('recovered-team'));
         assert.equal(await ev('liveRequests'),5);
         console.log('PASS: named/team rows and state retained across three agent_metadata_unavailable 503s; next healthy snapshot updates name/team and removes obsolete row.');

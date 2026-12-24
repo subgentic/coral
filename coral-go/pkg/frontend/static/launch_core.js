@@ -1,5 +1,5 @@
 /* Moved out of modals.js as it was (#4684): The pieces every launch dialog shares: the launch steps, the working-directory resets, the 'cannot launch here' check, the request to the server (with its CLI-not-found and invalid-field outcomes), and what a launch refreshes and says. No behaviour change. */
-import { isPhoneLayout, isPhoneBar } from './phone_layout.js';
+import { isPhoneBar } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { showToast, escapeHtml } from './utils.js';
@@ -16,15 +16,6 @@ const { _loadServerSettings } = await importOnce('./launch_models.js');
 const { _showCLINotFoundModal } = await importOnce('./cli_dialogs.js');
 const { revealField } = await importOnce('./section_dialog.js');
 const { offerCreateFolder } = await importOnce('./folder_suggestion.js');
-
-function _syncMobileLaunchSections(step) {
-    const isMobile = isPhoneLayout();
-    const root = step ? document.getElementById(`launch-step-${step}`) : document.getElementById("launch-modal");
-    if (!root) return;
-    root.querySelectorAll(".mobile-launch-section").forEach(section => {
-        section.open = !isMobile;
-    });
-}
 
 /** New Agent's three steps (#7391, UI/UX's v4): the folder (and the machine), the persona, the agent. `data-stage` on the step says which one, and CSS shows what belongs to it; the machine row above the dialog is only for the first. */
 export const LAUNCH_STAGES = ['folder', 'persona', 'agent'];
@@ -82,7 +73,6 @@ function _showLaunchStep(step) {
         content.classList.toggle("launch-wizard-content", step === "agent" || step === "team"); // one size for every step and tab of New Agent and New team (#7391, #7407)
         content.classList.toggle("launch-team-content", step === "team" || !!launch.member); // the team dialog is 720 high, New Agent 640 (UI/UX); a member keeps the team's size, it is the team form's own step (#7861)
     }
-    _syncMobileLaunchSections(step);
 }
 
 /**
@@ -284,4 +274,4 @@ function _withServerSettings(server, fn) {
     _loadServerSettings(server).catch(() => null).then(fn);
 }
 
-export { markFieldInvalid, _launchBlocked, _onServerSuffix, _refreshAfterLaunch, _resetDirInputs, _showLaunchStep, _syncMobileLaunchSections, _withServerSettings };
+export { markFieldInvalid, _launchBlocked, _onServerSuffix, _refreshAfterLaunch, _resetDirInputs, _showLaunchStep, _withServerSettings };

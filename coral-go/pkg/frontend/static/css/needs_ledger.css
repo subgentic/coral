@@ -2,9 +2,7 @@
 
 .needs-ledger {
     --fs-needs-meta: 0.78125rem;
-    --fs-needs-icon: 1.125rem;
     --needs-control-height: 30px;
-    --needs-goal-color: var(--sh-decorator);
     min-width: 0;
     color: var(--text-primary);
     font-size: var(--fs-lg,0.875rem);

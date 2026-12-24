@@ -112,7 +112,7 @@ const showAllStates = () => { model.filter = 'all'; say(W.filterAnnouncement('al
 // ── drawing ──────────────────────────────────────────────────────────────
 
 /** Focus goes to the detail as a whole when a goal opens (its name is read: the goal's title), not to a heading that cannot be typed in: no ring is drawn round words (#7404). */
-function focusDetail() { root?.querySelector(layout === 'page' ? '.goal-main .goals-back, #goals-detail-title' : '.goals-detail-col')?.focus({ preventScroll: true }); } // a goal's page starts the keyboard at its way back, not its heading: no ring round plain words (#7404)
+function focusDetail() { root?.querySelector('.goal-main .goals-back, #goals-detail-title')?.focus({ preventScroll: true }); } // a goal's page starts the keyboard at its way back, not its heading: no ring round plain words (#7404)
 
 /** Redraw a column and give the keyboard its place back: the control that had focus (a chip by its filter, a card by its goal, anything else by its class and words) is found again in the new draw; when it is gone ("Show all" and "Try again" go when they work) focus goes to the pressed chip, never to the page. */
 function keepFocus(col, redraw) {
@@ -124,7 +124,7 @@ function keepFocus(col, redraw) {
     const all = scope ? [...(scope !== col && scope.matches('button, [tabindex]') ? [scope] : []), ...scope.querySelectorAll('button, [tabindex]')] : []; // the row itself too, when it had the keyboard (the 'Tasks with no goal' row has no goal id: UI Accessibility on 571bc52f7d, task #27514)
     // A row that had the keyboard itself is its scope: its text is its count ('2 tasks have no goal'), which a redraw may change (UI Accessibility on 72259dfe71, task #27528)
     const same = held.sortKey ? col.querySelector(`.ir-sort[data-ir-ctl="${CSS.escape(held.sortKey)}"], .dt-sort[data-key="${CSS.escape(held.sortKey)}"]`) : held.sortSelect ? col.querySelector('.dt-sortbar-select') : held.sortDir ? col.querySelector('.dt-sortbar-dir') : held.filter ? (col.querySelector(`.goals-chip[data-filter="${CSS.escape(held.filter)}"]`) || col.querySelector(`.filter-menu [data-filter="${CSS.escape(held.filter)}"]`)?.closest('.filter-menu')?.querySelector('.filter-menu-btn')) : held.self ? scope : held.goal ? col.querySelector(`[data-goal-id="${CSS.escape(held.goal)}"]`) : held.id ? col.querySelector(`#${CSS.escape(held.id)}`) : (held.ctl && scope?.querySelector(`[data-ir-ctl="${CSS.escape(held.ctl)}"]`)) || all.find(e => e.className === held.cls && e.textContent === held.text);
-    (same || col.querySelector('.goals-chip[aria-pressed="true"]') || col.querySelector('.filter-menu-btn') || (col.classList.contains('goals-detail-col') ? col : col.querySelector('#goals-detail-title')))?.focus({ preventScroll: true }); // gone because it worked: the pressed chip in the list, the goal's heading in the detail
+    (same || col.querySelector('.goals-chip[aria-pressed="true"]') || col.querySelector('.filter-menu-btn') || col.querySelector('#goals-detail-title'))?.focus({ preventScroll: true }); // gone because it worked: the pressed chip in the list, the goal's heading in the detail
 }
 
 const drawList = () => drawPage(); // the chips are above the list column: the keyboard is looked for in both

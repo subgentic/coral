@@ -28,7 +28,7 @@ const { _checkPermissionFlag } = await importOnce('./cli_dialogs.js');
 const { _checkTeamGitDir, _initTeamForm, _loadExistingTeamBoards } = await importOnce('./team_dialogs.js');
 const { _initAgentPresets, _selectAgentPreset } = await importOnce('./persona_io.js');
 const { quietFocus } = await importOnce('./quiet_focus.js');
-const { markFieldInvalid, _launchBlocked, _launchOn, _refreshAfterLaunch, _resetDirInputs, _showLaunchStep, _syncMobileLaunchSections, _withServerSettings, hideLaunchModal, setLaunchMore, setLaunchStage, LAUNCH_STAGES, launchStages } = await importOnce('./launch_core.js');
+const { markFieldInvalid, _launchBlocked, _launchOn, _refreshAfterLaunch, _resetDirInputs, _showLaunchStep, _withServerSettings, hideLaunchModal, setLaunchMore, setLaunchStage, LAUNCH_STAGES, launchStages } = await importOnce('./launch_core.js');
 const { wireRecap, syncRecap } = await importOnce('./launch_recap.js');
 const { offerSuggestion, syncSuggestionLine, usesSuggestion } = await importOnce('./folder_suggestion.js');
 
@@ -237,8 +237,6 @@ export function showLaunchModal(server, lock = false, welcomePrompt = null) {
     // Reset team form
     document.getElementById("team-agents-list").innerHTML = "";
     document.getElementById("team-board-name").value = "";
-    const teamFlagsEl = document.getElementById("team-flags");
-    if (teamFlagsEl) teamFlagsEl.value = "";
     const teamPermModeEl = document.getElementById("team-permission-mode");
     if (teamPermModeEl) {
         delete teamPermModeEl.dataset.pickedByPerson; // a new dialog: the default again, for the agent type the team starts with (#5836)
@@ -249,13 +247,6 @@ export function showLaunchModal(server, lock = false, welcomePrompt = null) {
 
     // Pre-fill from the target server's settings (the hub's own when local)
     _resetLaunchDirs(launch.server);
-    const s = _settingsFor(launch.server);
-    const typeSelect = document.getElementById("launch-type");
-    if (s.default_agent_type && typeSelect) {
-        typeSelect.value = s.default_agent_type;
-    }
-
-    _syncMobileLaunchSections();
     _syncLaunchAccess();
     _mountSkills();
     if (launch.server !== LOCAL_SERVER) _onLaunchServerChange(launch.server, { force: true });
@@ -388,9 +379,6 @@ async function _onLaunchServerChange(value, { force = false } = {}) {
     // Re-apply defaults from the (now loaded) settings, then the dependent option sources.
     _resetLaunchDirs(next, { switching: true });
     if (launch.addTo && launch.addTo.workDir) { const dir = document.getElementById('launch-dir'); if (dir) { dir.value = launch.addTo.workDir; _syncDirNote(); syncRecap(); } } // Add agent to a team keeps the team's folder over the remote's default (#11517)
-    const s = _settingsFor(next);
-    const typeSelect = document.getElementById('launch-type');
-    if (s.default_agent_type && typeSelect) typeSelect.value = s.default_agent_type;
     if (launch.mode === 'agent' || launch.mode === 'team') _checkTmuxHere();
     if (launch.mode === 'agent') { _loadAgentBoardProjects(); _renderDirRecents(); }
     if (launch.mode === 'team') { _loadExistingTeamBoards(); _checkTeamGitDir(); }

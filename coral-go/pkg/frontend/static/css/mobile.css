@@ -643,44 +643,6 @@
         grid-template-columns: 1fr;
     }
 
-    .mobile-launch-section {
-        border: 1px solid var(--border);
-        border-radius: var(--radius-ml);
-        background: var(--bg-tertiary);
-        overflow: hidden;
-    }
-
-    .mobile-launch-section summary {
-        display: block;
-        cursor: pointer;
-        padding: 12px 14px;
-        font-size: var(--fs-md);
-        font-weight: var(--fw-strong);
-        color: var(--text-primary);
-        list-style: none;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .mobile-launch-section summary::-webkit-details-marker {
-        display: none;
-    }
-
-    .mobile-launch-section summary::after {
-        content: "+";
-        float: right;
-        color: var(--text-muted);
-    }
-
-    .mobile-launch-section[open] summary::after {
-        content: "-";
-    }
-
-    .mobile-launch-section .team-agents-container {
-        border: none;
-        background: transparent;
-        padding: 0;
-    }
-
     .acf-top-row {
         grid-template-columns: 1fr;
     }

@@ -94,11 +94,6 @@ document.addEventListener('coral:team-archived-changed', () => updateSleepUI());
 
 function updateSleepUI() {
     const archived = !!loadedModule('./archived_teams.js')?.isArchived?.(state.boardPageProject || bs.currentProject); // an archived team sleeps too, and its way back is Restore team (task #23298)
-    const btn = document.getElementById('mb-sleep-btn');
-    if (btn) {
-        btn.textContent = isSleeping ? 'Wake team' : 'Sleep team';
-        btn.classList.toggle('btn-warning', isSleeping);
-    }
     const banner = document.getElementById('mb-sleep-banner');
     if (banner) {
         banner.style.display = isSleeping ? '' : 'none';

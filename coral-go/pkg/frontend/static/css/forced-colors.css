@@ -28,7 +28,7 @@
     .session-dot.working { background: CanvasText; }
     .session-dot.waiting { background: CanvasText; border-radius: 0; transform: rotate(45deg); animation: none; }
     .session-dot.stuck { background: CanvasText; border-radius: 0; }
-    .session-dot.stale, .session-dot.task-idle, .session-dot.done { background: transparent; }
+    .session-dot.stale, .session-dot.task-idle { background: transparent; }
     .session-dot.your-turn, .session-dot.sleeping { border: 0; }
 
     /* The other status dots, with the same shapes (#5713): the sidebar rail's avatar dot, a machine's health dot, a Hub server's online dot and a live job's dot.
@@ -51,7 +51,7 @@
 
     /* Chips and badges that are only a coloured pill (the Inbox count in the top bar, tab and section counts, state and kind pills, the job badges): the
        background goes, so a border keeps the shape and the number or word stays a label of its own (#5735). They all carry their meaning as text. */
-    :is(.nav-tab-badge, .tab-count, .section-count-badge, .session-group-count, .chip, .session-state-pill,
+    :is(.nav-tab-badge, .tab-count, .session-group-count, .chip, .session-state-pill,
         .terminal-state-pill, .wf-status-badge, .display-badge, .display-dot,
         .hf-tag-pill, .dep-tag, .team-distill-chip, .chat-system-count, .selection-pause-badge, .xterm-disconnected-badge, .file-comment-count) { border: 1px solid CanvasText; } /* restored: the agent-card commit (ce1946c0c) dropped the whole rule, and the top bar's badge lost its shape; only the classes that no longer exist are gone */
 

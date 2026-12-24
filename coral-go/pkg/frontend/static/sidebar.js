@@ -8,7 +8,7 @@ import { DOCK_MIN_WIDTH, dockMaxWidth } from './dock_resize.js';
 import { browserLocal } from './safe_storage.js';
 import { dockKey, dockOpenByDefault, onDockPage } from './dock_page.js';
 import { machineState } from './launch_server.js';
-import { setText, setAttr, setHidden, setTitle, setData } from './dom_write.js';
+import { setAttr, setHidden, setTitle, setData } from './dom_write.js';
 
 export function initSidebarResize() {
     const handle = document.getElementById("sidebar-resize-handle");
@@ -154,9 +154,6 @@ export function initSidebarCollapse() {
 export function updateSectionVisibility(sectionId, itemCount) {
     const section = document.querySelector(`[data-section="${sectionId}"]`);
     if (!section) return;
-
-    const badge = section.querySelector('.section-count-badge');
-    if (badge) setText(badge, String(itemCount));
 
     // Update aria-expanded
     const header = section.querySelector('[data-collapse-toggle]');

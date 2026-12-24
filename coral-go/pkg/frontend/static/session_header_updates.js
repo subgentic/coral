@@ -147,16 +147,7 @@ export function updateWaitingIndicator(s) {
     syncNoticePause(s);
     syncSendsFromRow(s); // what another screen sent and the transcript does not have yet (#10467)
     syncQueuedFromRow(s); syncAnswerFromRow(s); paintQueued(); // the person's own messages held behind a question (#6611), and what another device answered (#10301)
-    const dot = document.getElementById("session-status-dot");
     const banner = document.getElementById("waiting-banner");
-    if (dot) {
-        const key = presentationSessionState(s);
-        dot.classList.toggle("waiting", key === 'needs_input' || key === 'check_terminal');
-        dot.classList.toggle("stuck", key === 'stuck' || key === 'blocked' || key === 'turn_failed');
-        dot.classList.toggle("working", key === 'working');
-        dot.classList.toggle("your-turn", key === 'your_turn');
-        dot.classList.remove("done"); // green no longer means anything
-    }
     if (banner) {
         // Two states share this banner. waiting_for_input is a running agent
         // asking a question. not_started is an agent that has never done

@@ -154,16 +154,16 @@ const HUB_PRELOAD = `(() => {
             const d = document.createElement('div'); d.id = 'qa-hub-controls';
             const mk = (name, data = {}) => { const b = document.createElement('button'); b.dataset.onClick = name; Object.assign(b.dataset, data); b.textContent = name; d.appendChild(b); };
             mk('team-sleep', { board: '@m1/team1', mode: 'sleep' }); mk('team-sleep', { board: '@m1/team1', mode: 'wake' });
-            mk('board-chat-pause', { board: '@m1/team1' }); mk('mb-msg-delete', { msgId: '7' }); mk('team-sleep', { board: 'team-local', mode: 'sleep' });
+            mk('mb-msg-delete', { msgId: '7' }); mk('team-sleep', { board: 'team-local', mode: 'sleep' });
             document.body.appendChild(d);
             T.state.currentBoardServer = 'm1';   // the board that is open lives on Box One (the board view's own pause button follows it)
             return true; })()`);
         const hubControls = async () => { await openRow(); return hubControlsNow(); };
     const hubControlsNow = () => ev(`(() => { const q = sel => { const el = document.querySelector(sel); return el ? { blocked: el.classList.contains('hub-blocked'), aria: el.getAttribute('aria-disabled'), disabled: el.disabled, title: el.getAttribute('title') || '' } : null; };
             return { teamSleep: q('#qa-hub-controls [data-mode=sleep][data-board="@m1/team1"]'), teamWake: q('#qa-hub-controls [data-mode=wake]'),
-                boardPanelPause: q('#qa-hub-controls [data-on-click=board-chat-pause]'), boardViewPause: q('[data-on-click=mb-pause]'), msgDelete: q('#qa-hub-controls [data-on-click=mb-msg-delete]'),
+                boardViewPause: q('[data-on-click=mb-pause]'), msgDelete: q('#qa-hub-controls [data-on-click=mb-msg-delete]'),
                 localTeamSleep: q('#qa-hub-controls [data-board="team-local"]'), agentSleep: q('#live-sessions-list [data-session-id="bc-awake-id"] [data-on-click=agent-sleep]') }; })()`);
-        const LAUNCH_ONLY = ['teamSleep', 'teamWake', 'boardPanelPause', 'boardViewPause', 'msgDelete', 'agentSleep'];
+        const LAUNCH_ONLY = ['teamSleep', 'teamWake', 'boardViewPause', 'msgDelete', 'agentSleep'];
         for (const mode of ['view', 'interact']) {
             await access(mode);
             await waitFor(`document.querySelector('#qa-hub-controls [data-mode=sleep][data-board="@m1/team1"]').classList.contains('hub-blocked')`, `Team sleep dimmed at ${mode}`, 8000);
@@ -176,7 +176,7 @@ const HUB_PRELOAD = `(() => {
         await marked();
         const hl = await hubControls();
         for (const k of [...LAUNCH_ONLY, 'localTeamSleep']) assert.equal(hl[k].blocked, false, `launch: ${k} is not dimmed`);
-        console.log('   ✓ at View and Interact all six (single-agent sleep too, since #4274) are dimmed with "needs Launch" (aria-disabled, still clickable); a local team is not; at Launch none');
+        console.log('   ✓ at View and Interact all five (single-agent sleep too, since #4274) are dimmed with "needs Launch" (aria-disabled, still clickable); a local team is not; at Launch none');
         await ev(`document.getElementById('qa-hub-controls')?.remove(); true`);
 
         console.log('5. A local dashboard is unchanged');
