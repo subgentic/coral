@@ -63,12 +63,18 @@ func (c *sessionCache) addMessages(msgs []map[string]any) {
 		bytes -= c.sizes[drop]
 		drop++
 	}
-	if drop > 0 {
-		c.base += drop
-		c.messages = append(make([]map[string]any, 0, len(c.messages)-drop+256), c.messages[drop:]...)
-		c.sizes = append(make([]int, 0, len(c.sizes)-drop+256), c.sizes[drop:]...)
-		c.msgBytes = bytes
+	c.dropOldest(drop, bytes)
+}
+
+// dropOldest lets go of the window's drop oldest messages, which leaves bytes in it: they are counted in base, and what stays is copied so they can be freed (a Transcript taken before keeps its own view).
+func (c *sessionCache) dropOldest(drop, bytes int) {
+	if drop <= 0 {
+		return
 	}
+	c.base += drop
+	c.messages = append(make([]map[string]any, 0, len(c.messages)-drop+256), c.messages[drop:]...)
+	c.sizes = append(make([]int, 0, len(c.sizes)-drop+256), c.sizes[drop:]...)
+	c.msgBytes = bytes
 }
 
 // boundToolNames caps the tool-name map: when it holds more than toolNamesMax names, the ones

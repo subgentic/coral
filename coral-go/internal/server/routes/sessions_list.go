@@ -215,6 +215,7 @@ func (h *SessionsHandler) liveSessionRows(r *http.Request, trace *phaseTrace, fu
 		slog.Warn("failed to list live session metadata", "error", err)
 		return nil, errListMetadata
 	}
+	h.sizeSessionCaches(len(allLive)) // room in the per-agent caches for the agents there are (task #29009)
 	autoAcceptStates, err := h.ss.GetAutoAcceptStates(ctx)
 	if err != nil {
 		slog.Warn("failed to read auto-accept states", "error", err)

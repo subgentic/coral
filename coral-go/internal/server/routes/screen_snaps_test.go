@@ -89,9 +89,9 @@ func TestScreenSnapsDropOldCaptures(t *testing.T) {
 	_, _, _ = c.capture(context.Background(), "claude-live", 40, t0.Add(screenSnapKeep), fetch)
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	_, kept := c.m["claude-gone\x0040"]
+	_, kept := c.m.Peek("claude-gone\x0040")
 	assert.False(t, kept, "the stopped session's capture is gone")
-	assert.Len(t, c.m, 1)
+	assert.Equal(t, 1, c.m.Len())
 }
 
 // stampingBackend reports an output stamp the test sets (ptymanager.OutputStamper).

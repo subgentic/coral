@@ -160,8 +160,12 @@ type cachedCapture struct {
 // clear-history, copy-mode if anything ever uses it), and show at most this late.
 const captureReuseMax = 5 * time.Second
 
-// captureCacheMax caps the cache; it starts over when full (a burst of short-lived sessions).
-const captureCacheMax = 256
+// captureCacheMax is the least the cache holds, and captureCachePerAgent what one agent needs of it (a capture for each number of lines its readers ask for: the poll's, the status line's). The cache
+// is sized for the agents there are and drops the capture used longest ago when full: it started over at 256 before, so past 256 agents every capture was taken again (task #29009).
+const (
+	captureCacheMax      = 256
+	captureCachePerAgent = 3
+)
 
 // captureForPoll is CaptureOutput for the poll (sharedCapture's 200 lines).
 func (h *SessionsHandler) captureForPoll(ctx context.Context, name, agentType, sessionID string) (string, error) {
@@ -194,7 +198,8 @@ func (h *SessionsHandler) sharedCapture(ctx context.Context, name string, lines 
 	}
 	key := agentType + "\x00" + sessionID + "\x00" + strconv.Itoa(lines)
 	h.captureMu.Lock()
-	c, hit := h.captureCache[key]
+	h.captureCache.Configure(cacheFloor(captureCacheMax), captureCachePerAgent)
+	c, hit := h.captureCache.Get(key)
 	h.captureMu.Unlock()
 	if hit && c.stamp == stamp && time.Since(c.at) < captureReuseMax {
 		return c.text, nil
@@ -205,12 +210,9 @@ func (h *SessionsHandler) sharedCapture(ctx context.Context, name string, lines 
 	// Kept against the stamp only when the capture started after the stamp was read: a shared
 	// capture from before it may miss output the stamp already counts.
 	if err == nil && text != "" && !capturedAt.Before(stampedAt) {
-		if h.captureCache == nil || len(h.captureCache) >= captureCacheMax {
-			h.captureCache = map[string]cachedCapture{}
-		}
-		h.captureCache[key] = cachedCapture{stamp: stamp, text: text, at: time.Now()}
+		h.captureCache.Put(key, cachedCapture{stamp: stamp, text: text, at: time.Now()})
 	} else {
-		delete(h.captureCache, key)
+		h.captureCache.Delete(key)
 	}
 	return text, err
 }

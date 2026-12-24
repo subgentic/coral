@@ -42,13 +42,11 @@ func (r *SessionReader) ContextReset(sessionID, workingDir, agentType string) Co
 		return ContextReset{}
 	}
 	r.lastMu.Lock()
-	if r.contextResets == nil || len(r.contextResets) >= contextResetMax {
-		r.contextResets = map[string]*contextResetEntry{}
-	}
-	e := r.contextResets[sessionID]
+	r.contextResets.Configure(cacheFloor(contextResetMax), sessionCachePerAgent)
+	e, _ := r.contextResets.Get(sessionID)
 	if e == nil {
 		e = &contextResetEntry{}
-		r.contextResets[sessionID] = e
+		r.contextResets.Put(sessionID, e)
 	}
 	r.lastMu.Unlock()
 

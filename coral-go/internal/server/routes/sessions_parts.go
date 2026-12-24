@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/background"
+	"github.com/subgentic/coral/internal/lrucache"
 	"github.com/subgentic/coral/internal/resources"
 	"github.com/subgentic/coral/internal/store"
 )
@@ -66,13 +67,15 @@ type sessionsHandlerSessions struct {
 	// captureCache keeps each session's last poll capture with the backend's output stamp
 	// (#3439): while the pane has printed nothing, the poll reuses it instead of capture-pane.
 	captureMu    sync.Mutex
-	captureCache map[string]cachedCapture
+	captureCache lrucache.Cache[string, cachedCapture] // sized for the agents there are (sizeSessionCaches); the capture used longest ago goes when it is full, never all of them (task #29009)
 
 	// logStatusCache avoids rereading each agent's bounded log tail on every
 	// sidebar poll. Entries are invalidated by size/mtime and capped so a
-	// burst of short-lived sessions cannot grow memory without bound.
+	// burst of short-lived sessions cannot grow memory without bound: the cap follows the number of
+	// agents (sizeSessionCaches) and the entry used longest ago goes first (task #29009).
 	logStatusMu       sync.Mutex
-	logStatusCache    map[string]cachedLogStatus
+	logStatusCache    lrucache.Cache[string, cachedLogStatus]
+	cacheAgents       atomic.Int64 // the agent count the per-agent caches were last sized for, plus one (sizeSessionCaches)
 	logWarmMu         sync.Mutex
 	logWarm           map[string]bool
 	logWarmSem        chan struct{}

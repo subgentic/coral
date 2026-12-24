@@ -51,6 +51,7 @@ func (h *SessionsHandler) pruneSessionCaches(ctx context.Context) int {
 	if err != nil {
 		return 0
 	}
+	h.sizeSessionCaches(len(live))
 	keep := make(map[string]bool, len(live))
 	for _, s := range live {
 		keep[s.SessionID] = true
@@ -96,6 +97,44 @@ func (h *SessionsHandler) pruneSessionCaches(ctx context.Context) int {
 	}
 	return dropped
 }
+
+// sizeSessionCaches makes the per-agent caches hold what that many agents need (task #29009, the 1,000-agent plan's N5): the log status, the poll's captures and shared screens, and the transcript
+// reader's last message, current folder and context reset. Each was a fixed size (256 to 4,096) and most emptied completely when full, so past that many agents every entry was rebuilt at once, at
+// every pass. Sized for the agents, an entry is built once; and a cache that is still too small (agents launched since the last count) drops only the entry used longest ago. The count is every
+// live session, sleeping ones included: an over-count costs a few empty slots.
+func (h *SessionsHandler) sizeSessionCaches(agents int) {
+	if sessionCacheFloorForTest > 0 {
+		agents = 0 // a test holds the caches at its floor
+	}
+	if h.cacheAgents.Swap(int64(agents)+1) == int64(agents)+1 { // plus one: zero is "never sized"
+		return
+	}
+	h.logStatusMu.Lock()
+	h.logStatusCache.Configure(cacheFloor(logStatusCacheMax), 1)
+	h.logStatusCache.SizeFor(agents)
+	h.logStatusMu.Unlock()
+	h.captureMu.Lock()
+	h.captureCache.Configure(cacheFloor(captureCacheMax), captureCachePerAgent)
+	h.captureCache.SizeFor(agents)
+	h.captureMu.Unlock()
+	h.screens.sizeFor(agents)
+	if h.jsonl != nil {
+		h.jsonl.SizeFor(agents)
+	}
+}
+
+// sessionCacheFloorForTest, when set, is the floor of the per-agent caches in place of their own: a test makes them tiny to see that leaving one costs a read and never an answer.
+var sessionCacheFloorForTest int
+
+func cacheFloor(n int) int {
+	if sessionCacheFloorForTest > 0 {
+		return sessionCacheFloorForTest
+	}
+	return n
+}
+
+// logStatusCacheMax is the least the log-status cache holds (one entry for each agent's log).
+const logStatusCacheMax = 512
 
 // pruneSessionMap deletes the entries of m (keyed by session id) whose session is not live and
 // returns how many it dropped.
