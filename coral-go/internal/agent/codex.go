@@ -1,7 +1,6 @@
 package agent
 
 import (
-	"bufio"
 	"encoding/json"
 	"fmt"
 	at "github.com/subgentic/coral/internal/agenttypes"
@@ -202,8 +201,7 @@ func parseCodexSessionWithOpen(fpath string, mtime float64, open func(string) (*
 	var fts FTSBodyBuilder
 	var coralSessionID string
 
-	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 1024*1024), 1024*1024)
+	scanner := newLineScanner(f)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
 		if line == "" {
@@ -255,6 +253,9 @@ func parseCodexSessionWithOpen(fpath string, mtime float64, open func(string) (*
 		if summary == "" && role == "assistant" {
 			summary = redactedCut(text, 200)
 		}
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, err
 	}
 	if msgCount == 0 {
 		return nil, nil

@@ -122,3 +122,19 @@ func TestAKnowledgeRunTheServerStoppedInIsEndedAtStartup(t *testing.T) {
 	require.NotNil(t, run.ErrorMsg)
 	assert.Equal(t, "the server stopped during the run", *run.ErrorMsg)
 }
+
+// Run is called again after a panic in a tick: a run this scheduler is already watching must not be
+// written failed as if a previous Coral had left it (#28940).
+func TestAWatchedKnowledgeRunIsNotReapedWhenRunStartsAgain(t *testing.T) {
+	ctx := context.Background()
+	s, ss, job := knowledgeJobFixture(t)
+	runID, err := ss.CreateScheduledRunTrigger(ctx, job.ID, time.Now().UTC().Format(store.ISOFormat), "running", store.TriggerCron)
+	require.NoError(t, err)
+	s.runningMu.Lock()
+	s.running[runID] = func() {}
+	s.runningMu.Unlock()
+	s.reapStaleRuns(ctx)
+	run, err := ss.GetScheduledRun(ctx, runID)
+	require.NoError(t, err)
+	assert.Equal(t, "running", run.Status)
+}

@@ -27,6 +27,14 @@ func (s *JobScheduler) reapStaleRuns(ctx context.Context) {
 	}
 	now := time.Now().UTC()
 	for _, run := range activeRuns {
+		// Run is called again after a panic in a tick (safego.Loop): a run this scheduler is already
+		// watching is alive, not left over from a previous Coral, whatever its job type (#28940).
+		s.runningMu.Lock()
+		_, watching := s.running[run.ID]
+		s.runningMu.Unlock()
+		if watching {
+			continue
+		}
 		job, err := s.store.GetScheduledJob(ctx, run.JobID)
 		if err != nil || job == nil {
 			continue
