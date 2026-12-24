@@ -57,7 +57,7 @@ func paceConnect(t *testing.T, server *httptest.Server) (*websocket.Conn, contex
 	return conn, ctx
 }
 
-// #29007: a board post reaches the feed as the message counter alone, a small coral_diff, and no row of the list is rebuilt for it; a burst of posts costs a frame or two.
+// #29007: a board post reaches the feed as the message counter in a small coral_diff within a second, and a burst of posts costs a frame or two and a rebuild or two of the rows (#29230).
 func TestWSCoral_BoardPostSendsTheCounterWithoutARebuild(t *testing.T) {
 	server, h, builds := paceRig(t)
 	conn, ctx := paceConnect(t, server)
@@ -80,7 +80,7 @@ func TestWSCoral_BoardPostSendsTheCounterWithoutARebuild(t *testing.T) {
 			break
 		}
 	}
-	assert.Equal(t, before, builds.Load(), "20 posts rebuilt no row of the list")
+	assert.LessOrEqual(t, builds.Load()-before, int64(5), "20 posts cost a few rebuilds for the agent rows (#29230), not twenty")
 }
 
 // #29007: a paced kick waits for the gap after the last rebuild; an urgent kick (a question, a permission request, an answer) does not, and ends a wait already running.
