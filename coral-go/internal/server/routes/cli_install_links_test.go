@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -22,6 +23,9 @@ func TestCLICheckMissingCarriesTheOfficialInstallPage(t *testing.T) {
 		if typ == "agy" || typ == "antigravity" || typ == "gemini" {
 			assert.Equal(t, "curl -fsSL https://antigravity.google/cli/install.sh | bash", r["install_command"], typ)
 			assert.Contains(t, r["install_note"], "~/.local/bin", typ)
+		} else if typ == "codex" && runtime.GOOS == "darwin" { // Homebrew's line on macOS, npm second in the note (task #28972)
+			assert.Equal(t, "brew install --cask codex", r["install_command"], typ)
+			assert.Contains(t, r["install_note"], "npm install -g @openai/codex", typ)
 		} else {
 			assert.NotContains(t, r, "install_note", typ)
 		}
