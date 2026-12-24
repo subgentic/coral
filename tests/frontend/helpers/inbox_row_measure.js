@@ -52,7 +52,7 @@ async function swapChecks({ ev, scope, at, what, row, was, rest, now, i, zone })
         assert.ok(left >= row.rowR - 14 - zone - 1 && Math.abs(right - end) <= 1, `${at}${what}: the actions end at the shared right inset, or 6 px before the ⋯ ` + JSON.stringify(actions));
     }
     assert.ok(row.hover.every(b => !b.clipped), `${at}${what}: no drawn action is clipped ` + JSON.stringify(row.hover));
-    for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) assert.ok(await ev(hits(scope, i, cls)), `${at}${what}: its ${cls.slice(3)} is still clickable`);
+    for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) { if (!await ev(hits(scope, i, cls))) console.log('DIAG2 ' + cls + ' ' + JSON.stringify(await ev(`(() => { const r = ${rowAt(scope, i)}, n = r.querySelector(':scope > .ir-side > .${cls}'), b = n.getBoundingClientRect(), e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2); return { n: n.outerHTML.slice(0, 200), box: [b.left, b.top, b.width, b.height], cover: e && (e.tagName + '.' + e.className + ' ' + e.outerHTML.slice(0, 200)), side: [...r.querySelector(':scope > .ir-side').children].map(c => c.className + ' ' + JSON.stringify([...Object.values(c.getBoundingClientRect().toJSON())].slice(0, 4).map(Math.round))) }; })()`))); } for (const cls of ['ir-agent', 'ir-team', 'ir-star', 'ir-fold']) assert.ok(await ev(hits(scope, i, cls)), `${at}${what}: its ${cls.slice(3)} is still clickable`);
 }
 
 async function assertHover({ ev, Input, framesJs, scope, sel, rest, at = '', zone = 186 }) {
