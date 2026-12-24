@@ -564,6 +564,51 @@ func (s *WorkflowStore) GetActiveRunsForWorkflow(ctx context.Context, workflowID
 	return runs, err
 }
 
+// InterruptedRunMessage is the error text of a workflow run a stopped Coral left behind (SettleInterruptedRuns).
+const InterruptedRunMessage = "Coral restarted during the run"
+
+// SettleInterruptedRuns ends every workflow run left pending or running by an unclean stop (a crash, kill -9, a reboot): status failed with InterruptedRunMessage, finished now, and the steps
+// that had not finished marked skipped. A run is advanced only by goroutines of the process that started it, so at startup, before any trigger can start one, every such row is dead. Left alone it
+// stays running for good: a team's automation test is refused as "already going", the run shows as running, and neither the row nor its folder is ever pruned (#28931). It returns how many it settled.
+func (s *WorkflowStore) SettleInterruptedRuns(ctx context.Context) (int, error) {
+	var runs []struct {
+		ID          int64  `db:"id"`
+		StepResults string `db:"step_results"`
+	}
+	if err := s.tolerant().SelectContext(ctx, &runs, `SELECT id, step_results FROM workflow_runs WHERE status IN ('pending', 'running')`); err != nil {
+		return 0, err
+	}
+	now := nowUTC()
+	settled := 0
+	for _, r := range runs {
+		steps := r.StepResults
+		var results []map[string]any
+		dec := json.NewDecoder(strings.NewReader(steps))
+		dec.UseNumber()
+		if err := dec.Decode(&results); err == nil {
+			for _, step := range results {
+				if st, _ := step["status"].(string); st == "pending" || st == "running" {
+					step["status"] = "skipped"
+					step["finished_at"] = now
+				}
+			}
+			if b, err := json.Marshal(results); err == nil {
+				steps = string(b)
+			}
+		}
+		res, err := s.db.ExecContext(ctx,
+			`UPDATE workflow_runs SET status = 'failed', finished_at = COALESCE(finished_at, ?), error_msg = COALESCE(error_msg, ?), step_results = ? WHERE id = ? AND status IN ('pending', 'running')`,
+			now, InterruptedRunMessage, steps, r.ID)
+		if err != nil {
+			return settled, err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			settled++
+		}
+	}
+	return settled, nil
+}
+
 // SetRunStatus is a convenience for updating just the status (and optionally error_msg) of a run.
 // Timestamps are set conditionally to avoid overwriting on repeated calls.
 func (s *WorkflowStore) SetRunStatus(ctx context.Context, runID int64, status string, errorMsg *string) error {
