@@ -93,7 +93,7 @@ func (s *heavyStub) saw(suffix string) bool {
 }
 
 const macGrant = `{"granted":true,"place":0,"entry":{"id":1,"member":"mac-heavy","machine":"Mac","where":"here"}}`
-const miniGrant = `{"granted":true,"place":0,"entry":{"id":1,"member":"mini","machine":"Mini","where":"remote"}}`
+const miniGrant = `{"granted":true,"place":0,"entry":{"id":1,"member":"mini","machine":"Mini","where":"remote","refuse":[".coral","8420"]}}`
 
 func runHeavy(t *testing.T, s *heavyStub, args ...string) (out string, code int) {
 	t.Helper()
@@ -168,7 +168,7 @@ func TestHeavyRunGrantedARemoteMachineRefusesACommandThatIsForThisMachineOnlyAnd
 	for _, cmd := range []string{"cat ~/.coral/sessions.db", "curl http://127.0.0.1:8420/api/health", "go test ./... --coral-dir ~/.coral"} {
 		s := &heavyStub{grants: []string{miniGrant}}
 		out, code := runHeavy(t, s, "run", "--", cmd)
-		if code != 2 || !strings.Contains(out, "this machine only") {
+		if code != 2 || !strings.Contains(out, "typed on") {
 			t.Fatalf("%q: code=%d out=%q", cmd, code, out)
 		}
 		if !s.saw("/heavy/release") {

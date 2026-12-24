@@ -45,7 +45,7 @@ func TestARefusedRunOnARemoteResourceEndsWithTheNotQueuedAnyMoreLine(t *testing.
 	prev := heavyTestTransport
 	heavyTestTransport = wrapperTransport(t)
 	defer func() { heavyTestTransport = prev }()
-	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"Mini","where":"remote"}`}
+	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"Mini","where":"remote","refuse":[".coral"]}`}
 	out, exited := runResourceBoth(t, s, "claim", "mini", "--run", "--", "ls ~/.coral")
 	if !exited || !strings.Contains(out, "Not queued any more: this command is for this machine only, nothing ran. Run the claim again.") {
 		t.Fatalf("exited=%v %q", exited, out)

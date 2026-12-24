@@ -29,7 +29,7 @@ import (
 
 const resourceUsageText = `Usage: coral-board resource <subcommand> [args]
 
-Resources with slots that agents claim (the resource queue, #13613): "mac-heavy" has one slot; claim it before a heavy run, release it after. A claim is a lease (renew it on a long run); it ends by itself when
+Resources with slots that agents claim (the resource queue, #13613): a resource such as "build-box" has one slot; claim it before a heavy run, release it after. A claim is a lease (renew it on a long run); it ends by itself when
 you release it, when it runs out, or when you are no longer on a board. While you wait you have a place in line, ranked by the task you are working on (critical, high, medium, low), then first come first served;
 the Orchestrator can move you.
 The queue is cooperation, not isolation: it tells the team who is using a machine; it does not stop a command that skips it. A claim --wait that is stopped (or a place made by a claim you never ask about again) is skipped after about 30 seconds and dropped after 10 minutes: run the same claim again to keep your place.
@@ -42,7 +42,7 @@ The queue is cooperation, not isolation: it tells the team who is using a machin
                                                   A slot now (exit 0), or a place in line: with --wait the command waits until the slot is yours
   resource release <name>                         Give the slot back, or leave the line
   resource renew <name>                           A full lease from now
-  resource define <name> (--slots N | --pool a,b) [--drain | --undrain] [--machine M] [--here | --remote] [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
+  resource define <name> (--slots N | --pool a,b) [--drain | --undrain] [--machine M] [--host H] [--label L] [--here | --remote] [--refuse TEXT]... [--lease 30m] [--allow a,b] [--match "go test ./..."]... [--facts os=linux]... [--prelude "text"] [--weight N] [--needs go>=1.26]... [--overflow-for a,b] --description "what it runs, how to reach it, its rules"
                                                   The Operator or an Orchestrator: make or change a resource
   resource setup <box>... [--pool NAME] [--dry-run]
                                                   The Operator or an Orchestrator: read each computer over ssh (or "here"), run a tiny check test on it, and define its resource with slots, facts and a description (run it again to update)
@@ -568,6 +568,8 @@ func resourceClaim(rest []string) {
 			ID         int64                        `json:"id"`
 			Member     string                       `json:"member"`
 			Machine    string                       `json:"machine"`
+			Host       string                       `json:"host"`
+			Refuse     []string                     `json:"refuse"`
 			Where      string                       `json:"where"`
 			LeaseUntil string                       `json:"lease_until"`
 			Handouts   []resourcequeue.HandoutValue `json:"handouts"`
@@ -579,7 +581,7 @@ func resourceClaim(rest []string) {
 		claimHowTo(name)
 		printHandouts(res.Entry.Handouts)
 		if *run {
-			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts, *limit)
+			runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Host, res.Entry.Refuse, res.Entry.Member, res.Entry.Handouts, *limit)
 		}
 		return
 	}
@@ -624,7 +626,7 @@ func resourceClaim(rest []string) {
 			claimHowTo(name)
 			printHandouts(res.Entry.Handouts)
 			if *run {
-				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Member, res.Entry.Handouts, *limit)
+				runUnderClaim(name, me, runID, cmdArgs, res.Entry.LeaseUntil, res.Entry.Where, res.Entry.Machine, res.Entry.Host, res.Entry.Refuse, res.Entry.Member, res.Entry.Handouts, *limit)
 			}
 			return
 		}
@@ -664,13 +666,15 @@ func resourceClaim(rest []string) {
 // runUnderClaim runs the command of `resource claim --run -- <command>` here, after the slot is granted, and ties the slot to the run itself (#18488): it renews the lease while the command runs (a run longer than the
 // lease keeps its slot), stops the command if the slot is lost (kicked, or the lease ran out), and gives the slot back when the command ends, whatever started this process: the shell that launched it ending, a
 // background script or a tool call finishing does not matter, because this process is the one the claim follows. The exit code is the command's own (1 when the slot was lost).
-func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, member string, handed []resourcequeue.HandoutValue, limit time.Duration) {
+func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, machine, host string, refuse []string, member string, handed []resourcequeue.HandoutValue, limit time.Duration) {
 	command := heavyRunCommand(args)
 	handEnv := resourcequeue.HandoutEnv(handed) // task #24837: the values the slot handed this run, set for its command
 	// A named resource's definition is authoritative even when an old server
 	// reuses a sibling pool member's grant. Never turn that mismatch into a local run.
 	var definition struct {
 		Machine string   `json:"machine"`
+		Host    string   `json:"host"`
+		Refuse  []string `json:"refuse"`
 		Where   string   `json:"where"`
 		Members []string `json:"members"`
 	}
@@ -691,6 +695,12 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 		if machine == "" {
 			machine = definition.Machine
 		}
+		if host == "" {
+			host = definition.Host
+		}
+		if len(refuse) == 0 {
+			refuse = definition.Refuse
+		}
 	}
 	if where == "" && machine != "" && (member != "" || len(definition.Members) > 0) { // #27841: a pool grant on a named machine that does not say where it runs (a redefine had dropped it) ran the command on THIS computer: the run is refused, as heavy run refuses it. A plain resource with no where still runs here (below), so no upgrade breaks
 		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
@@ -702,10 +712,14 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 	if where == "" && machine != "" { // a plain resource that names a machine but not where: it ran here before and still does, with a warning
 		fmt.Println("Warning: " + plainText(name) + " names a machine (" + plainText(machine) + ") but does not say where it runs, so this runs here. Say it with: coral-board resource define " + plainText(name) + " --here or --remote.")
 	}
+	dest := machine // the host a remote run is reached by: the resource's host, else its machine
+	if host != "" {
+		dest = host
+	}
 	remote := where == resourcequeue.WhereRemote // a resource defined remote sends the run there, as heavy run does (#20221); one that says here, or nothing, runs here as before
-	if remote && heavyMacOnly.MatchString(command) {
+	if piece, refused := refusedBy(refuse, command); remote && refused {
 		_, _, _ = resourceCall("POST", "/"+name+"/release", map[string]any{"subscriber_id": me, "run_id": runID})
-		fmt.Printf("%s is on another machine (%s) and this command is for this machine only (it names ~/.coral or port 8420): nothing was run and the slot is given back. Run it here, with a resource of this machine.\n", plainText(name), plainText(machine))
+		fmt.Printf("%s is on another machine (%s) and this command is for the machine it was typed on (it holds %q, which this resource refuses to send away): nothing was run and the slot is given back. Run it here, with a resource of this machine.\n", plainText(name), plainText(machine), plainText(piece))
 		notQueued("this command is for this machine only, nothing ran")
 		exitFn(2)
 		return
@@ -778,7 +792,7 @@ func runUnderClaim(name, me, runID string, args []string, leaseUntil, where, mac
 			default: // never blocks the run
 			}
 		}
-		code = heavyRunRemoteOutcome(runCtx, handoutExports(handEnv)+command, runLimit(command, limit), machine, remoteStartWithin, stage, nil, boxOf(member, name))
+		code = heavyRunRemoteOutcome(runCtx, handoutExports(handEnv)+command, runLimit(command, limit), dest, remoteStartWithin, stage, nil, boxOf(member, name))
 		close(stages)
 		<-sent
 		if code == heavy.ExitStalled {
@@ -847,13 +861,15 @@ func resourceDefine(rest []string) {
 	drain := fs.Bool("drain", false, "stop new grants; active holds finish")
 	undrain := fs.Bool("undrain", false, "resume new grants")
 	slots := fs.Int("slots", 0, "how many may hold it at once")
-	machine := fs.String("machine", "", `where it is, for people to read ("none" clears it)`)
+	machine := fs.String("machine", "", `the machine's id: where it is ("none" clears it)`)
+	host := fs.String("host", "", `the ssh alias a remote run is reached by, coral-heavy-<host> (default: the machine; "none" clears it)`)
+	label := fs.String("label", "", `the machine's name for people, when it is not the id ("none" clears it)`)
 	here := fs.Bool("here", false, "a run through it happens on the machine this Coral is on (coral-board heavy run)")
-	remote := fs.Bool("remote", false, "a run through it happens on another machine, through the ssh alias coral-heavy-<machine> (coral-board heavy run)")
+	remote := fs.Bool("remote", false, "a run through it happens on another machine, through the ssh alias coral-heavy-<host> (coral-board heavy run)")
 	lease := fs.Duration("lease", 0, "how long a claim lasts unless renewed (default 30m)")
 	pool := fs.String("pool", "", "a pool: comma-separated resources whose slots it hands out, the least used box that meets --needs first (no --slots)")
 	allow := fs.String("allow", "", `comma-separated agents that may claim it (default: everyone; "none" clears it)`)
-	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh epoch) and its rules: a few lines of plain text; required for a new resource")
+	desc := fs.String("description", "", "what it runs, how to reach it (such as ssh buildbox) and its rules: a few lines of plain text; required for a new resource")
 	weight := fs.Int("weight", 0, "its share when a pool spreads work: the cores lent to tests (default 1)")
 	cleanup := fs.String("cleanup", "", `a line that runs when a slot goes back, {name} filled from the handouts ("rm -rf {folder}"), at most 1024 bytes, 60 s; the Operator's and the Orchestrator seat's run at once, another Orchestrator's waits for an approval; "none" clears it`)
 	prelude := fs.String("prelude", "", `the Operator at this computer, or the team's Orchestrator seat (Team settings: Orchestrator may set up resources): shell text this box's runs start with (a PATH, an env file), at most 1024 bytes; "none" clears it`)
@@ -865,6 +881,8 @@ func resourceDefine(rest []string) {
 	fs.Var(&handouts, "handout", `what a slot hands its holder (repeat): port=range:8450-8489/10 (parts of 10, one per slot), folder=template:/tmp/ts-{slot}, seat=list:a,b,c`)
 	var match listFlag
 	fs.Var(&match, "match", `a shell command that claims it by itself, such as "go test ./..." (repeat for more; the hook, off without one; "none" alone clears them)`)
+	var refuse listFlag
+	fs.Var(&refuse, "refuse", `a piece of text: a command that holds it is for the machine it was typed on and is not sent to another machine under this resource (repeat for more; "none" alone clears them)`)
 	clihelp.ParseFlags(fs, rest[1:], func() string { return resourceUsageText })
 	if *drain && *undrain {
 		fmt.Fprintln(os.Stderr, "--drain or --undrain, not both")
@@ -887,6 +905,15 @@ func resourceDefine(rest []string) {
 		return
 	}
 	body := map[string]any{"slots": *slots, "machine": *machine, "max_lease_seconds": int(lease.Seconds())}
+	if *host != "" {
+		body["host"] = *host
+	}
+	if *label != "" {
+		body["label"] = *label
+	}
+	if len(refuse) > 0 {
+		body["refuse"] = []string(refuse)
+	}
 	if *drain || *undrain {
 		body["drained"] = *drain
 	}

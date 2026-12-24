@@ -44,9 +44,9 @@ func TestAClaimWithRunRefusesAThisMachineCommandOnARemoteResourceAndRunsHereWhen
 	prev := heavyTestTransport
 	heavyTestTransport = wrapperTransport(t)
 	defer func() { heavyTestTransport = prev }()
-	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"Mini","where":"remote"}`}
+	s := &resStub{grantAt: 1, entry: `{"id":1,"machine":"Mini","where":"remote","refuse":[".coral","8420"]}`}
 	out, exited := runResource(t, s, "claim", "mini", "--run", "--", "ls ~/.coral")
-	if !exited || !strings.Contains(out, "this machine only") || strings.Contains(out, "running on") {
+	if !exited || !strings.Contains(out, "typed on") || strings.Contains(out, "running on") {
 		t.Fatalf("a this-machine command is refused on a remote resource: exited=%v %q", exited, out)
 	}
 	if last := s.reqs[len(s.reqs)-1]; last != "POST /api/resources/mini/release" {
