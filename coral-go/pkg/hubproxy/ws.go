@@ -303,14 +303,11 @@ func pumpFrom(ctx context.Context, cancel context.CancelFunc, src, dst WSConn, l
 	for {
 		typ, data, err := src.Read(ctx)
 		if err != nil {
-			if withdrawn != nil {
-				select {
-				case <-withdrawn:
-					// Access was withdrawn (this is why the other side dropped): say so.
-					dst.Close(StatusAccessChanged, "access changed")
-					return
-				default:
-				}
+			// Access was withdrawn (this is why the other side dropped): say so. The policy's Closed channel counts as well as endAccess's gone: a revocation that also drops the machine's stream can
+			// fail this read before the goroutine that watches Closed has run endAccess, and the 1011 below would then take the browser's one close ahead of its 4403 (task #29044, Hub #29042).
+			if gate.withdrawn(withdrawn) {
+				dst.Close(StatusAccessChanged, "access changed")
+				return
 			}
 			code := websocket.CloseStatus(err)
 			reason := ""
