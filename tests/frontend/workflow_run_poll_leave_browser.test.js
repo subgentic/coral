@@ -13,18 +13,22 @@ const STUB = `(() => {
     window.__runReads = 0;
     window.__wfPolls = new Set();
     window.__trackWfPoll = false;
-    window.__runData = {
-        id: 77,
-        workflow_id: 9,
-        workflow_name: 'Audit build',
-        status: 'running',
-        trigger_type: 'ui',
-        started_at: '2026-12-24T08:00:00Z',
-        finished_at: null,
-        steps: [
-            { name: 'Checkout', type: 'shell', status: 'completed', started_at: '2026-12-24T08:00:00Z', finished_at: '2026-12-24T08:00:02Z', exit_code: 0, output_tail: 'checked out main' },
-            { name: 'Compile', type: 'shell', status: 'running', started_at: '2026-12-24T08:00:02Z', finished_at: null, output_tail: 'line 1: starting build\\nline 2: compiling module\\nline 3: linking binary' },
-        ],
+    window.__runData = null;
+    const initRunData = () => {
+        const now = Date.now();
+        return {
+            id: 77,
+            workflow_id: 9,
+            workflow_name: 'Audit build',
+            status: 'running',
+            trigger_type: 'ui',
+            started_at: new Date(now - 5000).toISOString(),
+            finished_at: null,
+            steps: [
+                { name: 'Checkout', type: 'shell', status: 'completed', started_at: new Date(now - 5000).toISOString(), finished_at: new Date(now - 3000).toISOString(), exit_code: 0, output_tail: 'checked out main' },
+                { name: 'Compile', type: 'shell', status: 'running', started_at: new Date(now - 3000).toISOString(), finished_at: null, output_tail: 'line 1: starting build\\nline 2: compiling module\\nline 3: linking binary' },
+            ],
+        };
     };
     window.setInterval = (fn, ms, ...rest) => {
         if (window.__trackWfPoll && ms === 3000) {
@@ -46,6 +50,7 @@ const STUB = `(() => {
         const u = String(typeof input === 'string' ? input : (input && input.url) || '');
         const m = (init && init.method) || 'GET';
         if (m === 'GET' && /\\/api\\/workflows\\/runs\\/77(?:\\?|$)/.test(u)) {
+            if (!window.__runData) window.__runData = initRunData();
             window.__runReads++;
             return Promise.resolve(new Response(JSON.stringify(window.__runData), { status: 200, headers: { 'Content-Type': 'application/json' } }));
         }
@@ -77,8 +82,9 @@ const STUB = `(() => {
         await waitFor(`window.__runReads >= 1 && !!document.querySelector('#wf-run-detail .wf-run-title')`, 'run #77 rendered', 10000);
         assert.equal(await ev(`window.__wfPolls.size`), 1, 'running run started one 3s poll');
 
-        // 1. Expand step 2 output, select text inside it, and verify unchanged polls do NOT rebuild innerHTML or wipe selection.
-        await ev(`(() => {
+        // 1. Expand step 2 output, select text inside it, and verify unchanged polls do NOT rebuild innerHTML or wipe selection,
+        // while live elapsed clocks ('running Ns' in meta and active step timing) still advance in place.
+        const beforeClock = await ev(`(() => {
             const toggles = document.querySelectorAll('#wf-run-detail .wf-run-step-output-toggle');
             toggles[1].click();
             const out = document.getElementById(toggles[1].getAttribute('aria-controls'));
@@ -92,25 +98,43 @@ const STUB = `(() => {
             sel.addRange(range);
             window.__titleNode = document.querySelector('#wf-run-detail .wf-run-title');
             window.__outNode = out;
+            window.__timingNode = document.querySelector('#wf-run-detail .wf-timing-active');
+            window.__clockStart = Date.now();
             window.__readsBeforeTick = window.__runReads;
-            return true;
+            return {
+                meta: document.querySelector('#wf-run-detail .wf-run-meta')?.textContent || '',
+                timing: window.__timingNode?.textContent || '',
+            };
         })()`);
-        await waitFor(`window.__runReads >= window.__readsBeforeTick + 2`, 'at least 2 unchanged poll ticks ran', 8000);
+        await waitFor(`Date.now() - window.__clockStart >= 1500`, 'elapsed wall clock advanced >=1.5s', 8000);
+        await ev(`window.__readsAfterClock = window.__runReads; true`);
+        await waitFor(`window.__runReads >= window.__readsAfterClock + 1 && window.__runReads >= window.__readsBeforeTick + 2`, 'at least 1 unchanged poll tick after clock advance', 8000);
         const unchanged = await ev(`(() => {
             const titleNow = document.querySelector('#wf-run-detail .wf-run-title');
             const toggles = document.querySelectorAll('#wf-run-detail .wf-run-step-output-toggle');
             const outNow = document.getElementById(toggles[1].getAttribute('aria-controls'));
+            const timingNow = document.querySelector('#wf-run-detail .wf-timing-active');
             return {
                 sameTitle: titleNow === window.__titleNode,
                 sameOut: outNow === window.__outNode,
+                sameTiming: timingNow === window.__timingNode,
                 selection: window.getSelection().toString(),
                 expanded: outNow && outNow.classList.contains('wf-expanded'),
+                meta: document.querySelector('#wf-run-detail .wf-run-meta')?.textContent || '',
+                timing: timingNow?.textContent || '',
             };
         })()`);
         assert.equal(unchanged.sameTitle, true, 'unchanged poll keeps identical .wf-run-title DOM node: ' + JSON.stringify(unchanged));
         assert.equal(unchanged.sameOut, true, 'unchanged poll keeps identical .wf-run-step-output DOM node: ' + JSON.stringify(unchanged));
+        assert.equal(unchanged.sameTiming, true, 'unchanged poll updates .wf-timing-active in place: ' + JSON.stringify(unchanged));
         assert.equal(unchanged.selection, 'compiling module', 'unchanged poll preserves user text selection: ' + JSON.stringify(unchanged));
         assert.equal(unchanged.expanded, true, 'output stays expanded: ' + JSON.stringify(unchanged));
+        const mBefore = beforeClock.meta.match(/running\s+(\d+)\s*s/);
+        const mAfter = unchanged.meta.match(/running\s+(\d+)\s*s/);
+        assert.ok(mBefore && mAfter && Number(mAfter[1]) > Number(mBefore[1]), `expected meta running Ns to advance on unchanged tick: before=${JSON.stringify(beforeClock.meta)} after=${JSON.stringify(unchanged.meta)}`);
+        const sBefore = beforeClock.timing.match(/^(\d+)\s*s\.\.\.$/);
+        const sAfter = unchanged.timing.match(/^(\d+)\s*s\.\.\.$/);
+        assert.ok(sBefore && sAfter && Number(sAfter[1]) > Number(sBefore[1]), `expected active step timing to advance on unchanged tick: before=${JSON.stringify(beforeClock.timing)} after=${JSON.stringify(unchanged.timing)}`);
 
         // 2. When step output actually changes, DOM updates and preserves open output toggle.
         await ev(`(() => {

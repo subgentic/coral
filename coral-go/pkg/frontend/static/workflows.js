@@ -20,7 +20,7 @@ import { whenText } from './when_text.js';
 const DT = await importOnce('./data_table.js');
 const WE = await importOnce('./workflow_editor.js'); // the create and edit form (#8360): a part of this panel that loads with it
 const WR = await importOnce('./workflow_run_html.js'); // the run page's markup (#8360): pure builders that load with this panel
-const { formatTime, runDurationHtml, runProgressHtml, runStepHtml, runMetaHtml, runRenderSignature } = WR;
+const { formatTime, runDurationHtml, runProgressHtml, runStepHtml, runMetaHtml, runRenderSignature, updateRunElapsedInPlace } = WR;
 const SCH = await importOnce('./scheduler.js'); // the jobs as last read: a run a job started says which job and links back to it
 const WA = await importOnce('./workflow_agent.js'); // Build with agent and Edit with agent (#8360): a part of this panel that loads with it
 let workflows = [];
@@ -130,13 +130,12 @@ function noteWorkflows(id, run = 0) {
 
 /** The folder's table is on screen: no workflow or run is open, and a run that was being followed is not any more. */
 export function leaveWorkflowPage() {
-    runLoadSeq++;
     stopRunPolling();
     selectedWorkflowId = null; openRunId = null;
     shownRun = null; lastRunSig = null;
     syncPhonePage();
 }
-state.stopWorkflowPoll = leaveWorkflowPage; // switchNavTab stops run polling when leaving Automations without importing this lazy module (#28947)
+state.stopWorkflowPoll = () => { runLoadSeq++; leaveWorkflowPage(); }; // switchNavTab stops run polling and cancels in-flight run loads when leaving Automations without importing this lazy module (#28947)
 
 export async function selectWorkflow(id) {
     runLoadSeq++;
@@ -313,8 +312,12 @@ function renderRunDetail(run) {
     if (!container) return;
     const job = jobOf(run);
     const sig = runRenderSignature(run, job);
-    // Skip full innerHTML rebuild when run data is unchanged so text selection and scroll inside output stay intact (#28947).
-    if (sig === lastRunSig && container.childElementCount > 0) return;
+    // Skip full innerHTML rebuild when run data is unchanged so text selection and scroll inside output stay intact,
+    // while still refreshing live elapsed clocks in place (#28947).
+    if (sig === lastRunSig && container.childElementCount > 0) {
+        updateRunElapsedInPlace(container, run);
+        return;
+    }
     // A run on screen that changes state (running to completed, failed, stopped) is said once in the page's status line; the first draw of a run says nothing (#10496)
     if (shownRun && Number(shownRun.id) === Number(run.id) && shownRun.status !== run.status) {
         sayStarted(`${run.workflow_name ? run.workflow_name + ', run' : 'Run'} #${run.id} ${({ killed: 'was stopped' })[run.status] || run.status}`);
@@ -450,8 +453,12 @@ export function deleteWorkflow(id, name) {
 // ── Navigation ─────────────────────────────────────────────────────────
 
 export async function workflowsBackToList() {
+    runLoadSeq++;
     leaveWorkflowPage();
-    (await importOnce('./automations.js')).backToFolder('workflows');
+    const seq = runLoadSeq;
+    const automations = await importOnce('./automations.js');
+    if (seq !== runLoadSeq) return;
+    automations.backToFolder('workflows');
 }
 
 // The Workflows view's generated markup (#3645): data-on-* names, never code. The view's own
@@ -481,5 +488,5 @@ registerActions({
         const out = document.getElementById(el.getAttribute('aria-controls'));
         if (out) el.setAttribute('aria-expanded', String(out.classList.toggle('wf-expanded')));
     },
-    'wf-step-agent': (el, event) => { event.stopPropagation(); const s = textOf(el.dataset.session); if (s) { leaveWorkflowPage(); selectLiveSession(s); } },
+    'wf-step-agent': (el, event) => { event.stopPropagation(); const s = textOf(el.dataset.session); if (s) { runLoadSeq++; leaveWorkflowPage(); selectLiveSession(s); } },
 });

@@ -44,9 +44,9 @@ function triggerWords(type) {
 }
 
 /** The run's elapsed time as words for the meta line: "took 2s" when it has ended, "running 5s" while it goes; '' for a run that has not started. */
-function runElapsedWords(run) {
+function runElapsedWords(run, now = new Date()) {
     if (!run.started_at) return '';
-    const end = run.finished_at ? new Date(run.finished_at) : new Date();
+    const end = run.finished_at ? new Date(run.finished_at) : now;
     const sec = Math.max(0, Math.round((end - new Date(run.started_at)) / 1000));
     return `${run.finished_at ? 'took' : 'running'} ${compactDuration(sec)}`;
 }
@@ -178,6 +178,31 @@ export function runRenderSignature(run, job) {
             s.session_id, s.session_name,
         ]),
     ]);
+}
+
+/** Refresh live elapsed clocks in place on an unchanged poll tick so selection and expanded outputs stay intact (#28947). */
+export function updateRunElapsedInPlace(container, run, now = new Date()) {
+    if (run.started_at && !run.finished_at) {
+        const meta = container.querySelector('.wf-run-meta');
+        const startedSpan = meta && meta.children[2];
+        if (startedSpan && !startedSpan.classList.contains('wf-run-error')) {
+            const elapsed = runElapsedWords(run, now);
+            const next = `Started ${formatTime(run.started_at)}${elapsed ? `, ${elapsed}` : ''}`;
+            if (startedSpan.textContent !== next) startedSpan.textContent = next;
+        }
+    }
+    const steps = run.steps || [];
+    const stepEls = container.querySelectorAll('.wf-run-step');
+    for (let i = 0; i < steps.length && i < stepEls.length; i++) {
+        const s = steps[i];
+        if (!s.started_at || s.finished_at) continue;
+        const timingEl = stepEls[i].querySelector('.wf-timing-active');
+        if (timingEl) {
+            const elapsed = Math.max(0, Math.round((now - new Date(s.started_at)) / 1000));
+            const next = `${compactDuration(elapsed)}...`;
+            if (timingEl.textContent !== next) timingEl.textContent = next;
+        }
+    }
 }
 
 /** The run's meta line: its state, trigger, start, duration, finish and why it failed. */
