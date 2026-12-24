@@ -51,7 +51,7 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
                 assert.equal(await ev(`[...document.querySelectorAll('#queue-nav-list button')].some(b => /Spread across computers/.test(b.textContent))`), false, 'Spread is not a sidebar entry');
             } else assert.equal(await ev(`[...document.querySelectorAll('${nav} .view-list-sub')].some(e => e.getClientRects().length)`), false, '390: the chips carry the name alone');
             assert.equal(await title(), 'All resources', w + ': /queue opens All resources (task #24936)');
-            assert.equal(await tab(), '', 'All resources has no tabs');
+            assert.equal(await tab(), 'Slots and line', 'All resources opens on Slots and line (and has History, task #29058; Spread is a pool\'s)');
             assert.equal(await searchVisible(), true, w + ': All resources has Search');
             if (mobile) { await ev(`document.querySelector('${nav} button[data-key="resource:heavy"]').click(); true`); await waitFor(`!!document.querySelector('#queue-tab-body > .queue-views-sub button[data-key="resource:mac-heavy/heavy"]')`, '390: the pool chip shows its computers', 10000); await ev(`document.querySelector('#queue-tab-body > .queue-views-sub button[data-key="resource:mac-heavy/heavy"]').click(); true`); }
             else { await ev(`document.querySelector('#queue-nav-list .view-list-fold[data-fold-key="heavy"]').click(); true`); await waitFor(`!!document.querySelector('#queue-nav-list button[data-key="resource:mac-heavy/heavy"]')`, 'the pool unfolds', 10000); await ev(`document.querySelector('#queue-nav-list button[data-key="resource:mac-heavy/heavy"]').click(); true`); } // mac-heavy is a computer of the pool heavy (task #24956)
@@ -86,9 +86,9 @@ const STUB = `(() => { window.__spreadReads = 0; const real = window.fetch.bind(
             await waitFor(`!!document.querySelector('#queue-tab-body .queue-spread')`, 'reload keeps Spread', 10000);
             await ev(framesJs(2));
             if (await searchVisible()) problems.push(w + ': reload shows ineffective Search');
-            // the Left arrow goes back to Slots and line
-            await ev(`document.getElementById('queue-res-tab-spread').focus(); document.getElementById('queue-res-tab-spread').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); true`);
-            await waitFor(`location.search === '?resource=heavy' && !!document.querySelector('#queue-tab-body .queue-tab-table') && document.activeElement?.id === 'queue-res-tab-slots'`, 'Left arrow to Slots and line', 10000);
+            // Home goes back to Slots and line (Left is History now, task #29058)
+            await ev(`document.getElementById('queue-res-tab-spread').focus(); document.getElementById('queue-res-tab-spread').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); true`);
+            await waitFor(`location.search === '?resource=heavy' && !!document.querySelector('#queue-tab-body .queue-tab-table') && document.activeElement?.id === 'queue-res-tab-slots'`, 'Home key to Slots and line', 10000);
             await ev(framesJs(2));
             assert.equal(await searchVisible(), true, w + ': Slots and line restores Search');
             await ev(`history.back(); true`);

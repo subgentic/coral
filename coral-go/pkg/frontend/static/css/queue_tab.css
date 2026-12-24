@@ -146,3 +146,10 @@
     .queue-pool-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .queue-pool-waiting { grid-template-columns: minmax(0, 1fr); }
 }
+/* History (task #29058): the recent runs under their own heading and Refresh, and how each one ended as a pill */
+.queue-hist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 8px; }
+.queue-hist-head > h3 { margin: 0; }
+.queue-hist-why { display: inline-block; padding: 1px 8px; border-radius: var(--radius-xl); font-size: var(--fs-sm); white-space: nowrap; background: var(--bg-tertiary); color: var(--text-secondary); }
+.queue-hist-ok { background: rgba(var(--success-rgb), 0.16); color: var(--success); }
+.queue-hist-warn { background: rgba(var(--accent-rgb), 0.16); color: var(--link-text, var(--accent)); }
+.queue-hist-bad { background: rgba(var(--error-rgb), 0.16); color: var(--error); }
