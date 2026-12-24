@@ -118,7 +118,7 @@ const groupOpen = (key, here) => (folds.has(key) ? folds.get(key) : key === here
 /** A resource's row under a pool says which pool (resource:mini/cdp-pool): the same computer under go-pool is another row. */
 const childKey = (name, group) => `resource:${name}${group && group !== OTHER && group !== name ? `/${group}` : ''}`;
 const currentKey = () => { if (view === 'deploy') return `deploy:${shownDeploy()}`; if (view === 'spend') return `spend:${shownSpend()}`; const name = shownResource(); return childKey(name, shownGroup(resourceGroups(AQ.queueResources()), name)); };
-const waitingIn = rs => rs.reduce((n, r) => n + (r.queue || []).length, 0);
+const waitingIn = rs => new Set(rs.flatMap(r => (r.queue || []).map(e => e.id))).size; // each entry once: it is on the line of every name that shares its slots (task #29014)
 const resItem = (r, key = `resource:${r.name}`, more = {}) => { const waiting = (r.queue || []).length; return { key, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }), ...more }; };
 const otherItem = (g, fold) => { const waiting = waitingIn(g.kids), sub = `${plural(g.kids.length, 'resource')}, in no pool`; return { key: `group:${OTHER}`, label: 'Other', sub, icon: 'folder', fold, foldKey: OTHER, ...(waiting ? { count: `${waiting} waiting`, words: `${sub}, ${waiting} waiting` } : { words: sub }) }; };
 /** The sidebar: Resources (All resources, then each pool folded with its computers under it, then Other; task #24956) Deploys (each merge queue) and Spend (each spend queue, task #24844; the section is there once a budget exists). */
@@ -291,7 +291,7 @@ export function drawQueueTab() {
         parts.push(bar);
     }
     for (const line of statusLines(id)) { const p = el('p', 'queue-tab-note', line); if (id !== 'local' && AQ.queueUnavailable()) p.setAttribute('role', 'status'); parts.push(p); }
-    const all = AQ.queueItems(), mine = all.filter(r => !name || r.resource === name), rows = mine.filter(matches);
+    const all = AQ.queueItems(name), mine = all.filter(r => !name || r.resource === name), rows = mine.filter(matches);
     const spec = AQ.queueTable(rows, !!query, name ? {} : { openHref: n => `?resource=${encodeURIComponent(n)}` }); // All resources: a resource's heading opens its own view
     // drawn again only when what is shown changed (the table's own signature, the lines, the picker): a row menu or a focused button is not taken away by a poll that found nothing new
     if (resTab === 'spread' && id === 'local') readSpread();

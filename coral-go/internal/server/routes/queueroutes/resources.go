@@ -77,6 +77,8 @@ type entryView struct {
 	Handouts  []resourcequeue.HandoutValue `json:"handouts,omitempty"`   // and what it was handed: a port range, a folder, a name
 	RunsCount int                          `json:"runs_count,omitempty"` // task #28473: how many runs share the hold
 	Base      bool                         `json:"base,omitempty"`       // and whether a plain claim stands on it too
+	Resource  string                       `json:"resource,omitempty"`   // task #29014: the resource the entry claimed (a waiter is on the one line of every name that shares its slots, so the page tells whose it is by this)
+	session   string                       // the verified session the claim came from, to look up its current task; never sent
 }
 
 type dirtyView struct {
@@ -119,7 +121,7 @@ type resourceView struct {
 }
 
 func viewEntry(e resourcequeue.Entry, place int) entryView {
-	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts, RunsCount: len(e.Runs), Base: e.Base}
+	v := entryView{ID: e.ID, Agent: e.Agent, Task: e.Task, Project: e.Project, Priority: e.Priority, Note: e.Note, Enqueued: e.Enqueued.UTC().Format(time.RFC3339), Member: e.Member, Pinned: e.Pin > 0, Place: place, Skipped: e.Skipped, Slot: e.Slot, Handouts: e.Handouts, RunsCount: len(e.Runs), Base: e.Base, Resource: e.Resource, session: e.Session}
 	if !e.Granted.IsZero() {
 		v.Granted = e.Granted.UTC().Format(time.RFC3339)
 		v.Lease = e.Lease.UTC().Format(time.RFC3339)
@@ -197,6 +199,7 @@ func (h *ResourcesHandler) List(w http.ResponseWriter, r *http.Request) {
 		out = append(out, viewStatus(st))
 	}
 	h.hideShell(r, out)
+	h.addCurrentWork(r.Context(), out)
 	h.addGoals(r.Context(), out)
 	h.addStuck(out)
 	h.addMachines(out)
@@ -221,6 +224,68 @@ func redactNotes(views []resourceView) {
 	fix := func(e *entryView) {
 		e.Note = clean(e.Note)
 		e.GoalTitle = clean(e.GoalTitle)
+	}
+	for i := range views {
+		for j := range views[i].Holders {
+			fix(&views[i].Holders[j])
+		}
+		for j := range views[i].Queue {
+			fix(&views[i].Queue[j])
+		}
+	}
+}
+
+// addCurrentWork gives each entry the task its agent is on now, and the team's board, read as the list is read (task #29014). The claim kept the task it was made under: a hold that
+// outlasts its task showed a finished one (#28906 after #28964 began), and a claim made between tasks showed none, with no team. The task is the agent's task in progress on the boards
+// of the session the claim came from (any board for a claim with no session); with none in progress the entry has no task, and its team is the board that session is on when it is on
+// only one. One lookup per agent and session, whatever the number of rows. A board that cannot be read leaves the entry as it was claimed.
+func (h *ResourcesHandler) addCurrentWork(ctx context.Context, views []resourceView) {
+	if h.Board == nil {
+		return
+	}
+	type key struct{ agent, session string }
+	type work struct {
+		task    int
+		project string
+		ok      bool
+	}
+	cache := map[key]work{}
+	lookup := func(e *entryView) work {
+		k := key{e.Agent, e.session}
+		if w, hit := cache[k]; hit {
+			return w
+		}
+		var w work
+		if e.session != "" {
+			boards, err := h.Board.BoardsOfSession(ctx, e.session)
+			if err == nil {
+				id, project, _, found, err := h.Board.ClaimedTaskOnBoards(ctx, e.Agent, boards)
+				if err == nil {
+					w = work{int(id), project, true}
+					if !found {
+						w = work{ok: true}
+						if len(boards) == 1 {
+							w.project = boards[0]
+						}
+					}
+				}
+			}
+		} else if id, project, _, found, err := h.Board.ClaimedTaskAnywhere(ctx, e.Agent); err == nil {
+			w = work{int(id), project, true}
+			if !found {
+				w = work{ok: true}
+			}
+		}
+		cache[k] = w
+		return w
+	}
+	fix := func(e *entryView) {
+		if w := lookup(e); w.ok {
+			e.Task = w.task
+			if w.project != "" { // none: the board the claim was made on still says whose it is
+				e.Project = w.project
+			}
+		}
 	}
 	for i := range views {
 		for j := range views[i].Holders {
@@ -301,6 +366,8 @@ func (h *ResourcesHandler) Get(w http.ResponseWriter, r *http.Request) {
 	}
 	one := []resourceView{viewStatus(st)}
 	h.hideShell(r, one)
+	h.addCurrentWork(r.Context(), one)
+	h.addGoals(r.Context(), one)
 	h.addStuck(one)
 	h.addMachines(one) // a pool's holds say which machine they are on here too (#13751)
 	h.addStats(one)

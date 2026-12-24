@@ -321,7 +321,8 @@ func TestTheListCarriesEachEntrysTaskBoardAndGoal(t *testing.T) {
 	assert.Equal(t, "alpha", b["project"])
 	assert.NotContains(t, b, "goal_id", "a task with no goal has none")
 	c := q[1].(map[string]any)
-	assert.NotContains(t, c, "project", "no task, no board")
+	assert.Equal(t, "beta", c["project"], "no task: the board the agent sits on, so the Team column is not blank (#29014)")
+	assert.NotContains(t, c, "task", "no task")
 	assert.NotContains(t, c, "goal_title")
 }
 
