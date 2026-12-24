@@ -13,11 +13,11 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
     const problems = [];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             const at = `${w}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             await ev(`(() => { ['coral.inbox.tab', 'coral-inbox-group-mode', 'coral-inbox-group-review-goal', 'coral-inbox-needs-filters'].forEach(k => localStorage.removeItem(k));
                 const now = Date.now(), ago = n => new Date(now - n * 60000).toISOString(), G41 = 'Checkout redesign', G38 = 'Spring sale emails';
                 window.__asks = [

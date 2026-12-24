@@ -17,10 +17,10 @@ const team = 'mobile-audit-' + Date.now().toString(36);
     const api = async (method, path, body) => ev(`fetch('/api/board/${team}${path}', { method: '${method}', headers: { 'Content-Type': 'application/json' }, body: ${body ? JSON.stringify(JSON.stringify(body)) : 'undefined'} }).then(async r => ({ status: r.status, json: await r.json().catch(() => ({})) }))`);
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.removeItem('coral-inbox-needs-show-tasks'); localStorage.setItem('coral-alerts-offered', '1'); true` });
         await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
-        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+        await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
         await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
         assert.equal((await api('POST', '/subscribe', { subscriber_id: 'Lead Designer', job_title: 'Orchestrator' })).status, 200);
         const g1 = await api('POST', '/goals', { subscriber_id: 'Operator', title: 'Phone screens give content the space', outcome: 'Phones show the content', done_when: 'the mocks are built' });

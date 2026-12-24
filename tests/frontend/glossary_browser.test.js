@@ -10,9 +10,9 @@ const BASE=require('./test_base').BASE;
  const board='glossary-'+Date.now().toString(36), S="(window.__coralStatic||'/static/')";
  const api=(method,path,body)=>ev(`fetch(${JSON.stringify(path)},{method:${JSON.stringify(method)},headers:{'Content-Type':'application/json'},${body?'body:'+JSON.stringify(JSON.stringify(body)):''}}).then(async r=>({status:r.status,body:await r.json().catch(()=>({}))}))`);
  try{
-  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);
+  await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
   await Emulation.setDeviceMetricsOverride({width:1280,height:900,deviceScaleFactor:1,mobile:false});
-  await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','settings');
+  await seedNeedsDefaults(Page); await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','liveList','settings');
   assert.equal((await api('POST',`/api/board/${board}/subscribe`,{subscriber_id:'glossary-writer',job_title:'Glossary Writer'})).status,200);
   const content='The slice is ready. This slice passes the gate. MUST means fix before landing. `mutant` stays code. [golden](https://example.invalid) stays a link. release/vNEXT and @mover stay plain.';
   assert.equal((await api('POST',`/api/board/${board}/messages`,{subscriber_id:'glossary-writer',content})).status,200);

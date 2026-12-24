@@ -9,11 +9,11 @@ const BASE=require('./test_base').BASE;
 const {TOUCH_AREA}=require('./helpers/touch_area'); // a phone's Answer is a 28 px pill with a 44 px ::after (task #26221): its touch area is measured
 const settledTheme=`document.getAnimations().filter(a=>a instanceof CSSTransition).forEach(a=>a.finish())`;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const {Input}=client;const waitsOnLibrary=[];try{
-const errors=[];client.Runtime.exceptionThrown(e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);
+const errors=[];client.Runtime.exceptionThrown(e=>errors.push(e.exceptionDetails.exception?.description||e.exceptionDetails.text));await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});
 const capture=async(name,width)=>{if(!process.env.CORAL_SCREENSHOT_DIR)return;for(const theme of ['dark','light']){await ev(`document.documentElement.dataset.theme='${theme}';document.fonts.ready.then(()=>${framesJs(2)})`);await ev(settledTheme);fs.mkdirSync(process.env.CORAL_SCREENSHOT_DIR,{recursive:true});fs.writeFileSync(process.env.CORAL_SCREENSHOT_DIR+'/'+name+'-'+width+'-'+theme+'.png',Buffer.from((await Page.captureScreenshot()).data,'base64'));}};
 for(const width of [1280,390]){
  await Emulation.setDeviceMetricsOverride({width,height:1500,deviceScaleFactor:1,mobile:width===390});await Emulation.setTouchEmulationEnabled({enabled:width===390});
- await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
+ await seedNeedsDefaults(Page); await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev);
  await ev(`(async()=>{
  localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-group-review-goal');localStorage.removeItem('coral-needs-question-read');localStorage.removeItem('coral-inbox-needs-filters');
  const real=fetch,now=Date.now(),ago=n=>new Date(now-n*60000).toISOString();window.__requests=[];

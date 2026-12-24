@@ -18,7 +18,7 @@ const KEYS=['coral-inbox-group-review-goal','coral-inbox-group-mode','coral-inbo
   for(const width of [1280,390]){
    const at=width+': ';
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
-   const load=async()=>{await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');
+   const load=async()=>{await seedNeedsDefaults(Page); await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');
     await ev(`(()=>{const base={team:'${team}',actor:'operator',source:'local',goal_id:1,goal_title:'Ship the release',task_id:11,task_title:'Write the plan',item_kind:'question',asker:'Reviewer'};window.__activityRows=['approve','changes','deny','answer','dismiss'].map((action,i)=>({...base,id:10+i,action,title:'Object '+action,note:'My words for '+action,item_id:String(i+1),at:new Date(Date.now()-i*60000).toISOString()}));window.__activityRows.push({...base,id:30,task_id:12,task_title:'Ship it',title:'Second task',action:'approve',note:'More words',item_id:'30',at:new Date().toISOString()});
      const hex=n=>n.toString(16).padStart(64,'0'),file=(n,name,goal,task)=>({id:hex(n),name,uri:'coral://artifacts/'+hex(n),produced_by:'Developer',session_id:'p'+n,created_at:new Date(Date.now()-n*60000).toISOString(),media_type:'text/markdown',available:true,tags:['for review'],goal_id:goal||null,goal_title:goal?'Split Group by':'',task_id:task||null,task_title:task?'Build it':'',series_id:'s'+n,version:1});
      window.__rows=[file(1,'Story one.md',1,11),file(2,'Story two.md',1,11),file(3,'Loose file.md',0,0)];

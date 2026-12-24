@@ -52,14 +52,14 @@ const TEAM = 'fold-' + Date.now().toString(36);
     };
     const select = v => ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab(${JSON.stringify(v)})).then(() => true)`);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         await Page.addScriptToEvaluateOnNewDocument({ source: `try { localStorage.setItem('coral-alerts-offered', '1'); localStorage.setItem('coral-alerts-reoffered', '1'); } catch (_) { }` });
         let seeded = false;
         const runs = SHOTS ? [[1280, 900, false, 'dark'], [1280, 900, false, 'light'], [390, 844, true, 'dark'], [390, 844, true, 'light']] : [[1280, 900, false, 'dark'], [390, 844, true, 'dark']];
         for (const [w, h, mobile, theme] of runs) {
             const at = `${w}-${theme}`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
             if (!seeded) { seeded = true; await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Orchestrator', job_title: 'Orchestrator' }) }).then(r => r.status)`); }
             await ev(`(() => { Object.keys(localStorage).filter(k => /^coral-inbox|^coral-goals|^coral-team-artifacts|^coral-artifact/.test(k)).forEach(k => localStorage.removeItem(k));

@@ -7,11 +7,11 @@ const {connect}=require('./agent_view_harness');const {coralReady}=require('./he
 const {removeBoards}=require('./helpers/board_cleanup');const BASE=require('./test_base').BASE;
 (async()=>{const {client,Page,Emulation,ev,waitFor,PRELOAD,install}=await connect();const sfx=Date.now().toString(36).slice(-4);
 const teams={long:'harbor-web-'+sfx,short:'hw'+sfx};
-try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD}); await seedNeedsDefaults(Page);await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-needs-tab');"});
+try{await Page.enable();await Page.addScriptToEvaluateOnNewDocument({source:PRELOAD});await Page.addScriptToEvaluateOnNewDocument({source:"localStorage.removeItem('coral-inbox-group-mode');localStorage.removeItem('coral-inbox-needs-tab');"});
 let goals=null;
 for(const [label,width,theme] of [['390-dark',390,'dark'],['390-light',390,'light'],['1280-dark',1280,'dark']]){
  await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width<=760});await Emulation.setTouchEmulationEnabled({enabled:width<=760});
- await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');await ev(`document.documentElement.setAttribute('data-theme',${JSON.stringify(theme)});true`);
+ await seedNeedsDefaults(Page); await Page.navigate({url:BASE+'/'});await Page.loadEventFired();await install();await coralReady(ev,'startup','settings');await ev(`document.documentElement.setAttribute('data-theme',${JSON.stringify(theme)});true`);
  if(!goals){goals={};for(const [k,team] of Object.entries(teams)){
   await ev(`fetch('/api/board/${team}/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Orchestrator',job_title:'Orchestrator'})}).then(r=>r.status)`);
   goals[k]=await ev(`fetch('/api/board/${team}/goals',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Operator',title:${JSON.stringify(k==='long'?'Checkout flow refresh':'Short team goal')},outcome:'o',done_when:'d',state:'active',driver:'Orchestrator'})}).then(r=>r.json()).then(g=>g.id)`);

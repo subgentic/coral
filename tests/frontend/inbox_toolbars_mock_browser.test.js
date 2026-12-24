@@ -36,10 +36,10 @@ const GOALS = [
             foldAll: [...row.querySelectorAll('.inbox-fold-all')].some(vis), over: document.documentElement.scrollWidth - innerWidth }; })()`);
     const tall = mobile => mobile ? 44 : 32;
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [label, w, h, mobile, theme] of [['1280-dark', 1280, 900, false, 'dark'], ['1280-light', 1280, 900, false, 'light'], ['390-dark', 390, 844, true, 'dark']]) {
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`document.documentElement.dataset.theme = ${JSON.stringify(theme)}; true`);
             await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'UI/UX', job_title: 'Designer' }) }).then(r => r.status)`);
             await ev(`(() => { ['coral-inbox-needs-filters', 'coral-inbox-goals-filters', 'coral-goals-flat', 'coral-inbox-group-mode', 'coral-inbox-needs-tab'].forEach(k => localStorage.removeItem(k));

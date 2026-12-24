@@ -12,10 +12,10 @@ const BASE = require('./test_base').BASE;
     const team = 'team-needs-' + Date.now().toString(36);
     const failures = [];
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const width of [1280, 390]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 844, deviceScaleFactor: 1, mobile: width === 390 });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installTeam(ev);
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev); await installTeam(ev);
             // the files are served before the team exists: the sidebar's team list reads its count (kept 30 s) as soon as the team appears, and must read these files, not the server's none
             await ev(`(() => {
                 const old = window.fetch;

@@ -14,14 +14,14 @@ const team = 'gcount-' + Date.now().toString(36);
     const T = '#group-table-view', S = `(window.__coralStatic || '/static/')`;
     try {
         await Page.enable();
-        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         let goals = null;
         for (const [w, h, mobile, size] of [[1280, 1200, false, 'compact'], [1280, 1200, false, 'normal'], [390, 844, true, 'compact']]) {
             const at = `${w} px ${size}: `;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile });
             await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             await Emulation.setEmulatedMedia({ features: [{ name: 'pointer', value: mobile ? 'coarse' : 'fine' }, { name: 'hover', value: mobile ? 'none' : 'hover' }] });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await ev(`localStorage.removeItem('coral-inbox-group-mode'); localStorage.removeItem('coral-inbox-group-review-goal'); localStorage.removeItem('coral-inbox-needs-filters'); localStorage.setItem('coral-inbox-needs-show-tasks', 'off'); localStorage.setItem('coral-row-size', '${size}'); true`);
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');

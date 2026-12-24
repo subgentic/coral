@@ -20,11 +20,11 @@ const { coralReady, nextFrame } = require('./helpers/wait');
     const check = require('./helpers/browser_check')(failures);
     const shot = require('./helpers/browser_shot')(Page);
     try {
-        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, theme, font] of [[390, 'dark', 16], [430, 'dark', 16], [390, 'light', 16], [390, 'dark', 32], [320, 'dark', 16], [360, 'dark', 16]]) {
             const at = `${w} ${theme} ${font}px: `; let opened = false;
             await Emulation.setDeviceMetricsOverride({ width: w, height: 844, deviceScaleFactor: 1, mobile: true }); await Emulation.setTouchEmulationEnabled({ enabled: true });
-            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+            await seedNeedsDefaults(Page); await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
             assert.equal(await ev(`fetch('/api/board/${board}/subscribe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subscriber_id:'Writer',job_title:'Writer'})}).then(r=>r.status)`), 200);
             assert.equal(await ev(`fetch('/api/board/${board}',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:'seedteam'})}).then(r=>r.status)`), 200);
             await ev(INBOX_WORLD);

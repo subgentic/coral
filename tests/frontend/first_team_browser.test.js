@@ -21,13 +21,13 @@ const GREETING = ["Hi, I'm the Orchestrator of your team.", 'How to work with us
     const text = () => ev(`(${card})?.innerText || ''`);
     let started = [], mockPath, introDir;
     try {
-        await Page.enable(); const preload = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD }); await seedNeedsDefaults(Page);
+        await Page.enable(); const preload = await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
             const tag = `${w}px`;
             await Emulation.setDeviceMetricsOverride({ width: w, height: h, deviceScaleFactor: 1, mobile }); await Emulation.setTouchEmulationEnabled({ enabled: mobile });
             // a new install's page state, with the providers this computer "has" answered here; each state loads the page afresh, as the card's first look does
             const load = async (cli, unseen, slow, delayed = false) => {
-                await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
+                await seedNeedsDefaults(Page); await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await quietLaunchNotice(Page, ev, process.env.CORAL_TEST_URL + '/');
                 await coralReady(ev); await install();
                 // the card is always drawn here: a laid Needs you row gets content-visibility: auto (needs_ledger.css + needs_ledger.js, tasks #27563, #28134), and headless Chrome decides that a row is in view only
                 // when it paints, so between paints the card read as its title alone; a screen paints every frame, and a capture of each such read showed the whole card (task #27946)
