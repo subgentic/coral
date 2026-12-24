@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"os/exec"
 	"strconv"
@@ -81,9 +82,11 @@ func (c *Client) forgetPaneStates() {
 // there lets one Coral instance discover and kill another's agents.
 func (c *Client) ListPanes(ctx context.Context) ([]Pane, error) {
 	var panes []Pane
-	if s := c.paneSnapshot(ctx); s != nil {
-		panes = append(panes, s.panes...) // a copy: callers may change their slice
+	s, err := c.paneSnapshotErr(ctx)
+	if err != nil {
+		return nil, err
 	}
+	panes = append(panes, s.panes...) // a copy: callers may change their slice
 
 	if c.FallbackToDefault && c.SocketPath != "" && defaultServerMayRun() {
 		fallbackPanes := c.listPanesOnSocket(ctx, "")
@@ -264,10 +267,19 @@ const snapshotFormat = "#{session_name}|#S:#I.#P|#{pane_pid}|#{pane_width}|#{pan
 // the age ctx allows, WithPaneListMaxAge), shared by every caller (#4049); nil when tmux couldn't
 // list them.
 func (c *Client) paneSnapshot(ctx context.Context) *paneSnapshot {
+	s, _ := c.paneSnapshotErr(ctx)
+	return s
+}
+
+// paneSnapshotErr is paneSnapshot that says why it could not list (#28934). An empty snapshot
+// means tmux answered that nothing is there (no server on the socket, or no tmux to ask); an
+// error means it could not be asked (a cancelled context, a timeout, a fork failure, a version
+// mismatch), which is not "no panes" and must not be taken for "the terminal is gone".
+func (c *Client) paneSnapshotErr(ctx context.Context) (*paneSnapshot, error) {
 	c.paneStatesMu.Lock()
 	if c.snap != nil && time.Since(c.snap.at) < paneListMaxAge(ctx) {
 		defer c.paneStatesMu.Unlock()
-		return c.snap
+		return c.snap, nil
 	}
 	gen := c.paneStatesGen
 	c.paneStatesMu.Unlock()
@@ -284,8 +296,16 @@ func (c *Client) paneSnapshot(ctx context.Context) *paneSnapshot {
 	countExec("list-panes")
 	out, err := cmd.Output()
 	noteTmuxResult(err, bin, c.SocketPath)
+	none := false // tmux answered that nothing is there: an empty list, but not one to keep (it was never kept when the list failed)
 	if err != nil {
-		return nil
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if !listFailureMeansNone(err) {
+			return nil, fmt.Errorf("tmux list-panes failed: %w", err)
+		}
+		out = nil
+		none = true
 	}
 	s := &paneSnapshot{at: time.Now(), states: map[string]paneState{}}
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
@@ -302,11 +322,24 @@ func (c *Client) paneSnapshot(ctx context.Context) *paneSnapshot {
 		}
 	}
 	c.paneStatesMu.Lock()
-	if c.paneStatesGen == gen { // no pane changed while it ran: keep it for the next callers
+	if c.paneStatesGen == gen && !none { // no pane changed while it ran: keep it for the next callers
 		c.snap = s
 	}
 	c.paneStatesMu.Unlock()
-	return s
+	return s, nil
+}
+
+// listFailureMeansNone reports whether a failed list-panes is tmux's own answer that nothing is
+// there: no tmux binary, or no server on the socket. Any other failure is "could not ask".
+func listFailureMeansNone(err error) bool {
+	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	var exitErr *exec.ExitError
+	if errors.As(err, &exitErr) {
+		return noServer(string(exitErr.Stderr)) || strings.Contains(strings.ToLower(string(exitErr.Stderr)), "no sessions")
+	}
+	return false
 }
 
 // PaneRoot is one pane of the primary socket: its session's name and the pid of the shell in it.
