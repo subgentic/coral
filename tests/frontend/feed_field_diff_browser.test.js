@@ -63,6 +63,34 @@ const BASE = require('./test_base').BASE;
             ws.handleCoralMessage({ type: 'coral_diff', changed: [{ session_id: 'new-2', name: 'new', agent_type: 'claude', server: 'local', working: false }] });
             return !!state.liveSessions.find(x => x.session_id === 'new-2'); })()`);
         assert.equal(added, true);
+        const scale = await ev(`(async () => {
+            const ws = await import(${S}+'websocket.js'), { state } = await import(${S}+'state.js');
+            const { teamActivity } = await import(${S}+'team_activity.js');
+            const result = (${require('./helpers/feed_merge_case').toString()})(state, ws, teamActivity, 1000);
+            return { reads: result.reads, rows: JSON.stringify(result.actual) === JSON.stringify(result.expected),
+                teams: JSON.stringify(result.actualTeams) === JSON.stringify(result.expectedTeams) };
+        })()`);
+        assert.ok(scale.rows && scale.teams, 'all fields and team activity match the linear merge');
+        assert.ok(scale.reads <= 8000, '1000 changes read old identities ' + scale.reads + ' times');
+        const order = await ev(`(async () => {
+            const ws = await import(${S}+'websocket.js'), { state } = await import(${S}+'state.js');
+            const before = state.liveSessions, selected = state.currentSession;
+            try {
+                const a = { name: 'a', session_id: 'a', list_at: '02', server: 'local', agent_type: 'claude' };
+                state.liveSessions = [a, { ...a, server: 'remote' }, { name: 'z', list_at: '05' }];
+                state.currentSession = { ...a, type: 'live' };
+                ws.handleCoralMessage({ type: 'coral_diff', changed: [
+                    { name: 'b', list_at: '01' }, { name: 'c', list_at: '02' },
+                    { name: 'b', _partial: true, summary: 'second' }, { ...a, _partial: true, summary: 'selected' },
+                    { name: 'z', _partial: true, summary: 'last' }, { name: 'temp' },
+                ], removed: ['temp'], removed_remote: [{server: 'remote', key: 'a'}] });
+                return [state.liveSessions.map(s => [s.name, s.summary || '']), state.currentSession.session_id, state.currentSession.summary];
+            } finally {
+                state.liveSessions = before;
+                state.currentSession = selected;
+            }
+        })()`);
+        assert.deepEqual(order, [[['b', 'second'], ['a', 'selected'], ['c', ''], ['z', 'last']], 'a', 'selected']);
         // Last: a partial row for an agent the page lost starts a list reload (from the real server,
         // which knows none of these agents), so it runs after the cases that use fd-1.
         const g = await ev(`(async () => { const ws = await import(${S}+'websocket.js'); const { state } = await import(${S}+'state.js');
