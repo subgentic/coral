@@ -3,7 +3,7 @@
  * installed only when the page's boot data says testHooks (a dev build started with CORAL_TEST_HOOKS=1, which the suites' runner sets; a release build
  * never asks for it). The window functions the suites used to call (window.sendCommand ...) are also set on window from here, for the suites that have
  * not moved to the namespace yet. Taking the hooks out of a build is deleting this file and its loader in app.js. */
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 import { state } from './state.js';
 import { testHooksOn } from './server_base.js';
 import { handleCoralMessage, _resetWaitingSeedForTests } from './websocket.js';
@@ -13,7 +13,7 @@ import { renderLiveSessions, buildSessionTooltip, lastLiveListHtml, flushLiveSes
 import { sendCommand, sendCommandWithTeam, sendBoardProtocol, resendInputPrompt, sendRawKeys, cycleModeToggle, sendQuickCommand, executeMacro, deleteMacro, killSession } from './controls.js';
 import { getTerminal, terminalInputAcks } from './xterm_renderer.js';
 import { switchHistoryTab } from './notes.js';
-import { loadAgentTasks, loadBoardTasks, renderBoardTaskList } from './tasks.js';
+import { hideCreateTaskModal, loadAgentTasks, loadBoardTasks, renderBoardTaskList } from './tasks.js';
 import { loadChangedFiles } from './changed_files.js';
 import { loadAgentEvents } from './agentic_state.js';
 import { selectScheduledJob } from './scheduler.js';
@@ -45,6 +45,8 @@ const { showResumeModal } = lazyFns(loadResumeDialog, ['showResumeModal']);
 
 // What the suites called as window functions.
 const windowHooks = {
+    hideCreateTaskModal,
+    hideJobModal: () => loadedModule('./job_form.js')?.hideJobModal(),
     // feed a live-sessions payload, or a /ws/coral message, through the real handlers without a socket
     _coralSetLiveSessions: (sessions) => { state.liveSessions = sessions || []; renderLiveSessions(state.liveSessions); },
     _coralHandleWsMessage: handleCoralMessage,
