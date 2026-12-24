@@ -20,22 +20,8 @@ const facts = (r, allowed = false) => {
     box.append(dl, el('p', access[r.cap_asked], 'hub-join-meta')); return box;
 };
 const mins = until => { const left = Math.max(0, Math.ceil((until - Date.now()) / 1000)); return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
-const clock = (until, prefix, suffix = '') => { const n = line(`${prefix} ${mins(until)}${suffix}`); n.dataset.joinUntil = String(until); n.dataset.joinPrefix = prefix; n.dataset.joinSuffix = suffix; clockNodes.add(n); return n; };
-const inboxVisible = () => document.body.dataset.navTab === 'hub-inbox';
-let clockTimer = 0;
-const clockNodes = new Set();
-function syncClocks() {
-    for (const n of clockNodes) if (!n.isConnected) clockNodes.delete(n);
-    if (!inboxVisible() || !clockNodes.size) {
-        if (clockTimer) clearInterval(clockTimer);
-        clockTimer = 0;
-        return;
-    }
-    for (const n of clockNodes) n.textContent = `${n.dataset.joinPrefix} ${mins(Number(n.dataset.joinUntil))}${n.dataset.joinSuffix}`;
-    if (!clockTimer) clockTimer = pollEvery(syncClocks, 1000);
-}
-new MutationObserver(syncClocks).observe(document.body, { attributes: true, attributeFilter: ['data-nav-tab'] });
-
+const clock = (until, prefix, suffix = '') => { const n = line(`${prefix} ${mins(until)}${suffix}`); n.dataset.joinUntil = String(until); n.dataset.joinPrefix = prefix; n.dataset.joinSuffix = suffix; return n; };
+pollEvery(() => { for (const n of document.querySelectorAll('[data-join-until]')) n.textContent = `${n.dataset.joinPrefix} ${mins(Number(n.dataset.joinUntil))}${n.dataset.joinSuffix}`; }, 1000); // display only: no requests on the clock tick
 async function request(path, method = 'GET', body) {
     if (!local()) throw new Error('Manage Hub connections at this computer.');
     const r = await serverFetch(LOCAL_SERVER, '/api/cloud/' + path, { method, ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
@@ -121,17 +107,16 @@ const notify = () => { document.dispatchEvent(new document.defaultView.CustomEve
 const matches = (r, query) => !query || `${r.hub} ${r.via || ''} Another Hub wants to connect`.toLowerCase().includes(query.toLowerCase());
 export const hasJoinCards = (query = '') => local() && (requests.some(r => matches(r, query)) || [...retained.values()].some(v => matches(v.request, query)));
 export const joinSignature = () => JSON.stringify([requests, [...retained].map(([id, v]) => [id, !!v.code, v.denied, v.until > Date.now()]), joinCount()]);
-pollEvery(() => { if (refresh && inboxVisible()) { const before = joinSignature(); for (const v of retained.values()) if (v.code && v.until <= Date.now()) { v.code = ''; v.expired = true; } loadJoinRequests(refresh); if (before !== joinSignature()) { refresh(); notify(); } } }, 30000);
+pollEvery(() => { if (refresh) { for (const v of retained.values()) if (v.code && v.until <= Date.now()) { v.code = ''; v.expired = true; } loadJoinRequests(refresh); notify(); } }, 30000);
 export function joinCount(query = '') { return local() ? requests.filter(r => matches(r, query) && !retained.has(r.id) && Date.parse(r.expires_at) > Date.now()).length : 0; }
 export async function loadJoinRequests(changed) {
     if (!local() || reading || state.inboxFresh('links', last, 20000)) return;
-    const before = joinSignature();
     refresh = changed; reading = true; last = Date.now();
     if (!await (await importOnce('./operator_here.js')).operatorHere()) { reading = false; return; } // a remote browser is refused join requests (403 other_user): do not ask (#21543)
     try { const data = await request('link-requests'); const old = requests; requests = (data.requests || []).slice(0, 50).filter(r => typeof r.hub === 'string' && r.hub.length <= 80 && ['view', 'interact', 'launch'].includes(r.cap_asked)); for (const r of old) if (!requests.some(n => n.id === r.id) && !retained.has(r.id) && Date.parse(r.expires_at) <= Date.now()) retained.set(r.id, { request: r, expired: true }); }
     catch (e) { state.inboxFailed?.('links'); requests = []; if (e.status === 401 || e.status === 403) retained.clear(); }
     try { if ([...retained.values()].some(v => v.code)) { const data = await request('links'); for (const v of retained.values()) if (v.code && data.links?.some(l => l.hub_origin === v.request.hub)) { v.code = ''; v.connected = true; } } } catch { /* A failed status read never claims a connection succeeded. */ }
-    finally { reading = false; if (before !== joinSignature()) { changed(); notify(); } }
+    finally { reading = false; changed(); }
 }
 export function mountJoinRequests(host, query = '') {
     if (!local()) return;
@@ -178,7 +163,6 @@ export function mountJoinRequests(host, query = '') {
                 } catch (e) { status.textContent = e.message; actions.querySelectorAll('button').forEach(b => b.disabled = false); } finally { deciding.delete(r.id); }
             };
             actions.append(button('Deny', () => act(false)), button('Allow', () => act(true), true)); actions.querySelectorAll('button').forEach(b => b.disabled = deciding.has(r.id)); card.append(actions, status, clock(Date.parse(r.expires_at), 'Request expires in', '.'));
-            syncClocks();
         }; paint();
     }
 }
