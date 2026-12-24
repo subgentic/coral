@@ -18,11 +18,9 @@ import { isPhoneLayout } from './phone_layout.js';
 import { state } from './state.js';
 import { resolveSessionIdentity } from './render.js';
 import { presentationSessionState } from './session_state.js';
-import { toggleAgenticPanel } from './sidebar.js';
 import { showView } from './utils.js';
 import { DESTRUCTIVE_ACTIONS, SEND_ACTIONS, actionSelector } from './actions.js';
 import { normServer, serverFetch, sessionServer, agentPath, parseAgentPath, isLocalServer } from './server_base.js';
-import { isInteractiveOwner, claimOwnership, releaseOwnership } from './ownership.js';
 import { applySleepingView, sleepingPlaceholder } from './sleeping_view.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -98,8 +96,8 @@ function _detect() {
 }
 
 export function isPopout() { _detect(); return _mode === 'agent' || _mode === 'invalid'; }
- function popoutTargetId() { _detect(); return _targetId; }
- function popoutGetState() { return _state; }
+export function popoutTargetId() { _detect(); return _targetId; }
+export function popoutGetState() { return _state; }
 
 /** True while terminal input/keys/commands must not be sent: no authoritative
  *  attachable state yet (loading/reconnecting), sleeping, ended or not-found. */
@@ -269,10 +267,6 @@ function _wireHeader() {
 }
 
 function _isPhone() { return isPhoneLayout(); }
-
-function togglePopoutPanel() {
-    toggleAgenticPanel();
-}
 
 function _syncPanelToggle() {
     const btn = document.getElementById('popout-panel-toggle-btn');
@@ -454,16 +448,3 @@ export function popoutRetry() {
     _restartedId = '';
     resolveAndSelect(RESOLVE_RETRIES); // one immediate attempt, no retry loop
 }
-
-export const popoutApi = {
-    isPopout,
-    targetSessionId: popoutTargetId,
-    getState: popoutGetState,
-    resolved: popoutResolved,
-    isOwner: isInteractiveOwner,
-    claimOwnership,
-    releaseOwnership,
-    retry: popoutRetry,
-    togglePanel: togglePopoutPanel,
-    wake: popoutWake,
-};

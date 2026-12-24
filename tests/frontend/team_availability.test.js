@@ -10,27 +10,32 @@ const BASE = require('./test_base').BASE;
   await Page.enable();await Page.navigate({url:BASE});await Page.loadEventFired();
   const response=await ev(`fetch('/api/board/empty-availability-test/status').then(async r=>({status:r.status,body:await r.json()}))`);
   assert.equal(response.status,200);assert.deepEqual(response.body.agents,[]);
-  await ev(`(async()=>{
-   const module=await import((window.__coralStatic||'/static/')+'team_availability.js');window.openAvailability=module.showTeamAvailability;
-   window.originalFetch=window.fetch;
-   window.fetch=async()=>({ok:true,json:async()=>({summary:{available:1,busy:1},observed_at:new Date().toISOString(),agents:[{name:'<img src=x onerror="window.availabilityXSS=true">',agent_type:'codex',role:'Developer',availability:'available',available:true,reason:'Idle',tasks:[]},{name:'QA',availability:'busy',reason:'Has active work',tasks:[{scope:'board',id:12,status:'in_progress',title:'Test candidate'}]}],unassigned_tasks:[{scope:'board',id:13,status:'pending',title:'Release'}]})});
-   openAvailability('Routing team');
+  const { waitFor } = require('./helpers/wait').bind(ev);
+  await ev(`(() => {
+    const original = window.fetch;
+    window.fetch = (u, o) => {
+      if (!String(u).includes('/api/board/empty-availability-test/status') || window.useRealStatus) return original(u, o);
+      if (!window.allowStatus) return Promise.resolve(new Response('', {status:503}));
+      const agents = [
+        {name:'<img src=x onerror="window.availabilityXSS=true">',agent_type:'codex',availability:'available',available:true,reason:'Idle',tasks:[]},
+        {name:'QA',availability:'busy',tasks:[{scope:'board',id:12,status:'in_progress',title:'Test candidate'}]}
+      ];
+      return Promise.resolve(Response.json({agents,summary:{available:1,busy:1}}));
+    };
+    return true;
   })()`);
-  await ev(`new Promise(resolve=>setTimeout(resolve,100))`);
-  assert.ok(await ev(`document.querySelector('#team-availability-dialog').textContent.includes('Test candidate')`));
+  await require('./helpers/agents_tab').openAgents(ev, 'empty-availability-test');
+  await waitFor(`!!document.querySelector('.team-agents-body .goals-failed[role=alert]')`, 'status failure');
+  await ev(`window.allowStatus=true; document.querySelector('.team-agents-body .goals-failed button').click(); true`);
+  await waitFor(`document.querySelectorAll('.team-agents-body .agents-row').length === 2`, 'retry restores both rows');
+  const text = await ev(`document.querySelector('.team-agents-body').textContent`);
+  assert.ok(text.includes('Test candidate') && text.includes('<img src=x'));
   assert.equal(await ev(`Boolean(window.availabilityXSS)`),false);
-  assert.ok(await ev(`document.querySelector('#team-availability-dialog').textContent.includes('Unassigned work')`));
   await Emulation.setDeviceMetricsOverride({width:390,height:844,deviceScaleFactor:1,mobile:true});
-  assert.ok(await ev(`(()=>{const d=document.querySelector('#team-availability-dialog');return d.scrollWidth<=d.clientWidth+1 && d.getBoundingClientRect().width<=innerWidth})()`));
-  await ev(`window.fetch=async()=>({ok:false,status:503});document.querySelector('.availability-toolbar button').click()`);
-  await ev(`new Promise(resolve=>setTimeout(resolve,100))`);
-  assert.ok(await ev(`document.querySelector('.availability-content').textContent.includes('503')`));
-  await ev(`window.fetch=originalFetch;document.querySelector('.availability-toolbar button').click()`);
-  await ev(`new Promise(resolve=>setTimeout(resolve,300))`);
-  assert.ok(await ev(`document.querySelector('.availability-content').textContent.includes('No agents found')`));
-  await ev(`document.querySelector('#team-availability-dialog [data-dialog-close]').click()`);
-  await ev(`new Promise(resolve=>setTimeout(resolve,50))`);
-  assert.equal(await ev(`!!document.querySelector('#team-availability-dialog')`),false);
-  console.log('PASS team availability API, rendering, mobile width, escaping, refresh/error, close');
+  await waitFor(`innerWidth <= 390 && document.querySelector('.team-agents-body')?.getBoundingClientRect().width <= innerWidth`, 'Agents tab fits phone');
+  await ev(`window.useRealStatus=true; true`);
+  await require('./helpers/agents_tab').openAgents(ev, 'empty-availability-test-2');
+  await waitFor(`document.querySelector('.team-agents-body')?.textContent.includes('No agents on this board yet')`, 'empty board');
+  console.log('PASS team availability API, Agents tab, mobile width, escaping, retry and empty state');
  } finally {await Emulation.clearDeviceMetricsOverride();await client.close();}
 })().catch(e=>{console.error(e);process.exit(1)});

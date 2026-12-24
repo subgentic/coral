@@ -138,12 +138,13 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.hideLaunchModal(); true`);
 
         console.log('6. Team view: Remind agent is on an agent, not on a terminal');
-        await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_availability.js'); await m.showTeamAvailability('availability-team'); return true; })()`);
-        await waitFor(`document.querySelectorAll('#team-availability-dialog .availability-agent').length === 2`, 'two agent cards');
-        await waitFor(`document.querySelectorAll('#team-availability-dialog .availability-agent button').length >= 1`, 'the reminder buttons');
-        const remind = await ev(`[...document.querySelectorAll('#team-availability-dialog .availability-agent')].map(c => [c.querySelector('h3, strong, .availability-agent-heading')?.textContent.trim().split(/\\s/)[0], [...c.querySelectorAll('button')].map(b => b.textContent)])`);
-        assert.deepEqual(remind.map(r => r[1]), [['Remind agent'], []], 'a button on the agent, none on the terminal: ' + JSON.stringify(remind));
-        await ev(`document.getElementById('team-availability-dialog').close(); true`);
+        const { openAgents, openAgent } = require('./helpers/agents_tab');
+        await openAgents(ev, 'availability-team');
+        await openAgent(ev, 'Dev');
+        assert.ok(await ev(`!!document.querySelector('.team-agent-page [aria-label="Remind Dev"]')`));
+        await ev(`document.querySelector('.team-agent-page .goals-back').click(); true`);
+        await openAgent(ev, 'Shell');
+        assert.equal(await ev(`!!document.querySelector('.team-agent-page [aria-label^="Remind "]')`), false);
 
         console.log('7. A build without database encryption shows no encryption row');
         await ev(`window.__encCompiled = false; (async () => { await window.showSettingsModal('security'); return true; })()`);
