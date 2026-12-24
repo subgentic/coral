@@ -21,8 +21,8 @@ export const canOpenCard = s => s.waiting_kind === 'permission' && !!s.agent_typ
 async function readCard(s) {
     const params = new URLSearchParams({ after: '0', limit: '1', session_id: s.session_id, agent_type: s.agent_type || '' });
     const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/chat?${params}`);
-    if (!resp.ok) return null;
-    const reply = await resp.json().catch(() => null) || {};
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const reply = await resp.json();
     const po = reply.prompt_options;
     if (!po) return null;
     const onlyReject = !!po.only_reject || !!(reply.pending && reply.pending.input && reply.pending.input.only_reject === true);
@@ -65,7 +65,13 @@ export function openAgentCard(s) {
             body.append(el('p', null, 'Coral could not read this request in full, so it cannot be answered here.'), el('p', null, 'Answer it in the agent\u2019s terminal. Nothing is sent until you do.'));
             return;
         }
-        if (!card) { body.append(el('p', null, 'This card could not be read. It may have been answered. Open the agent to look.')); return; }
+        if (!card) {
+            sub.textContent = 'This permission request is no longer open.';
+            body.append(el('p', null, 'It may already have been answered. Open the agent to check.'));
+            dlg.querySelector('.inbox-dismiss')?.remove();
+            close.focus();
+            return;
+        }
         if (card.title) title.textContent = `${who}: ${card.title}`;
         const q = card.title && card.question.startsWith(card.title) ? card.question.slice(card.title.length).trim() : card.question; // the question begins with the title: the heading says it once
         if (q) body.append(Object.assign(el('pre', 'inbox-ask-text', q), { tabIndex: 0 }));
@@ -83,18 +89,22 @@ export function openAgentCard(s) {
         }
         body.append(list); // the keyboard stays on Close, set at open: a key still going down when the card draws must not answer a permission (the Agents chat card never moves the focus onto an answer either)
     };
+    function refreshChoice(now) {
+        draw(now);
+        if (now && !now.unreadable) err.textContent = 'The request changed. Review it again before answering.';
+    }
     async function choose(card, o, list) {
         const buttons = [...list.querySelectorAll('button')]; buttons.forEach(b => { b.disabled = true; });
         try {
             const now = await readCard(s); // read again at the click: the card may have moved on
-            if (!now || now.ask !== card.ask || !now.options.some(p => Number(p.n) === Number(o.n) && p.label === o.label)) { draw(now); err.textContent = 'That question changed. Look at it again.'; return; }
+            if (!now || now.ask !== card.ask || !now.options.some(p => Number(p.n) === Number(o.n) && p.label === o.label)) { refreshChoice(now); return; }
             const resp = await serverFetch(sessionServer(s), `/api/sessions/live/${encodeURIComponent(s.name)}/answer-prompt`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ session_id: s.session_id, agent_type: s.agent_type || '', n: Number(o.n), label: o.label, text: '', ask_id: card.ask }),
             });
             if (resp.status === 409) {
                 const why = await resp.json().catch(() => ({}));
-                if (why.code === 'ask_changed') { draw(await readCard(s)); err.textContent = 'That question changed. Look at it again.'; return; }
+                if (why.code === 'ask_changed' || why.error?.startsWith('The prompt is no longer open.')) { refreshChoice(await readCard(s)); return; }
                 if (why.code === 'answer_sent_prompt_open') { finish(); showToast(`Sent: ${o.label}. Still waiting: check the agent.`); return; }
                 throw new Error(why.error || 'HTTP 409');
             }
@@ -104,5 +114,5 @@ export function openAgentCard(s) {
             document.dispatchEvent(new CustomEvent('coral:inbox-answered', { detail: { session_id: s.session_id, said: `Answered: ${o.label} for ${who}.` } }));
         } catch { buttons.forEach(b => { b.disabled = false; }); err.textContent = 'Could not send the answer from here. Open the agent to answer it there.'; }
     }
-    readCard(s).then(draw, () => draw(null));
+    readCard(s).then(draw, () => { err.textContent = 'Could not read the request. Open the agent to check.'; });
 }

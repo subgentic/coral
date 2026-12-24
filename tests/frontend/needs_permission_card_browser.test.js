@@ -30,7 +30,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
                 window.__card = null; window.__reads = 0; window.__posts = [];
                 window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.origin);
                     if (u.pathname === '/api/sessions/live/be/chat') { window.__reads++; const c = typeof window.__card === 'function' ? window.__card(window.__reads) : window.__card; return json({ prompt_options: c }); }
-                    if (u.pathname === '/api/sessions/live/be/answer-prompt' && opts.method === 'POST') { window.__posts.push(JSON.parse(opts.body)); return json({ ok: true }); }
+                    if (u.pathname === '/api/sessions/live/be/answer-prompt' && opts.method === 'POST') { window.__posts.push(JSON.parse(opts.body)); if (window.__gone) { window.__card = null; return Response.json({ code: 'ask_changed' }, { status: 409 }); } return json({ ok: true }); }
                     return original(url, opts); };
                 return true; })()`);
             await setCard(TRUST);
@@ -59,6 +59,25 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await waitFor(`/changed/.test((document.querySelector('dialog.inbox-ask-dialog[open] .inbox-ask-error') || {}).textContent || '')`, at + 'a changed card is said', 6000).catch(() => {});
             check((await ev(`window.__posts.length`)) === 0 && /changed/.test((await dialog() || {}).err || ''), at + 'a card that changed sends nothing and says so: ' + JSON.stringify(await dialog()));
             await closeDialog();
+            const command = { title: 'Bash command', question: 'Proceed?', target: "python3 - <<'EOF'\n" + 'print(42)\n'.repeat(45) + 'EOF', ask_id: 'heredoc', options: [{ n: 1, label: 'Yes' }, { n: 2, label: 'No' }] };
+            await setCard(command);
+            await openRow();
+            await ev(`document.querySelector('.inbox-card-body pre:last-of-type').scrollTop = 9999;
+                document.querySelector('.inbox-card-body button').click(); true`);
+            await waitFor('window.__posts.length === 1', at + 'stable heredoc sent');
+            check(await ev("window.__posts[0].ask_id === 'heredoc' && window.__posts[0].label === 'Yes'"), at + 'scroll preserves command identity');
+            for (const conflict of [false, true]) {
+                await setCard(command);
+                await openRow();
+                await ev(`window.__gone = ${conflict}; if (!window.__gone) window.__card = null;
+                    document.querySelector('.inbox-card-body pre:last-of-type').scrollTop = 9999;
+                    document.querySelector('.inbox-card-body button').click(); true`);
+                await waitFor(`!document.querySelector('.inbox-card-body button')`, at + 'cleared prompt removes choices');
+                const gone = await dialog();
+                check(/no longer open/i.test(gone.text) && !gone.err && await ev('window.__posts.length') === Number(conflict), at + 'gone prompt has no change warning or retry');
+                await ev('window.__gone = false; true');
+                await closeDialog();
+            }
             // only the No form when the request can only be rejected
             await setCard({ ...TRUST, only_reject: true });
             await openRow(); d = await dialog();

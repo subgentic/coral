@@ -206,9 +206,12 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             }
             // 3) a long command: the row shows the start and "Show all"; Yes is NOT on the row and says so; Show all opens the whole command in a capped box that scrolls inside; Yes turns on only once the person has reached its end
             const longStates = async (target, note, what) => {
+                await ev(`window.__sum = 'Wants to run: python3 - <<EOF…'; true`);
                 await show(MENU({ target, target_note: note }), 2);
+                await ev(`window.__sum = ''; true`);
+                check(await ev(`[...document.querySelectorAll('#group-table-view .nl-permission .nl-command, #group-table-view .nl-permission .inbox-ask-expand')].every(e => !e.getClientRects().length)`), at + 'no duplicate preview or expander');
                 let s0 = await rowState();
-                check(s0 && s0.clipped && s0.yes === 0 && s0.no === 1 && /Read the whole command to allow it: press Show all/.test(s0.sentence), `${at}${what}: clipped, no Yes, 'Read the whole command to allow it': ` + JSON.stringify(s0));
+                check(s0 && s0.clipped && s0.yes === 0 && s0.no === 1 && !s0.sentence, `${at}${what}: clipped, no Yes, no extra instructions: ` + JSON.stringify(s0));
                 check(await ev(`(() => { const m = document.querySelector('#group-table-view .inbox-cmd-more'); return !!m && !m.hidden && m.getClientRects().length > 0; })()`), `${at}${what}: a Show all button is on the row`);
                 check((await ev(`document.querySelector('#group-table-view .inbox-cmd-more')?.textContent`)) === 'Show all to allow', `${at}${what}: the button says what it is for: Yes needs the whole command (#17834)`);
                 // a Yes forced from outside while it is locked sends nothing
@@ -244,7 +247,7 @@ const MENU = (extra = {}) => ({ question: 'Bash command Do you want to proceed?'
             // and a single line that is too long for any row: clipped, No only
             await show(MENU({ target: 'echo ' + 'x'.repeat(420) }), 2);
             st = await rowState();
-            check(st && st.clipped && st.yes === 0 && /Read the whole command to allow it/.test(st.sentence), `${at}one very long line is clipped: no Yes, said so: ` + JSON.stringify(st));
+            check(st && st.clipped && st.yes === 0 && !st.sentence && await ev(`!!document.querySelector('#group-table-view .inbox-cmd-more:not([hidden])')`), `${at}one very long line is clipped: no Yes, show-all available: ` + JSON.stringify(st));
             await noOverlap('a very long command');
             // 5) the width changes (a window resized, a phone turned): the gate is measured again
             await show(MENU({ target: 'echo ' + 'y'.repeat(260) }), 2);
