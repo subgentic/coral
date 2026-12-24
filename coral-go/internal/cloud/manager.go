@@ -121,6 +121,29 @@ type Status struct {
 	DevicePairing string `json:"device_pairing,omitempty"`
 	// HubAddressWarning is set while the enrollment's Hub address has a path, query or fragment (saved by an earlier release). It keeps dialing as enrolled; Settings says to enrol again with the site address only (#20312).
 	HubAddressWarning string `json:"hub_address_warning,omitempty"`
+	// ServerCollab says whether the live tunnel connection received server_collab/1 from the Hub (task #29090): true or false while State is connected and that connection is still open, and
+	// absent in every other case (not connected, retrying, or a connection that has ended), so "not known" is never read as "no". A yes or no only: no id, name or credential.
+	ServerCollab *bool `json:"server_collab,omitempty"`
+}
+
+// peerLink is what the status reads of a tunnel connection: whether it has ended, and whether the Hub advertised server_collab/1 on it.
+type peerLink interface {
+	Done() <-chan struct{}
+	ServerCollab() bool
+}
+
+// peerServerCollab is Status.ServerCollab for a state and its connection: nil unless the state is connected and the connection is there and open.
+func peerServerCollab(state string, link peerLink) *bool {
+	if state != StateConnected || link == nil {
+		return nil
+	}
+	select {
+	case <-link.Done():
+		return nil // ended: the state has not caught up yet
+	default:
+	}
+	v := link.ServerCollab()
+	return &v
 }
 
 // applyTunnelState records a tunnel state change: ConnectedAt is set when the tunnel comes
@@ -388,6 +411,9 @@ func (m *Manager) Status() Status {
 	s.EnrollmentQRExpiresAt = m.enrollmentQRExpiryLocked()
 	s.MaxMode = m.currentMode().String()
 	s.Loading = !m.isLoaded()
+	if cs := m.session.Load(); cs != nil { // a nil *ClientSession in the interface would not be nil
+		s.ServerCollab = peerServerCollab(s.State, cs)
+	}
 	if s.State == StateIdle && (s.LastErrorCode == ErrCodeRateLimited || s.LastErrorCode == ErrCodeHubUnreachable) {
 		if d := m.retryAt.Sub(m.o.Now()); d > 0 {
 			s.RetryIn = int(math.Ceil(d.Seconds()))

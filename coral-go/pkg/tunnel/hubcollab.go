@@ -27,6 +27,10 @@ const CapServerCollab = "server_collab/1"
 // offers them only where it reads this. It changes nothing else: a collaborator's launch still takes the computer's defaults only (collab_launch_override).
 const CapServerCollabControls = "server_collab_controls/1"
 
+// ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
+// the connection, nothing of the Hub's or of any collaborator.
+func (c *ClientSession) ServerCollab() bool { return c.advertised(CapServerCollab) }
+
 // ErrCollabUnsupported: a collaborator stream was asked for on a connection that did not advertise CapServerCollab.
 var ErrCollabUnsupported = errors.New("tunnel: this computer does not take server collaborators")
 
