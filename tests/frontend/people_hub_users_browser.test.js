@@ -58,7 +58,7 @@ const BASE = require('./test_base').BASE;
         assert.equal(only.one, true, 'one unnamed person alone: nothing to tell apart');
         assert.equal(only.meOnly, true);
         assert.equal(only.noKeys, true);
-        const one = await ev(`(async () => { window.__peopleBody = { me: 'local', people: [window.__peopleBody.people[0], window.__peopleBody.people[1]] }; await window.__ui.loadPeople(true); const p = window.__ui.personOf('p-owner'); return [p.name, p.initials, p.anon]; })()`);
+        const one = await ev(`(async () => { window.__peopleBody = { me: 'local', people: [window.__peopleBody.people[0], window.__peopleBody.people[1]] }; await window.__ui.loadPeople(true); window.__readAt = Date.now(); const p = window.__ui.personOf('p-owner'); return [p.name, p.initials, p.anon]; })()`);
         assert.deepEqual(one, ['Operator', 'Op', true], 'a lone unnamed Hub person stays "Operator" with the plain mark');
         console.log('   \u2713');
 
@@ -71,7 +71,7 @@ const BASE = require('./test_base').BASE;
             ] };
             return true;
         })()`);
-        await ev(`new Promise(r => setTimeout(r, 5200))`);
+        await waitFor(`Date.now() - window.__readAt > 5100`, 'the last read is older than the 5 s a fresh read may be asked again', { timeout: 9000 });
         const before = await ev('window.__peopleReads');
         const verdict = await ev(`(() => window.__ui.onlyMe(new Set(['p-owner', 'p-dana']), 'local'))()`);
         assert.equal(verdict, true, 'before the read, Dana is not known: no one else is known yet (old look)');
