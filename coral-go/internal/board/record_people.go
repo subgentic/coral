@@ -17,62 +17,77 @@ func (s *Store) ActorsOfMany(ctx context.Context, boards, kinds, refs []string) 
 	if len(refs) == 0 || len(kinds) == 0 {
 		return out, nil
 	}
+	if len(boards) == 0 {
+		return out, nil
+	}
 	wantBoard := map[string]bool{}
 	for _, b := range boards {
 		wantBoard[b] = true
 	}
-	for start := 0; start < len(refs); start += 300 {
-		chunk := refs[start:min(start+300, len(refs))]
-		args := make([]any, 0, len(kinds)+len(chunk))
-		for _, k := range kinds {
-			args = append(args, k)
-		}
-		for _, r := range chunk {
-			args = append(args, r)
-		}
-		var rows []struct {
-			Board  string  `db:"board_id"`
-			Kind   string  `db:"kind"`
-			Ref    string  `db:"ref"`
-			Detail string  `db:"detail"`
-			At     string  `db:"at"`
-			Link   *string `db:"via_link"`
-			User   *string `db:"via_hub_user"`
-			Local  int     `db:"local"`
-		}
-		q := `SELECT board_id, kind, ref, detail, at, via_link, via_hub_user, local FROM record_actors WHERE kind IN (` + sqlmarks.Marks(len(kinds)) + `) AND ref IN (` + sqlmarks.Marks(len(chunk)) + `) ORDER BY id`
-		if err := s.reader().SelectContext(ctx, &rows, q, args...); err != nil {
-			return nil, err
-		}
-		keys := map[string]string{} // a Hub pair's key once per pair, not once per row
-		for _, r := range rows {
-			if !wantBoard[r.Board] {
-				continue
+	// The board is in the query so it seeks idx_record_actors_ref (board_id, kind, ref, id) instead of scanning every record (task #28921). A key belongs to one board, so chunking the boards keeps each list oldest first.
+	for bs := 0; bs < len(boards); bs += 100 {
+		bchunk := boards[bs:min(bs+100, len(boards))]
+		for start := 0; start < len(refs); start += 300 {
+			chunk := refs[start:min(start+300, len(refs))]
+			args := make([]any, 0, len(bchunk)+len(kinds)+len(chunk))
+			for _, b := range bchunk {
+				args = append(args, b)
 			}
-			a := RecordActor{Kind: r.Kind, Ref: r.Ref, Detail: r.Detail, At: r.At}
-			switch {
-			case r.Link != nil && *r.Link != "":
-				user := ""
-				if r.User != nil {
-					user = *r.User
+			for _, k := range kinds {
+				args = append(args, k)
+			}
+			for _, r := range chunk {
+				args = append(args, r)
+			}
+			var rows []struct {
+				Board  string  `db:"board_id"`
+				Kind   string  `db:"kind"`
+				Ref    string  `db:"ref"`
+				Detail string  `db:"detail"`
+				At     string  `db:"at"`
+				Link   *string `db:"via_link"`
+				User   *string `db:"via_hub_user"`
+				Local  int     `db:"local"`
+			}
+			q := actorsOfManySQL(len(bchunk), len(kinds), len(chunk))
+			if err := s.reader().SelectContext(ctx, &rows, q, args...); err != nil {
+				return nil, err
+			}
+			keys := map[string]string{} // a Hub pair's key once per pair, not once per row
+			for _, r := range rows {
+				if !wantBoard[r.Board] {
+					continue
 				}
-				pair := *r.Link + "|" + user
-				k, ok := keys[pair]
-				if !ok {
-					var err error
-					if k, err = s.PersonKey(ctx, *r.Link, user); err != nil {
-						return nil, err
+				a := RecordActor{Kind: r.Kind, Ref: r.Ref, Detail: r.Detail, At: r.At}
+				switch {
+				case r.Link != nil && *r.Link != "":
+					user := ""
+					if r.User != nil {
+						user = *r.User
 					}
-					keys[pair] = k
+					pair := *r.Link + "|" + user
+					k, ok := keys[pair]
+					if !ok {
+						var err error
+						if k, err = s.PersonKey(ctx, *r.Link, user); err != nil {
+							return nil, err
+						}
+						keys[pair] = k
+					}
+					a.Person = k
+				case r.Local == 1:
+					a.Person = PersonLocal
 				}
-				a.Person = k
-			case r.Local == 1:
-				a.Person = PersonLocal
+				out[ActorKey(r.Board, r.Kind, r.Ref)] = append(out[ActorKey(r.Board, r.Kind, r.Ref)], a)
 			}
-			out[ActorKey(r.Board, r.Kind, r.Ref)] = append(out[ActorKey(r.Board, r.Kind, r.Ref)], a)
 		}
 	}
 	return out, nil
+}
+
+// actorsOfManySQL is ActorsOfMany's statement for that many boards, kinds and refs.
+func actorsOfManySQL(boards, kinds, refs int) string {
+	return `SELECT board_id, kind, ref, detail, at, via_link, via_hub_user, local FROM record_actors WHERE board_id IN (` + sqlmarks.Marks(boards) + `) AND kind IN (` + sqlmarks.Marks(kinds) + `) AND ref IN (` + sqlmarks.Marks(refs) + `) ORDER BY id`
 }
 
 // ActorKey is the key of ActorsOfMany's map.

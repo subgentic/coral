@@ -181,8 +181,26 @@
       "type": "index"
     },
     {
+      "name": "idx_board_tasks_parked_until",
+      "sql": "CREATE INDEX idx_board_tasks_parked_until ON board_tasks(parked_until) WHERE parked_until IS NOT NULL",
+      "tbl_name": "board_tasks",
+      "type": "index"
+    },
+    {
+      "name": "idx_board_tasks_remind",
+      "sql": "CREATE INDEX idx_board_tasks_remind ON board_tasks(remind_at) WHERE remind_at IS NOT NULL AND reminded_at IS NULL",
+      "tbl_name": "board_tasks",
+      "type": "index"
+    },
+    {
       "name": "idx_board_tasks_request_key",
       "sql": "CREATE UNIQUE INDEX idx_board_tasks_request_key ON board_tasks(board_id, request_server, request_board, request_id) WHERE request_id IS NOT NULL",
+      "tbl_name": "board_tasks",
+      "type": "index"
+    },
+    {
+      "name": "idx_board_tasks_status_session",
+      "sql": "CREATE INDEX idx_board_tasks_status_session ON board_tasks(status, session_id)",
       "tbl_name": "board_tasks",
       "type": "index"
     },
@@ -7882,7 +7900,7 @@
           "name": "idx_board_tasks_assigned",
           "origin": "c",
           "partial": 0,
-          "seq": 4,
+          "seq": 7,
           "unique": 0
         },
         {
@@ -7915,7 +7933,7 @@
           "name": "idx_board_tasks_board_status",
           "origin": "c",
           "partial": 0,
-          "seq": 5,
+          "seq": 8,
           "unique": 0
         },
         {
@@ -7940,7 +7958,7 @@
           "name": "idx_board_tasks_completed_at",
           "origin": "c",
           "partial": 1,
-          "seq": 2,
+          "seq": 5,
           "unique": 0
         },
         {
@@ -7981,7 +7999,7 @@
           "name": "idx_board_tasks_done",
           "origin": "c",
           "partial": 1,
-          "seq": 3,
+          "seq": 6,
           "unique": 0
         },
         {
@@ -8023,6 +8041,56 @@
           "origin": "c",
           "partial": 1,
           "seq": 1,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 25,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "parked_until",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_board_tasks_parked_until",
+          "origin": "c",
+          "partial": 1,
+          "seq": 3,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 27,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "remind_at",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_board_tasks_remind",
+          "origin": "c",
+          "partial": 1,
+          "seq": 4,
           "unique": 0
         },
         {
@@ -8073,6 +8141,39 @@
           "partial": 1,
           "seq": 0,
           "unique": 1
+        },
+        {
+          "columns": [
+            {
+              "cid": 5,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "status",
+              "seqno": 0
+            },
+            {
+              "cid": 17,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "session_id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_board_tasks_status_session",
+          "origin": "c",
+          "partial": 0,
+          "seq": 2,
+          "unique": 0
         }
       ]
     },
