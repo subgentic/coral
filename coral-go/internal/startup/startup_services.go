@@ -158,6 +158,13 @@ func startBackgroundServices(ctx context.Context, db *store.DB, cfg *config.Conf
 	landingWatch := background.NewLandingWatch(srv.BoardStore()) // the git poller feeds it, the health check reads it (#8942)
 	startIndexingServices(ctx, cfg, srv, agentRT, gitStore, sessStore, landingWatch)
 
+	// Workflow runs a stopped Coral left running are dead: settle them before the scheduler or anything else can start a run (#28931).
+	if n, err := store.NewWorkflowStore(db).SettleInterruptedRuns(ctx); err != nil {
+		log.Printf("workflow runs: could not settle the ones left running by the last stop: %v", err)
+	} else if n > 0 {
+		log.Printf("workflow runs: %d left running by the last stop were ended as failed", n)
+	}
+
 	scheduler, launcher := startScheduler(ctx, cfg, srv, agentRT, sessStore, schedStore, taskStore)
 
 	startBoardServices(ctx, cfg, srv, agentRT, sessStore, taskStore, rbStore, discoverFn, landingWatch)
