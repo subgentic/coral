@@ -1,5 +1,4 @@
 import { fetchAllBoardMessages, fetchAllHistory, fetchAllLiveChat, fetchProjects } from './board_fetch.js';
-import { emptyState } from './dom_write.js';
 import { escapeAttr, escapeHtml, showView, OPERATOR_ID, showToast } from './utils.js';
 import { importOnce } from './import_once.js';
 import { note } from './nav.js';
@@ -34,35 +33,6 @@ export { fetchAllBoardMessages, fetchAllHistory, fetchAllLiveChat } from './boar
 export const { showExportBoardModal, toggleSelectMode } = BX;
 export { postEvent, jumpToLatest, doExportBoard, toggleMessageSelect, selectAllMessages, selectNoneMessages, cancelSelectMode, exportSelectedAsMarkdown, postBoardMessage, toggleBoardPause };
 /* Message Board: project list, messages, subscribers, posting */
-
-// ── Sidebar rendering ────────────────────────────────────────────────────
-
-async function loadBoardProjects() {
-    try {
-        const projects = await fetchProjects();
-        renderBoardSidebar(projects);
-        const badge = document.getElementById('messageboard-count');
-        if (badge) badge.textContent = String(projects.length);
-    } catch (e) {
-        console.error('Failed to load board teams:', e);
-    }
-}
-
-function renderBoardSidebar(projects) {
-    const list = document.getElementById('messageboard-sidebar-list');
-    if (!list) return;
-    if (!projects.length) {
-        emptyState(list, projects.updates?.join('. ') || 'No teams', 'empty-state empty-state-tight', 'li');
-        return;
-    }
-    list.innerHTML = projects.map(p => {
-        const active = bs.currentProject === p.project ? 'active' : '';
-        return `<li class="session-list-item ${escapeAttr(active)}" data-on-click="mb-project" data-project="${escapeAttr(p.project)}"><button type="button" class="row-btn"${active ? ' aria-current="true"' : ''}>
-            <span class="session-name">${escapeHtml(keyLabel(p.project))}</span>
-            <span class="mb-project-count">${p.message_count} msgs</span>
-        </button></li>`;
-    }).join('');
-}
 
 // ── View switching ───────────────────────────────────────────────────────
 
@@ -172,7 +142,6 @@ export function showMessageBoardProjects() {
     document.getElementById('mb-select-btn').style.display = 'none';
 
     loadBoardProjectList();
-    loadBoardProjects();
 }
 
 // ── Project list view ────────────────────────────────────────────────────

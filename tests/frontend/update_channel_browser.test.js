@@ -101,17 +101,22 @@ const agenticSt = { ...base, channel: 'agentic', approved: { version: '1.4.142',
             p = await ev(`document.querySelector('#update-pane-body .update-waiting > summary').textContent + '|' + document.querySelectorAll('#update-pane-body .update-waiting .update-status').length`);
             check(`${tag}: at most five are drawn and a version that is not a version is dropped (${p})`, p === 'Waiting for approval (5)|5');
 
-            // 3. the choice: the list follows the radios, Apply saves one PUT, nothing when unchanged
+            // 3. the choice: the list follows the radios, row autosave sends one PUT on change, nothing when unchanged
             await load(view, agenticSt);
-            await click('#uc-approved'); await settle(150);
-            check(`${tag}: choosing Approved takes the waiting list and the note away; choosing Agentic brings them back`, !(await pane()).waiting && (await (async () => { await click('#uc-agentic'); await settle(150); const q = await pane(); return q.waiting && q.calm.some(t => /still uses Approved/.test(t)); })()));
-            await ev(`window.__ch.puts.length = 0; window.applySettings(); true`); await settle(500);
-            check(`${tag}: Apply with the channel unchanged sends no update_channel (${JSON.stringify(await ev('window.__ch.puts.filter(b => "update_channel" in b)'))})`, (await ev('window.__ch.puts.filter(b => "update_channel" in b).length')) === 0); // the dialog's own settings may go out; the channel must not
-            await click('#uc-approved'); await ev(`window.__ch.puts.length = 0; window.applySettings(); true`); await waitFor(`window.__ch.puts.some(b => 'update_channel' in b)`, `${tag}: the save`, 6000);
-            check(`${tag}: Apply saves exactly {"update_channel":"approved"} as its own request (${JSON.stringify(await ev('window.__ch.puts.filter(b => "update_channel" in b)'))})`, JSON.stringify(await ev('window.__ch.puts.filter(b => "update_channel" in b)')) === '[{"update_channel":"approved"}]');
+            await ev(`window.__ch.puts.length = 0; true`);
+            await click('#uc-approved'); await waitFor(`window.__ch.puts.some(b => 'update_channel' in b) && document.getElementById('uc-approved').dataset.saving !== '1'`, `${tag}: approved save`, 6000);
+            check(`${tag}: choosing Approved saves {"update_channel":"approved"} and hides the waiting list`, JSON.stringify(await ev('window.__ch.puts.filter(b => "update_channel" in b)')) === '[{"update_channel":"approved"}]' && !(await pane()).waiting);
+            await ev(`window.__ch.puts.length = 0; true`);
+            await click('#uc-approved'); await settle(250);
+            check(`${tag}: clicking the already-selected channel sends no update_channel (${JSON.stringify(await ev('window.__ch.puts.filter(b => "update_channel" in b)'))})`, (await ev('window.__ch.puts.filter(b => "update_channel" in b).length')) === 0);
+            await ev(`window.__ch.puts.length = 0; true`);
+            await click('#uc-agentic'); await waitFor(`window.__ch.puts.some(b => 'update_channel' in b) && document.getElementById('uc-agentic').dataset.saving !== '1'`, `${tag}: agentic save`, 6000);
+            const qAgentic = await pane();
+            check(`${tag}: choosing Agentic brings the waiting list and note back`, qAgentic.waiting && qAgentic.calm.some(t => /still uses Approved/.test(t)));
             await load(view, approvedSt);
-            await click('#uc-agentic'); await ev(`window.__ch.putStatus = 400; window.__ch.puts.length = 0; window.applySettings(); true`); await waitFor(`window.__ch.puts.some(b => 'update_channel' in b)`, `${tag}: the refused save`, 6000); await settle(400);
-            check(`${tag}: a refused save is said in a toast and the dialog stays open`, await ev(`!!document.querySelector('.toast.error, .toast-error, #toast-container .error') || /Failed to save/.test(document.body.innerText)`) && await ev(`getComputedStyle(document.getElementById('settings-modal')).display !== 'none'`));
+            await ev(`window.__ch.putStatus = 400; window.__ch.puts.length = 0; true`);
+            await click('#uc-agentic'); await waitFor(`window.__ch.puts.some(b => 'update_channel' in b) && document.getElementById('uc-agentic').dataset.saving !== '1'`, `${tag}: the refused save`, 6000);
+            check(`${tag}: a refused save shows a row error, rolls back, and keeps the dialog open`, await ev(`!!document.querySelector('#update-pane-body .settings-save-status[data-error]') && /Not saved/.test(document.querySelector('#update-pane-body .settings-save-status[data-error]').textContent) && document.getElementById('uc-approved').checked`) && await ev(`getComputedStyle(document.getElementById('settings-modal')).display !== 'none'`));
             // keyboard: the radios are native; the summary opens with Enter
             await load(view, agenticSt);
             await ev(`document.querySelector('#update-pane-body .update-waiting > summary').focus(); true`); await press('Enter', 'Enter', 13); await settle(150);
