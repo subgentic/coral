@@ -151,15 +151,13 @@
       "reason": "Resume launches a new agent on this computer (the dialog has no launch-computer selector); only its source transcript metadata is read from another computer"
     },
     "scheduler.js": {
-      "count": 7,
+      "count": 5,
       "routes": [
         "/api/scheduled/jobs",
         "/api/scheduled/jobs/{}",
         "/api/scheduled/jobs/{}/run",
-        "/api/scheduled/jobs/{}/runs?limit={}",
         "/api/scheduled/jobs/{}/toggle",
-        "/api/workflows",
-        "/api/workflows/{}/runs"
+        "/api/workflows"
       ],
       "reason": "Automations (scheduled jobs and workflows) run on this computer: the page has no server for them"
     },

@@ -2,7 +2,7 @@
 import { healthCard, localMachineHealth } from './machine_health.js';
 import { el as mk } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
-import { isCloud } from './server_base.js';
+import { isCloud, apiFetch } from './server_base.js';
 import { importOnce } from './import_once.js';
 let dialog;
 async function open(title, opener = document.activeElement) {
@@ -37,9 +37,7 @@ export async function showHubActions() {
     const load = async () => {
         view.body.replaceChildren(mk('p', null, 'Loading actions…'));
         try {
-            const response = await fetch('/api/system/hub-operator');
-            if (!response.ok) throw new Error('unavailable');
-            const data = await response.json();
+            const data = await apiFetch('/api/system/hub-operator');
             if (!Array.isArray(data.recent_actions)) throw new Error('unavailable');
             if (!view.dialog.open) return;
             const items = data.recent_actions.slice(0, 20);

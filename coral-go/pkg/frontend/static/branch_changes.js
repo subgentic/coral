@@ -1,6 +1,6 @@
 /* Branches opens the same agent-scoped files and read-only inline diffs as Files.
  * The explicit context keeps reads and comments on this branch's agent, without changing the selected chat. */
-import { serverFetch, isCloud, isLocalServer } from './server_base.js';
+import { serverFetch, apiFetch, isCloud, isLocalServer } from './server_base.js';
 import { importOnce } from './import_once.js';
 const { showFileDiff, hideFileDiff } = await importOnce('./inline_diff.js');
 import { state } from './state.js';
@@ -35,9 +35,7 @@ export function openBranchChanges(worktree, agents, team, server) {
         const context = { session: { ...agent, type: 'live', board_project: team }, server };
         try {
             const qs = new URLSearchParams({ session_id: agent.session_id, worktree: 'follow' });
-            const response = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(agent.name)}/files?${qs}`);
-            if (!response.ok) throw new Error('read refused');
-            const data = await response.json();
+            const data = await apiFetch(`/api/sessions/live/${encodeURIComponent(agent.name)}/files?${qs}`, { server });
             if (mine !== generation || !dialog.isConnected) return;
             clear();
             compare.value = data.diff_mode || 'uncommitted';

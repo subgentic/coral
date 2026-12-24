@@ -13,6 +13,7 @@ import { cronWords, atWords, awayWords, whenWords, resultWords, reasonWords, las
 import { foldWayBack } from './sidebar_groups.js';
 import { note } from './nav.js';
 import { importOnce } from './import_once.js';
+import { apiFetch, apiRead, LOCAL_SERVER } from './server_base.js';
 import * as DT from './data_table.js';
 
 let scheduledJobs = [];
@@ -56,9 +57,7 @@ let runsPage = null; // the runs on screen for the open job: { jobId, workflowId
 
 async function fetchJobRuns(jobId) {
     try {
-        const resp = await fetch(`/api/scheduled/jobs/${jobId}/runs?limit=${RUNS_PAGE}`);
-        if (!resp.ok) throw 0;
-        const data = await resp.json();
+        const data = await apiFetch(`/api/scheduled/jobs/${jobId}/runs?limit=${RUNS_PAGE}`, { server: LOCAL_SERVER });
         return { runs: data.runs || [], total: data.total };
     } catch (e) {
         return { runs: [], total: 0, failed: true };
@@ -90,7 +89,7 @@ async function reloadJobDetail(job, { refresh = false } = {}) {
     const jobId = job.id;
     // A watch read takes the jobs again too: the job's own last result (its page's "waiting to start", the sidebar's Failed count) comes from the list, and read once it would stay as it was when the run began (#10104).
     const [jobRuns, , , workflowPage] = await Promise.all([fetchJobRuns(jobId), refresh ? fetchJobs() : null, job.workflow_id ? loadWorkflowsById() : null,
-        job.workflow_id ? fetch(`/api/workflows/${Number(job.workflow_id)}/runs`).then(r => { if (!r.ok) throw 0; return r.json(); }).then(data => ({ runs: data.runs || [], total: data.total })).catch(() => null) : null]);
+        job.workflow_id ? apiRead(`/api/workflows/${Number(job.workflow_id)}/runs`, { server: LOCAL_SERVER }).then(data => (data ? { runs: data.runs || [], total: data.total } : null)) : null]);
     if (selectedJobId !== jobId) return;
     if (refresh) job = scheduledJobs.find(j => j.id === jobId) || job;
     if (refresh && jobRuns.failed) { watchJobRuns(job, [{ status: 'pending' }]); return; } // a read that failed while watching: keep what is drawn and read again (an empty answer would have been drawn as no runs and ended the watch)
@@ -297,9 +296,7 @@ async function readOlderRuns(page) {
     page.busy = true; redrawRuns(page);
     try {
         const url = page.workflowId ? `/api/workflows/${page.workflowId}/runs` : `/api/scheduled/jobs/${page.jobId}/runs`;
-        const resp = await fetch(`${url}?limit=${RUNS_PAGE}&offset=${page.rows.length}`);
-        if (!resp.ok) throw new Error('not read');
-        const data = await resp.json();
+        const data = await apiFetch(`${url}?limit=${RUNS_PAGE}&offset=${page.rows.length}`, { server: LOCAL_SERVER });
         const have = new Set(page.rows.map(r => r.id));
         page.rows = page.rows.concat((data.runs || []).filter(r => !have.has(r.id)));
         if (Number.isFinite(data.total)) page.total = data.total;

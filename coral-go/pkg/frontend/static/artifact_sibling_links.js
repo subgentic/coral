@@ -1,5 +1,5 @@
 /* Relative Markdown references open only a uniquely named artifact of this team. */
-import { serverFetch } from './server_base.js';
+import { apiFetch } from './server_base.js';
 export async function linkSiblings(root, { server, board, filename, open }) {
     const refs = [...root.querySelectorAll('a[data-file-ref-raw]')];
     const plain = a => { const path = a.getAttribute('data-file-ref-raw'), span = document.createElement('span'); span.className = 'blocked-link'; span.title = `Link not opened: ${path}`; span.textContent = a.textContent === path ? path : `${a.textContent} (${path})`; a.replaceWith(span); };
@@ -9,8 +9,7 @@ export async function linkSiblings(root, { server, board, filename, open }) {
     try {
         for (let page = 0; page < 4; page++) {
             const q = new URLSearchParams({ team: board, limit: '200', ...(cursor ? { cursor } : {}) });
-            const r = await serverFetch(server, `/api/team-artifacts?${q}`); if (!r.ok) throw new Error('Files unavailable');
-            const data = await r.json(); rows.push(...(data.artifacts || [])); cursor = data.next_cursor || ''; if (!cursor) break;
+            const data = await apiFetch(`/api/team-artifacts?${q}`, { server }); rows.push(...(data.artifacts || [])); cursor = data.next_cursor || ''; if (!cursor) break;
         }
     } catch { refs.forEach(plain); return; }
     if (!root.isConnected) return;

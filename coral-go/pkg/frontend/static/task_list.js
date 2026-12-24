@@ -6,7 +6,7 @@ import { pollEvery, afterPause, isBusyStatus, busyRetryingText, machineOf } from
 import { platform } from './platform/detect.js';
 import { loadSubagents, _claimedFor, _subagentTooltip, subagentToTaskRow } from './subagents.js';
 import { _currentBoardKey, agentTaskScope } from './task_board_context.js';
-import { pathId, boardFetch, serverFetch, serverForSession, fetchValidated, dropBody, isCloud, serverUrl, splitKey } from './server_base.js';
+import { pathId, boardFetch, apiFetch, serverForSession, fetchValidated, dropBody, isCloud, serverUrl, splitKey } from './server_base.js';
 import { EMPTY as TASK_EMPTY, SORT_LABEL as taskSortLabel, isQuery, loadFilters as loadTaskFilters, phases as taskPhases, toParams as taskParams, saveFilters as saveTaskFilters } from './task_filters.js';
 import { browserLocal } from './safe_storage.js';
 import { showToast, escapeHtml } from './utils.js';
@@ -135,9 +135,7 @@ export async function loadAgentTasks(agentName, sessionId, options) {
         const params = new URLSearchParams();
         if (sid) params.set("session_id", sid);
         const qs = params.toString() ? `?${params}` : "";
-        const resp = await serverFetch(serverForSession(agentName, sid), `/api/sessions/live/${encodeURIComponent(agentName)}/tasks${qs}`, options);
-        if (!resp.ok) throw new Error(`tasks fetch failed: ${resp.status}`);
-        const tasks = await resp.json();
+        const tasks = await apiFetch(`/api/sessions/live/${encodeURIComponent(agentName)}/tasks${qs}`, { ...options, server: serverForSession(agentName, sid) });
         if (sid && state.currentSession?.session_id !== sid) return;
         state.currentAgentTasks = tasks;
     } catch (e) {

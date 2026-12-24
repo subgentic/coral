@@ -12,7 +12,7 @@ import { teamLabel, nativeSavedSourceAllowed } from './server_status.js';
 import { whenText } from './when_text.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
-import { sessionServer, normServer, serverFetch, identityKey, LOCAL_SERVER, isCloud, nativeSaved, personalInboxSources, personalInboxAllowed, personalInboxNotice } from './server_base.js';
+import { sessionServer, normServer, serverFetch, apiFetch, identityKey, LOCAL_SERVER, isCloud, nativeSaved, personalInboxSources, personalInboxAllowed, personalInboxNotice } from './server_base.js';
 import { savedChanged, setSavedCount, setScopedCount, wantAllScope, validSavedItem, savedShowing, savedViewShowing, currentScope } from './saved_marks.js';
 import { withScope, scopeHeading, scopeEmpty, ALL } from './saved_scope.js';
 import { effectiveLiveViewMode, setLiveViewMode, jumpToLiveMessage } from './live_chat.js';
@@ -119,12 +119,7 @@ async function load() {
     // A scope belongs to one server: only that one is asked (this computer when it is the hub's own).
     const remotes = scope.kind !== 'all' ? (normServer(scope.server) === LOCAL_SERVER ? [] : [{ id: scope.server, label: serverName(scope.server) }])
         : state.hub ? (state.servers || []).filter(s => s && s.id && s.id !== LOCAL_SERVER && s.status === 'online') : [];
-    const read = async (server) => {
-        const r = await serverFetch(server, '/api/saved' + withScope(savedQuery(filters), scope));
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const d = await r.json();
-        return { server, d };
-    };
+    const read = async (server) => ({ server, d: await apiFetch('/api/saved' + withScope(savedQuery(filters), scope), { server }) });
     const onlyRemote = scope.kind !== 'all' && normServer(scope.server) !== LOCAL_SERVER;
     const [local, ...others] = await Promise.all([onlyRemote ? Promise.resolve(null) : read(LOCAL_SERVER), ...remotes.map(s => read(s.id).catch(() => ({ server: s.id, failed: true, label: s.label || s.id })))]);
     if (mine !== loadSeq) return; // a newer read was asked for while this one was on its way: it draws the list

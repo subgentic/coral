@@ -3,7 +3,7 @@
 
 import { state } from './state.js';
 import { showToast, sanitizeMarkdown } from './utils.js';
-import { serverFetch, serverForSession, sessionServer, responseUpdateError } from './server_base.js';
+import { serverFetch, apiFetch, serverForSession, sessionServer } from './server_base.js';
 import { whenText } from './when_text.js';
 import { currentServer, pathId } from './server_base.js';
 
@@ -26,9 +26,7 @@ export async function loadAgentNotes(agentName, sessionId, options) {
         const params = new URLSearchParams();
         if (sid) params.set("session_id", sid);
         const qs = params.toString() ? `?${params}` : "";
-        const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(agentName)}/notes${qs}`, options);
-        if (!resp.ok) throw await responseUpdateError(resp, server) || new Error(`notes fetch failed: ${resp.status}`);
-        const notes = await resp.json();
+        const notes = await apiFetch(`/api/sessions/live/${encodeURIComponent(agentName)}/notes${qs}`, { ...options, server });
         if (sid && (state.currentSession?.session_id !== sid || sessionServer(state.currentSession) !== server)) return;
         _notesUpdate = '';
         _notes = Array.isArray(notes) ? notes.filter(n => n && String(n.content || '').trim()) : [];
