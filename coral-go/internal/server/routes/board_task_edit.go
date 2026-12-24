@@ -349,9 +349,12 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	if h.refuseArchivedAssignee(w, r.Context(), project, body.Assignee) {
 		return
 	}
-	current := ""
-	if t, err := h.bs.GetTask(r.Context(), project, taskID); err == nil && t != nil && t.AssignedTo != nil {
-		current = *t.AssignedTo
+	current, prevStatus := "", ""
+	if t, err := h.bs.GetTask(r.Context(), project, taskID); err == nil && t != nil {
+		prevStatus = t.Status
+		if t.AssignedTo != nil {
+			current = *t.AssignedTo
+		}
 	}
 	if !board.SameIdentity(body.Assignee, current) && h.refuseUnknownAssignee(w, r, project, body.Assignee, "") {
 		return
@@ -415,6 +418,14 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 		}
 		if movedReview && current != "" && !strings.EqualFold(current, body.Assignee) {
 			h.postNotice(ctx, project, fmt.Sprintf("@%s Review task #%d (the review of #%d) moved to %s: you are off that review, and your verdict on it is no longer asked for.", current, task.ID, task.Workflow.ReviewOf, body.Assignee))
+		}
+		if prevStatus == "in_progress" && !movedReview && current != "" && !board.SameIdentity(current, body.Assignee) {
+			// The previous owner is mid-work: tell them it is no longer theirs, so they stop and do not finish a duplicate.
+			to := body.Assignee
+			if to == "" {
+				to = "no one (it is back in the queue)"
+			}
+			h.postNotice(ctx, project, fmt.Sprintf("@%s Task #%d was taken from you and given to %s: stop working on it, and do not submit or complete it. Release anything you hold for it. Your work so far is not lost: tell the new owner what you did.", current, task.ID, to))
 		}
 		if body.Assignee != "" && task.Status == "pending" && !task.Quiet(time.Now()) {
 			if hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, body.Assignee, task.ID); !hasActive {
