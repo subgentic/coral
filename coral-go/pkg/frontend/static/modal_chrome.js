@@ -5,7 +5,6 @@
  * opens; those are closed through their window functions, which exist by the
  * time such a dialog can be visible. */
 
-import { hideRestartModal } from './controls.js';
 import { attachDialogFocus, restoreDialogFocus } from './dialog_focus.js';
 import { trapTarget } from './focus_trap.js';
 
@@ -29,7 +28,7 @@ const DIALOGS = Object.assign(Object.create(null), { // no prototype: an element
     'launch-modal': { hide: byWindow('hideLaunchModal'), backdrop: true },
     'resume-modal': { hide: byWindow('hideResumeModal'), backdrop: true },
     'settings-modal': { hide: byWindow('hideSettingsModal'), backdrop: true },
-    'restart-modal': { hide: () => hideRestartModal(), backdrop: true },
+    'restart-modal': { backdrop: true }, // hidden by display none, as an unlisted dialog is (what hideRestartModal does): no import of restart_flow.js, which sat in a 49-module import cycle (#28954)
     'macro-modal': { backdrop: true },
     'jump-modal': { backdrop: true }, // Jump to (Cmd/Ctrl+K, #10579): hidden by display none, as an unlisted dialog is
     'alert-modal': { hide: byWindow('hideAlertModal'), backdrop: true },
