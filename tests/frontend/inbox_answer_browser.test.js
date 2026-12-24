@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady } = require('./helpers/wait');
+const { openFolded } = require('./helpers/needs_ledger');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -104,6 +105,7 @@ const { coralReady } = require('./helpers/wait');
                 })()`);
                 await ev(`import((window.__coralStatic||'/static/')+'operator_asks.js').then(m=>m.refreshOperatorAsks(true)).then(()=>{window.switchNavTab('hub-inbox');return import((window.__coralStatic||'/static/')+'inbox_tab.js')}).then(m=>m.selectInboxTab('needs')).then(()=>true)`);
                 await waitFor(`document.querySelectorAll('#group-table-view .inbox-answer').length===${labels.length}`, at+': all choices drawn',10000);
+                await openFolded(ev, waitFor); // task #28842: a permission row opens before its choices are drawn
                 await waitFor(`(()=>{const b=document.querySelector('#group-table-view .inbox-answer');if(window.__nativeButton!==b){window.__nativeButton=b;window.__nativeAt=performance.now();return false;}return performance.now()-window.__nativeAt>500;})()`,at+': same choice armed and settled',8000);
                 const tap=await ev(`(()=>{const b=document.querySelector('#group-table-view .inbox-answer');b.scrollIntoView({block:'center',behavior:'instant'});const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);return{x,y,hit:!!hit&&(hit===b||b.contains(hit)),html:hit?.outerHTML.slice(0,250)};})()`);
                 await shot(`inbox-native-${kind}-${mixed?'mixed':'mail'}-390`);
