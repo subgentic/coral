@@ -13,7 +13,7 @@ import { loadStyles } from './lazy_styles.js';
 import { isCloud } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { isPhoneLayout } from './phone_layout.js';
-import { poolNavItems, queryOfKey, keyOfQuery } from './task_pools_data.js'; // the Task pools' addresses and sidebar rows (task #29055): pure, the view itself loads with the tab
+const { poolNavItems, queryOfKey, keyOfQuery } = await importOnce('./task_pools_data.js'); // the Task pools' addresses and sidebar rows (task #29055): pure, the view itself loads with the tab
 const { docsButton } = await importOnce('./docs_link.js'); // loaded once (it registers its action), like the other lazy parts
 import { repaintPhoneBarSearch } from './phone_bar.js';
 const VL = await importOnce('./view_list.js'); // the left navbar: the same list Automations, Skills and the Inbox draw (#18719)

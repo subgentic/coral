@@ -6,7 +6,7 @@ import { importOnce } from './import_once.js';
 import { isCloud, serverFetch } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { whenText } from './when_text.js';
-import { poolKey, idleCount, plural } from './task_pools_data.js';
+const { poolKey, idleCount, plural } = await importOnce('./task_pools_data.js');
 const V = await importOnce('./analytics_viz.js');
 const { agentLink } = await importOnce('./agent_link.js');
 const { el } = V;
@@ -28,7 +28,7 @@ export function createTaskPoolsView() {
         if (isCloud()) { if (list === null) { list = []; bump(); } return; } // the pools are read at the computer itself
         asked = true;
         try {
-            const r = await fetch('/api/task-pools', { cache: 'no-store' });
+            const r = await serverFetch('local', '/api/task-pools', { cache: 'no-store' });
             if (!r.ok) {
                 const next = [], text = r.status === 403 ? 'Task pools are for the person at this computer.' : 'The task pools could not be read.';
                 if (list === null || error !== text || list.length) { list = next; error = text; bump(); }
@@ -44,7 +44,7 @@ export function createTaskPoolsView() {
         if (candidates.has(team)) return;
         candidates.set(team, null);
         try {
-            const r = await fetch(`/api/board/${encodeURIComponent(team)}/subscribers`, { cache: 'no-store' });
+            const r = await serverFetch('local', `/api/board/${encodeURIComponent(team)}/subscribers`, { cache: 'no-store' });
             const subs = r.ok ? await r.json() : [];
             candidates.set(team, (Array.isArray(subs) ? subs : []).filter(s => s && s.is_active && s.subscriber_id).map(s => String(s.subscriber_id)).sort((a, b) => a.localeCompare(b)));
         } catch { candidates.delete(team); return; }
@@ -72,7 +72,7 @@ export function createTaskPoolsView() {
         host.append(el('h2', 'queue-tab-title', words(p.name)));
         const desc = el('p', 'queue-tab-desc'); desc.append('Task pools · ', link(words(p.board), () => openTeam(p.board), `Open the team ${words(p.board)}`));
         if (p.builtin) desc.append(' · everyone on the team');
-        if (p.auto_launch || p.launch_template) desc.append(' ', el('span', 'queue-pool-chip', p.auto_launch ? `Launches agents${p.launch_template ? ` from ${words(p.launch_template)}` : ''}` : `Template: ${words(p.launch_template)}`));
+        if (p.auto_launch || p.launch_template) desc.append(' ', el('span', 'chip queue-pool-chip', p.auto_launch ? `Launches agents${p.launch_template ? ` from ${words(p.launch_template)}` : ''}` : `Template: ${words(p.launch_template)}`));
         host.append(desc);
         const tiles = el('div', 'queue-pool-tiles'); tiles.setAttribute('role', 'list'); tiles.setAttribute('aria-label', 'Summary');
         for (const [label, value] of [['Members', (p.members || []).length], ['Idle', idleCount(p)], ['Waiting', p.queued_count || 0], ['Parked', p.parked_count || 0]]) { const t = tile(label, value); t.setAttribute('role', 'listitem'); tiles.append(t); }
@@ -119,20 +119,17 @@ export function createTaskPoolsView() {
         const qs = p.queued_tasks || [];
         if (!qs.length) note(sec, 'No ready task is waiting in this pool.');
         else {
-            const table = el('table', 'queue-pool-tasks'); table.setAttribute('aria-label', 'Tasks waiting in the pool');
-            const head = el('tr'); for (const t of ['Task', 'Priority', 'Goal', 'Waiting']) { const th = el('th', null, t); th.scope = 'col'; head.append(th); }
-            const thead = el('thead'); thead.append(head); table.append(thead);
-            const tbody = el('tbody');
+            const list = el('ul', 'queue-pool-tasks'); list.setAttribute('aria-label', 'Tasks waiting in the pool');
             for (const t of qs) {
-                const tr = el('tr'); tr.dataset.task = String(t.id);
-                const c1 = el('td', 'queue-pool-task'); c1.append(taskLink(p, t.id, t.title), ` ${words(t.title)}`);
-                const c2 = el('td'); c2.append(el('span', `queue-pool-priority queue-pool-priority-${PRIORITY_WORD[t.priority] ? t.priority : 'medium'}`, PRIORITY_WORD[t.priority] || words(t.priority)));
-                const c3 = el('td');
-                if (t.goal_id) { const g = link(`#${t.goal_id}`, () => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(p.board, t.goal_id)), `Goal #${t.goal_id}: ${words(t.goal_title)}`); g.title = words(t.goal_title); c3.append(g, ` ${words(t.goal_title || '')}`); } else c3.append('None');
-                const c4 = el('td'); const when = el('time', null, whenText(t.created_at)); when.dateTime = t.created_at; when.title = t.created_at; c4.append(when);
-                tr.append(c1, c2, c3, c4); tbody.append(tr);
+                const li = el('li', 'queue-pool-waiting'); li.dataset.task = String(t.id);
+                const c1 = el('span', 'queue-pool-task'); c1.append(taskLink(p, t.id, t.title), ` ${words(t.title)}`);
+                const c2 = el('span', 'queue-pool-cell'); c2.append(el('span', `queue-pool-priority queue-pool-priority-${PRIORITY_WORD[t.priority] ? t.priority : 'medium'}`, PRIORITY_WORD[t.priority] || words(t.priority)));
+                const c3 = el('span', 'queue-pool-cell');
+                if (t.goal_id) { const g = link(`#${t.goal_id}`, () => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(p.board, t.goal_id)), `Goal #${t.goal_id}: ${words(t.goal_title)}`); g.title = words(t.goal_title); c3.append(g, ` ${words(t.goal_title || '')}`); } else c3.append('No goal');
+                const c4 = el('span', 'queue-pool-cell queue-pool-age'); const when = el('time', null, whenText(t.created_at)); when.dateTime = t.created_at; when.title = t.created_at; c4.append(when);
+                li.append(c1, c2, c3, c4); list.append(li);
             }
-            table.append(tbody); const wrap = el('div', 'queue-pool-tablewrap'); wrap.append(table); sec.append(wrap);
+            sec.append(list);
             if ((p.queued_count || 0) > qs.length) note(sec, `Showing the first ${qs.length} of ${p.queued_count} waiting tasks.`);
         }
         const parked = p.parked_count || 0;

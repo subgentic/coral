@@ -68,25 +68,25 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['4Members', '1Idle', '3Waiting', '2Parked'], 'the counts');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-member')].map(li => [li.dataset.member, li.querySelector('.queue-pool-state').textContent, li.querySelector('.queue-pool-doing')?.textContent.replace(/\\s+/g, ' ').trim() || ''])`),
                 [['Dev A', 'Working', '#41 Pool routing'], ['Dev B', 'Idle', ''], ['Dev C', 'Sleeping', ''], ['Dev D', 'Offline', '']], 'each member, its state, and the task a busy one is on');
-            assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-tasks tbody tr')].map(tr => [...tr.cells].slice(0, 3).map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`),
-                [['#52 Fix the claim path', 'High', '#474 Pools'], ['#53 Add the <b>overview</b> read', 'Low', 'None']], 'the waiting tasks: id, title (as text), priority, goal');
-            const ages = await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-tasks tbody tr td:last-child time')].map(t => t.textContent)`);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-waiting')].map(tr => [...tr.children].slice(0, 3).map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`),
+                [['#52 Fix the claim path', 'High', '#474 Pools'], ['#53 Add the <b>overview</b> read', 'Low', 'No goal']], 'the waiting tasks: id, title (as text), priority, goal');
+            const ages = await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-waiting .queue-pool-age time')].map(t => t.textContent)`);
             assert.ok(ages.length === 2 && ages[0] && ages[1] === '5 min ago', 'the age of each: ' + ages);
             assert.equal(await text('#queue-tab-body .queue-pool-section:nth-of-type(2) .queue-tab-note'), 'Showing the first 2 of 3 waiting tasks.');
             assert.match(await text('#queue-tab-body .queue-pool-parked'), /^2 tasks in this pool are parked or in a backlog goal: nobody is given those\. Open the team’s tasks$/);
             assert.equal(await ev(`document.documentElement.scrollWidth > innerWidth + 1`), false, w + ': no sideways page scroll');
-            if (mobile) assert.equal(await ev(`getComputedStyle(document.querySelector('#queue-tab-body .queue-pool-tasks tr')).display`), 'block', '390: a waiting task is a stacked card');
+            if (mobile) assert.equal(await ev(`getComputedStyle(document.querySelector('#queue-tab-body .queue-pool-waiting')).gridTemplateColumns.split(' ').length`), 1, '390: a waiting task is a stacked card');
             else assert.equal(new Set(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-tile')].map(x => Math.round(x.getBoundingClientRect().top))`)).size, 1, '1280: four tiles in one row');
             await ev(framesJs(2));
             await shot(`pool-${w}`);
 
             // add: the pool's members are left out of the list, an agent who left is not offered; Add posts, the view reads again
             assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-pool-add-select option')].map(o => o.textContent)`), ['Add an agent…', 'Dev E', 'Dev F'], 'only agents of the team who are not in the pool');
-            await ev(`const s = document.getElementById('queue-pool-add-select'); s.value = 'Dev E'; s.dispatchEvent(new Event('change', { bubbles: true })); [...document.querySelectorAll('#queue-tab-body button')].find(b => b.textContent === 'Add').click(); true`);
+            await ev(`{ const s = document.getElementById('queue-pool-add-select'); s.value = 'Dev E'; s.dispatchEvent(new Event('change', { bubbles: true })); [...document.querySelectorAll('#queue-tab-body button')].find(b => b.textContent === 'Add').click(); } true`);
             await waitFor(`document.querySelectorAll('#queue-tab-body .queue-pool-member').length === 5`, 'Dev E joins', 10000);
             assert.deepEqual(await ev(`window.__memberCalls.at(-1)`), ['POST', '/api/board/coral-go-team/pools/3/members', '{"member":"Dev E"}']);
             // a refused add says why, inline, and the view stays
-            await ev(`const s = document.getElementById('queue-pool-add-select'); s.value = 'Dev F'; s.dispatchEvent(new Event('change', { bubbles: true })); [...document.querySelectorAll('#queue-tab-body button')].find(b => b.textContent === 'Add').click(); true`);
+            await ev(`{ const s = document.getElementById('queue-pool-add-select'); s.value = 'Dev F'; s.dispatchEvent(new Event('change', { bubbles: true })); [...document.querySelectorAll('#queue-tab-body button')].find(b => b.textContent === 'Add').click(); } true`);
             await waitFor(`document.querySelector('#queue-tab-body .queue-pool-section [role="alert"]')?.textContent === 'Dev F is not on this team.'`, 'the refusal is told', 10000);
             assert.equal(await ev(`document.querySelectorAll('#queue-tab-body .queue-pool-member').length`), 5);
             // remove
@@ -96,7 +96,7 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['4Members', '1Idle', '3Waiting', '2Parked'], 'Dev E is idle, Dev B left: one idle');
 
             // a task's number opens the task on its team's page
-            await ev(`document.querySelector('#queue-tab-body .queue-pool-tasks tbody tr .queue-pool-link').click(); true`);
+            await ev(`document.querySelector('#queue-tab-body .queue-pool-waiting .queue-pool-link').click(); true`);
             await waitFor(`location.pathname.includes('/team/coral-go-team/tasks/52')`, 'the task opens', 10000);
             await ev(`window.history.back(); true`);
             await waitFor(`location.search === '?task_pool=coral-go-team/3' && !!document.querySelector('#queue-tab-body .queue-pool-tasks')`, 'Back returns to the pool', 10000);
@@ -130,9 +130,10 @@ const STUB = `(() => { const real = window.fetch.bind(window);
         await waitFor(`window.__poolReads >= ${before + 2}`, 'the view reads on its own beat while it is on screen', 10000);
         await ev(`window.switchNavTab('agents'); true`);
         await waitFor(`document.body.dataset.navTab === 'agents'`, 'left Queues', 10000);
-        await ev(`new Promise(r => setTimeout(r, 300)); true`);
+        await ev(`window.__beats = 0; window.__beatTimer = setInterval(() => window.__beats++, 100); true`);
+        await waitFor(`window.__beats >= 3`, 'the last read has settled', 10000);
         const left = await ev(`window.__poolReads`);
-        await ev(`new Promise(r => setTimeout(r, 1600)); true`);
+        await waitFor(`window.__beats >= 19`, 'four poll beats pass', 10000);
         assert.equal(await ev(`window.__poolReads`), left, 'no read once Queues is left (four beats passed)');
 
         // no pool: no section, the resources read as before; a refused read leaves the page whole
