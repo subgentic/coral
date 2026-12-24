@@ -77,7 +77,7 @@ func (h *ChiefChecksHandler) AddTemplateReminders(ctx context.Context, board, se
 		case "every":
 			check.ScheduleKind, check.EveryMinutes = "interval", r.EveryMinutes
 			if r.EveryMinutes < minSelfReminderMinutes {
-				why("a reminder can repeat at most every 15 minutes")
+				why("a reminder can repeat at most every 5 minutes")
 				continue
 			}
 		case "daily", "weekdays", "weekly", "cron":
@@ -95,7 +95,7 @@ func (h *ChiefChecksHandler) AddTemplateReminders(ctx context.Context, board, se
 			check.At = line
 		}
 		if r.Kind == "cron" && store.CronLeastGap(line) < minSelfReminderMinutes*time.Minute {
-			why("a reminder can repeat at most every 15 minutes")
+			why("a reminder can repeat at most every 5 minutes")
 			continue
 		}
 		if active >= maxAgentReminders {

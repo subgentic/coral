@@ -25,7 +25,7 @@ import (
 const (
 	maxAgentReminders        = 20  // active reminders one agent may have set for itself
 	maxOrchestratorReminders = 50  // active reminders an Orchestrator may have set on one team
-	minSelfReminderMinutes   = 15  // an agent's own recurring reminder runs no faster than this
+	minSelfReminderMinutes   = 5   // an agent's own recurring reminder runs no faster than this
 	maxReminderHorizonDays   = 364 // a one-time reminder is at most this far ahead: its yearly cron line (minute, day, month) then first matches on its own date, never earlier (365 and 366 days ahead match this year first, #19264)
 )
 
@@ -366,11 +366,11 @@ func (h *ChiefChecksHandler) applyReminderSchedule(w http.ResponseWriter, check 
 		}
 	}
 	if origin != "operator" && check.ScheduleKind == "interval" && check.EveryMinutes < minSelfReminderMinutes {
-		errBadRequest(w, "an agent's reminder can repeat at most every 15 minutes")
+		errBadRequest(w, "an agent's reminder can repeat at most every 5 minutes")
 		return false
 	}
 	if origin != "operator" && check.ScheduleKind == "cron" && store.CronLeastGap(line) < minSelfReminderMinutes*time.Minute {
-		errBadRequest(w, "an agent's reminder can repeat at most every 15 minutes")
+		errBadRequest(w, "an agent's reminder can repeat at most every 5 minutes")
 		return false
 	}
 	return true
