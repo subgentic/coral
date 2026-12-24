@@ -53,10 +53,8 @@ func (s *TaskStore) ListAgentTasks(ctx context.Context, agentName string, sessio
 	if err != nil {
 		return nil, err
 	}
-	for i := range tasks {
-		if err := s.hydrateAgentTask(ctx, &tasks[i]); err != nil {
-			return nil, err
-		}
+	if err := s.hydrateAgentTasks(ctx, tasks); err != nil {
+		return nil, err
 	}
 	return tasks, nil
 }
@@ -81,10 +79,10 @@ func (s *TaskStore) ListAgentTasksForSessions(ctx context.Context, sessionIDs []
 		 FROM agent_tasks WHERE session_id IN (SELECT value FROM json_each(?)) ORDER BY session_id, sort_order`, ids); err != nil {
 		return nil, err
 	}
+	if err := s.hydrateAgentTasks(ctx, tasks); err != nil {
+		return nil, err
+	}
 	for i := range tasks {
-		if err := s.hydrateAgentTask(ctx, &tasks[i]); err != nil {
-			return nil, err
-		}
 		if tasks[i].SessionID != nil {
 			out[*tasks[i].SessionID] = append(out[*tasks[i].SessionID], tasks[i])
 		}

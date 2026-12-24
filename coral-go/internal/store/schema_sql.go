@@ -427,6 +427,7 @@ CREATE TABLE IF NOT EXISTS agent_tasks (
 	created_at  TEXT NOT NULL,
 	updated_at  TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_agent_tasks_session ON agent_tasks(session_id, sort_order);
 
 CREATE TABLE IF NOT EXISTS agent_notes (
 	id          INTEGER PRIMARY KEY AUTOINCREMENT,

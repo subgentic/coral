@@ -364,6 +364,7 @@ type listData struct {
 	boardSubs                                    map[string]*board.Subscriber
 	currentTasks                                 map[string]board.CurrentTask // the task each assignee is on, by board and assignee (#21685)
 	unread                                       map[string]int
+	settingsStamps                               map[string]time.Time // when each session's model or level was last set and taken, read once for the list (#28935); nil when it could not be read
 }
 
 // readListData runs the enrichment reads for agents. They don't depend on each other: they run concurrently, a few
@@ -374,7 +375,11 @@ func (h *SessionsHandler) readListData(ctx context.Context, trace *phaseTrace, a
 	sessionIDs := make([]string, 0, len(agents))
 	sessionNames := make([]string, 0, len(agents))
 	sessionAgents := make(map[string]string, len(agents))
+	allSessionIDs := make([]string, 0, len(agents)) // every row's, sleeping ones too: each row's model chip reads its stamp
 	for _, a := range agents {
+		if a.SessionID != "" {
+			allSessionIDs = append(allSessionIDs, a.SessionID)
+		}
 		if a.SessionID != "" && !lv.sleeping[a.SessionID] {
 			sessionIDs = append(sessionIDs, a.SessionID)
 			sessionNames = append(sessionNames, a.TmuxSession)
@@ -406,6 +411,11 @@ func (h *SessionsHandler) readListData(ctx context.Context, trace *phaseTrace, a
 			}
 		},
 		func() { d.stateEvents, _ = h.ts.GetSessionStateEvents(ctx, sessionIDs) },
+		func() {
+			if st, err := h.ss.SessionSettingsStamps(ctx, allSessionIDs); err == nil {
+				d.settingsStamps = st
+			}
+		},
 		func() {
 			var rows map[string]store.LatestGoal
 			rows, goalsErr = h.ts.GetLatestGoalRows(ctx, sessionIDs)
@@ -668,7 +678,7 @@ func (h *SessionsHandler) agentRow(trace *phaseTrace, agent AgentInfo, lv liveIn
 		}
 		addCapabilities(entry, extra.Capabilities)
 	}
-	h.addTranscriptModel(entry, sid, observedModel)
+	h.addTranscriptModel(entry, sid, observedModel, d.settingsStamps)
 
 	// Include token usage data if available
 	if usage, ok := d.tokenUsage[sid]; ok {
