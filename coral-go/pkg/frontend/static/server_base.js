@@ -135,7 +135,12 @@ export async function apiFetch(url, options) {
     const { target, init, server } = apiTargetInit(url, options);
     const resp = await fetch(target, init);
     if (!resp.ok) throw await (await importOnce('./computer_update_error.js')).httpError(resp, server);
-    return resp.status === 204 ? {} : resp.json();
+    if (resp.status === 204) return {};
+    if (typeof resp.text === 'function') {
+        const text = await resp.text().catch(() => '');
+        return text ? JSON.parse(text) : (typeof resp.json === 'function' ? resp.json().catch(() => ({})) : {});
+    }
+    return resp.json();
 }
 
 /** Optional JSON read: returns parsed JSON on 2xx, or null on non-2xx, invalid JSON, or network error. */

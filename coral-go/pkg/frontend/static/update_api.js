@@ -9,7 +9,7 @@
  *     checked_at?, install_kind? (homebrew|unsupported), upgrade_command?, auto? }
  * The fields marked ? are not in the design yet; the UI treats each as absent when it is not sent. */
 
-import { serverBase, isLocalServer, apiRead } from './server_base.js';
+import { serverBase, isLocalServer, apiRead, apiFetch } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { setUpdatesEnabled } from './update_flag.js';
 const { noteRelaunchSent } = await importOnce('./relaunch_badge.js'); // lazy modules load the others they need through importOnce
@@ -267,8 +267,7 @@ export function checkAnswerToast(answer, s) {
 /** Save "Check for updates automatically". */
 export async function savePrefs({ auto }, was = {}) {
     if (serverHas.autoPref && auto !== undefined && !!auto !== (was.auto !== false)) {
-        const resp = await fetch(ROUTES.prefs, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto: !!auto }) });
-        if (!resp.ok) throw new Error('Could not save the update settings.');
+        await apiFetch(ROUTES.prefs, { method: 'PUT', json: { auto: !!auto } });
     }
 }
 
@@ -276,8 +275,7 @@ const AUTO_INSTALL_STATES = ['off', 'waiting', 'soon', 'backoff', 'started', 'no
 
 /** Save "Install updates automatically when idle" (an ordinary setting: PUT /api/settings { update_auto_install }). */
 export async function saveAutoInstall(on) {
-    const resp = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ update_auto_install: !!on }) });
-    if (!resp.ok) throw new Error('Could not save the update settings.');
+    await apiFetch('/api/settings', { method: 'PUT', json: { update_auto_install: !!on } });
 }
 
 /** What the control says about the install that Coral does by itself when it is idle (#11170): a short phrase for the control and a sentence for its name; nothing when the rule is off or not drawn by this server. */
@@ -291,8 +289,7 @@ export function idleInstallWords(s) {
 
 /** Save the update channel (an ordinary setting: PUT /api/settings { update_channel }); throws with the server's reason when it refuses. */
 export async function saveChannel(channel) {
-    const resp = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ update_channel: channel === 'agentic' ? 'agentic' : 'approved' }) });
-    if (!resp.ok) throw new Error('Could not save the update channel.');
+    await apiFetch('/api/settings', { method: 'PUT', json: { update_channel: channel === 'agentic' ? 'agentic' : 'approved' } });
 }
 
 /** How long an update has been ready, as the three states of the control. */

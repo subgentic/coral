@@ -3,6 +3,7 @@ import { state } from './state.js';
 import { redrawLiveList } from './list_hooks.js';
 import { isServerShownOnRows, isRowLineShown, setRowLineShown } from './session_rows.js';
 import { browserLocal } from './safe_storage.js';
+import { apiFetch } from './server_base.js';
 
 export async function toggleShowServer() {
     const previous = state.settings?.show_session_server;
@@ -10,12 +11,7 @@ export async function toggleShowServer() {
     state.settings = { ...state.settings, show_session_server: next ? 'True' : 'False' };
     redrawLiveList();
     try {
-        const resp = await fetch('/api/settings', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ show_session_server: next }),
-        });
-        if (!resp.ok) throw new Error(`settings ${resp.status}`);
+        await apiFetch('/api/settings', { method: 'PUT', json: { show_session_server: next } });
     } catch (e) {
         console.error('Failed to save computer display setting:', e);
         state.settings = { ...state.settings, show_session_server: previous };

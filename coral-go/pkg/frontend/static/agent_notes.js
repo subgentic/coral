@@ -3,7 +3,7 @@
 
 import { state } from './state.js';
 import { showToast, sanitizeMarkdown } from './utils.js';
-import { serverFetch, apiFetch, serverForSession, sessionServer } from './server_base.js';
+import { apiFetch, serverForSession, sessionServer } from './server_base.js';
 import { whenText } from './when_text.js';
 import { currentServer, pathId } from './server_base.js';
 
@@ -161,22 +161,13 @@ async function saveContent(id, content) {
         if (id === 'new') {
             if (empty) return;
             const sid = state.currentSession.session_id;
-            const resp = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(agentName)}/notes`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content, session_id: sid }),
-            });
-            const created = await resp.json();
+            const created = await apiFetch(`/api/sessions/live/${encodeURIComponent(agentName)}/notes`, { server, json: { content, session_id: sid } });
             _notes = [created, ..._notes];
         } else if (empty) { // a note emptied is removed, not kept as a blank card
-            await serverFetch(server, `/api/sessions/live/${encodeURIComponent(agentName)}/notes/${pathId(id)}`, { method: 'DELETE' });
+            await apiFetch(`/api/sessions/live/${encodeURIComponent(agentName)}/notes/${pathId(id)}`, { server, method: 'DELETE' });
             _notes = _notes.filter(n => String(n.id) !== String(id));
         } else {
-            await serverFetch(server, `/api/sessions/live/${encodeURIComponent(agentName)}/notes/${pathId(id)}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content }),
-            });
+            await apiFetch(`/api/sessions/live/${encodeURIComponent(agentName)}/notes/${pathId(id)}`, { server, method: 'PATCH', json: { content } });
             _notes = _notes.map(n => String(n.id) === String(id) ? { ...n, content, updated_at: new Date().toISOString() } : n);
         }
     } catch {

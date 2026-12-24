@@ -199,13 +199,6 @@
       ],
       "reason": "the auto-wake and hooks banners list this computer's own agents (read from /api/system/auto-wake and /hooks-status)"
     },
-    "workflow_agent.js": {
-      "count": 2,
-      "routes": [
-        "/api/sessions/launch"
-      ],
-      "reason": "authoring a workflow launches an agent on this computer"
-    },
     "worktrees_panel.js": {
       "count": 2,
       "routes": [

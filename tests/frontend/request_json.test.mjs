@@ -30,6 +30,10 @@ try {
     reply=response(204,'');
     assert.deepEqual(await apiFetch('/api/items',{json:null}),{});
     assert.equal(seen.url,'/api/items'); assert.equal(seen.init.body,'null');
+    reply=response(200,'');
+    assert.deepEqual(await apiFetch('/api/items',{method:'PUT',json:{b:1}}),{});
+    reply={ok:true,status:200,text:async()=>'',json:async()=>({mocked:1})};
+    assert.deepEqual(await apiFetch('/api/items'),{mocked:1});
     reply=response(403,'{"error":"operator_only","detail":1}');
     await assert.rejects(apiFetch('/api/items',{server:'x'}),e=>e.message==='operator_only'&&e.status===403&&e.data?.detail===1);
     reply=response(409,'{"error":"coral_too_old","min":"2.3.0"}');

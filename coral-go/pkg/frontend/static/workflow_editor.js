@@ -196,8 +196,7 @@ async function submitWorkflow(values) {
     try {
         await apiFetch(editingWorkflowId ? `/api/workflows/${editingWorkflowId}` : '/api/workflows', {
             method: editingWorkflowId ? 'PUT' : 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body),
+            json: body,
         });
     } catch (e) {
         let msg = e.message;

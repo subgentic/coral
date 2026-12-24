@@ -441,8 +441,7 @@ export async function savedSetDone(it, done, { undo = false } = {}) {
     const name = String(it.title || it.snippet || 'saved message').slice(0, 80);
     const feedback = beginInboxAction(node, `${done ? 'Marking done' : 'Reopening'}: ${name}…`);
     try {
-        const r = await serverFetch(it.server, `/api/saved/${it.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ done }) });
-        if (!r.ok) throw new Error('Could not change the saved message');
+        await apiFetch(`/api/saved/${it.id}`, { server: it.server, method: 'PATCH', json: { done } });
         ++loadSeq; // an older read must not overwrite the accepted edit
         const wasDone = !!it.done_at, next = { ...it, done_at: done ? new Date().toISOString() : null };
         const update = rows => rows.map(row => row.id === it.id && normServer(row.server) === normServer(it.server) ? next : row);

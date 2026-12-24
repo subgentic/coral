@@ -15,7 +15,7 @@
    Neither appears in the Coral Hub itself or in an agent popout. */
 
 import { state } from './state.js';
-import { isCloud, isHub, apiRead } from './server_base.js';
+import { isCloud, isHub, apiRead, apiFetch } from './server_base.js';
 import { isPopout } from './popout.js';
 import { escapeAttr, escapeHtml, showToast } from './utils.js';
 import { switchRow } from './switch_row.js';
@@ -38,7 +38,7 @@ const _pending = () => String((state.settings || {}).welcome_pending) === 'True'
 async function _saveSettings(values) {
     Object.assign(state.settings || (state.settings = {}), values);
     try {
-        await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+        await apiFetch('/api/settings', { method: 'PUT', json: values });
     } catch { /* kept for this page; the server asks again next launch */ }
 }
 
