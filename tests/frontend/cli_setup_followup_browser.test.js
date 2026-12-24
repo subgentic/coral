@@ -30,13 +30,17 @@ const BASE=require('./test_base').BASE;
    await ev(`document.querySelector('#settings-modal [data-on-click="hide-settings-modal"]')?.click();document.getElementById('settings-modal').style.display='none';true`);
    await ev(`window.__winClaude=true;true`); // a Windows server's Claude: the native installer, with its note (task #25804)
    await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'first_team.js');const p=m.firstTeamParts();const box=document.createElement('section');box.id='fixture-first-team';box.append(p.body,p.actions);document.body.append(box);return true;})()`);
-   await waitFor(`!!document.querySelector('#fixture-first-team .first-team-install')`,'missing provider install steps',8000);
-   const links=await ev(`Array.from(document.querySelectorAll('#fixture-first-team .first-team-install'),e=>({text:e.textContent,url:e.querySelector('a')?.href}))`);
+   // One provider at a time, Claude Code first, each with its one command (task #28972, the connect screen the Operator approved in task #28966: it replaced the list of every provider with its install page link).
+   await waitFor(`!!document.querySelector('#fixture-first-team .first-team-steps .first-team-command code')`,'missing provider install steps',8000);
+   const shown=()=>ev(`(()=>{const box=document.getElementById('fixture-first-team');return{picked:box.querySelector('.first-team-pick [aria-checked=true]')?.textContent,picks:Array.from(box.querySelectorAll('.first-team-pick [role=radio]'),b=>b.textContent),commands:Array.from(box.querySelectorAll('.first-team-command code'),c=>c.textContent),text:box.querySelector('.first-team-steps').textContent};})()`);
    if(process.env.CORAL_SCREENSHOT_DIR){await ev(`document.getElementById('fixture-first-team').scrollIntoView({block:'start'});true`);fs.writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/install-${width}.png`,Buffer.from((await Page.captureScreenshot({format:'png'})).data,'base64'));}
-   const first=e=>e.text.indexOf('1. Install it from the official ')>=0&&e.text.indexOf('install page')<e.text.indexOf('Or run this in a terminal:'); // the official page first, the command second (the Operator, task #25804)
-   check(links.length===2&&links.every(e=>first(e)&&e.url?.startsWith('https://example.com/install/')),`${width}: the official install page comes first ${JSON.stringify(links)}`);
-   check(links[0]?.text.includes('irm https://claude.ai/install.ps1 | iex')&&links[0].text.includes('Run this in PowerShell. Or, with Node.js 22 or later: npm install -g @anthropic-ai/claude-code')&&!links[0].text.includes('npm needs Node.js'),`${width}: Windows Claude: the native installer and its note ${JSON.stringify(links[0])}`);
-   check(links[1]?.text.includes('npm install -g fixture-cli')&&links[1].text.includes('npm needs Node.js'),`${width}: Codex: npm, with its Node line ${JSON.stringify(links[1])}`);
+   const claude=await shown();
+   check(claude.picked==='Claude Code'&&claude.picks.length===2&&claude.commands.length===1,`${width}: one provider at a time, Claude Code first ${JSON.stringify(claude)}`);
+   check(claude.commands[0]==='irm https://claude.ai/install.ps1 | iex'&&claude.text.includes('Run this in PowerShell. Or, with Node.js 22 or later: npm install -g @anthropic-ai/claude-code')&&!claude.text.includes('npm needs Node.js'),`${width}: Windows Claude: the native installer and its note ${JSON.stringify(claude)}`);
+   await ev(`document.querySelectorAll('#fixture-first-team .first-team-pick [role=radio]')[1].click();true`);
+   await waitFor(`document.querySelector('#fixture-first-team .first-team-pick [aria-checked=true]')?.textContent==='Codex'`,'Codex picked',8000);
+   const codex=await shown();
+   check(codex.commands.length===1&&codex.commands[0]==='npm install -g fixture-cli'&&codex.text.includes('npm needs Node.js installed.'),`${width}: Codex: npm, with its Node line ${JSON.stringify(codex)}`);
    await ev(`window.__winClaude=false;document.getElementById('fixture-first-team')?.remove();true`);
   }
   await ev(`(async()=>{const {detect}=await import((window.__coralStatic||'/static/')+'provider_detect.js');const real=fetch;window.__early=null;window.__settled=false;window.fetch=(u,o)=>{const p=new URL(String(u),location.href);if(p.pathname!=='/api/system/cli-check')return real(u,o);const t=p.searchParams.get('type'),answer=d=>new Response(JSON.stringify(d),{headers:{'Content-Type':'application/json'}});if(t==='claude')return new Promise(r=>window.__releaseSlow=()=>r(answer({found:false})));return Promise.resolve(answer({found:true,signed_in:true,path:'/fixture/codex'}));};window.__detection=detect(false,['claude','codex'],'',d=>window.__early=d).then(d=>{window.__settled=true;return d;});return true;})()`);
