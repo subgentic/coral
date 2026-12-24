@@ -262,6 +262,7 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 		var tick *wsTick
 		var err error
 		ok := false
+		builtFrom := time.Now() // the one-a-second hold on remote builds counts from the start of the rebuild
 		if badgeOnly {
 			badgeOnly = false
 			tick, ok = h.sharedWSBadgeTick()
@@ -270,7 +271,7 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 			tick, err = h.sharedWSTick(r)
 			if remotePending {
 				// A full build carries the remote change, whatever triggered it. A counters-only pass sends the old remote rows, so it leaves the change pending.
-				lastRemoteBuild = time.Now()
+				lastRemoteBuild = builtFrom
 				remotePending = false
 				debounce = nil
 			}
