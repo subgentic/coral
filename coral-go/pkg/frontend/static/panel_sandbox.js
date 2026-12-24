@@ -14,9 +14,6 @@
  * silently stop every panel script. A document loaded by URL is governed by its own response headers. */
 
  const PANEL_HOST_URL = '/static/panel_host.html';
-export const PANEL_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
-/** The response header the hub sends with panel_host.html (also asserted in the hub's tests). */
-export const PANEL_HOST_CSP = PANEL_CSP.replace("frame-src 'none'", 'frame-src about:') + "; frame-ancestors 'self'; sandbox allow-scripts";
 export const MAX_PANEL_BYTES = 2 * 1024 * 1024 + 16 * 1024; // 2 MiB of HTML plus the machine's small bridge prelude
 export const MAX_PANELS = 20;
 export const MAX_EVENT_BYTES = 16384;

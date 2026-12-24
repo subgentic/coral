@@ -89,7 +89,6 @@ const OTHER = '9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
             start({ ttlMs: 60 }); await Promise.resolve(); const tl = last();
             for (let i = 0; i < 100 && !tl.signal.aborted; i++) await new Promise(r => setTimeout(r, 20));
             out.ttlAborted = tl.signal.aborted; out.ttlGone = m.takeChatPrefetch({ session_id: '${SID}' }, q()) === null;
-            m.dropChatPrefetch();
             return out; })()`);
         assert.deepEqual({ started: rules.started, matched: rules.matched, matchedLive: rules.matchedLive, takenOnce: rules.takenOnce, switchAborts: rules.switchAborts },
             { started: true, matched: true, matchedLive: true, takenOnce: true, switchAborts: true }, JSON.stringify(rules));

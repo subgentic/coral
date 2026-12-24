@@ -2,7 +2,7 @@
 //   - Agent Team: the team name is above the sections (every tab has it), and the template tools are one "More template options" disclosure;
 //   - Team settings > Health check: the check is shown, then its reviews and automatic rules as rows; a problem is named under its field and takes the focus;
 //   - the Customize tabs button has its own icon (it shared "tune" with Team Settings);
-//   - Team view: a card does not repeat the agent's name or "No open assigned tasks".
+//   - Agents tab: a row does not repeat the agent's name or "No open assigned tasks".
 // Drives Chrome over CDP against the isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -61,12 +61,13 @@ const { coralReady } = require('./helpers/wait');
 
         console.log('4. Team view: a card does not repeat the name or "No open assigned tasks"');
         for (const n of ['Lead Developer', 'QA Engineer']) await ev(`fetch('/api/board/${TEAM}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: ${JSON.stringify(n)}, job_title: ${JSON.stringify(n)}, session_name: ${JSON.stringify(n.toLowerCase().replace(' ', '-'))} }) }).then(r => r.status)`);
-        await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_availability.js'); await m.showTeamAvailability(${JSON.stringify(TEAM)}); return true; })()`);
-        await waitFor(`document.querySelectorAll('#team-availability-dialog .availability-agent').length >= 2`, 'the cards', 15000);
-        const cards = await ev(`[...document.querySelectorAll('#team-availability-dialog .availability-agent')].map(c => ({ name: c.querySelector('.availability-agent-heading strong').textContent.trim(), sub: c.querySelector('.availability-agent-heading small').textContent.trim(), text: c.textContent }))`);
-        for (const c of cards) { assert.ok(!c.text.includes('No open assigned tasks'), 'no per-card "No open assigned tasks": ' + c.name); assert.notEqual(c.sub.toLowerCase(), c.name.toLowerCase(), 'the role line does not repeat the name'); assert.ok(!c.sub.toLowerCase().includes(' · ' + c.name.toLowerCase()), 'nor ends with it: ' + c.sub); }
-        assert.match(await ev(`document.querySelector('#team-availability-dialog .availability-note').textContent`), /No open assigned tasks\./, 'said once for the team');
-        assert.ok(!(await ev(`document.querySelector('#team-availability-dialog .availability-toolbar').textContent`)).includes('observed activity'), 'the toolbar does not repeat the heading');
+        await require('./helpers/agents_tab').openAgents(ev, TEAM);
+        const rows = await ev(`[...document.querySelectorAll('.team-agents-body .agents-row')].map(r => r.textContent)`);
+        for (const name of ['Lead Developer', 'QA Engineer']) {
+            const row = rows.find(text => text.includes(name));
+            assert.ok(row && !row.includes('No open assigned tasks'), name);
+            assert.equal(row.split(name).length, 2, 'the row names the agent once');
+        }
         console.log('   ✓');
     } finally { await removeBoards(ev, [TEAM]); await client.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

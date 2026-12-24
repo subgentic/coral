@@ -143,7 +143,6 @@ function _modeBtn(mode, icon, title, tab) {
     return `<button class="inline-preview-mode-btn${tab.mode === mode ? ' active' : ''}" data-action="mode" data-mode="${escapeAttr(mode)}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}"><span class="material-icons" aria-hidden="true">${icon}</span></button>`;
 }
 
-
 function _renderToolbar(tab) {
     const bar = document.getElementById('preview-toolbar');
     if (!bar) return;
@@ -373,17 +372,6 @@ export function closeArtifactTab(hex) {
     if (tab) _closeTabNow(tab.id);
 }
 
-export function closeAllTabs() {
-    _clearTaskPreview();
-    _destroyEditor();
-    _tabs.forEach(_disposeTab);
-    _tabs = [];
-    _activeId = null;
-    _renderTabs();
-    _renderToolbar(null);
-    _body()?.replaceChildren();
-    _hidePane();
-}
 
 /* ── Rendering ─────────────────────────────────────────────── */
 

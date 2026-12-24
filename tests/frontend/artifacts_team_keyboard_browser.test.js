@@ -1,8 +1,7 @@
 // The side panel's Artifacts tab and the Team view by keyboard (#4026 follow-up; the tab is the team page's table since #7622), against stubbed APIs:
 //   Artifacts: every control is a real, named, focusable control in a sensible order (the search box, the Filters icon, the More icon, then each row's name); Enter on a row opens its sheet (the title focused) and Escape closes it with the focus back on the row; in the
 //   sheet Keep toggles by Space and the focus stays on it; the More menu opens by Enter and Escape returns to its button, a quiet reload keeps the focus; Delete asks first, with the focus on Cancel, and Escape returns to the Delete button.
-//   Team view: Refresh and each agent's Remind button are reachable and work by Enter (the prompt is stubbed); the modal Team view traps
-//   Tab, closes on Escape and gives the focus back.
+//   The Agents tab opens an agent by keyboard. Escape returns focus from its reminder dialog.
 // Run against an isolated dev server.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
@@ -110,30 +109,23 @@ const HEX = n => String(n).repeat(64).slice(0, 64);
         assert.ok(!(await ev(`window.__calls.includes('DELETE')`)), 'nothing was deleted');
         a = await active(); assert.equal(a.label, 'More', 'the focus is back on the sheet\'s More button, where the Delete was chosen from: ' + JSON.stringify(a));
 
-        console.log('6. Team view');
-        await ev(`(async () => { const m = await import((window.__coralStatic || '/static/') + 'team_availability.js'); window.__tv = m; await m.showTeamAvailability(${JSON.stringify(team)}); return true; })()`);
-        await waitFor(`!!document.querySelector('#team-availability-dialog .availability-agent')`, 'the Team view', 6000);
-        assert.equal(await ev(`document.getElementById('team-availability-dialog').matches(':modal')`), true, 'the Team view is a modal dialog');
-        const tv = await ev(`[...document.querySelectorAll('#team-availability-dialog button')].map(b => ({ name: (b.getAttribute('aria-label') || b.textContent).trim(), tab: b.tabIndex }))`);
-        assert.ok(tv.length >= 4 && tv.every(b => b.name && b.tab >= 0), 'the Team view buttons are named and focusable: ' + JSON.stringify(tv));
-        // Tab never lands on the page behind a modal dialog (past its last control the focus leaves for the browser's own controls, as native dialogs do)
-        for (let i = 0; i < tv.length + 3; i++) { await press('Tab', 'Tab', 9); assert.equal(await ev(`document.activeElement === document.body || !!document.activeElement.closest('#team-availability-dialog')`), true, 'Tab does not reach the page behind the Team view dialog'); }
-        await ev(`document.querySelector('#team-availability-dialog .availability-toolbar button').focus(); true`);
-                await press('Enter', 'Enter', 13);
-        await waitFor(`!!document.querySelector('#team-availability-dialog .availability-agent')`, 'Refresh to redraw', 4000);
-        await sleep(300); // sleep-ok: a redraw and a layout settle over frames; no completion event
-        a = await active(); assert.equal(a.label, 'Refresh', 'Refresh keeps the focus: ' + JSON.stringify(a));
-        await ev(`[...document.querySelectorAll('#team-availability-dialog .availability-agent button')].find(b => b.textContent === 'Remind agent').focus(); true`);
-        await press('Enter', 'Enter', 13); await sleep(300); // sleep-ok: a redraw and a layout settle over frames; no completion event
-        assert.equal(await ev(`window.__prompts.length`), 0, 'Remind agent never opens the browser\'s own prompt');
-        assert.equal(await ev(`document.getElementById('reminder-dialog')?.open === true`), true, 'Enter on Remind agent opens the reminder dialog');
-        assert.equal(await ev(`document.activeElement && document.activeElement.id`), 'reminder-message', 'focus is in the instruction box');
-        await press('Escape', 'Escape', 27); await sleep(300); // sleep-ok: the dialog closes over a frame; no completion event
-        assert.equal(await ev(`document.getElementById('reminder-dialog').open`), false, 'Escape closes the reminder dialog');
-        assert.equal(await ev(`!!document.getElementById('team-availability-dialog')`), true, 'and leaves the Team view open');
-        assert.equal(await ev(`document.activeElement && document.activeElement.textContent`), 'Remind agent', 'focus goes back to the button that opened it');
-        await press('Escape', 'Escape', 27); await sleep(400); // sleep-ok: a redraw and a layout settle over frames; no completion event
-        assert.equal(await ev(`!document.getElementById('team-availability-dialog')`), true, 'Escape closes the Team view');
+
+        await press('Escape', 'Escape', 27);
+        await waitFor(`document.getElementById('agentic-detail-pane').hidden`, 'close the artifact sheet before leaving the agent');
+
+        console.log('6. The Agents tab and Remind by keyboard');
+        await require('./helpers/agents_tab').openAgents(ev, team);
+        const backend = `[...document.querySelectorAll('.team-agents-body .agents-row')].find(r => r.textContent.includes('Backend'))`;
+        await ev(`${backend}.focus(); true`);
+        assert.ok(await ev(`document.activeElement === ${backend}`), 'the Backend row takes focus');
+        await press('Enter', 'Enter', 13);
+        await waitFor(`!!document.querySelector('.team-agent-page [aria-label="Remind Backend"]')`, 'named reminder action');
+        await ev(`document.querySelector('.team-agent-page [aria-label="Remind Backend"]').focus(); true`);
+        await press('Enter', 'Enter', 13);
+        await waitFor(`document.getElementById('remind-dialog')?.open`, 'reminder opens');
+        await press('Escape', 'Escape', 27);
+        await waitFor(`!document.getElementById('remind-dialog').open`, 'Escape closes Remind');
+        await waitFor(`document.activeElement?.getAttribute('aria-label') === 'Remind Backend'`, 'focus returns to Remind');
         console.log('\nPASS artifacts and team view by keyboard');
     } finally { await client.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

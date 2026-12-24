@@ -7,7 +7,7 @@ const { coralReady } = require('./helpers/wait');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install } = await connect();
-        const S = `(window.__coralStatic || '/static/')`;
+
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     try {
@@ -31,20 +31,19 @@ const { coralReady } = require('./helpers/wait');
                     summary: { available: 1, busy: 1 }, unassigned_tasks: [], health_report: ['All good.'], observed_at: new Date().toISOString() });
                 return R(u, o); };
             return true; })()`);
-        await ev(`(async () => { const m = await import(${S} + 'team_availability.js'); await m.showTeamAvailability(${JSON.stringify(team)}); return true; })()`);
-        await waitFor(`!!document.querySelector('#team-availability-dialog .availability-agent')`, 'the Team view', 8000);
-        await waitFor(`[...document.querySelectorAll('#team-availability-dialog .availability-agent button')].some(b => b.textContent === 'Edit reminder')`, 'the reminder buttons', 8000);
-        // the Team view redraws its cards now and then, so a button is found and clicked in one step
-        const clickButton = text => ev(`(async () => { for (let i = 0; i < 60; i++) { const b = [...document.querySelectorAll('#team-availability-dialog .availability-agent button')].find(x => x.textContent === ${JSON.stringify(text)}); if (b) { b.click(); return true; } await new Promise(r => setTimeout(r, 50)); } return false; })()`);
+        const { openAgents, openAgent } = require('./helpers/agents_tab');
+        await openAgents(ev, team);
+        const clickButton = text => ev(`[...document.querySelectorAll('.team-agent-page button')].find(b => b.textContent === ${JSON.stringify(text)}).click(); true`);
         const dialog = () => ev(`(() => { const d = document.getElementById('reminder-dialog'); if (!d || !d.open) return null; return { title: d.querySelector('h3').textContent, message: (d.querySelector('#reminder-message') || {}).value, minutes: d.querySelector('#reminder-minutes').value, submit: d.querySelector('.reminder-go').textContent }; })()`);
         const close = async () => { await ev(`document.querySelector('#reminder-dialog .reminder-cancel').click(); true`); await sleep(250); }; // sleep-ok: the dialog closes over a frame
 
-        await clickButton('Remind agent');
-        await waitFor(`document.getElementById('reminder-dialog')?.open === true`, 'the dialog for Remind agent', 4000);
-        let d = await dialog();
-        check('Remind agent (no reminder yet) asks for nothing and opens empty at 5 minutes', (await ev('window.__reminderReads.length')) === 0 && d.message === '' && d.minutes === '5', JSON.stringify([d.message, d.minutes]));
-        await close();
-
+        await openAgent(ev, 'Backend');
+        await clickButton('Remind');
+        await waitFor(`document.getElementById('remind-dialog')?.open`, 'Remind', 4000);
+        check('a new reminder starts with no repeat and no read', (await ev('window.__reminderReads.length')) === 0 && await ev(`document.getElementById('remind-repeat').selectedIndex === 0`));
+        await ev(`document.getElementById('remind-dialog').close(); document.querySelector('.team-agent-page .goals-back').click(); true`);
+        await openAgent(ev, 'QA');
+        let d;
         await clickButton('Edit reminder');
         await waitFor(`document.getElementById('reminder-dialog')?.open === true`, 'the dialog for Edit reminder', 4000);
         d = await dialog();
