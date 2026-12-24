@@ -236,6 +236,7 @@ node analytics_task_costs.test.mjs
 node analytics_efficiency.test.mjs
 node analytics_by_computer.test.mjs
 node queue_tab.test.mjs
+node queue_history.test.mjs
 node analytics_tabs.test.mjs
 node inbox_vs_chat_model.test.mjs
 node operator_activity_filters.test.mjs
