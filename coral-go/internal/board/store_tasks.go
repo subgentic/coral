@@ -4,6 +4,7 @@ package board
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,16 +37,25 @@ func (s *Store) GetTask(ctx context.Context, project string, taskID int64) (*Tas
 
 // getTaskByID fetches a task by ID and board_id.
 func (s *Store) getTaskByID(ctx context.Context, project string, taskID int64) (*Task, error) {
-	var t Task
-	err := s.reader().GetContext(ctx, &t,
-		"SELECT id, revision, (SELECT COALESCE(MAX(version),1) FROM task_versions WHERE task_id=board_tasks.id) AS version, "+taskColumnsAfterRevision+" FROM board_tasks WHERE id = ? AND board_id = ?", taskID, project)
+	// The pool is read in the same statement as the row: a hand-out sets the assignee and (by a trigger) takes the pool off, and two reads around it came back as a task with no assignee and no pool (#29202).
+	var row struct {
+		Task
+		PoolRowID   sql.NullInt64  `db:"pool_row_id"`
+		PoolRowName sql.NullString `db:"pool_row_name"`
+	}
+	err := s.reader().GetContext(ctx, &row,
+		"SELECT id, revision, (SELECT COALESCE(MAX(version),1) FROM task_versions WHERE task_id=board_tasks.id) AS version, "+taskColumnsAfterRevision+", "+
+			"(SELECT p.id FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = board_tasks.id) AS pool_row_id, "+
+			"(SELECT p.name FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = board_tasks.id) AS pool_row_name "+
+			"FROM board_tasks WHERE id = ? AND board_id = ?", taskID, project)
 	if err != nil {
 		return nil, err
 	}
+	t := row.Task
 	if err := s.hydrateWorkflow(ctx, &t); err != nil {
 		return nil, err
 	}
-	s.fillTaskPool(ctx, &t)
+	setTaskPool(&t, row.PoolRowID, row.PoolRowName)
 	t.TargetRelease, _ = s.TargetReleaseOf(ctx, project, taskID)
 	t.ShippedIn = s.ShippedOf(ctx, project, taskID)
 	if t.ShippedIn == "" {

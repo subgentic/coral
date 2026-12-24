@@ -68,6 +68,7 @@ func TestANamedPoolsTaskIsItsMembersToClaimAndComesBackOnRelease(t *testing.T) {
 	if back.AssignedTo != nil && *back.AssignedTo != "" {
 		require.Equal(t, "worker", *back.AssignedTo, "a routing pass may have given it out already: only to the pool's member")
 	} else {
+		require.NotNil(t, back.Pool, "an unassigned task waits in a pool: it came back with no assignee and no pool (#29202)")
 		require.Equal(t, "Backend", *back.Pool)
 	}
 }

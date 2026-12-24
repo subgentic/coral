@@ -300,20 +300,14 @@ func (s *Store) SetTaskPool(ctx context.Context, board string, taskID int64, poo
 	return err
 }
 
-// fillTaskPool sets a task's Pool and PoolID: none for a task with an assignee.
-func (s *Store) fillTaskPool(ctx context.Context, t *Task) {
+// setTaskPool sets a task's Pool and PoolID from the pool row read with the task: none for a task with an assignee.
+func setTaskPool(t *Task, id sql.NullInt64, name sql.NullString) {
 	t.Pool, t.PoolID = nil, nil
-	if t.AssignedTo != nil && *t.AssignedTo != "" {
+	if (t.AssignedTo != nil && *t.AssignedTo != "") || !id.Valid || !name.Valid {
 		return
 	}
-	var row struct {
-		ID   int64  `db:"id"`
-		Name string `db:"name"`
-	}
-	if err := s.reader().GetContext(ctx, &row, `SELECT p.id, p.name FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = ?`, t.ID); err != nil {
-		return
-	}
-	t.Pool, t.PoolID = &row.Name, &row.ID
+	n, i := name.String, id.Int64
+	t.Pool, t.PoolID = &n, &i
 }
 
 // TeamPoolID is the id of a board's built-in Team pool, made if it is not there yet: the pool a task with no assignee waits in. It writes, so a read path never calls it.
