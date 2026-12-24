@@ -1,7 +1,7 @@
 /* Moved out of render.js as it was (#3795): no behaviour change. */
 import { escapeAttr } from './utils.js';
 import { redrawLiveList } from './list_hooks.js';
-import { browserLocal } from './safe_storage.js';
+import { browserLocal, isPlainObject } from './safe_storage.js';
 
 // ── Board accent colors (localStorage) ────────────────────────────────
 // The stored colour goes into style attributes (the full list and the icon rail), so only a
@@ -11,7 +11,7 @@ const _boardColorRe = /^#[0-9a-f]{6}$/i;
 
 export function _getBoardColor(boardName) {
     try {
-        const colors = JSON.parse(browserLocal.get('coral-board-colors') || '{}');
+        const colors = browserLocal.getJson('coral-board-colors', {}, isPlainObject);
         const c = Object.prototype.hasOwnProperty.call(colors, boardName) ? colors[boardName] : null;
         return typeof c === 'string' && _boardColorRe.test(c) ? c : null;
     } catch { return null; }
@@ -19,13 +19,13 @@ export function _getBoardColor(boardName) {
 
 function _setBoardColor(boardName, color) {
     try {
-        const colors = JSON.parse(browserLocal.get('coral-board-colors') || '{}');
+        const colors = browserLocal.getJson('coral-board-colors', {}, isPlainObject);
         if (color) {
             colors[boardName] = color;
         } else {
             delete colors[boardName];
         }
-        browserLocal.set('coral-board-colors', JSON.stringify(colors));
+        browserLocal.setJson('coral-board-colors', colors);
     } catch { /* ignore */ }
 }
 

@@ -1,10 +1,12 @@
+import { copyWithToast } from './copied_note.js';
+import { openNativeDialog } from './modal_chrome.js';
 import { responseUpdateError } from './server_base.js';
 // One goal's detail view, shared by the team Goals list and other page hosts.
 import { loadStyles } from './lazy_styles.js';
 import { openTask } from './task_navigation.js';
 import { boardFetch, keyLabel, serverUrl, splitKey, LOCAL_SERVER } from './server_base.js';
 const { goalWrite, offersOperatorChanges, operatorChangesNeedNewer, operatorChangesNote } = await importOnce('./goal_write.js'); // a goal close or update is previewed first when the Hub asks for it (#13503)
-import { OPERATOR_ID, copyText, showToast } from './utils.js';
+import { OPERATOR_ID, showToast } from './utils.js';
 import { whenText } from './when_text.js';
 import { toTaskPage, toGoal, errorOf } from './goals_adapter.js';
 import { importOnce } from './import_once.js';
@@ -204,7 +206,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         for (const k of backlog ? ['start'] : ['close', 'reopen']) { const a = act.find(x => x.key === k); if (a) menuItems.push({ ...a, cls: a.cls + ' goal-phone-action' }); }
         if (teamLink) menuItems.push({ key: 'team', cls: 'goal-team-link', href: teamLink, label: 'Open on team page', aria: `Open ${keyLabel(team)} on team page`, run: () => importOnce('./task_goals.js').then(m => m.openGoalOnTeamPage(team, id)) });
         for (const k of ['notyet', 'edit', 'driver', 'move', 'backlog', ...(backlog ? ['close'] : [])]) { const a = act.find(x => x.key === k); if (a) menuItems.push(a); }
-        if (phone) menuItems.push({ key: 'copy', cls: 'goal-copy-agent', label: 'Copy for an agent', title: 'Copies a line to paste to an agent: it runs coral-board goal brief for this goal', run: () => { copyText(agentCopyText('goal', W.agentBriefLine(g))).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok)); } });
+        if (phone) menuItems.push({ key: 'copy', cls: 'goal-copy-agent', label: 'Copy for an agent', title: 'Copies a line to paste to an agent: it runs coral-board goal brief for this goal', run: () => { copyWithToast(agentCopyText('goal', W.agentBriefLine(g)), 'Copied: paste it to an agent', 'Could not copy'); } });
         if (menuItems.length) {
             const more = moreMenu(`goal-more-${g.id}`, menuItems.map(a => ({ href: a.href, label: a.label, title: a.title, ariaLabel: a.aria, className: a.cls.replace(/^btn( btn-primary)? ?/, ''), run: a.run })), { label: 'More goal actions' });
             for (const item of more.querySelectorAll('.goal-phone-action')) item.hidden = innerWidth >= 640;
@@ -620,8 +622,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
         fs.addEventListener('change', () => { go.disabled = false; });
         const actions = el('div', 'goals-actions'); actions.append(btn('btn', 'Cancel', () => dlg.close()), go);
         form.append(...parts, fs, rl, err, actions);
-        dlg.append(form); document.body.append(dlg);
-        form.addEventListener('submit', async (e) => {
+        dlg.append(form); form.addEventListener('submit', async (e) => {
             e.preventDefault();
             err.textContent = '';
             if (!form.querySelector('input[name="goal-close-state"]:checked')) return;
@@ -643,8 +644,8 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
                 err.textContent = `The goal was not closed: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false;
             }
         });
-        dlg.addEventListener('close', () => { model.creating = false; dlg.remove(); (innerWidth < 640 ? root.querySelector('.goal-head-actions .task-more-btn') : root.querySelector('.goals-close'))?.focus(); });
-        dlg.showModal(); (form.querySelector('input[name="goal-close-state"]:checked') || form.querySelector('input[name="goal-close-state"]')).focus();
+        const nativeClosed = () => { model.creating = false;  (innerWidth < 640 ? root.querySelector('.goal-head-actions .task-more-btn') : root.querySelector('.goals-close') || root.querySelector('.goals-detail-col'))?.focus(); };
+        openNativeDialog({ dialog: dlg, backdrop: false, onClose: nativeClosed }); (form.querySelector('input[name="goal-close-state"]:checked') || form.querySelector('input[name="goal-close-state"]')).focus();
         waitingReviews(g).then(list => { if (!list.length || !dlg.isConnected) return; const w = el('div', 'goals-warning goals-reviews-warning'); w.append(el('strong', null, W.waitingReviewsHead(list.length)), document.createTextNode(` ${W.waitingReviewsStay(list.length)}`)); form.insertBefore(w, fs); }).catch(() => {}); // not drawn when the Inbox's list cannot be read
     }
 

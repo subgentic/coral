@@ -67,7 +67,7 @@ function savePendingToStorage() {
                 obj[sid] = valid;
             }
         }
-        browserLocal.set(storeKey(STORAGE_KEY_PENDING), JSON.stringify(obj));
+        browserLocal.setJson(storeKey(STORAGE_KEY_PENDING), obj);
     } catch (e) {
         console.warn("[coral] Failed to save pending messages to storage", e);
     }

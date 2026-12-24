@@ -9,7 +9,7 @@ import { serverMatches } from './inbox_servers.js';
 import { onAccountForgotten } from './local_store.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { teamLabel, nativeSavedSourceAllowed } from './server_status.js';
-import { whenText } from './when_text.js';
+import { whenText, agoText } from './when_text.js';
 import { state } from './state.js';
 import { showToast } from './utils.js';
 import { sessionServer, normServer, serverFetch, identityKey, LOCAL_SERVER, isCloud, nativeSaved, personalInboxSources, personalInboxAllowed, personalInboxNotice } from './server_base.js';
@@ -56,17 +56,7 @@ function when(iso) {
 }
 
 export function ago(iso) {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '';
-    const min = Math.round((Date.now() - d.getTime()) / 60000);
-    if (min < 1) return 'just now';
-    if (min < 60) return `${min} min ago`;
-    const h = Math.round(min / 60);
-    if (h < 24) return `${h} h ago`;
-    const days = Math.round(h / 24);
-    if (days === 1) return 'yesterday';
-    if (days < 14) return `${days} days ago`;
-    return when(iso);
+    return agoText(new Date(iso).getTime(), { whole: 'round', dateAfterDays: 14, date: () => when(iso) });
 }
 
 function browserItems() {

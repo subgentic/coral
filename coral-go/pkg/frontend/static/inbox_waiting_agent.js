@@ -12,10 +12,10 @@ import { browserLocal } from './safe_storage.js';
 export const KIND_WORD = { answered_ask: 'Answered ask', comment_sent: 'Comment sent' };
 const FRESH_MS = 30000;
 const DISMISS_KEY = 'coral-inbox-wait-dismissed';
-const dismissed = (() => { try { const v = JSON.parse(browserLocal.get(DISMISS_KEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch { return new Set(); } })();
+const dismissed = new Set(browserLocal.getJson(DISMISS_KEY, [], Array.isArray));
 const keyOf = it => `${it.kind}:${it.id}`;
 /** Stop waiting: the item leaves this list in this browser; nobody is told. */
-export const dismiss = it => { dismissed.add(keyOf(it)); browserLocal.set(DISMISS_KEY, JSON.stringify([...dismissed].slice(-500))); };
+export const dismiss = it => { dismissed.add(keyOf(it)); browserLocal.setJson(DISMISS_KEY, [...dismissed].slice(-500)); };
 // A sent-back file and its request-changes comment are one waiting item. Capture only
 // comments already read, so a later comment on the same file can still appear.
 /** The Operator's comment on this file that its agent has not answered (the server drops it when the agent replies, the file gets a new version, or the comment is resolved or deleted), or null. */

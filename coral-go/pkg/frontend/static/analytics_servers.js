@@ -7,7 +7,7 @@ import { responseUpdateError } from './server_base.js';
 import { state } from './state.js';
 import { isCloud } from './server_base.js';
 import { formatLastSeen } from './server_status.js';
-import { browserLocal } from './safe_storage.js';
+import { browserLocal, isPlainObject } from './safe_storage.js';
 import { importOnce } from './import_once.js';
 const { machineChoices, machineLabel, machineOnline, machineNow, pickMachine, readFrom } = await importOnce('./analytics_machine.js');
 const { dataTable, tableState, el } = await importOnce('./data_table.js');
@@ -54,12 +54,12 @@ const memory = new Map(); // `${id}|${period}` -> { figs, at }
 const keyOf = (id, period) => `${id}|${period}`;
 function loadStored() {
     if (isCloud()) return {}; // Coral Hub's page keeps the figures in memory only: nothing about a person's computers is stored in the browser (#19569)
-    try { const o = JSON.parse(browserLocal.get(STORE_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+    return browserLocal.getJson(STORE_KEY, {}, isPlainObject);
 }
 function remember(id, period, figs, at) {
     memory.set(keyOf(id, period), { figs, at });
     if (isCloud()) return;
-    try { const o = loadStored(); o[keyOf(id, period)] = { figs, at }; const keys = Object.keys(o); if (keys.length > 60) for (const k of keys.slice(0, keys.length - 60)) delete o[k]; browserLocal.set(STORE_KEY, JSON.stringify(o)); } catch { /* this browser keeps nothing: the figures last until the page is closed */ }
+    try { const o = loadStored(); o[keyOf(id, period)] = { figs, at }; const keys = Object.keys(o); if (keys.length > 60) for (const k of keys.slice(0, keys.length - 60)) delete o[k]; browserLocal.setJson(STORE_KEY, o); } catch { /* this browser keeps nothing: the figures last until the page is closed */ }
 }
 function recall(id, period) {
     const hit = memory.get(keyOf(id, period));

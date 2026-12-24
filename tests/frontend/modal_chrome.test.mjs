@@ -30,5 +30,18 @@ assert.equal(other.style.display, 'none', 'Escape hides an unlisted dialog by di
 assert.deepEqual(calls, [], 'and only that one');
 esc();
 assert.deepEqual(calls, ['hideLaunchModal'], 'then the launch dialog, through its hide function');
+const { openNativeDialog } = await importUi('modal_chrome');
+for (const backdrop of [false, true]) {
+    const native = document.createElement('dialog'), close = document.createElement('button');
+    close.dataset.dialogClose = '';
+    native.showModal = () => { native.open = true; };
+    native.close = () => { native.open = false; native.dispatchEvent(new window.Event('close')); };
+    let closed = 0;
+    openNativeDialog({ dialog: native, children: [close], backdrop, onClose: () => { closed++; assert.equal(native.isConnected, false); } });
+    assert.equal(native.open, true);
+    native.click();
+    if (!backdrop) { assert.equal(closed, 0, 'backdrop policy preserved'); close.click(); }
+    assert.equal(closed, 1, 'removed once and then onClose');
+}
 console.log('modal_chrome: ok');
 process.exit(0); // importing modal_chrome loads controls.js, whose timers would keep node alive

@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 import { importOnce } from './import_once.js';
 
 /* Versions of an artifact in the viewer (#6357, #6472 layout A): a bar under the title for an artifact that is one of several versions of a series: Previous and Next, "v3 of 3" opening the list of
@@ -33,7 +34,7 @@ export function whenOf(iso, now = new Date()) {
     return { label, full: t.toLocaleString() };
 }
 
-const sizeOf = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`);
+const sizeOf = n => n >= 1024 ? formatBytes(n, { decimals: n >= 1048576 ? 1 : 0 }) : `${n} B`;
 
 /** The lines of `b` that are added and the lines of `a` that are removed: [{ t: 'same'|'add'|'del', text }] in reading order, or null when the two are too long to compare line by line. */
 export function diffLines(a, b) {

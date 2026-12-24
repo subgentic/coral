@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* What agents asked to add to a team, waiting for the Operator (#11389): the proposals of the teams whose goals or tasks need approval, read from GET /api/proposals and shown as rows of Needs you. Approve makes the
  * goal or task exactly as proposed; Edit and approve changes its words first; Reject says no, with a reason the proposer is told once. Everything the agents wrote is set as text (textContent, a field's value),
  * never as HTML. The Operator's alone: the machine answers a guest or a grantee 403, and then there are no rows. An expired proposal stays in the list, marked, until the Operator dismisses it here. */
@@ -123,9 +124,7 @@ export function openProposalDialog(p, mode = 'view') {
     if (facts.also.length) carried.push(el('p', 'proposal-extra', markedBlock(`Also sets: ${facts.also.join('; ')}.`)));
     d.append(h, who, ...parts, ...carried, hidden, reasonRow, status, row);
     if (editing) sayHidden();
-    d.addEventListener('close', () => { d.remove(); });
-    document.body.append(d);
-    d.showModal();
+    openNativeDialog({ dialog: d, backdrop: false });
     (mode === 'reject' ? reason : mode === 'edit' ? title : approve).focus();
     return d;
 }

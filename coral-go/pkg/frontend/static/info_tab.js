@@ -1,10 +1,11 @@
+import { copyWithToast } from './copied_note.js';
 import { responseUpdateError } from './server_base.js';
 /* The right sidebar's Info tab (#13917, goals #217 and #218): everything the Info dialog showed, in a tab of the agent's page, and the MCP servers (#9769), the skills the agent loaded (#13209) and its instruction and memory files
  * under it. The fields come from the info route for any computer, as they did in the dialog; the three sections are this computer's own agents only (their routes are the Operator's and never through Coral Hub), and a
  * refusal, a failure or an unread CLI leaves a section out. Read-only: a memory file opens on a click, as text. The Info button (the agent row's menu) opens this tab (openInfoTab); there is no dialog any more.
  * Every look takes a generation before its first await and every answer checks it: an answer for an earlier look (another agent, another computer, the tab shown again) writes nothing. */
 import { state } from './state.js';
-import { copyText, showToast } from './utils.js';
+import { showToast } from './utils.js';
 import { setHidden, setText } from './dom_write.js';
 import { serverFetch, currentServer, identityKey, keyLabel, isCloud, isLocalServer, sessionServer, sessionTeamKey, normServer } from './server_base.js';
 import { importOnce } from './import_once.js';
@@ -248,7 +249,7 @@ export function openInfoTab() {
     window.switchAgenticTab?.('info', 'top');
 }
 
-const copy = text => copyText(text).then(ok => showToast(ok ? 'Copied to clipboard' : 'Failed to copy', !ok));
+const copy = text => copyWithToast(text, 'Copied to clipboard', 'Failed to copy');
 /** The tab's small actions (data-act on a button): Copy command, Copy folder, Copy log path, Open log, and the two Show more / Show all toggles. */
 export function infoAction(el) {
     const act = el.dataset.act, text = id => $(id).textContent;

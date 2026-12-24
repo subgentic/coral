@@ -45,7 +45,7 @@ function ensureLoaded() {
     loadedKey = key;
     prefs = { agent: empty() };
     try {
-        const a = JSON.parse(browserLocal.get(key) || 'null')?.agent;
+        const a = browserLocal.getJson(key, null)?.agent;
         if (a && typeof a === 'object') prefs.agent = { order: cleanIds(a.order), hidden: cleanIds(a.hidden) };
     } catch { /* unreadable: the defaults */ }
 }
@@ -53,7 +53,7 @@ function ensureLoaded() {
 /** Keep the choice; with nothing chosen the key is removed, so Reset leaves nothing behind. */
 function save() {
     const key = storeKey(BASE_KEY);
-    if (customized()) browserLocal.set(key, JSON.stringify(prefs)); else browserLocal.remove(key);
+    if (customized()) browserLocal.setJson(key, prefs); else browserLocal.remove(key);
 }
 
 /** The tabs the agent page shows, in the page's own order. */

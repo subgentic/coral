@@ -1,3 +1,4 @@
+const { copyWithToast } = await importOnce('./copied_note.js');
 import { responseUpdateError } from './server_base.js';
 import { plural } from './format.js';
 
@@ -9,7 +10,7 @@ import { importOnce, loadedModule } from './import_once.js';
 import { requestJson } from './request_json.js';
 import { teamLabel } from './server_status.js';
 import { serverFetch, identityKey, LOCAL_SERVER, splitKey, decisionNeedsPerson, serverUrl } from './server_base.js';
-import { copyText, showToast } from './utils.js';
+import { showToast } from './utils.js';
 import { state as appState } from './state.js';
 import { inboxSources, multipleServers, serverLabel } from './inbox_servers.js';
 const { activityParts, aboutWords, jobRunParts } = await importOnce('./operator_activity_words.js');
@@ -365,7 +366,7 @@ export function spec(f, open, { grouped = false, byTask = true, tasks, taskSigna
                     const hex = String(r.version || r.item_id).toLowerCase();
                     items.push({ label: 'Comment / details', run: () => open.file(r) });
                     if (!decisionNeedsPerson(team.server)) items.push({ label: 'Reopen for review', run: async () => { try { const { sendForReview } = await importOnce('./artifact_send_review.js'); await sendForReview(team.name, hex); showToast('The file is back in Needs you, waiting for a decision.'); } catch (e) { showToast(e.message || 'Could not send the file for review.', true); } } });
-                    items.push({ label: 'Copy link', run: async () => { if (await copyText(`coral://artifacts/${hex}`)) showToast('Link copied.'); else showToast('Could not copy the link.', true); } });
+                    items.push({ label: 'Copy link', run: async () => { await copyWithToast(`coral://artifacts/${hex}`, 'Link copied.', 'Could not copy the link.'); } });
                 } else if (r.item_kind === 'question' && (r.action === 'answer' || r.action === 'dismiss') && /^\d+$/.test(r.item_id)) {
                     items.push({ label: 'Reply in thread', run: () => open.question(r) });
                     if (!decisionNeedsPerson(team.server)) items.push({ label: 'Reopen question', run: async () => { try { const { reopenAsk } = await importOnce('./ask_ignore.js'); await reopenAsk({ server: team.server, board: team.name, id: Number(r.item_id) }, { unanswer: true }); showToast('The question is back in Needs you, unanswered.'); } catch (e) { showToast(e.message || 'Could not reopen the question.', true); } } });

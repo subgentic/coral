@@ -1,3 +1,4 @@
+import { emptyState } from './dom_write.js';
 import { historyFetch } from './history_source.js';
 /* History tabs — read-only rendering of Activity, Tasks, and Agent Notes for historical sessions */
 
@@ -55,13 +56,13 @@ function renderHistoryEventTimeline() {
     if (syncHistoryEventSearch(renderHistoryEventTimeline)) return;
 
     if (historyEvents.length === 0) {
-        container.innerHTML = '<div class="empty-state empty-state-tight">No activity recorded</div>';
+        emptyState(container, 'No activity recorded', 'empty-state empty-state-tight', 'div');
         return;
     }
 
     const visible = historyEvents.filter(isEventVisible);
     if (visible.length === 0) {
-        container.innerHTML = '<div class="empty-state empty-state-tight">All events filtered out</div>';
+        emptyState(container, 'All events filtered out', 'empty-state empty-state-tight', 'div');
         return;
     }
 
@@ -96,7 +97,7 @@ function renderHistoryTaskList() {
 
     if (tasksUpdate) { list.replaceChildren(Object.assign(document.createElement('p'), { className: 'empty-state', textContent: tasksUpdate })); return; }
     if (historyTasks.length === 0) {
-        list.innerHTML = '<div class="empty-state empty-state-tight">No tasks recorded</div>';
+        emptyState(list, 'No tasks recorded', 'empty-state empty-state-tight', 'div');
         return;
     }
 

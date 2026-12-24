@@ -125,7 +125,7 @@ export function readDrafts() {
 }
 
 export function writeDrafts(drafts) {
-    browserLocal.set(storeKey('coral-input-drafts'), JSON.stringify(drafts));
+    browserLocal.setJson(storeKey('coral-input-drafts'), drafts);
 }
 
 /** Age the drafts: drop those older than DRAFT_MAX_AGE_MS, those of a live session (`live:<id>`)
@@ -153,14 +153,14 @@ export function ageDrafts(drafts, { now = Date.now(), liveIds = null } = {}) {
  *  they read as touched now. */
 export function readStars(key) {
     let v = null;
-    try { v = JSON.parse(browserLocal.get(key) || 'null'); } catch { v = null; }
+    try { v = browserLocal.getJson(key, null); } catch { v = null; }
     if (Array.isArray(v)) return { files: v.filter(f => typeof f === 'string'), at: Date.now() };
     if (v && Array.isArray(v.files)) return { files: v.files.filter(f => typeof f === 'string'), at: Number(v.at) || Date.now() };
     return { files: [], at: Date.now() };
 }
 
 export function writeStars(key, files) {
-    if (files.length) browserLocal.set(key, JSON.stringify({ files, at: Date.now() }));
+    if (files.length) browserLocal.setJson(key, { files, at: Date.now() });
     else browserLocal.remove(key);
 }
 

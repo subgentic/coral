@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* The backlog of goals in the dashboard (task #23898, the approved mock of task #23899): a goal in the proposed state is "Backlog" to a person. Its tasks are held until it is started. Here: the words,
  * Start goal (one click, then a line naming who was told), Move to backlog (refused while a task is in progress, naming the tasks and their agents) and the list's two sections.
  * Everything drawn is built with the DOM and textContent. */
@@ -70,9 +71,8 @@ function dialog(cls, label, body, buttons, onClose) {
     const dlg = el('dialog', `dlg-confirm goals-dialog ${cls}`); dlg.setAttribute('aria-label', label);
     const actions = el('div', 'goals-actions');
     for (const b of buttons) { const n = el('button', b.cls || 'btn', b.label); n.type = 'button'; n.addEventListener('click', () => { dlg.close(); b.run?.(); }); actions.append(n); }
-    dlg.append(...body, actions); document.body.append(dlg);
-    dlg.addEventListener('close', () => { dlg.remove(); onClose?.(); });
-    dlg.showModal(); actions.lastChild.focus();
+    dlg.append(...body, actions); const nativeClosed = () => { onClose?.(); };
+    openNativeDialog({ dialog: dlg, backdrop: false, onClose: nativeClosed }); actions.lastChild.focus();
     return dlg;
 }
 

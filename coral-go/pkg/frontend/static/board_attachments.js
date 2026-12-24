@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* Files that came with a cross-team message (#5503, the UI for #5501/#5506). A message that arrived from another Coral lists, in its envelope, the files stored on this computer for it
  * (external.attachments: id, name, media_type, size). They show under the text as an image thumbnail or a file chip, and open in the artifact viewer like any board artifact. A
  * coral://artifacts link in the text of such a message whose file is not in that list was not sent with it: it is shown as muted text saying "not on this machine", not as a link that
@@ -37,12 +38,7 @@ export function messageAttachmentAttrs(m) {
     return ` data-inbound="1" data-attached="${escapeAttr(messageAttachments(m).map(a => a.hex).join(' '))}"`;
 }
 
-function sizeLabel(size) {
-    if (!Number.isFinite(size) || size < 0) return '';
-    if (size < 1024) return `${size} B`;
-    if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-}
+function sizeLabel(size) { return Number.isFinite(size) && size >= 0 ? formatBytes(size) : ''; }
 
 /** The chips under the message text, or ''. Each is a link to the artifact (board_artifacts.js points it at this server and opens the viewer on a plain click). */
 export function messageAttachmentsHtml(m) {

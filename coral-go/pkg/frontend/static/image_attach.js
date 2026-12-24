@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* The Add image button (#6088): what a picked photo goes through before it is uploaded.
  *
  * The file input is the only way in (never an in-page camera: Coral Hub blocks getUserMedia). A photo over 2 MB is made smaller in the browser, on an off-page canvas, so a phone's
@@ -16,7 +17,7 @@ export const PICKER_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,image/bm
 const HEIC_REFUSAL = "Coral can't read HEIC photos. Send it as a JPEG or PNG (on an iPhone: Settings > Camera > Formats > Most Compatible, or pick the photo again from Photos).";
 
 const isHeic = f => /^image\/(heic|heif|heics|avif)$/i.test(f.type || '') || /\.(heic|heif|heics|avif)$/i.test(f.name || '');
-const mb = n => `${Math.round(n / MiB)} MB`;
+const mb = n => formatBytes(n, { minUnit: 2, maxUnit: 2, decimals: 0 });
 
 /** A photo is made smaller when it is over 2 MB and is not a PNG or a GIF (those are screenshots and animations: kept whole). */
 function shouldDownscale(file) {

@@ -10,7 +10,7 @@ import { setHidden, setTitle, setAttr, setData } from './dom_write.js';
 
 // ── Group collapse state ─────────────────────────────────────────────
 function _getCollapsedGroups() {
-    try { return JSON.parse(browserLocal.get('coral_collapsed_groups') || '[]'); }
+    try { return browserLocal.getJson('coral_collapsed_groups', []); }
     catch { return []; }
 }
 
@@ -55,7 +55,7 @@ function setAllGroupsCollapsed(collapsed) {
         // The Agents list's own headers only: the Inbox's, Chats', Jobs' and the other tabs' groups are in the page too, and keep folding from their own key (#7606: the Inbox's three landed here as junk)
         const list = document.getElementById('live-sessions-list') || document.getElementById('mobile-session-list');
         for (const h of list ? list.querySelectorAll('.session-group-header[data-group-name]') : []) names.add(h.dataset.groupName);
-        browserLocal.set('coral_collapsed_groups', JSON.stringify([...names]));
+        browserLocal.setJson('coral_collapsed_groups', [...names]);
     }
     redrawLiveList();
 }
@@ -99,7 +99,7 @@ export function expandGroup(groupName) {
     const idx = groups.indexOf(groupName);
     if (idx < 0) return;
     groups.splice(idx, 1);
-    browserLocal.set('coral_collapsed_groups', JSON.stringify(groups));
+    browserLocal.setJson('coral_collapsed_groups', groups);
     redrawLiveList();
 }
 
@@ -108,6 +108,6 @@ export function toggleGroupCollapse(groupName) {
     const idx = groups.indexOf(groupName);
     if (idx >= 0) groups.splice(idx, 1);
     else groups.push(groupName);
-    browserLocal.set('coral_collapsed_groups', JSON.stringify(groups));
+    browserLocal.setJson('coral_collapsed_groups', groups);
     redrawLiveList();
 }

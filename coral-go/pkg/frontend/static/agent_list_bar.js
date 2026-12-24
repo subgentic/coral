@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 /* The agent list's filters and sort on the shared list bar (#4744 stage 3, Search everywhere): State, Board and Machine, a Sort, the count and the chips, under the list's own search box in the
  * sidebar and on the phone's Agents page (one bar each, in step). The search text stays the list's own (agent_filter.js); everything here works on the feed the dashboard already holds. */
 import { buildListBar } from './list_bar.js';
@@ -54,7 +55,7 @@ let lastArgs = null;
 // A redraw of the list that the person did not cause says nothing; typing in the search says it once, when the typing settles.
 const LIVE_SETTLE_MS = 500;
 let lastFilterSig = null;
-let liveTimer = 0;
+const announceCountSoon = debounce(announceCount, LIVE_SETTLE_MS);
 function announceCount() {
     if (!lastArgs) return;
     const [sessions, matched] = lastArgs;
@@ -81,7 +82,7 @@ export function syncAgentListBars(sessions, matched) {
     machines.splice(0, Infinity, ...(state.computerOrder?.sort(machines, m => m) ?? machines));
     const sig = JSON.stringify([f.state, f.board, f.machine, getAgentFilter()]);
     if (lastFilterSig === null) lastFilterSig = sig; // the first draw is not a change
-    else if (sig !== lastFilterSig) { lastFilterSig = sig; clearTimeout(liveTimer); liveTimer = setTimeout(announceCount, LIVE_SETTLE_MS); }
+    else if (sig !== lastFilterSig) { lastFilterSig = sig; announceCountSoon(); }
     const narrowed = !!(f.state || f.board || f.machine || getAgentFilter());
     const n = sessions.length;
     const text = narrowed ? `${matched} of ${n} agent${n === 1 ? '' : 's'}` : `${n} agent${n === 1 ? '' : 's'}`;

@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* Personal task prose (#20844): capture the agent and computer before opening. */
 import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
@@ -19,8 +20,7 @@ export function openPersonalTaskEditor({ task, session, server, onSaved }) {
     form.append(titleLabel, bodyLabel, error);
     const pictures = mountFieldPictures(body, { server, scope: 'instruction', field: 'body', initial: task.images?.body || [], hintWhenAdded: true });
     const actions = el('div', 'modal-actions modal-footer'), cancel = el('button', 'btn', 'Cancel'), save = el('button', 'btn btn-primary', 'Save');
-    cancel.type = 'button'; cancel.addEventListener('click', () => dlg.close()); save.type = 'submit'; actions.append(cancel, save); form.append(actions); const head = el('div', 'modal-header'); head.append(h); dlg.append(head, form); document.body.append(dlg);
-    dlg.addEventListener('close', () => { pictures.destroy(); dlg.remove(); });
+    cancel.type = 'button'; cancel.addEventListener('click', () => dlg.close()); save.type = 'submit'; actions.append(cancel, save); form.append(actions); const head = el('div', 'modal-header'); head.append(h); dlg.append(head, form); const nativeClosed = () => { pictures.destroy(); };
     dlg.addEventListener('cancel', e => { if (save.disabled) e.preventDefault(); });
     form.addEventListener('submit', async e => {
         e.preventDefault(); error.textContent = '';
@@ -36,5 +36,5 @@ export function openPersonalTaskEditor({ task, session, server, onSaved }) {
             dlg.close(); showToast(savedWords(kept, 'Task saved'), !!kept.pictures_not_saved); await onSaved?.();
         } catch (ex) { error.textContent = ex.message; save.disabled = cancel.disabled = false; }
     });
-    dlg.showModal(); title.focus(); return dlg;
+    openNativeDialog({ dialog: dlg, backdrop: false, onClose: nativeClosed }); title.focus(); return dlg;
 }

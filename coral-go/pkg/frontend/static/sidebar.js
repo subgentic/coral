@@ -103,14 +103,14 @@ const STORAGE_KEY = 'coral-sidebar-collapsed';
 
 function getCollapsedState() {
     try {
-        return JSON.parse(browserLocal.get(STORAGE_KEY) || '{}');
+        return browserLocal.getJson(STORAGE_KEY, {});
     } catch {
         return {};
     }
 }
 
 function saveCollapsedState(state) {
-    browserLocal.set(STORAGE_KEY, JSON.stringify(state));
+    browserLocal.setJson(STORAGE_KEY, state);
 }
 
 export function initSidebarCollapse() {

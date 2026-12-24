@@ -12,7 +12,7 @@ import { compactDuration } from './format.js';
 import { renderTranscript } from './live_chat.js';
 import { historyLabel } from './history_label.js';
 import { browserLocal } from './safe_storage.js';
-import { setAttr } from './dom_write.js';
+import { emptyState, setAttr } from './dom_write.js';
 import * as DT from './data_table.js'; // a static import: this file is in the startup graph, and a top-level await in it kept app.js from registering its DOMContentLoaded handler in time (#8538)
 import { registerGroupSource, groupHeaderHtml, isGroupFolded, syncPaneGroupToggle, refreshGroupTable } from './sidebar_groups.js';
 
@@ -209,7 +209,7 @@ export function renderHistorySessions(sessions, total, page, pageSize) {
 
     if (!sessions || !sessions.length) {
         drawn = [];
-        list.innerHTML = '<li class="empty-state empty-state-tight">No history found</li>';
+        emptyState(list, 'No history found', 'empty-state empty-state-tight', 'li');
         syncPaneGroupToggle('history');
         refreshGroupTable('history');
         renderPaginationControls(0, 1, 50);

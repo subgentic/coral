@@ -7,10 +7,10 @@ let seen = null;
 
 /** The time the request was first seen here (ISO), set now when it is new. */
 export function waitFirstSeen(s) {
-    if (!seen) { try { const v = JSON.parse(browserLocal.get(KEY) || '[]'); seen = new Map(Array.isArray(v) ? v : []); } catch { seen = new Map(); } }
+    if (!seen) { try { const v = browserLocal.getJson(KEY, []); seen = new Map(Array.isArray(v) ? v : []); } catch { seen = new Map(); } }
     const key = JSON.stringify([s.server || 'local', s.session_id || s.name || '', s.waiting_kind || '', s.waiting_summary || '']);
     let at = seen.get(key);
-    if (!at) { at = new Date().toISOString(); seen.set(key, at); while (seen.size > 200) seen.delete(seen.keys().next().value); try { browserLocal.set(KEY, JSON.stringify([...seen])); } catch { /* kept for this page */ } }
+    if (!at) { at = new Date().toISOString(); seen.set(key, at); while (seen.size > 200) seen.delete(seen.keys().next().value); try { browserLocal.setJson(KEY, [...seen]); } catch { /* kept for this page */ } }
     return at;
 }
 

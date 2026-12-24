@@ -1,3 +1,4 @@
+import { emptyState } from './dom_write.js';
 /* Directory browser for session launch modal */
 
 import { escapeHtml, escapeAttr } from './utils.js';
@@ -31,12 +32,7 @@ let _activePathId = "browser-current-path";
 const MAX_RECENT_DIRS = 6;
 
 export function getRecentDirs(server = LOCAL_SERVER) {
-    try {
-        const dirs = JSON.parse(browserLocal.get(recentDirsKey(server)) || "[]");
-        return Array.isArray(dirs) ? dirs.filter(d => typeof d === "string") : [];
-    } catch (_) {
-        return [];
-    }
+    return browserLocal.getJson(recentDirsKey(server), [], Array.isArray).filter(d => typeof d === 'string');
 }
 
 /* Remember a working directory an agent was launched into (most recent first) */
@@ -46,7 +42,7 @@ export function recordRecentDir(path, server = LOCAL_SERVER) {
     if (!path) return;
     const dirs = [path, ...getRecentDirs(server).filter(d => d !== path)].slice(0, MAX_RECENT_DIRS);
     try {
-        browserLocal.set(recentDirsKey(server), JSON.stringify(dirs));
+        browserLocal.setJson(recentDirsKey(server), dirs);
     } catch (_) {}
 }
 
@@ -61,7 +57,7 @@ export async function dropRecentIfGone(dir, server = LOCAL_SERVER, beforeTell = 
         if (r.status !== 403) return false;
     } catch { return false; } // cannot ask: keep it
     const now = getRecentDirs(server).filter(d => d !== dir); // read again: a launch while we asked may have added one
-    try { browserLocal.set(recentDirsKey(server), JSON.stringify(now)); } catch (_) { return false; }
+    try { browserLocal.setJson(recentDirsKey(server), now); } catch (_) { return false; }
     beforeTell?.(); // the caller's own field is put right first, so the dialogs redraw from it
     document.dispatchEvent(new CustomEvent('recent-dirs-changed', { detail: { server: normServer(server), dropped: dir } }));
     return true;
@@ -153,7 +149,7 @@ async function toggleReadyBrowser(dirInputId, browserId, listId, pathId) {
 export async function loadBrowserEntries(path) {
     const list = document.getElementById(_activeListId);
     const pathDisplay = document.getElementById(_activePathId);
-    list.innerHTML = '<li class="empty-state">Loading...</li>';
+    emptyState(list, 'Loading...', 'empty-state', 'li');
 
     const server = activeServer(), panel = document.getElementById(_activeBrowserId);
     // Coral Hub with no machine connected has no folders to browse: say what to do, not "Failed to load".
@@ -168,7 +164,7 @@ export async function loadBrowserEntries(path) {
         if (panel && panel.style.display === 'none') return;
 
         if (data.error) {
-            list.innerHTML = `<li class="empty-state">${escapeHtml(data.error)}</li>`;
+            emptyState(list, data.error, 'empty-state', 'li');
             return;
         }
 
@@ -182,7 +178,7 @@ export async function loadBrowserEntries(path) {
         (await importOnce('./browser_filter.js')).renderEntries(list, data.entries);
         return true;
     } catch (e) {
-        list.innerHTML = '<li class="empty-state">Failed to load</li>';
+        emptyState(list, 'Failed to load', 'empty-state', 'li');
         console.error(e);
     }
     return false;

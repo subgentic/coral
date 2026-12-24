@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 /* Notes on the chat (task #25298), the drawing and the asking. Loaded by chat_notes_store.js when a note is made or one is kept for the agent that is open.
  * The person selects words in one reply (or in their own earlier message), asks a question, and the note is kept for that agent in this browser: the words
  * stay highlighted with a number and a chip sits above the message box. The next Send takes the notes along (controls.js); the person always presses Send.
@@ -20,11 +21,11 @@ const valid = n => n && typeof n === 'object' && typeof n.id === 'string' && typ
     && typeof n.q === 'string' && Number.isFinite(n.start) && (n.from === 'you' || n.from === 'agent');
 export function getNotes(sess) {
     const key = sessionKey(sess); if (!key) return [];
-    try { const a = JSON.parse(browserLocal.get(NOTES_PREFIX + key) || '[]'); return Array.isArray(a) ? a.filter(valid) : []; } catch { return []; } // a damaged entry is dropped, never thrown
+    try { const a = browserLocal.getJson(NOTES_PREFIX + key, []); return Array.isArray(a) ? a.filter(valid) : []; } catch { return []; } // a damaged entry is dropped, never thrown
 }
 function saveNotes(sess, list) {
     const key = sessionKey(sess); if (!key) return;
-    if (list.length) browserLocal.set(NOTES_PREFIX + key, JSON.stringify(list)); else browserLocal.remove(NOTES_PREFIX + key);
+    if (list.length) browserLocal.setJson(NOTES_PREFIX + key, list); else browserLocal.remove(NOTES_PREFIX + key);
     syncNotes(null, sess);
 }
 
@@ -310,7 +311,8 @@ function commit() {
 /* ---- events ---- */
 document.addEventListener('mouseup', e => { if (e.target.closest && e.target.closest('.chat-note-ask, .chat-note-pop, #chat-notes-strip')) return; setTimeout(check, 0); });
 document.addEventListener('keyup', e => { if (e.shiftKey && /^Arrow/.test(e.key)) check(); });
-let selT = 0; document.addEventListener('selectionchange', () => { if (!phone()) return; clearTimeout(selT); selT = setTimeout(() => { if (Date.now() >= hold) check(); }, 250); });
+const checkSelection = debounce(() => { if (Date.now() >= hold) check(); }, 250);
+document.addEventListener('selectionchange', () => { if (phone()) checkSelection(); });
 document.addEventListener('keydown', e => {
     if (phone() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape' && !pending && (last || (hint && !hint.hidden))) { getSelection().removeAllRanges(); hideTips(); last = null; return; }

@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('board_message_actions.css');
 /* The board's windowed message list: loading a page, loading the earlier ones, rendering, prepending, trimming and the header (moved out of message_board.js, #8399; no behaviour change). */
@@ -294,9 +295,8 @@ export function openMessageActions(opener) {
     if (select) dlg.append(item('btn mb-actions-item', 'Select messages', select));
     if (del) { const apart = document.createElement('div'); apart.className = 'mb-actions-apart'; apart.append(item('btn mb-actions-item mb-actions-danger', 'Delete message', del)); dlg.append(apart); }
     const close = document.createElement('button'); close.type = 'button'; close.className = 'btn mb-actions-item'; close.textContent = 'Close'; close.addEventListener('click', () => dlg.close());
-    dlg.append(close); document.body.append(dlg);
-    dlg.addEventListener('close', () => { dlg.remove(); const back = opener.isConnected ? opener : document.querySelector(`.mb-message[data-message-id="${CSS.escape(String(messageId))}"] .mb-row-more, .mb-message[data-message-id="${CSS.escape(String(messageId))}"] .mb-msg-more`); if (back) back.focus(); }); // the list may have been drawn again (a save marks the row): the same message's button gets the focus
-    dlg.showModal();
+    dlg.append(close); const nativeClosed = () => { const back = opener.isConnected ? opener : document.querySelector(`.mb-message[data-message-id="${CSS.escape(String(messageId))}"] .mb-row-more, .mb-message[data-message-id="${CSS.escape(String(messageId))}"] .mb-msg-more`); if (back) back.focus(); }; // the list may have been drawn again (a save marks the row): the same message's button gets the focus
+    openNativeDialog({ dialog: dlg, backdrop: false, onClose: nativeClosed });
     dlg.querySelector('.mb-actions-item')?.focus();
 }
 

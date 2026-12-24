@@ -20,8 +20,8 @@ const make = (tag, cls, text) => { const e = document.createElement(tag); if (cl
 const words = q => q.toLowerCase().split(/\s+/).filter(Boolean);
 const isPhone = () => innerWidth < 640;
 
-const recentKeys = () => { try { const v = JSON.parse(browserLocal.get(RECENT_KEY) || '[]'); return Array.isArray(v) ? v.filter(k => typeof k === 'string') : []; } catch { return []; } };
-export function rememberTeam(key) { if (key) browserLocal.set(RECENT_KEY, JSON.stringify([key, ...recentKeys().filter(k => k !== key)].slice(0, 20))); }
+const recentKeys = () => browserLocal.getJson(RECENT_KEY, [], Array.isArray).filter(x => typeof x === 'string');
+export function rememberTeam(key) { if (key) browserLocal.setJson(RECENT_KEY, [key, ...recentKeys().filter(k => k !== key)].slice(0, 20)); }
 
 const liveSessions = () => { try { return (window._coralGetLiveSessions || window.parent?._coralGetLiveSessions)?.() || state.liveSessions || []; } catch { return state.liveSessions || []; } };
 

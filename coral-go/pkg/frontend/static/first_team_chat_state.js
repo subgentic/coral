@@ -4,14 +4,14 @@ import { state } from './state.js';
 import { isLocalServer, sessionServer } from './server_base.js';
 const KEY = 'coral-first-team-chat';
 export function firstTeamChat() {
-    try { const value = JSON.parse(browserLocal.get(KEY)); return typeof value?.sessionId === 'string' ? value : null; } catch { return null; }
+    try { const value = browserLocal.getJson(KEY, null); return typeof value?.sessionId === 'string' ? value : null; } catch { return null; }
 }
 export function rememberFirstTeamChat(sessionId) {
-    browserLocal.set(KEY, JSON.stringify({ sessionId, pending: true, opened: false }));
+    browserLocal.setJson(KEY, { sessionId, pending: true, opened: false });
 }
 export function updateFirstTeamChat(changes) {
     const value = firstTeamChat();
-    if (value) browserLocal.set(KEY, JSON.stringify({ ...value, ...changes }));
+    if (value) browserLocal.setJson(KEY, { ...value, ...changes });
 }
 export function isFirstTeamChat() {
     const session = state.currentSession;

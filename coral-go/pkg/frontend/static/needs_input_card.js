@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 import { hasWorkingDisplayHint } from './display_activity_hint.js';
 import { standingOptions } from './standing_option.js';
 /* Moved out of live_chat.js as it was (#3837): no behaviour change. */
@@ -377,7 +378,7 @@ function watchCardInView(el) {
 // The answers of the open card stay on screen when the pane under them shrinks (#6727, the phone chat audit #6712): the on-screen keyboard took more than half of a phone's height and left the card with
 // its title showing and Yes and No below the fold. When the card appears, and when the window or the visual viewport is resized while the card is on screen, the chat scrolls so the last answer is at the bottom
 // of the pane. A person who has scrolled away from the card (up in a long chat) is not moved: that is the class the card-in-view watch keeps.
-let _answersTimer = 0;
+
 function keepAnswersOnScreen() {
     const el = _cardWatch && _cardWatch.el;
     // A delayed card adjustment must respect a reader who moved up meanwhile.
@@ -388,7 +389,7 @@ function keepAnswersOnScreen() {
     const pr = pane.getBoundingClientRect(), lr = last.getBoundingClientRect();
     if (lr.bottom > pr.bottom - 4) pane.scrollTop += lr.bottom - pr.bottom + 8;
 }
-function keepAnswersOnScreenSoon() { clearTimeout(_answersTimer); _answersTimer = setTimeout(keepAnswersOnScreen, 120); } // timeout-ok: the layout settles after the keyboard or the card appears
+const keepAnswersOnScreenSoon = debounce(keepAnswersOnScreen, 120); // timeout-ok: the layout settles after the keyboard or the card appears
 const _onViewResize = () => { const w = document.getElementById("capture-wrapper"); if (w && w.classList.contains("card-in-view")) keepAnswersOnScreenSoon(); };
 window.addEventListener("resize", _onViewResize);
 if (window.visualViewport) window.visualViewport.addEventListener("resize", _onViewResize);

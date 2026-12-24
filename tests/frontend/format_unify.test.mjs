@@ -88,4 +88,51 @@ for (const x of costInputs) {
     same('session cost', tryCall(formatCost, x), tryCall(oldSession, x), x);
 }
 console.log(`format_unify.test.mjs: ok (${durations.length} durations across all option sets, ${costInputs.length} costs across all option sets, byte-identical)`);
+
+// Shared artifact/board binary byte format keeps the old labels and precision.
+const { formatBytes } = await importUi('format');
+for (const [n, text] of [[0, '0 B'], [1023, '1023 B'], [1024, '1.0 KB'], [1536, '1.5 KB'], [1048576, '1.0 MB'], [null, ''], ['bad', '']]) assert.equal(formatBytes(n), text);
+const isStringArray = value => Array.isArray(value) && value.every(x => typeof x === 'string');
+const { browserLocal, isPlainObject } = await importUi('safe_storage');
+browserLocal.set('json-test', '{broken');
+assert.deepStrictEqual(browserLocal.getJson('json-test', []), []);
+browserLocal.setJson('json-test', { wrong: true });
+assert.deepStrictEqual(browserLocal.getJson('json-test', [], isStringArray), []);
+assert.deepStrictEqual(browserLocal.getJson('json-test', {}, isPlainObject), { wrong: true });
+browserLocal.setJson('json-test', ['a', 'b']);
+assert.deepStrictEqual(browserLocal.getJson('json-test', [], isStringArray), ['a', 'b']);
+browserLocal.remove('json-test');
+const { secondsAgo } = await importUi('when_text');
+for (const [n, text] of [[0, 'less than a minute ago'], [60, '1 minute ago'], [120, '2 minutes ago'], [7199, '119 minutes ago'], [7200, '2 hours ago'], [-1, ''], [1.5, '']]) assert.equal(secondsAgo(n), text);
+
+const oldBytes = n => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} B`;
+for (const n of [0, 1, 1023, 1024, 1535, 1536, 1048575, 1048576, 1073741824]) {
+    assert.equal(formatBytes(n, { decimals: n >= 1048576 ? 1 : 0 }), oldBytes(n));
+}
+// Preserve each view's rounding and words at every relative-time boundary.
+const { agoText } = await importUi('when_text');
+const now = 1800000000000;
+const oldAge = (then, words = false, round = false, floor = 'now') => {
+    const s = Math.max(0, (now - then) / 1000), min = Math[round ? 'round' : 'floor'](s / 60);
+    if (min < 1) return floor;
+    const say = (n, unit, short) => words ? `${n} ${unit}${n === 1 ? '' : 's'} ago` : `${n} ${short} ago`;
+    if (min < 60) return say(min, 'minute', 'min');
+    const h = round ? Math.round(min / 60) : Math.floor(s / 3600);
+    if (h < 24) return say(h, 'hour', 'h');
+    const d = round ? Math.round(h / 24) : Math.floor(s / 86400);
+    return d === 1 ? 'yesterday' : `${d} days ago`;
+};
+for (const seconds of [-1000, 0, 29, 30, 59, 60, 119, 120, 3599, 3600, 86369, 86399, 86400, 172799, 172800, 1209600]) {
+    const then = now - seconds * 1000;
+    for (const words of [false, true]) for (const round of [false, true]) {
+        assert.equal(agoText(then, { now, style: words ? 'words' : 'long', whole: round ? 'round' : 'floor', floor: 'now' }), oldAge(then, words, round));
+    }
+}
+assert.equal(agoText(NaN, { fallback: '—' }), '—');
+assert.equal(agoText(now - 86400000, { now, dateAfterDays: 1, date: () => 'old date' }), 'old date');
+assert.equal(formatBytes(512, { minUnit: 2, maxUnit: 2, decimals: 0 }), '0 MB');
+assert.equal(formatBytes(1024 ** 3 / 10, { units: 'KiB', minUnit: 3, maxUnit: 3 }), '0.1 GiB');
+const circular = {}; circular.self = circular;
+assert.equal(browserLocal.setJson('json-circular', circular), false);
+console.log('shared bytes, JSON storage and Live age boundary checks passed');
 process.exit(0); // the pages the modules were loaded into keep timers running

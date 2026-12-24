@@ -70,7 +70,7 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
     if (!quiet && ['approve', 'changes'].includes(decision) && hex) {
         if (browserSession.get(storeKey('coral-review-send:' + JSON.stringify([context.server || '', context.name || '', hex])))) throw new Error('A comment send is awaiting confirmation. Retry Send comments before making a review decision.');
         let saved = null;
-        try { saved = JSON.parse(browserSession.get(key) || 'null'); } catch { /* no pending decision */ }
+        try { saved = browserSession.getJson(key, null); } catch { /* no pending decision */ }
         if (saved?.send_drafts?.request_id) {
             if (JSON.stringify({ ...saved, send_drafts: undefined }) !== JSON.stringify({ ...payload, send_drafts: undefined })) throw new Error('An earlier decision is not confirmed. Retry that same decision and words before changing it.');
             payload = saved;
@@ -86,7 +86,7 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
                 const confirmed = await new Promise(resolve => showConfirmModal(`${verb} with draft comments?`, `${countWords} to ${to} with this decision as one review message. Going back keeps your drafts.`, () => resolve(true), () => resolve(false), { label: `${verb} and send comments`, cancelLabel: 'Back to review', danger: false }));
                 if (!confirmed) throw new Error('Decision cancelled. Your draft comments stay saved.');
                 payload.send_drafts = { request_id: crypto.randomUUID(), revision: drafts.revision };
-                browserSession.set(key, JSON.stringify(payload));
+                browserSession.setJson(key, payload);
             }
         }
     }

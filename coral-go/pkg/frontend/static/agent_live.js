@@ -23,7 +23,9 @@ const closeOverlays = () => {
 const typedInOverlay = () => [...document.querySelectorAll('dialog[open], #artifact-viewer:not([hidden])')].some(d => [...d.querySelectorAll('textarea, input[type=text], input[type=search], input:not([type])')].some(f => !f.readOnly && !f.disabled && f.value.trim() && f.value !== f.defaultValue));
 // The question is its own native dialog, shown modally, so it stacks in front of the dialog the name sat in (the shared confirm is a div, which a native modal covers).
 const askLeave = async go => {
-    const { loadStyles } = await importOnce('./lazy_styles.js'); await loadStyles('agent_link.css'); // the dialog's few rules are in the lazy sheet, not the start CSS (page_weight)
+    const { loadStyles } = await importOnce('./lazy_styles.js');
+    const { openNativeDialog } = await importOnce('./modal_chrome.js');
+    await loadStyles('agent_link.css'); // the dialog's few rules are in the lazy sheet, not the start CSS (page_weight)
     const d = document.createElement('dialog'); d.className = 'dlg-confirm agent-leave-ask'; d.setAttribute('aria-labelledby', 'agent-leave-title');
     const h = document.createElement('h2'); h.id = 'agent-leave-title'; h.textContent = 'Leave this dialog?';
     const p = document.createElement('p'); p.textContent = 'What you typed here is not sent.';
@@ -31,10 +33,8 @@ const askLeave = async go => {
     const stay = document.createElement('button'); stay.type = 'button'; stay.className = 'btn'; stay.textContent = 'Cancel'; stay.dataset.dialogClose = '';
     const yes = document.createElement('button'); yes.type = 'button'; yes.className = 'btn btn-primary'; yes.textContent = 'Open chat'; yes.dataset.agentLeaveYes = '';
     row.append(stay, yes); d.append(h, p, row);
-    stay.addEventListener('click', () => d.close());
     yes.addEventListener('click', () => { d.close(); go(); });
-    d.addEventListener('close', () => d.remove());
-    document.body.append(d); d.showModal(); stay.focus();
+    openNativeDialog({ dialog: d, focus: stay, backdrop: false });
 };
 export const openAgent = s => {
     const go = () => { closeOverlays(); window.switchNavTab?.('agents'); Promise.resolve(window.selectLiveSession?.(s.name, s.agent_type, s.session_id || '', sessionServer(s))).catch(() => {}); };

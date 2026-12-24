@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* The Dropbox backup block of Settings > Storage and cleanup (#14609, Dropbox stage 3b; design v33 §4, §4b and §11). It reads GET /api/dropbox/status
    (never a token) and offers one next step for each state: Connect, Reconnect, Disconnect, Switch to the new account, Take over. Connect opens Dropbox's
    own page in a new tab; Coral then waits for the person's Allow by reading the status again. Every server text is put in with textContent. */
@@ -879,8 +880,8 @@ function showRetentionConfirm(on) {
 }
 
 function sizeText(bytes) {
-    const mb = Number(bytes || 0) / (1024 * 1024);
-    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(Number(bytes || 0) / 1024))} KB`;
+    const n = Number(bytes || 0);
+    return Number.isFinite(n) ? formatBytes(Math.max(1024, n), { minUnit: 1, decimals: n >= 1048576 ? 1 : 0 }) : n === Infinity ? 'Infinity MB' : 'NaN KB';
 }
 
 // retentionDays reads the field: a whole number 0 to 3650, or null (1.9, -1, letters, an empty field and anything else send nothing; UI Reviewer's MUST 2 on #14703).

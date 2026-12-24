@@ -56,7 +56,7 @@ export function setPeriod(p) {
     const v = validPeriod(p);
     if (!v) return false;
     mem = v;
-    browserLocal.set(PERIOD_KEY, JSON.stringify(v));
+    browserLocal.setJson(PERIOD_KEY, v);
     return true;
 }
 /** A name for a period that changes when it does: the key, or custom with its days. */

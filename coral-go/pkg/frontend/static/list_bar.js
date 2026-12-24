@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 /* The search, filter and sort bar the list panels share (#4744), taken from Team Artifacts' (#4573): a search box with the count beside it, a Filters button that opens a menu, a Sort select and the chips of
  * the filters that are on. It is built once and kept in its panel (the panel's list is rebuilt on every change, which would take the keyboard focus out of a search box typed into), and told what to show with
  * set(). The server does the work: the bar only collects what to ask for. Each panel gives a spec (its fields, sorts and words) and a model (its filters: EMPTY, clean, chips, isFiltered, without; the panel's
@@ -92,7 +93,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
     const { EMPTY, clean, chips, isFiltered, without } = spec.model;
     const p = spec.idp;
     let f = { ...EMPTY };
-    let timer = 0;
+    let pendingSearch = false;
     const node = make('div', 'list-bar-bar');
     node.setAttribute('role', 'search'); node.setAttribute('aria-label', spec.label);
 
@@ -114,7 +115,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
     // only after the person changed the search or a filter (apply), which is when they want to hear how many are left.
     const live = make('span', 'list-bar-live'); live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite');
     let announce = false;
-    let liveTimer = 0; // the announcement waits for the count to settle: a server-backed panel draws the old count first and the answer's a moment later
+    const announceSoon = debounce(() => { if (!count.textContent) return; announce = false; live.textContent = count.textContent; }, LIVE_SETTLE_MS); // Wait for the server-backed count to settle.
     let tog = null, badge = null, chev = null;
     // the icon and the panel are named for what the panel holds (#8251): "Filters and sort" where it has a Sort, "Filters" where it has not
     const panelName = spec.sorts ? 'Filters and sort' : 'Filters';
@@ -187,8 +188,9 @@ export function buildListBar(spec, onChange, hooks = {}) {
         const name = on ? `${panelName}, ${on} on` : panelName;
         tog.setAttribute('aria-label', name); tog.title = name;
     }
-    const apply = next => { clearTimeout(timer); timer = 0; f = clean(trimmed(next)); announce = true; onChange({ ...f }); };
-    const later = next => { clearTimeout(timer); timer = setTimeout(() => apply(next), DEBOUNCE_MS); };
+    const apply = next => { applySoon.cancel(); pendingSearch = false; f = clean(trimmed(next)); announce = true; onChange({ ...f }); };
+    const applySoon = debounce(apply, DEBOUNCE_MS);
+    const later = next => { pendingSearch = true; applySoon(next); };
     const typed = next => { if (!spec.commitOnEnter) later(next); }; // commitOnEnter: a typed word is sent on Enter, not after a pause (a bar whose search is a request to another computer)
     // the first field drawn, a page's own too (Saved's Show, task #22754): a hidden one (the Inbox's Server field with one computer) takes no focus (#8812)
     const focusFirstField = () => menu.querySelector(':not([hidden])>:is(select,input)')?.focus();
@@ -237,7 +239,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
         /** Show these filters and counts ({shown, matched, all}); a field the person is typing in is left as typed. */
         set(next, counts) {
             f = clean(next);
-            const put = (el, v) => { if (el.value !== v && document.activeElement !== el && !timer) el.value = v; }; // nor a typed word not yet sent (#22815)
+            const put = (el, v) => { if (el.value !== v && document.activeElement !== el && !pendingSearch) el.value = v; }; // nor a typed word not yet sent (#22815)
             if (!noSearch) { put(q, f.q); clearQ.hidden = !q.value; }
             for (const fld of fields) {
                 const key = fld.spec.key;
@@ -275,8 +277,7 @@ export function buildListBar(spec, onChange, hooks = {}) {
             const say = text => {
                 setText(count, text);
                 if (!announce || !text) return; // an empty text (no counts yet) is not a count to say
-                clearTimeout(liveTimer);
-                liveTimer = setTimeout(() => { if (!count.textContent) return; /* no count to say yet (the answer is slower than the settle): keep the flag for it */ announce = false; live.textContent = count.textContent; }, LIVE_SETTLE_MS);
+                announceSoon();
             };
             if (counts && counts.text != null) { say(counts.text); return; } // a panel that words its own count (the agent list's: its search text narrows it too)
             say(!counts ? '' : isFiltered(f) ? `${counts.matched} of ${all}` : `${all} ${counts.all === 1 && !counts.truncated ? spec.noun : (spec.plural || spec.noun + 's')}`);
@@ -318,6 +319,6 @@ export function buildListBar(spec, onChange, hooks = {}) {
         /** A bar with headerSlots: the title (a node) before the search box, and the action icons (nodes) after the filter icons. */
         setHeader(title, tools = []) { if (!lead) return; lead.replaceChildren(...(title ? [title] : [])); tail.replaceChildren(...tools); },
         /** A bar that is replaced (a panel rebuilt for another board) lets go of the page's click listener and any search still waiting. */
-        dispose() { document.removeEventListener('click', outside); clearTimeout(timer); clearTimeout(liveTimer); node.remove(); },
+        dispose() { document.removeEventListener('click', outside); applySoon.cancel(); announceSoon.cancel(); node.remove(); },
     };
 }

@@ -39,3 +39,20 @@ export function shortWhen(stamp, now = new Date(), locale) {
     if (days > 1 && days < 7) return WEEKDAYS[d.getDay()];
     return `${MONTHS[d.getMonth()]} ${d.getDate()}${d.getFullYear() !== now.getFullYear() ? `, ${d.getFullYear()}` : ''}`;
 }
+
+/** Live viewing ages arrive as validated whole seconds, not timestamps. */
+export const secondsAgo = s => (Number.isInteger(s) && s >= 0 && s <= 31 * 86400 ? (s < 60 ? 'less than a minute ago' : s < 120 ? '1 minute ago' : s < 7200 ? `${Math.floor(s / 60)} minutes ago` : `${Math.floor(s / 3600)} hours ago`) : '');
+
+/** Relative ages with the existing view's rounding, compact words and old-date fallback. Takes epoch milliseconds. */
+export function agoText(then, { now = Date.now(), style = 'long', floor = 'just now', whole = 'floor', fallback = '', dateAfterDays = Infinity, date = () => fallback } = {}) {
+    if (!Number.isFinite(then)) return fallback;
+    const seconds = Math.max(0, (now - then) / 1000), minutes = Math[whole](seconds / 60);
+    if (minutes < 1) return floor;
+    const words = (n, unit, short) => style === 'words' ? `${n} ${unit}${n === 1 ? '' : 's'} ago` : `${n} ${short} ago`;
+    if (minutes < 60) return words(minutes, 'minute', 'min');
+    const hours = whole === 'round' ? Math.round(minutes / 60) : Math.floor(seconds / 3600);
+    if (hours < 24) return words(hours, 'hour', 'h');
+    const days = whole === 'round' ? Math.round(hours / 24) : Math.floor(seconds / 86400);
+    if (days >= dateAfterDays) return date(then);
+    return days === 1 ? 'yesterday' : `${days} days ago`;
+}

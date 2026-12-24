@@ -11,7 +11,7 @@ const { readableName, itemKey, sizeText, typeText, isUnverified, uploaderText, i
 const SORT_KEY = 'coral-artifact-table-sort';
 const keys = ['uploader', 'name', 'type', 'tags', 'size', 'updated'];
 function artifactSort() {
-    try { const s = JSON.parse(browserLocal.get(SORT_KEY)); if (keys.includes(s?.key) && ['asc', 'desc'].includes(s.dir)) return s; } catch { /* default */ }
+    try { const s = browserLocal.getJson(SORT_KEY, null); if (keys.includes(s?.key) && ['asc', 'desc'].includes(s.dir)) return s; } catch { /* default */ }
     return { key: 'updated', dir: 'desc' };
 }
 /** The server's word for a sort (the team lists' sort=): name, type and tags A to Z and _desc, size largest first and size_asc, updated newest and oldest. */
@@ -59,11 +59,11 @@ export function artifactTable(cfg) {
         rowKey: cfg.rowKey || itemKey, rowName: i => Tags.nameWithTags(readableName(i), i.tags) + (cfg.showUploader && uploaderText(i) ? `, Uploaded by ${uploaderText(i)}` : '') + (i.starred ? ', starred' : ''),
         ...(cfg.paged ? { onSort: (key, dir) => {
             state.sort = { key, dir };
-            browserLocal.set(SORT_KEY, JSON.stringify(state.sort)); cfg.onPageSort?.(serverArtifactSort(state.sort));
+            browserLocal.setJson(SORT_KEY, state.sort); cfg.onPageSort?.(serverArtifactSort(state.sort));
         } } : {}),
     });
     table.el.classList.add('artifact-table');
     // DataTable changes the state before the event bubbles here, preserving its keyboard focus handling.
-    table.el.addEventListener('click', e => { if (e.target.closest('.dt-sort')) { state.sortTouched = true; browserLocal.set(SORT_KEY, JSON.stringify(state.sort)); } });
+    table.el.addEventListener('click', e => { if (e.target.closest('.dt-sort')) { state.sortTouched = true; browserLocal.setJson(SORT_KEY, state.sort); } });
     return table;
 }

@@ -32,13 +32,13 @@ function newRequestID() {
 function requestState(sid) {
     if (!requests.has(sid)) {
         let saved = {};
-        try { saved = JSON.parse(browserSession.get('coral-panel-request:' + sid) || '{}'); } catch {}
+        try { saved = browserSession.getJson('coral-panel-request:' + sid, {}); } catch {}
         requests.set(sid, {draft:typeof saved.draft === 'string' ? saved.draft : '', attempt:saved.attempt || null, blockedRequest:saved.blockedRequest || null, pending:false, message:saved.blockedRequest ? 'Delivery could not be confirmed. Check with your agent before sending this request again.' : '', error:!!saved.blockedRequest});
     }
     return requests.get(sid);
 }
 function saveRequest(sid, value) {
-    try { browserSession.set('coral-panel-request:' + sid, JSON.stringify({draft:value.draft, attempt:value.attempt, blockedRequest:value.blockedRequest})); } catch {}
+    try { browserSession.setJson('coral-panel-request:' + sid, {draft:value.draft, attempt:value.attempt, blockedRequest:value.blockedRequest}); } catch {}
 }
 function updateRequestForm(form, value) {
     const input = form.querySelector('textarea');

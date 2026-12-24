@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 /* @file mention autocomplete for the command input textarea */
 
 import { state, sessionKey } from './state.js';
@@ -8,7 +9,7 @@ import { createMentionList, findTriggerStart, highlightRuns, isMentionListOpen }
 const list = createMentionList({ dropdown: 'file-mention-dropdown', item: 'file-mention-item' }, {
     onInput: e => onInput(e),
     onPick: i => selectItem(i),
-    onHide: () => { clearTimeout(renderTimer); },
+    onHide: () => { renderSoon.cancel(); },
 });
 
 // Client-side file list cache (fetched once per session, refreshed on TTL)
@@ -17,7 +18,6 @@ let cachedSessionKey = null;
 let cachedTimestamp = 0;
 const CACHE_TTL_MS = 60_000;
 let fetchPromise = null;    // dedup concurrent fetches
-let renderTimer = null;     // 30ms render throttle
 
 // Directory browsing state
 let dirCache = {};          // cached directory listings: { dir: { entries, timestamp } }
@@ -258,9 +258,11 @@ async function onInputFuzzy(query) {
         return;
     }
 
-    // Throttle rendering to batch rapid keystrokes (30ms)
-    clearTimeout(renderTimer);
-    renderTimer = setTimeout(() => {
+    renderSoon(files);
+}
+
+// Batch rapid keystrokes and use the last completed file listing.
+const renderSoon = debounce(files => {
         // Re-read current query in case it changed during the throttle
         const currentInput = document.getElementById("command-input");
         if (!currentInput) return;
@@ -279,8 +281,7 @@ async function onInputFuzzy(query) {
         }
         list.selected = 0;
         renderDropdown(currentQuery);
-    }, 30);
-}
+}, 30);
 
 function renderDropdown(query) {
     if (!list.el || list.results.length === 0) {

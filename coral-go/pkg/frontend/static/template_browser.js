@@ -1,3 +1,4 @@
+import { emptyState } from './dom_write.js';
 /* Template Browser — browse and import agent/command templates from aitmpl.com */
 
 import { contextServer, serverFetch } from './server_base.js';
@@ -96,7 +97,7 @@ export async function showTemplateBrowser(type, onSelect) {
     const rawData = await fetchCategories(type, server);
     const categories = categoriesOf(rawData);
     if (!categories.length) {
-        catPanel.innerHTML = '<div class="empty-state empty-state-tight">No categories found</div>';
+        emptyState(catPanel, 'No categories found', 'empty-state empty-state-tight', 'div');
         return;
     }
 
@@ -121,7 +122,7 @@ export async function showTemplateBrowser(type, onSelect) {
         activeCategory = catName;
         renderCategories(searchInput.value);
         listPanel.innerHTML = '<div class="template-browser-loading">Loading...</div>';
-        previewPanel.innerHTML = '<div class="empty-state empty-state-tight">Select a template to preview</div>';
+        emptyState(previewPanel, 'Select a template to preview', 'empty-state empty-state-tight', 'div');
 
         const rawTemplates = await fetchTemplatesInCategory(type, catName, server);
         const templates = templatesOf(rawTemplates);
@@ -131,7 +132,7 @@ export async function showTemplateBrowser(type, onSelect) {
     function renderTemplateList(templates, filter) {
         const filtered = filterTemplates(templates, filter);
         if (!filtered.length) {
-            listPanel.innerHTML = '<div class="empty-state empty-state-tight">No templates found</div>';
+            emptyState(listPanel, 'No templates found', 'empty-state empty-state-tight', 'div');
             return;
         }
         listPanel.innerHTML = filtered.map(t => {
@@ -152,7 +153,7 @@ export async function showTemplateBrowser(type, onSelect) {
         previewPanel.innerHTML = '<div class="template-browser-loading">Loading...</div>';
         const template = await fetchTemplate(type, cat, name, server);
         if (!template) {
-            previewPanel.innerHTML = '<div class="empty-state empty-state-tight">Failed to load template</div>';
+            emptyState(previewPanel, 'Failed to load template', 'empty-state empty-state-tight', 'div');
             return;
         }
 

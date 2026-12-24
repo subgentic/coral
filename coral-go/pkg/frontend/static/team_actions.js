@@ -1,3 +1,4 @@
+import { copyWithToast } from './copied_note.js';
 /* What the sidebar's menus do to a team or a folder's agents: stop team, stop all, share, save as a template, sleep (moved out of render.js, #4996; no behaviour change). */
 import { reasonOf } from './request_json.js';
 import { state } from './state.js';
@@ -6,7 +7,7 @@ import { sessionFolderKey, keyLabel, splitKey, inTeam, teamFetch } from './serve
 import { browserLocal } from './safe_storage.js';
 import { showConfirmModal } from './confirm_dialog.js';
 import { launchBlockedReason } from './hub_access.js';
-import { copyText, showToast, escapeHtml } from './utils.js';
+import { showToast, escapeHtml } from './utils.js';
 import { _passesFilters } from './list_filter_match.js';
 import { killCount } from './agent_actions.js';
 import { whatStaysKill } from './agent_words.js';
@@ -136,7 +137,7 @@ export async function shareAgentTeam(boardName) {
         const action = e.target.dataset?.action;
         if (action === 'close') { close(); return; }
         if (action === 'copy') {
-            copyText(jsonStr).then(ok => showToast(ok ? 'Copied to clipboard' : 'Could not copy', !ok));
+            copyWithToast(jsonStr, 'Copied to clipboard', 'Could not copy');
             return;
         }
         if (action === 'download') {

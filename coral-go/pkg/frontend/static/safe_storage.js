@@ -23,6 +23,13 @@ function makeStore(kind) {
             if (mem.has(key)) return mem.get(key);
             try { return area(kind)?.getItem(key) ?? null; } catch { return null; }
         },
+        getJson(key, fallback, check = () => true) {
+            try { const raw = this.get(key); if (raw == null) return fallback; const value = JSON.parse(raw); return check(value) ? value : fallback; }
+            catch { return fallback; }
+        },
+        setJson(key, value) {
+            try { return this.set(key, JSON.stringify(value)); } catch { return false; }
+        },
         set(key, value) {
             const v = String(value);
             try { area(kind).setItem(key, v); mem.delete(key); return true; } // a blocked area is null: the TypeError lands below too
@@ -46,3 +53,5 @@ function makeStore(kind) {
 
 export const browserLocal = makeStore('local');
 export const browserSession = makeStore('session');
+
+export const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);

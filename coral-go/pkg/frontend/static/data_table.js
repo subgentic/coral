@@ -233,13 +233,13 @@ export function dataTable(cfg) {
     const elasticColumn = cols => cols.find(c => c.width === 'grow') || cols.find(c => c.primary) || cols.find(c => !fixedW(c) && !c.fixed);
     function readWidths() {
         try {
-            const o = JSON.parse(browserLocal.get(wkey) || 'null') || {}, out = {};
+            const o = browserLocal.getJson(wkey, null) || {}, out = {};
             for (const c of columns) { const v = Number(o[c.key]); if (!c.fixed && c !== elasticColumn(columns) && Number.isFinite(v) && v >= minOf(c) && v <= MAX_W) out[c.key] = Math.round(v); } // a fixed column is never kept
             return out;
         } catch { return {}; }
     }
     function saveWidths() {
-        if (Object.keys(st.widths).length) browserLocal.set(wkey, JSON.stringify(st.widths)); else browserLocal.remove(wkey); // a convenience: the store is guarded, and the widths last until the page closes without it
+        if (Object.keys(st.widths).length) browserLocal.setJson(wkey, st.widths); else browserLocal.remove(wkey); // a convenience: the store is guarded, and the widths last until the page closes without it
     }
     let emptyKeys = new Set(); // the columns no row has anything in (syncEmptyColumns, below)
     let tightKeys = new Set(); // the columns dropped because the box is narrow (applyWidths, below): their <col> is hidden too, or the widths of the colgroup shift onto the wrong columns (#10443)

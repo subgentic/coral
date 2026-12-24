@@ -36,7 +36,7 @@ export function isGroupFolded(kind, key) { return folded(kind).includes(key); }
 /** Open a group that is folded, without drawing: a topic that is opened (a link, a route, a table row) must be in a list that shows it (#11401). */
 export function unfoldGroup(kind, key) { const keys = folded(kind); if (keys.includes(key)) setFolded(kind, keys.filter(k => k !== key)); }
 
-function setFolded(kind, keys) { browserLocal.set(KEY(kind), JSON.stringify(keys)); }
+function setFolded(kind, keys) { browserLocal.setJson(KEY(kind), keys); }
 
 function toggleGroupFold(kind, key) {
     const keys = folded(kind), at = keys.indexOf(key);

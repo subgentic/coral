@@ -2,12 +2,12 @@
  * showed only the sent line. The server keeps the request in the agent's events and says it on the sleeping agent's row (asked_before_restart: {text, kind, at}). The CLI that asked is gone, so nothing can
  * answer it: Needs you lists the agent with the words "Asked before Coral restarted: <what>", and the chat says the same with Restart and Dismiss. Dismissing is this browser's: it is kept per agent and request. */
 import { needsInputAttention } from './display_activity_hint.js';
-import { browserLocal } from './safe_storage.js';
+import { browserLocal, isPlainObject } from './safe_storage.js';
 import { sessionServer } from './server_base.js';
 import { dialogOf, dialogDue, DIALOG_WORDS } from './at_dialog.js';
 
 const KEY = 'coral-asked-dismissed';
-const read = () => { try { return JSON.parse(browserLocal.get(KEY) || '{}') || {}; } catch { return {}; } };
+const read = () => browserLocal.getJson(KEY, {}, isPlainObject);
 
 /** The open request a sleeping agent had when it went away, or null (awake, archived, none, or dismissed). */
 export function askedBefore(s) {
@@ -20,7 +20,7 @@ export function askedBefore(s) {
 export function dismissAsked(s) {
     const a = s && s.asked_before_restart;
     if (!a) return;
-    try { const all = read(); all[s.session_id] = a.at; browserLocal.set(KEY, JSON.stringify(all)); } catch { /* it stays until the page is reloaded */ }
+    try { const all = read(); all[s.session_id] = a.at; browserLocal.setJson(KEY, all); } catch { /* it stays until the page is reloaded */ }
     document.dispatchEvent(new CustomEvent('coral:asked-dismissed', { detail: { sessionId: s.session_id } }));
 }
 

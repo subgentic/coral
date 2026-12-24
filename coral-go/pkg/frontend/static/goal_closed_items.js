@@ -7,8 +7,8 @@ import { boardFetch, pathId } from './server_base.js';
 import { visibleName } from './artifact_names.js'; // the name as the file lists show it, without the characters that hide or reorder it (not artifact_item.js: this module loads with the Inbox)
 const KEY = 'coral_goal_closed_dismissed', WINDOW_MS = 14 * 864e5, MAX = 100;
 const keyOf = (team, g) => `${team}|${g.id}|${g.closed_at || ''}`;
-const read = () => { try { const v = JSON.parse(browserLocal.get(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; } };
-const write = list => browserLocal.set(KEY, JSON.stringify(list.slice(-MAX)));
+const read = () => browserLocal.getJson(KEY, [], Array.isArray).filter(x => typeof x === 'string');
+const write = list => browserLocal.setJson(KEY, list.slice(-MAX));
 
 /** Whether the goal was closed as done by an agent (not by the Operator, not unknown) within the last 14 days. */
 export const closedByAgent = (g, now = Date.now()) => {

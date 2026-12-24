@@ -1,5 +1,5 @@
 /* The Settings dialog's Storage and cleanup group: the artifact store, the terminal logs, free space and automatic cleanup, the received files limit (moved out of settings_dialog.js, #8374; no behaviour change). */
-import { plural } from './format.js';
+import { plural, formatBytes } from './format.js';
 import { importOnce } from './import_once.js';
 import { copyText, showToast } from './utils.js';
 import { isCloud } from './server_base.js';
@@ -12,10 +12,7 @@ let storeLoad = null, recountLoad = null, recountController = null;
 document.addEventListener('coral:settings-closed', () => { recountController?.abort(); recountController = null; });
 function _gib(n) {
     n = Number(n) || 0;
-    if (n >= GIB / 10) return `${(n / GIB).toFixed(1)} GiB`;
-    if (n >= 1024 ** 2) return `${Math.round(n / (1024 ** 2))} MiB`;
-    if (n >= 1024) return `${Math.round(n / 1024)} KiB`;
-    return `${n} B`;
+    return formatBytes(n, { units: 'KiB', minUnit: n >= GIB / 10 ? 3 : 0, maxUnit: 3, decimals: n >= GIB / 10 ? 1 : 0 });
 }
 
 /** Settings: the artifact store's size and the saved diffs' sizes, as separate lines, next to the

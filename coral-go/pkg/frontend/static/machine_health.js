@@ -1,3 +1,4 @@
+import { formatBytes as byteText } from './format.js';
 /* Machine health (#3446): the card and the status dot for Coral's machine_health (#3444).
  *
  * Locally the dashboard's own feed (/ws/coral) carries it: in full in coral_update, then only the
@@ -84,10 +85,7 @@ const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
  function formatBytes(v) {
     const b = num(v);
     if (b === null) return '–';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let i = 0, x = b;
-    while (x >= 1024 && i < units.length - 1) { x /= 1024; i++; }
-    return `${i >= 3 ? x.toFixed(1) : Math.round(x)} ${units[i]}`;
+    return byteText(b < 1024 ? Math.round(b) : b, { maxUnit: 4, decimals: b >= 1024 ** 3 ? 1 : 0 });
 }
 
 const pct = v => (num(v) === null ? '–' : `${Math.round(v)}%`);

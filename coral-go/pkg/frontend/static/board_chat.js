@@ -1,3 +1,4 @@
+import { emptyState } from './dom_write.js';
 import { openTask } from './task_navigation.js';
 import { importOnce, loadedModule } from './import_once.js';
 const { createFieldPictures, savedWords } = await importOnce('./field_pictures.js');
@@ -491,8 +492,8 @@ function _renderBoardPanelMessages(msgsEl, scrollToBottom, added = 0) {
     const messages = _boardChatMessages;
     if (!_newestFirst() || !messages.length) panelPill(msgsEl);
     if (!messages.length && _boardChatOffset <= 0) {
-        if (_boardChatScope && _boardChatReader) msgsEl.innerHTML = `<div class="empty-state empty-state-tight">${escapeHtml(`Nothing for ${_boardChatReader.name} yet.`)}</div>`; // nothing for this agent yet
-        else msgsEl.innerHTML = `<div class="empty-state empty-state-tight">${escapeHtml(_emptyBoardLine())}</div>`;
+        if (_boardChatScope && _boardChatReader) emptyState(msgsEl, `Nothing for ${_boardChatReader.name} yet.`, 'empty-state empty-state-tight'); // nothing for this agent yet
+        else emptyState(msgsEl, _emptyBoardLine(), 'empty-state empty-state-tight');
         msgsEl.dataset.rendered = '1';
         _syncScopeNote();
         return;

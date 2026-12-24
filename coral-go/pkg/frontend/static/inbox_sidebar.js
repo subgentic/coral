@@ -148,7 +148,7 @@ function cutShortLine() { // "Showing 8 of 23" (the number it hides, not "cut sh
 // A muted file that is more than a day old and still unread surfaces ONCE, in this quiet line only (never in the badge or a push): the ones already shown in an earlier visit are remembered in this browser, the ones shown
 // in this page session stay while it lasts. A muted finished request, release summary or decision is not shown again after that.
 const OLD_SEEN_KEY = 'coral-muted-old-seen';
-const oldSeen = (() => { try { const v = JSON.parse(browserLocal.get(OLD_SEEN_KEY) || '[]'); return new Set(Array.isArray(v) ? v.map(String) : []); } catch { return new Set(); } })();
+const oldSeen = (() => { try { const v = browserLocal.getJson(OLD_SEEN_KEY, []); return new Set(Array.isArray(v) ? v.map(String) : []); } catch { return new Set(); } })();
 const oldShownNow = new Set();
 const dayOldMutedFiles = () => mutedReviewItems().filter(a => (a.kind || 'file') === 'file' && !isRead(a) && Date.parse(a.created_at) < Date.now() - 24 * 3600 * 1000 && (oldShownNow.has(a.hex) || !oldSeen.has(a.hex)));
 
@@ -157,7 +157,7 @@ function mutedLine() {
     if (!words) return null;
     const old = dayOldMutedFiles().filter(row => !activeNeedsTeam || row.team === activeNeedsTeam);
     for (const a of old) { oldShownNow.add(a.hex); oldSeen.add(a.hex); }
-    if (old.length) browserLocal.set(OLD_SEEN_KEY, JSON.stringify([...oldSeen].slice(-200)));
+    if (old.length) browserLocal.setJson(OLD_SEEN_KEY, [...oldSeen].slice(-200));
     const p = DT.el('p', 'goals-note inbox-muted-line', `Muted by your settings: ${words}. ${dayOldWords(old)}`);
     const b = DT.el('button', 'btn btn-quiet btn-small', 'Show them'); b.type = 'button';
     b.addEventListener('click', () => openInboxGroup('artifacts'));
@@ -450,11 +450,11 @@ const setActivityGroupMode = mode => { pickActivityGroupMode(mode); renderInboxN
 const groupModeField = (id, cls, value = inbox.groupMode, onChange = setGroupMode) => { const label = DT.el('label', `list-bar-field ${cls}`), select = DT.el('select', 'field list-bar-select inbox-group-mode'); select.id = id; for (const m of GROUP_MODES) { const o = DT.el('option', null, GROUP_MODE_LABEL[m]); o.value = m; select.append(o); } select.value = value; select.addEventListener('change', () => onChange(select.value)); label.append(DT.el('span', 'list-bar-field-label', 'Group by'), select); return label; };
 // Which task headings are open or shut, as the person last left them (this browser only); a task not touched yet is open while anything in it is unread, shut otherwise (#14441).
 const TASK_OPEN_KEY = 'coral-inbox-task-open';
-const taskOpenState = (() => { try { const v = JSON.parse(browserLocal.get(TASK_OPEN_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })();
+const taskOpenState = (() => { try { const v = browserLocal.getJson(TASK_OPEN_KEY, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } })();
 // A heading's own toggle is the person's action on the table (#14373's rule): its redraw is not held under a resting pointer. The action names the table it began in and asks that one for the redraw once the state has changed.
 const ownRedraw = change => { const began = { table: null }; document.dispatchEvent(new CustomEvent('coral:action-start', { detail: began })); change(); document.dispatchEvent(new CustomEvent('coral:action-result', { detail: began })); };
-const taskHeads = { open: (key, hasUnread) => (typeof taskOpenState[key] === 'boolean' ? taskOpenState[key] : hasUnread), toggle: (key, open) => ownRedraw(() => { taskOpenState[key] = open; const keys = Object.keys(taskOpenState); if (keys.length > 200) delete taskOpenState[keys[0]]; browserLocal.set(TASK_OPEN_KEY, JSON.stringify(taskOpenState)); needsState.shown = null; renderInboxNav(true); }) };
-taskHeads.setAll = (keys, open) => ownRedraw(() => { for (const k of keys) taskOpenState[k] = open; for (const k of Object.keys(taskOpenState).slice(0, -200)) delete taskOpenState[k]; browserLocal.set(TASK_OPEN_KEY, JSON.stringify(taskOpenState)); needsState.shown = null; renderInboxNav(true); });
+const taskHeads = { open: (key, hasUnread) => (typeof taskOpenState[key] === 'boolean' ? taskOpenState[key] : hasUnread), toggle: (key, open) => ownRedraw(() => { taskOpenState[key] = open; const keys = Object.keys(taskOpenState); if (keys.length > 200) delete taskOpenState[keys[0]]; browserLocal.setJson(TASK_OPEN_KEY, taskOpenState); needsState.shown = null; renderInboxNav(true); }) };
+taskHeads.setAll = (keys, open) => ownRedraw(() => { for (const k of keys) taskOpenState[k] = open; for (const k of Object.keys(taskOpenState).slice(0, -200)) delete taskOpenState[k]; browserLocal.setJson(TASK_OPEN_KEY, taskOpenState); needsState.shown = null; renderInboxNav(true); });
 const storyOpenState = new Set(); // task headings whose story is on: history, so shut until asked for, and not kept (#14444)
 taskHeads.storyOpen = key => storyOpenState.has(key);
 taskHeads.toggleStory = (key, on) => ownRedraw(() => { if (on) storyOpenState.add(key); else storyOpenState.delete(key); needsState.shown = null; renderInboxNav(true); });

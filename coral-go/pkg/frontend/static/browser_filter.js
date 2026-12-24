@@ -1,3 +1,4 @@
+import { emptyState } from './dom_write.js';
 /* The folder picker's local name filter. Loaded only when a picker opens. */
 import { loadStyles } from './lazy_styles.js';
 import { escapeHtml, escapeAttr } from './utils.js';
@@ -25,7 +26,7 @@ export async function mount(browser) {
 /** The folders, by name. No hover title: the name is shown whole, and the tip drew over the Choose a folder window's title (task #28190). */
 export function renderEntries(list, entries) {
     if (!entries.length) {
-        list.innerHTML = '<li class="empty-state">No subdirectories</li>';
+        emptyState(list, 'No subdirectories', 'empty-state', 'li');
         return;
     }
 
