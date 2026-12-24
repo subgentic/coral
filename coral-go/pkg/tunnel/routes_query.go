@@ -64,6 +64,7 @@ var routeQueries = map[string]string{
 	"GET /api/queues/{}":                          "type=resources|deploys|spend",
 	"GET /api/record-actors":                      "board,kind,ref*,refs",
 	"GET /api/resource-spread":                    "since=1h|4h|12h|24h|72h|168h",
+	"GET /api/resources/history":                  "limit,resource",
 	"GET /api/saved":                              "agent,author,conv,kind,limit,q,sort,state,team",
 	"GET /api/scheduled/jobs/{}/runs":             "limit,offset",
 	"GET /api/scheduled/runs/recent":              "limit",

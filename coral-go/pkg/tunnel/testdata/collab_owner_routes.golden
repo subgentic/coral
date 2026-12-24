@@ -153,6 +153,7 @@ D owner-only GET /api/queues/templates
 D owner-only GET /api/queues/{name}
 D owner-only GET /api/resource-spread
 D owner-only GET /api/resources
+D owner-only GET /api/resources/history
 D owner-only GET /api/resources/{name}
 D owner-only GET /api/scheduled/jobs
 D owner-only GET /api/scheduled/jobs/{id}

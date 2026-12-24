@@ -117,6 +117,7 @@ var OwnerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("GET", "/api/merges/queues"):                                               TextHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/merges/queues/{id}"):                                          TextHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/resources"):                                                   TextHubResourcesOwnerOnly,
+	tunnel.OwnerRouteKey("GET", "/api/resources/history"):                                           TextHubResourcesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/resource-spread"):                                             TextHubResourcesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/merges"):                                                      TextHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/artifacts/{hex64}/thumbnail"):                                 TextArtifactsOwnerOnly,

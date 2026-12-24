@@ -351,7 +351,7 @@ var routeTable = cat(
 	// The resource queue's list through Coral Hub (#16140, Security on #16030): the owner's alone. The queue spans every team on this computer and holds agents' notes and agent, task and goal names, so a viewer, a
 	// guest or a guide is refused by the machine (403 owner_only) before it reads anything; each note is redacted before it leaves (ResourcesHandler.List). The list only: {name}, claim, release, renew, define,
 	// remove, move and kick stay "never".
-	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/resources")),
+	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/resources", "/api/resources/history")), // history (task #29057): the runs that ended, names and times only, the owner's alone like the list
 	// The unified queue summary (#24848): the owner may read counts through the Hub. Detail and mutation routes remain unclassified (never).
 	owner(OwnerRefuse, rules(http.MethodGet, TierView, "/api/queues")),
 	// The queue detail reads through Coral Hub (task #25576, the Operator's ask relayed by coral-hub): the owner's alone, as the list above. One queue with its items, the templates a new queue starts from, the spend queues

@@ -441,8 +441,65 @@ func countPosts(byDay map[string]int) int {
 
 // Register mounts the resource queue analytics read.
 func (h *ResourceQueueAnalyticsHandler) Register(r chi.Router) {
+	r.Get("/api/resources/history", h.RecentRuns)  // the runs that ended, newest first (task #29057): the same numbers-only record, the Operator's alone, this computer only
 	r.Get("/api/analytics/resource-queue", h.Read) // how much the queue is used and whether it helps (#13671): numbers only, the Operator's alone, this computer only; there with no queue too (it says so)
 }
 
 // SetClock sets the read's clock (nil is the real clock); the routes tests set it.
 func (h *ResourceQueueAnalyticsHandler) SetClock(now func() time.Time) { h.now = now }
+
+const (
+	recentRunsDefault = 100
+	recentRunsMax     = 500
+)
+
+type rqRun struct {
+	EndedAt  string `json:"ended_at"`
+	Kind     string `json:"kind"`
+	Why      string `json:"why"`
+	Resource string `json:"resource"`
+	Member   string `json:"member,omitempty"`
+	Agent    string `json:"agent"`
+	TaskID   int    `json:"task_id,omitempty"`
+	WaitMs   int64  `json:"wait_ms"`
+	HoldMs   int64  `json:"hold_ms"`
+	Renews   int    `json:"renews"`
+	Via      string `json:"via,omitempty"`
+	Pattern  string `json:"pattern,omitempty"`
+}
+
+// RecentRuns answers GET /api/resources/history?resource=&limit= (task #29057): the runs that ended, newest first. Names, times and the hook's pattern only (never a command, a note or a path). resource is a resource,
+// a pool or the machine a pool entry went to; limit defaults to 100 and is at most 500. The Operator's alone, on this computer (through Coral Hub it is refused).
+func (h *ResourceQueueAnalyticsHandler) RecentRuns(w http.ResponseWriter, r *http.Request) {
+	if !routekit.OperatorOnlyRead(w, r) {
+		return
+	}
+	q := r.URL.Query()
+	limit := recentRunsDefault
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			routekit.ErrBadRequest(w, "limit is a positive number")
+			return
+		}
+		limit = min(n, recentRunsMax)
+	}
+	m := h.manager()
+	out := map[string]any{"queue": m != nil, "history": m != nil && m.History() != nil, "runs": []rqRun{}}
+	if m != nil && m.History() != nil {
+		m.History().Flush()
+		evs, err := m.History().Recent(q.Get("resource"), limit)
+		if err != nil {
+			slog.Error("resource history read failed", "error", err)
+			routekit.ErrInternalServer(w, "the read failed")
+			return
+		}
+		runs := make([]rqRun, 0, len(evs))
+		for _, e := range evs {
+			runs = append(runs, rqRun{EndedAt: e.At.Format(time.RFC3339), Kind: e.Kind, Why: e.Why, Resource: e.Resource, Member: e.Member, Agent: e.Agent, TaskID: e.Task,
+				WaitMs: e.Wait.Milliseconds(), HoldMs: e.Held.Milliseconds(), Renews: e.Renews, Via: e.Via, Pattern: e.Pattern})
+		}
+		out["runs"] = runs
+	}
+	routekit.WriteJSON(w, http.StatusOK, out)
+}

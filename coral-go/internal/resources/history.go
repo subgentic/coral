@@ -253,3 +253,40 @@ func (h *History) Events(since, until time.Time) ([]resourcequeue.Event, error) 
 	}
 	return out, rows.Err()
 }
+
+// Recent reads the newest runs that ended, newest first, at most limit of them (0: none). A run ends with released, expired, gone, kicked or cancelled; resource ("" for all) matches the resource or pool by name, or the
+// machine a pool entry was granted. Each row's Wait is the time in line, which lives on the run's granted row, so it is read from there when the end row has none.
+func (h *History) Recent(resource string, limit int) ([]resourcequeue.Event, error) {
+	if h == nil {
+		return nil, fmt.Errorf("resources: no history")
+	}
+	if limit <= 0 {
+		return nil, nil
+	}
+	q := `SELECT e.at, e.kind, e.resource, e.agent, e.task, e.entry, e.via, e.pattern,
+		CASE WHEN e.wait_ms > 0 OR e.entry = 0 THEN e.wait_ms ELSE COALESCE((SELECT g.wait_ms FROM resource_events g WHERE g.kind = 'granted' AND g.resource = e.resource AND g.entry = e.entry LIMIT 1), 0) END,
+		e.held_ms, e.why, e.renews, e.member FROM resource_events e WHERE e.kind IN (` + endKinds + `)`
+	args := []any{}
+	if resource != "" {
+		q += ` AND (e.resource = ? OR e.member = ?)`
+		args = append(args, resource, resource)
+	}
+	q += ` ORDER BY e.at DESC, e.rowid DESC LIMIT ?`
+	args = append(args, limit)
+	rows, err := h.db.Query(q, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []resourcequeue.Event
+	for rows.Next() {
+		var e resourcequeue.Event
+		var at, wait, held int64
+		if err := rows.Scan(&at, &e.Kind, &e.Resource, &e.Agent, &e.Task, &e.Entry, &e.Via, &e.Pattern, &wait, &held, &e.Why, &e.Renews, &e.Member); err != nil {
+			return nil, err
+		}
+		e.At, e.Wait, e.Held = time.UnixMilli(at).UTC(), time.Duration(wait)*time.Millisecond, time.Duration(held)*time.Millisecond
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}

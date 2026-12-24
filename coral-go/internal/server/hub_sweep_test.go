@@ -162,6 +162,7 @@ func TestHubSweepNoHomeInAnyViewRoute(t *testing.T) {
 		"/api/queues/templates": true, "/api/queues/{name}": true, "/api/spend-queues": true, "/api/spend-queues/{name}": true, "/api/merges/queues": true, "/api/merges/queues/{id}": true, // the queue detail reads are the owner's alone through the hub (task #25576)
 		"/api/resource-spread": true, "/api/merges": true, // the spread panel and the Merges view are the owner's alone through the hub (task #26297)
 		"/api/live/links/stop-targets": true, // which one-agent Live links a phone can Stop: the owner's alone, four fields each (#25896)
+		"/api/resources/history":       true, // the runs the queue ended: the owner's alone, like the list (task #29057)
 		"/api/resources":               true} // the resource queue's list is the owner's alone through the hub, notes redacted (#16140)
 
 	golden, err := os.ReadFile("testdata/cloud_routes.golden")
