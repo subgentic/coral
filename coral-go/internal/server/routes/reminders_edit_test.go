@@ -81,8 +81,10 @@ func TestWhoMayEditAReminder(t *testing.T) {
 func TestAnAgentsEditCannotRepeatMoreOftenThanItsOwnReminderMay(t *testing.T) {
 	rr := newRemRig(t)
 	_, own := rr.call("POST", "/api/reminders", "agent:1", map[string]any{"text": "Poll", "kind": "every", "every_minutes": 15, "timezone": "UTC"})
-	code, out := rr.call("PATCH", fmt.Sprintf("/api/reminders/%d", id64(own)), "agent:1", map[string]any{"kind": "every", "every_minutes": 5, "timezone": "UTC"})
+	code, out := rr.call("PATCH", fmt.Sprintf("/api/reminders/%d", id64(own)), "agent:1", map[string]any{"kind": "every", "every_minutes": 3, "timezone": "UTC"})
 	assert.Equal(t, 400, code, out)
+	code, out = rr.call("PATCH", fmt.Sprintf("/api/reminders/%d", id64(own)), "agent:1", map[string]any{"kind": "every", "every_minutes": 5, "timezone": "UTC"})
+	assert.Equal(t, 200, code, "5 minutes is now the agent's floor (task #29062): %v", out)
 }
 
 // Task #23336: each reminder says when it is next due (UTC), so the page can show it; null once it is cancelled.

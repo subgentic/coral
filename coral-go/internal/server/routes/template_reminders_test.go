@@ -14,7 +14,7 @@ import (
 )
 
 // Brief task 5 (#21019): a team template carries reminders per role, and launching the team creates them for the members it starts, within today's reminder limits
-// (an agent's reminder repeats at most every 15 minutes, at most 20 on one agent; no secret, no sign-in link).
+// (an agent's reminder repeats at most every 5 minutes, at most 20 on one agent; no secret, no sign-in link).
 func TestLaunchingATemplateWithRemindersCreatesThem(t *testing.T) {
 	e := newLaunchEnv(t)
 	ch := NewChiefChecksHandler(e.h.db, e.h)
@@ -25,7 +25,7 @@ func TestLaunchingATemplateWithRemindersCreatesThem(t *testing.T) {
 			{"text": "Check that every agent is working.", "kind": "every", "every_minutes": 60},
 		}},
 		{"name": "Builder", "prompt": "build", "reminders": []map[string]any{
-			{"text": "Too fast: every 5 minutes.", "kind": "every", "every_minutes": 5},
+			{"text": "Too fast: every 3 minutes.", "kind": "every", "every_minutes": 3},
 			{"text": "Mail the token sk-ant-api03-" + strings.Repeat("A", 40), "kind": "daily", "at": "09:00", "timezone": "UTC"},
 			{"text": "Fine.", "kind": "weekdays", "at": "09:00", "timezone": "UTC"},
 		}},
@@ -49,13 +49,13 @@ func TestLaunchingATemplateWithRemindersCreatesThem(t *testing.T) {
 		}
 	}
 	require.Len(t, got[sidOf["Orchestrator"]], 2, "both of the Orchestrator's reminders: %v", notes["Orchestrator"])
-	assert.Len(t, got[sidOf["Builder"]], 1, "the 5-minute one and the one with a secret are refused; the weekday one is kept")
+	assert.Len(t, got[sidOf["Builder"]], 1, "the 3-minute one and the one with a secret are refused; the weekday one is kept")
 	assert.Empty(t, got[sidOf["Reviewer"]], "a role with none has none")
 	for _, c := range got[sidOf["Orchestrator"]] {
 		assert.Equal(t, "operator", c.Origin, "set by the person who launched the template")
 		assert.Equal(t, "overnight", c.TargetBoard)
 	}
-	assert.Contains(t, fmt.Sprint(notes["Builder"]), "every 15 minutes", "what was left out is said in the launch reply")
+	assert.Contains(t, fmt.Sprint(notes["Builder"]), "every 5 minutes", "what was left out is said in the launch reply")
 }
 
 // A template's reminder can be weekly (#21085): a day and a time, "Mon 09:00".

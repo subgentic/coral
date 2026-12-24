@@ -27,14 +27,17 @@ func TestReminderCronIsCreatedAndRefusesABadLine(t *testing.T) {
 	}
 }
 
-// An agent's own reminder keeps its 15-minute floor for a cron line as it does for Repeat; the person may go to 5.
+// An agent's own reminder may go as fast as the person's: every 5 minutes, no faster (task #29062; it was 15).
 func TestReminderCronAgentFloor(t *testing.T) {
 	rr := newRemRig(t)
 	set := func(as, at string) int {
 		code, _ := rr.call("POST", "/api/reminders", as, map[string]any{"text": "Check", "kind": "cron", "at": at, "timezone": "UTC"})
 		return code
 	}
-	assert.Equal(t, 400, set("agent:1", "*/10 * * * *"))
+	assert.Equal(t, 400, set("agent:1", "*/4 * * * *"))
+	assert.Equal(t, 400, set("agent:1", "* * * * *"))
+	assert.Equal(t, 201, set("agent:1", "*/5 * * * *"))
+	assert.Equal(t, 201, set("agent:1", "*/10 * * * *"))
 	assert.Equal(t, 201, set("agent:1", "*/15 * * * *"))
 	code, _ := rr.call("POST", "/api/reminders", "person", map[string]any{"text": "Check", "kind": "cron", "at": "*/5 * * * *", "timezone": "UTC", "board": "team-a", "to": "Dev"})
 	assert.Equal(t, 201, code)
