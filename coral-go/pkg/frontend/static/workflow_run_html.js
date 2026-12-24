@@ -165,6 +165,21 @@ export function runStepHtml(run, s, i, count) {
         </div>`;
 }
 
+/** Signature of every run, step and job field renderRunDetail draws: equal across polls when nothing changed (#28947). */
+export function runRenderSignature(run, job) {
+    return JSON.stringify([
+        run.id, run.workflow_id, run.workflow_name, run.status,
+        run.trigger_type, run.started_at, run.finished_at,
+        run.error_msg, run.error_code, run.agent_type,
+        job ? [job.id, job.name] : null,
+        (run.steps || []).map(s => [
+            s.name, s.type, s.status, s.started_at, s.finished_at,
+            s.exit_code, s.output_tail, s.error_tail, s.files,
+            s.session_id, s.session_name,
+        ]),
+    ]);
+}
+
 /** The run's meta line: its state, trigger, start, duration, finish and why it failed. */
 export function runMetaHtml(run, signInFailure, errorExcerpt, jobName) {
     // One line of words: the state, how it started, "Started 05:40, took 2s" (the finish time is the line's tooltip), and why it failed (#9294, the Operator's audit)

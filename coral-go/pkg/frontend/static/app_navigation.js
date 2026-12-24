@@ -39,6 +39,7 @@ export function switchNavTab(tab, opts = {}) {
     stopCostDashboard();
     if (tab !== 'servers') importOnce('./servers_tab.js').then(m => m.leaveServersTab());
     state.stopQueue?.(tab); // the lazy Queue owns its leave-tab guard and polling (#24413)
+    if (tab !== 'automations') state.stopWorkflowPoll?.(); // stop workflow run polling when leaving Automations (#28947)
     // The URL follows the tab (#3532): a tab the user chose is a history entry. Servers writes its
     // own (it can carry a server); the board tab names no board, so it keeps the URL.
     const TAB_ROUTE = { agents: 'agents', history: 'chats', automations: 'automations', tokens: 'analytics', docs: 'docs', skills: 'skills', queue: 'queue' };
