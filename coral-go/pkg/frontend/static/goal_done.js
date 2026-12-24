@@ -2,7 +2,6 @@
  * task is added; Dismiss hides it for good, with Undo. What is hidden is kept on the machine in the goal_done_hidden setting, a JSON list of "<team>|<goal>|<tasks>" (Not yet, at the all-done total it was pressed at)
  * and "<team>|<goal>|*" (Dismiss), so the Hub's phone push and every browser agree. Remote goals use the source computer's owner-only done_state projection. */
 import { state } from './state.js';
-import { importOnce } from './import_once.js';
 import { serverFetch, splitKey, pathId, LOCAL_SERVER } from './server_base.js';
 
 // goal_words.js's rule (readyToClose, allTasksOf), written out here: the Inbox tab's badge imports this file at start, and the goal words are not loaded until a goal is shown.
@@ -73,7 +72,7 @@ const STATE_WORD = { 'not-yet': 'not_yet', ignore: 'dismiss', show: 'show', read
 async function post(team, g, mode) {
     const k = splitKey((g && g.board_id) || ''), server = (g && g.board_id && k.server) || LOCAL_SERVER, project = (g && g.board_id && k.name) || team;
     const r = await serverFetch(server, `/api/board/${encodeURIComponent(project)}/goals/${pathId(g.id)}/done-state`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ state: STATE_WORD[mode] }) });
-    if (!r.ok) throw await (await importOnce('./refusal_words.js')).refusedError(r, `could not save it (HTTP ${r.status})`);
+    if (!r.ok) throw new Error(`could not save it (HTTP ${r.status})`);
     if (remoteGoal(g)) {
         const next = { ...g.done_state };
         if (mode === 'ignore' || mode === 'not-yet') next.hidden = mode === 'ignore' ? 'dismissed' : 'not_yet';

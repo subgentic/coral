@@ -1297,7 +1297,7 @@ async function launchTeam() {
             }
         }
     } catch (e) {
-        showToast(`Failed to launch team${e?.message ? `: ${e.message}` : ''}`, true);
+        showToast("Failed to launch team", true);
     } finally {
         teamLaunchPending = false;
         if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = 'Launch team'; launchBtn.removeAttribute('aria-busy'); }

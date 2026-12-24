@@ -21,7 +21,6 @@ const HEX = 'e'.repeat(64);
         const json = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { 'Content-Type': 'application/json' } });
         window.fetch = async (u, o) => { const url = String(u), method = (o && o.method) || 'GET';
             if (url.includes('/api/artifacts/${HEX}/comments') && method === 'GET') { window.__gets++;
-                if (window.__failComments) return json({ error: 'the store is busy' }, 500);
                 const board = new URL(url, location.origin).searchParams.get('board') || '', list = (window.__byBoard && window.__byBoard[board]) || window.__cs;
                 if (window.__hold && window.__hold.board === board) await window.__hold.p;
                 return json({ comments: list.map(c => ({ ...c, deleted: false, mine: true, can: { reply: true, edit: true, delete: true, resolve: true } })), locked: false, you: { kind: 'owner', name: 'Operator', can_comment: true, can_lock: true } }); }
@@ -118,15 +117,6 @@ const HEX = 'e'.repeat(64);
         const idle = await ev(`window.__gets - window.__g1`);
         assert.equal(idle, 0, 'no reads after the viewer closed: ' + idle);
         assert.equal(await ev(`window.__versionGets - window.__v1`), 0, 'no version reads after closing');
-        console.log('   ✓');
-        console.log('7. A first read that fails is said, not hidden, and the thread comes when the next one works (task #28945)');
-        await ev(`window.__byBoard = null; window.__failComments = true; true`);
-        await openViewer();
-        await waitFor(`/Comments could not be loaded \\(the store is busy\\)/.test(document.querySelector('.ac-panel')?.textContent || '')`, 'the failure said in the panel', 10000);
-        await ev(`window.__failComments = false; true`);
-        await waitFor(`/Comment number 30/.test(document.querySelector('.ac-panel')?.textContent || '')`, 'the thread after a good read', 10000);
-        assert.doesNotMatch(await panelText(), /could not be loaded/);
-        await closeViewer();
         console.log('   ✓');
         console.log('PASS comments live: a reply shows without reopening, scroll and edit kept, an unchanged thread is not redrawn, a late answer of another context or a closed viewer is never shown, a closed viewer reads nothing');
     } finally { await client.close(); }

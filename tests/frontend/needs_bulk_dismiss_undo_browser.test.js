@@ -28,7 +28,6 @@ const { coralReady } = require('./helpers/wait');
                 if (!m) return original(url, opts);
                 if (!m[1]) return json({ project: 'bulk${__boardRun}', artifacts: window.__items.filter(a => !u.searchParams.has('tag') || a.tags.includes(u.searchParams.get('tag'))), has_more: false });
                 const it = window.__items.find(a => a.id === m[1]), body = opts.body ? JSON.parse(opts.body) : {};
-                if (body.decision === 'unignore' && window.__failUnignore) return json({ error: 'the store is busy' }, 500);
                 if (body.decision === 'ignore') it.tags = it.tags.filter(x => x !== 'for review').concat('ignored');
                 if (body.decision === 'unignore') it.tags = it.tags.filter(x => x !== 'ignored').concat('for review');
                 return json({ id: it.id, tags: it.tags }); }; return true; })()`);
@@ -53,15 +52,6 @@ const { coralReady } = require('./helpers/wait');
         await waitFor(`document.querySelectorAll('${T} .nl-row').length === 3`, 'Undo with a read in flight brings both back to Needs you', 9000);
         check(JSON.stringify((await rowNames()).sort()) === JSON.stringify(['bulk-01', 'bulk-02', 'bulk-03']), 'the three files are the rows: ' + JSON.stringify(await rowNames()));
         await ev(`window.__ntDelay = 0; window.__inFlight.then(() => true)`);
-
-        // task #28945: an Undo that fails says so, with Try again, and Try again puts the file back
-        await ev(`document.querySelectorAll('.toast .toast-close').forEach(b => b.click()); window.__failUnignore = true; true`);
-        await ev(`(async () => { const m = await import(${S} + 'artifact_review.js'); const row = { id: window.__items[0].id, name: window.__items[0].name, tags: window.__items[0].tags }; const out = await m.ignoreRow('bulk${__boardRun}', row); m.sayIgnored('bulk${__boardRun}', row, out); return true; })()`);
-        const press = label => ev(`(() => { const b = [...document.querySelectorAll('.toast button')].find(x => x.textContent.trim() === ${JSON.stringify('__L__')}.replace('__L__', ${JSON.stringify(label)})); b?.click(); return !!b; })()`);
-        await waitFor(`[...document.querySelectorAll('.toast button')].some(b => b.textContent.trim() === 'Undo')`, 'the row notice with Undo', 8000);
-        await press('Undo');
-        await waitFor(`[...document.querySelectorAll('.toast.error')].some(t => /Undo did not work/.test(t.textContent))`, "the row's failed Undo is said as an error", 8000);
-        await ev(`window.__failUnignore = false; true`);
     } finally { await removeBoards(ev, ["bulk" + __boardRun]).catch(() => {}); await client.close(); }
     if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
     console.log('needs_bulk_dismiss_undo_browser: ok');

@@ -21,14 +21,11 @@ export async function getSession() {
 }
 
 export async function postJSON(path, body, csrf) {
-    let r;
-    try {
-        r = await fetch(path, {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-            body: JSON.stringify(body),
-        });
-    } catch { return { ok: false, status: 0, data: {} }; } // the network dropped: the caller's "could not" line, never a form left busy (task #28945)
+    const r = await fetch(path, {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify(body),
+    });
     let data = {};
     try { data = await r.json(); } catch { /* empty body */ }
     return { ok: r.ok, status: r.status, data };
