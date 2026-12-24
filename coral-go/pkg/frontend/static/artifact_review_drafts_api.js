@@ -2,6 +2,12 @@
  * published comments: an unavailable draft/send route must keep the draft private. */
 import { serverUrl } from './server_base.js';
 import { importOnce } from './import_once.js';
+import { markHidden } from './visible_marks.js';
+
+/** The agents a review goes to, as names safe to draw (task #29053): an agent's name is an agent's text, so hidden characters are written out. */
+export const recipientNames = targets => (Array.isArray(targets) ? targets : []).filter(name => typeof name === 'string' && name.trim()).map(name => markHidden(name.trim(), { strict: true }));
+/** Those names as words inside a sentence: "A", "A and B", "A, B and C", "A, B and 2 more"; "the agent" only when none is known. */
+export const recipientWords = targets => { const n = recipientNames(targets); return !n.length ? 'the agent' : n.length === 1 ? n[0] : n.length <= 3 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : `${n[0]}, ${n[1]} and ${n.length - 2} more`; };
 
 const base = (hex, server) => serverUrl(`/api/artifacts/${hex}/review-drafts`, server);
 const query = board => board ? `?board=${encodeURIComponent(board)}` : '';

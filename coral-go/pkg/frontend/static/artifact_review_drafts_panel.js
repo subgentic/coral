@@ -5,6 +5,7 @@ import { importOnce } from './import_once.js';
 const bidi = await importOnce('./bidi_marks.js').catch(() => null);
 const markBidi = bidi ? bidi.markBidi : node => node;
 const { commentImageUrl } = await importOnce('./artifact_comments_api.js');
+const { recipientNames, recipientWords } = await importOnce('./artifact_review_drafts_api.js');
 const editors = new WeakMap();
 export function draftPanel({ review, run, refresh, server, composing, bar }) {
     const snapshot = review.snapshot(), data = snapshot.data;
@@ -49,7 +50,7 @@ export function draftPanel({ review, run, refresh, server, composing, bar }) {
     const count = data.count || 0;
     bar.append(el('strong', '', count === 1 ? '1 comment not sent' : `${count} comments not sent`));
     bar.append(el('span', 'ac-draft-privacy', 'Draft review · only you can see it'));
-    const targets = data.targets || [];
+    const targets = recipientNames(data.targets); // the same clean names as the comment box and the decision dialog (task #29053)
     if (targets.length > 3) {
         const recipients = el('details', 'ac-draft-recipients');
         const summary = markBidi(el('summary', '', `To: ${targets[0]}, ${targets[1]} and ${targets.length - 2} more`));
@@ -57,6 +58,7 @@ export function draftPanel({ review, run, refresh, server, composing, bar }) {
         recipients.append(summary, markBidi(el('span', '', targets.join(', ')))); bar.append(recipients);
     } else if (targets.length) bar.append(markBidi(el('span', 'ac-draft-recipients', `To: ${targets.join(', ')}`)));
     const send = el('button', 'btn btn-primary', snapshot.pending ? 'Retry pending send' : 'Send comments'); send.type = 'button';
+    send.title = `${snapshot.pending ? 'Retry the send' : count === 1 ? 'Send this comment' : `Send these ${count} comments`} to ${recipientWords(data.targets)}`;
     send.disabled = (!count && !snapshot.pending) || (!data.can_send && !snapshot.pending) || snapshot.busy || composing;
     send.addEventListener('click', () => run(async () => { const outcome = await review.send(); return outcome.status === 'queued' ? { queuedFor: data.targets?.join(', ') || 'the agent' } : (data.targets?.join(', ') || ''); }, 'Review comments sent'));
     bar.append(send);

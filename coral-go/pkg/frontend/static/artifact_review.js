@@ -79,7 +79,7 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
             if (drafts?.drafts_supported && drafts.count > 0) {
                 if (!drafts.can_send) throw new Error('These draft comments cannot be sent here. Your decision and drafts are unchanged.');
                 const verb = decision === 'approve' ? 'Approve' : 'Request changes';
-                const confirmed = await new Promise(resolve => showConfirmModal(`${verb} with draft comments?`, `Send all ${drafts.count} draft comments with this decision as one review message. Going back keeps your drafts.`, () => resolve(true), () => resolve(false), { label: `${verb} and send comments`, cancelLabel: 'Back to review', danger: false }));
+                const confirmed = await new Promise(resolve => showConfirmModal(`${verb} with draft comments?`, `Send ${drafts.count === 1 ? 'your draft comment' : `all ${drafts.count} draft comments`} to ${reviewDrafts.recipientWords(drafts.targets)} with this decision as one review message. Going back keeps your drafts.`, () => resolve(true), () => resolve(false), { label: `${verb} and send comments`, cancelLabel: 'Back to review', danger: false }));
                 if (!confirmed) throw new Error('Decision cancelled. Your draft comments stay saved.');
                 payload.send_drafts = { request_id: crypto.randomUUID(), revision: drafts.revision };
                 browserSession.set(key, JSON.stringify(payload));
