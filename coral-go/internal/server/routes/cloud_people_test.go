@@ -253,3 +253,48 @@ func TestDashboardRenamesAnyoneByKey(t *testing.T) {
 }
 
 func peopleJSON(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// #28912: with the actor stamped on the two people reads, each Hub person on one link sees their own key as "me" and their own saved name; a Coral Hub owner and collaborator on one link have distinct keys
+// and neither carries a typed name (shown by email), so a viewer can tell them apart without any personal data leaving this computer.
+func TestTwoHubPeopleOnOneLinkEachReadTheirOwnKeyAndName(t *testing.T) {
+	p := newPeopleRig(t)
+	const dana, lee = "hub-user-0000000a", "hub-user-0000000b"
+	put := func(name string) *http.Request {
+		return httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
+	}
+	get := func(path string) *http.Request { return httptest.NewRequest(http.MethodGet, path, nil) }
+	code, _ := p.do(t, peopleStamped(put("Dana Kim"), selfLink, dana))
+	require.Equal(t, http.StatusOK, code)
+	code, _ = p.do(t, peopleStamped(put("Lee Ro"), selfLink, lee))
+	require.Equal(t, http.StatusOK, code)
+
+	_, danaMe := p.do(t, peopleStamped(get("/api/people/me"), selfLink, dana))
+	_, leeMe := p.do(t, peopleStamped(get("/api/people/me"), selfLink, lee))
+	require.Equal(t, "Dana Kim", danaMe["name"], "me: the viewer's own saved name")
+	require.Equal(t, "Lee Ro", leeMe["name"])
+
+	_, danaList := p.do(t, peopleStamped(get("/api/people"), selfLink, dana))
+	_, leeList := p.do(t, peopleStamped(get("/api/people"), selfLink, lee))
+	require.NotEmpty(t, danaList["me"])
+	require.NotEqual(t, danaList["me"], leeList["me"], "each viewer's me is their own key")
+	danaKey, _ := p.bs.PersonKey(context.Background(), selfLink, dana)
+	require.Equal(t, danaKey, danaList["me"])
+
+	// Without the actor (the old GET stamp) both would read the same empty-person key: the defect.
+	_, noActor := p.do(t, peopleStamped(get("/api/people"), selfLink, ""))
+	require.NotEqual(t, noActor["me"], danaList["me"])
+
+	// A Coral Hub owner and collaborator: distinct keys, and no typed name for either.
+	const owner, collab = "hub-user-0000000c", "hub-user-0000000d"
+	_, ownerList := p.do(t, peopleStamped(get("/api/people"), managedLink, owner))
+	_, collabList := p.do(t, peopleStamped(get("/api/people"), managedLink, collab))
+	require.NotEqual(t, ownerList["me"], collabList["me"])
+	for _, l := range []map[string]any{ownerList, collabList} {
+		for _, person := range l["people"].([]any) {
+			m := person.(map[string]any)
+			if m["kind"] == personKindCoralHub {
+				require.Equal(t, "", m["name"], "a Coral Hub person carries no typed name")
+			}
+		}
+	}
+}
