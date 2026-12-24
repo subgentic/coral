@@ -20,7 +20,7 @@ import (
 
 const (
 	curDirTail = 64 << 10
-	curDirMax  = 2048 // entries kept
+	curDirMax  = 2048 // entries kept at least (sized for the agents there are, as lastMessageMax)
 	curDirLen  = 4096 // the longest path kept
 )
 
@@ -40,13 +40,11 @@ func (r *SessionReader) CurrentDirectory(sessionID, launchDir, agentType string)
 		return ""
 	}
 	r.curMu.Lock()
-	if r.curDirs == nil || len(r.curDirs) >= curDirMax {
-		r.curDirs = map[string]*curDirEntry{}
-	}
-	e := r.curDirs[sessionID]
+	r.curDirs.Configure(cacheFloor(curDirMax), sessionCachePerAgent)
+	e, _ := r.curDirs.Get(sessionID)
 	if e == nil {
 		e = &curDirEntry{}
-		r.curDirs[sessionID] = e
+		r.curDirs.Put(sessionID, e)
 	}
 	r.curMu.Unlock()
 

@@ -33,7 +33,7 @@ const (
 	lastMessageTailMax = 4 << 20
 	// lastMessageMaxRunes bounds the text kept (the route cuts it shorter, after redacting).
 	lastMessageMaxRunes = 600
-	lastMessageMax      = 4096 // entries kept
+	lastMessageMax      = 4096 // entries kept at least: the cache is sized for the agents there are (SizeFor) and drops the session read longest ago when full, never all of them (task #29009)
 	lastMessagePathTTL  = 5 * time.Second
 	// lastMessageStartedTTL is how long a started session's miss is kept: its transcript is about to be written, so it is looked for again at the next poll or so, not every tick (a walk of the projects folder each time).
 	lastMessageStartedTTL = time.Second
@@ -83,13 +83,11 @@ func (r *SessionReader) LastMessageOf(sessionID, workingDir, agentType string, s
 		return LastMessage{}, false
 	}
 	r.lastMu.Lock()
-	if r.lastMessages == nil || len(r.lastMessages) >= lastMessageMax { // sessions that ended
-		r.lastMessages = map[string]*lastMessageEntry{}
-	}
-	e := r.lastMessages[sessionID]
+	r.lastMessages.Configure(cacheFloor(lastMessageMax), sessionCachePerAgent)
+	e, _ := r.lastMessages.Get(sessionID)
 	if e == nil {
 		e = &lastMessageEntry{}
-		r.lastMessages[sessionID] = e
+		r.lastMessages.Put(sessionID, e) // past its size the session read longest ago goes (one that ended)
 	}
 	r.lastMu.Unlock()
 
@@ -148,7 +146,7 @@ func (r *SessionReader) LastMessageOf(sessionID, workingDir, agentType string, s
 // reply that came before the first event kept the 5 s miss). A session with a transcript, or none asked about, is untouched.
 func (r *SessionReader) ForgetLastMessageMiss(sessionID string) {
 	r.lastMu.Lock()
-	e := r.lastMessages[sessionID]
+	e, _ := r.lastMessages.Peek(sessionID)
 	r.lastMu.Unlock()
 	if e == nil {
 		return
@@ -336,7 +334,7 @@ func plainLineMax(s string, max int) string {
 // CachedLastMessage is what an earlier LastMessage read found, without opening anything: for a list's first paint.
 func (r *SessionReader) CachedLastMessage(sessionID string) (LastMessage, bool) {
 	r.lastMu.Lock()
-	e := r.lastMessages[sessionID]
+	e, _ := r.lastMessages.Peek(sessionID)
 	r.lastMu.Unlock()
 	if e == nil {
 		return LastMessage{}, false

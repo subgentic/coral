@@ -328,7 +328,6 @@ func NewSessionsHandler(db *store.DB, cfg *config.Config, backend ptymanager.Ter
 				return tmux.HasPrivateAgentSession(ctx, tmux.PrivateSocketPath(cfg.CoralDir()), name)
 			},
 			subagents:         store.NewSubagentStore(db),
-			logStatusCache:    make(map[string]cachedLogStatus),
 			logWarm:           make(map[string]bool),
 			logWarmSem:        make(chan struct{}, 4),
 			transcriptWarm:    make(map[string]bool),
@@ -367,14 +366,15 @@ func (h *SessionsHandler) cachedLogStatus(path string) map[string]any {
 		return getLogStatus(path)
 	}
 	h.logStatusMu.Lock()
-	if cached, ok := h.logStatusCache[path]; ok && cached.info != nil && os.SameFile(cached.info, info) && cached.size == info.Size() && cached.modTime.Equal(info.ModTime()) {
+	h.logStatusCache.Configure(cacheFloor(logStatusCacheMax), 1)
+	if cached, ok := h.logStatusCache.Get(path); ok && cached.info != nil && os.SameFile(cached.info, info) && cached.size == info.Size() && cached.modTime.Equal(info.ModTime()) {
 		value := cloneLogStatus(cached.value)
 		value["staleness_seconds"] = time.Since(info.ModTime()).Seconds()
 		h.logStatusMu.Unlock()
 		return value
 	}
 	var prev *logTail
-	if cached, ok := h.logStatusCache[path]; ok {
+	if cached, ok := h.logStatusCache.Peek(path); ok {
 		prev = cached.tail
 	}
 	h.logStatusMu.Unlock()
@@ -383,13 +383,7 @@ func (h *SessionsHandler) cachedLogStatus(path string) map[string]any {
 		info = tail.info // the stat the status was read with
 	}
 	h.logStatusMu.Lock()
-	if len(h.logStatusCache) >= 512 {
-		for key := range h.logStatusCache {
-			delete(h.logStatusCache, key)
-			break
-		}
-	}
-	h.logStatusCache[path] = cachedLogStatus{info: info, size: info.Size(), modTime: info.ModTime(), value: cloneLogStatus(value), tail: tail}
+	h.logStatusCache.Put(path, cachedLogStatus{info: info, size: info.Size(), modTime: info.ModTime(), value: cloneLogStatus(value), tail: tail})
 	h.logStatusMu.Unlock()
 	return value
 }
@@ -407,7 +401,7 @@ func (h *SessionsHandler) readyLogStatus(path string) (value map[string]any, rea
 	}
 	h.logStatusMu.Lock()
 	defer h.logStatusMu.Unlock()
-	cached, ok := h.logStatusCache[path]
+	cached, ok := h.logStatusCache.Get(path)
 	if !ok || cached.info == nil || !os.SameFile(cached.info, info) {
 		return nil, false, false
 	}

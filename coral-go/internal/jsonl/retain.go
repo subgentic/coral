@@ -11,6 +11,7 @@ func (r *SessionReader) Retain(keep func(sessionID string) bool) int {
 	dropped := 0
 	for id := range r.cache {
 		if !keep(id) {
+			r.win.leave(r.cache[id])
 			delete(r.cache, id)
 			delete(r.firstPrompts, id)
 			dropped++

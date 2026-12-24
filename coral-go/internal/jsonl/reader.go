@@ -14,6 +14,7 @@ import (
 
 	"github.com/subgentic/coral/internal/agent"
 	at "github.com/subgentic/coral/internal/agenttypes"
+	"github.com/subgentic/coral/internal/lrucache"
 	"github.com/subgentic/coral/internal/transcriptlink"
 )
 
@@ -23,10 +24,11 @@ type SessionReader struct {
 	cache         map[string]*sessionCache
 	firstPrompts  map[string]*firstPromptCache
 	lastMu        sync.Mutex
-	lastMessages  map[string]*lastMessageEntry // each session's newest message, by session id (#11097)
+	lastMessages  lrucache.Cache[string, *lastMessageEntry] // each session's newest message, by session id (#11097)
 	curMu         sync.Mutex
-	curDirs       map[string]*curDirEntry       // where each session's agent is now, by session id (#11704)
-	contextResets map[string]*contextResetEntry // whether a /compact or /clear came after the newest model turn (#15055)
+	curDirs       lrucache.Cache[string, *curDirEntry]       // where each session's agent is now, by session id (#11704)
+	contextResets lrucache.Cache[string, *contextResetEntry] // whether a /compact or /clear came after the newest model turn (#15055)
+	win           windowAccount                              // what the parsed chats of all sessions hold together (transcript_total.go)
 }
 
 type sessionCache struct {
@@ -152,6 +154,7 @@ func (r *SessionReader) getOrCreateSessionCache(sessionID string) *sessionCache 
 	if c == nil {
 		c = &sessionCache{toolUseNames: make(map[string]string)}
 		r.cache[sessionID] = c
+		r.win.join(c)
 	}
 	return c
 }
@@ -196,6 +199,11 @@ func (r *SessionReader) readNewMessagesLocked(ctx context.Context, c *sessionCac
 // (a caller of ReadNewMessages wants them; the live chat reads the cache's window instead) and the
 // number of messages read in all.
 func (r *SessionReader) readLocked(ctx context.Context, c *sessionCache, sessionID, workingDirectory, agentType string, strictLive, collect bool) ([]map[string]any, int) {
+	defer r.boundWindows(c) // what this chat holds now counts toward the bound on all of them (transcript_total.go)
+	return r.readInto(ctx, c, sessionID, workingDirectory, agentType, strictLive, collect)
+}
+
+func (r *SessionReader) readInto(ctx context.Context, c *sessionCache, sessionID, workingDirectory, agentType string, strictLive, collect bool) ([]map[string]any, int) {
 	if agentType == at.Codex {
 		refreshCodexLink(c, sessionID)
 	}
@@ -498,6 +506,9 @@ func (r *SessionReader) SessionPath(sessionID string) string {
 // ClearSession removes cached state for a session.
 func (r *SessionReader) ClearSession(sessionID string) {
 	r.mu.Lock()
+	if c := r.cache[sessionID]; c != nil {
+		r.win.leave(c)
+	}
 	delete(r.cache, sessionID)
 	delete(r.firstPrompts, sessionID)
 	r.mu.Unlock()
