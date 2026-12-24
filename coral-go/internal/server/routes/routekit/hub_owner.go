@@ -110,6 +110,7 @@ var OwnerRefusals = map[string]string{
 	tunnel.OwnerRouteKey("GET", "/api/skills"):                                                      TextSkillsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/skills/{hex32}"):                                              TextSkillsOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/queues"):                                                      TextHubQueuesOwnerOnly,
+	tunnel.OwnerRouteKey("GET", "/api/task-pools"):                                                  TextHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/queues/templates"):                                            TextHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/queues/{name}"):                                               TextHubQueuesOwnerOnly,
 	tunnel.OwnerRouteKey("GET", "/api/spend-queues"):                                                TextHubQueuesOwnerOnly,

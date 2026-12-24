@@ -364,6 +364,7 @@ GET /api/system/terminal-logs never
 GET /api/system/update view
 GET /api/system/update-check never
 GET /api/tags view
+GET /api/task-pools view
 GET /api/tasks/active view
 GET /api/tasks/runs view
 GET /api/tasks/runs/{runID} view

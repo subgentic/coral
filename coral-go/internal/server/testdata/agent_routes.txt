@@ -293,6 +293,7 @@ b GET /api/tasks/active
 b GET /api/tasks/runs
 b GET /api/tasks/runs/{runID}
 b GET /api/team-artifacts
+b GET /api/task-pools
 b GET /api/teams/all
 b GET /api/teams/detail/{name}
 b GET /api/teams/detail/{name}/availability

@@ -468,6 +468,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/review-size/split", boardHandler.SplitReviewSize)        // Split on the banner (#21059): ask the Orchestrator for follow-up tasks
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/tasks/{taskID}/review-size/send-back", boardHandler.SendBackReviewSize) // Send back on the banner (#21059): the task returns to its author with the note
 	// Task pools (goal #474): read by the board's members; every change is the Orchestrator's or the Operator's, locally.
+	r.Get("/api/task-pools", boardHandler.TaskPoolsOverview) // every team's pools in one read (task #29054, the Queues page): the Operator's, and the owner's through Coral Hub
 	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/pools", boardHandler.ListPools)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/pools", boardHandler.CreatePool)
 	r.With(routes.RefuseSignInLink).Get("/api/board/{project}/pools/{poolID}", boardHandler.GetPool)

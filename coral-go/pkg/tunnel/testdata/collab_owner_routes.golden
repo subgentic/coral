@@ -165,6 +165,7 @@ D owner-only GET /api/search-access/log
 D owner-only GET /api/settings/prompt-inspection
 D owner-only GET /api/spend-queues
 D owner-only GET /api/spend-queues/{name}
+D owner-only GET /api/task-pools
 D owner-only GET /api/workflows
 D owner-only GET /api/workflows/by-name/{name}
 D owner-only GET /api/workflows/runs/recent
