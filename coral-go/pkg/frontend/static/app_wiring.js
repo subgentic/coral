@@ -152,16 +152,6 @@ export function initPanels() {
             }
         }
     });
-    // Overflow menu toggle
-    document.addEventListener('click', (e) => {
-        const trigger = e.target.closest('.overflow-menu-trigger');
-        if (!trigger) return;
-        e.stopPropagation();
-        const menu = trigger.nextElementSibling;
-        if (menu && menu.classList.contains('overflow-menu')) {
-            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
-        }
-    });
 
     // Resize handles
     initSidebarResize();

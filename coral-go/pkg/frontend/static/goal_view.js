@@ -643,7 +643,7 @@ export function mountGoal(host, { team, id, back, onTask, goal, refresh, status,
                 err.textContent = `The goal was not closed: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false;
             }
         });
-        dlg.addEventListener('close', () => { model.creating = false; dlg.remove(); (innerWidth < 640 ? root.querySelector('.goal-head-actions .task-more-btn') : root.querySelector('.goals-close') || root.querySelector('.goals-detail-col'))?.focus(); });
+        dlg.addEventListener('close', () => { model.creating = false; dlg.remove(); (innerWidth < 640 ? root.querySelector('.goal-head-actions .task-more-btn') : root.querySelector('.goals-close'))?.focus(); });
         dlg.showModal(); (form.querySelector('input[name="goal-close-state"]:checked') || form.querySelector('input[name="goal-close-state"]')).focus();
         waitingReviews(g).then(list => { if (!list.length || !dlg.isConnected) return; const w = el('div', 'goals-warning goals-reviews-warning'); w.append(el('strong', null, W.waitingReviewsHead(list.length)), document.createTextNode(` ${W.waitingReviewsStay(list.length)}`)); form.insertBefore(w, fs); }).catch(() => {}); // not drawn when the Inbox's list cannot be read
     }

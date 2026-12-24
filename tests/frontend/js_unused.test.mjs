@@ -25,21 +25,14 @@ const rel = f => path.relative(st, f);
 
 // name -> reason. Add a name only with the reason it is used in a way this scan cannot see.
 export const ALLOW = new Map([
-    ['taskFacts', 'the shared Inbox row library (goal #347, task #22404) lands alone before its views (spec v5 section 17): Needs you (the second commit of task #22404), Activity and Saved (#22405), Artifacts (#22406) and Goals (#22407) import it; inbox_row.test.mjs drives it. Remove this entry when the first view imports it.'],
     ['forgetTasks', 'the shared Inbox row library (goal #347, task #22404) lands alone before its views (spec v5 section 17): Needs you (the second commit of task #22404), Activity and Saved (#22405), Artifacts (#22406) and Goals (#22407) import it; inbox_row.test.mjs drives it. Remove this entry when the first view imports it.'],
     ['forgetReads', 'analytics_servers.js (#16017) remembers the last figures read from each computer in memory and in this browser; analytics_by_computer.test.mjs forgets them between its cases'],
-    ['hideCreateTaskModal', 'the dialog has no Close X (#9456) and its Cancel is the form bar\'s: no markup names this window hook now, the suites (actions_tasks, team_page_tasks, keyboard_census_desktop) close the dialog by it'],
-    ['hideJobModal', 'the New job dialog has no Close X (#9456) and its Cancel is the form bar\'s: no markup names this window hook now, keyboard_census_desktop closes the dialog by it'],
-    ['mountSettingsView', 'settings_view.js (#7744) has no product caller until its first surface is converted (step 1: the team page\'s Settings tab); settings_view_browser imports the module by URL. Remove this entry in that commit.'],
-    ['mountSelection', 'the toolbar\'s place for the selection bar of data_table (#7743, Frontend Dev builds it on this contract); team_toolbar_browser drives it by URL until that table is built'],
-    ['__coralReady', 'the suites wait on it (ready.js): a promise-like with the page\'s startup parts, in 117 suites and the harness preload'],
     ['__coralFind', 'called from the macOS native app Edit > Find menu in coral-go/cmd/coral-app/menu_darwin.go (task #26878)'],
     ['__coralTest', 'the namespace test_hooks.js installs when the page\'s boot data asks for it (dev build, CORAL_TEST_HOOKS=1)'],
     ['_resetForTests', 'artifact_readers.js remembers once per page whether this person may see who can read an artifact; the suite forgets it between its cases; query_skew.js (#14317) remembers which computers refused a newer query key, and version_skew_reads forgets them between its cases'],
     ['_setHubForTests', 'update_settings.js and team_cross_team_fields.js load lazily, so test_hooks.js cannot import them; update_channel_browser and team_messaging_tab_browser import the module by URL to draw the Hub view of the pane or tab'],
     ['mountMessaging', 'team_cross_team_fields.js: the Messaging group on a view of its own; the product draws it inside the team page (createMessaging); hub_cross_team_owner and qa_team_messaging_hostile mount it on a host with stubbed answers'],
     ['_resetHubNavForTests', 'hub_nav.js loads lazily, so test_hooks.js cannot import it; its suite imports the module by URL'],
-    ['enterTeamContext', 'the old team context (the right dock\'s team tabs) stays until the dock is removed (#7457); the team page is opened by openTeamPage, and the suites of the old tabs drive this one by name'],
     ['savedLinkUrl', 'saved_link.js loads lazily, so test_hooks.js cannot import it; its suite imports the module by URL'],
 ]);
 
@@ -104,38 +97,42 @@ export function scan(files) {
 const selfRefs = d => { if (!d.node || d.kind !== 'function') return 0; let c = 0; (function w(n) { if (n.type === 'Identifier' && n.name === d.name) c++; for (const k of children(n)) w(k); })(d.node.body); return c; };
 
 /** What the checks find: { local, exports, hooks, imports } as arrays of "file:line name". */
-export function findDead(mods, goText = '') {
+export function findDead(mods, goText = '', allow = ALLOW) {
+    const stale = new Set(allow.keys());
     const word = (name, text) => new RegExp(`(?<![\\w$])${name.replace(/\$/g, '\\$')}(?![\\w$])`).test(text);
     // the Go bundler's generated entry naming it (registerBundled) keeps an export. A test mentioning it does not (#5015): what the suites need from the page
     // is in test_hooks.js, which imports it, or in ALLOW with the reason.
     const mentioned = name => word(name, goText);
     const out = { local: [], exports: [], hooks: [], imports: [] };
+    // An exception earns its place only when it suppresses an actual finding.
+    function report(group, name, label) {
+        if (allow.has(name)) stale.delete(name);
+        else group.push(label);
+    }
     for (const [f, m] of mods) {
         for (const d of m.decls) {
             const inFile = (m.idRefs.get(d.name) || 0) - selfRefs(d);
             const label = `${rel(f)}:${d.line} ${d.kind} ${d.name}`;
-            if (ALLOW.has(d.name)) continue;
-            if (d.fromImport) { if ((m.idRefs.get(d.name) || 0) === 0) out.imports.push(label); continue; }
-            if (!d.exported) { if (inFile <= 0 && !m.decls.some(x => x.spec && x.name === d.name)) out.local.push(label); continue; }
+            if (d.fromImport) { if ((m.idRefs.get(d.name) || 0) === 0) report(out.imports, d.name, label); continue; }
+            if (!d.exported) { if (inFile <= 0 && !m.decls.some(x => x.spec && x.name === d.name)) report(out.local, d.name, label); continue; }
             const pub = d.exportedAs || d.name;
             let other = 0; for (const [g, v] of mods) if (g !== f) other += (v.props.get(pub) || 0) + (v.idRefs.get(pub) || 0);
-            if (other === 0 && inFile <= 0 && !mentioned(pub)) out.exports.push(label);
+            if (other === 0 && inFile <= 0 && !mentioned(pub)) report(out.exports, d.name, label);
         }
         // an import nothing in the file uses (side-effect imports have no specifiers and are not looked at)
-        for (const s of m.importSpecs) if ((m.idRefs.get(s.name) || 0) === 0 && !ALLOW.has(s.name)) out.imports.push(`${rel(f)}:${s.line} import ${s.name}`);
+        for (const s of m.importSpecs) if ((m.idRefs.get(s.name) || 0) === 0) report(out.imports, s.name, `${rel(f)}:${s.line} import ${s.name}`);
         for (const h of m.windowSets) {
-            if (ALLOW.has(h.name)) continue;
             let read = false; for (const [, v] of mods) if (v.windowReads.has(h.name) || v.strings.has(h.name)) read = true;
-            if (!read && !mentioned(h.name)) out.hooks.push(`${rel(f)}:${h.line} window.${h.name}`);
+            if (!read && !mentioned(h.name)) report(out.hooks, h.name, `${rel(f)}:${h.line} window.${h.name}`);
         }
         for (const nm of m.lazyNames) {
-            if (ALLOW.has(nm)) continue;
             let read = false; for (const [, v] of mods) if (v.windowReads.has(nm) || v.strings.has(nm)) read = true;
             let used = false; for (const [, v] of mods) if ((v.idRefs.get(nm) || 0) > 0 && v !== m) used = true;
-            if (!read && !used && !mentioned(nm) && !(m.idRefs.get(nm) > 0)) out.hooks.push(`${rel(f)} lazy ${nm}`);
+            if (!read && !used && !mentioned(nm) && !(m.idRefs.get(nm) > 0)) report(out.hooks, nm, `${rel(f)} lazy ${nm}`);
         }
     }
     for (const k of Object.keys(out)) out[k] = [...new Set(out[k])].sort();
+    out.staleAllow = [...stale].sort();
     return out;
 }
 
@@ -164,7 +161,10 @@ import os from 'node:os';
         export function kept() {} export function gone() {}
         usedElsewhere(); ns.viaProp; window.hookRead(); window.hookTest(); const f = name => window[name]; f('hookString');
     `);
-    const dead = findDead(scan([a, b]), 'registerBundledUsed();');
+    const fixture = scan([a, b]);
+    const exempt = findDead(fixture, '', new Set(['deadLocal', 'usedElsewhere', 'absent', 'hookDead', 'hookRead']));
+    assert.deepEqual(exempt.staleAllow, ['absent', 'hookRead', 'usedElsewhere'], 'a used or missing name no longer needs an exception');
+    const dead = findDead(fixture, 'registerBundledUsed();');
     const names = list => list.map(x => x.split(' ').pop());
     assert.deepEqual(names(dead.local).sort(), ['deadConst', 'deadLocal', 'onlyRecursive'], 'a name nothing refers to, and a function only its own body refers to');
     assert.deepEqual(names(dead.exports), ['usedByTestOnly', 'usedByNobody'], 'an export nothing imports (an import and a member read count; a test mentioning it does not: the page\'s test surface is test_hooks.js)');
@@ -180,7 +180,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (process.argv.includes('--list')) { for (const [k, v] of Object.entries(dead)) console.log(`== ${k} (${v.length})\n${v.join('\n')}`); }
     else {
         const msg = Object.entries(dead).filter(([, v]) => v.length).map(([k, v]) => `${k}:\n  ${v.join('\n  ')}`).join('\n');
-        assert.equal(msg, '', `dead JavaScript (remove it, or name it in ALLOW with the reason):\n${msg}`);
+        assert.equal(msg, '', `dead JavaScript or stale ALLOW entries (remove them or explain an exception):\n${msg}`);
         console.log('js_unused: ok (no unused top-level code, export or window hook)');
     }
 }

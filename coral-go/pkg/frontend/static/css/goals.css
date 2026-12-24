@@ -2,7 +2,6 @@
 
 .goals-page { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px; min-height: 100%; box-sizing: border-box; }
 .goals-note { margin: 2px 0 0; color: var(--text-secondary); font-size: var(--fs-md); overflow-wrap: anywhere; }
-.goals-detail-col { min-width: 0; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; background: var(--bg-secondary); container-type: inline-size; }
 .goals-back { display: none; align-self: flex-start; min-height: var(--control-touch-height, 44px); }
 
 .goals-chips { display: flex; flex-wrap: nowrap; gap: 0; width: fit-content; max-width: 100%; border: 1px solid var(--control-border); border-radius: var(--radius-md); overflow-x: auto; scrollbar-width: none; } /* the filter strip (guidelines 4.7, #15815): one bordered box, 6 px corners; it scrolls sideways when the parts do not fit (a phone), never wraps, no bar is drawn */
@@ -49,7 +48,6 @@
 
 @media (max-width: 767px) {
     .goals-page { padding: 10px 12px; }
-    .goals-detail-col { border: none; padding: 0; background: none; }
     .goals-back { display: inline-flex; align-items: center; min-width: 44px; }
     .goals-chip, .goals-dialog .btn, .goals-new, .goals-failed .btn, .empty-state .btn { min-height: var(--control-touch-height, 44px); }
     dialog.goals-dialog { --dlg-max: 100vw; width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; margin: 0; } /* the shared dialog rule caps max-width at var(--dlg-max) !important: a phone's sheet takes the whole width (#11027: it was 371 px) */
@@ -83,16 +81,7 @@
     .goals-chip { padding: 0 10px; font-size: var(--fs-base); min-width: var(--control-touch-height, 44px); }
 }
 
-/* Goals uses the width (#7404, UI/UX's #7401): the list 280 to 360 px beside a wide detail, the detail under the list when the Goals area is under 880 px (never a strip), the chips on one line,
-   no ring round the detail (it takes focus when a goal opens, as a region named by the goal's title; real controls inside it keep their rings), Outcome and Done when side by side, one-line task rows.
-   A phone keeps its own rules above: one column, the list then the detail. */
 .goals-page { width: 100%; }
-.goals-detail-col:focus { outline: none; }
-.goals-detail-col .goals-sub { margin: 0 0 4px; }
-@media (min-width: 768px) {
-    .goals-detail-col { padding: 18px 22px 22px; gap: 16px; }
-}
-
 
 /* The goal page's "9 tasks" in its rollup sentence: a link to the Tasks tab with the goal chosen (#7878) */
 

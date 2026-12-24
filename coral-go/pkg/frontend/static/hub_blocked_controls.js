@@ -21,7 +21,7 @@ import { pollEvery } from './overload.js';
 const INTERACT = new Set(['agent-continue', 'cmd-send', 'cmd-send-menu', 'send-menu-team', 'send-menu-resend',
     'send-menu-protocol', 'cmd-quick', 'cmd-raw-keys', 'cmd-macro', 'macro-show', 'macro-delete', 'cmd-mode-toggle',
     'agent-rename', 'agent-icon', 'agent-archive', 'agent-auto-sleep', 'mb-post']);
-const LAUNCH = new Set(['agent-restart', 'agent-restart-same', 'agent-attach', 'agent-kill', 'agent-sleep', 'agent-sleep-gone', 'agent-keep-full-access', 'team-sleep', 'board-chat-pause', 'mb-pause', 'mb-msg-delete', 'mb-delete-board', 'team-delete',
+const LAUNCH = new Set(['agent-restart', 'agent-restart-same', 'agent-attach', 'agent-kill', 'agent-sleep', 'agent-sleep-gone', 'agent-keep-full-access', 'team-sleep', 'mb-pause', 'mb-msg-delete', 'mb-delete-board', 'team-delete',
     'attach-image', 'attach-file']); // POST /api/upload writes a file on the host: Launch (#6088, #27640)
 // Turning auto-accept on needs Launch, turning it off Interact: the menu item says which by aria-checked.
 const AUTO_ACCEPT = 'agent-auto-accept';
@@ -29,7 +29,7 @@ const AUTO_ACCEPT = 'agent-auto-accept';
 const NEEDS_LAUNCH_ANYWHERE = new Set(['m-show-launch-modal-then-select-launch-type']);
 // What #3942 moved to Launch through the Hub: sleeping a team, pausing a board and deleting a board message.
 // Team sleep and a board's pause and delete act on the machine that holds the board.
-const BOARD = new Set(['mb-post', 'team-sleep', 'board-chat-pause', 'mb-pause', 'mb-msg-delete', 'mb-delete-board', 'team-delete']);
+const BOARD = new Set(['mb-post', 'team-sleep', 'mb-pause', 'mb-msg-delete', 'mb-delete-board', 'team-delete']);
 // The sleeping bar's buttons name their action in data-action.
 const BAR = { wake: 'launch', restart: 'launch', unarchive: 'interact' };
 

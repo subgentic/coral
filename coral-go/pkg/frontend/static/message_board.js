@@ -166,8 +166,6 @@ export function showMessageBoardProjects() {
     document.getElementById('mb-project-list').style.display = '';
     document.getElementById('mb-board').style.display = 'none';
     document.getElementById('mb-pause-btn').style.display = 'none';
-    const sleepBtn2 = document.getElementById('mb-sleep-btn');
-    if (sleepBtn2) sleepBtn2.style.display = 'none';
     document.getElementById('mb-delete-btn').style.display = 'none';
     document.getElementById('mb-select-btn').style.display = 'none';
 
