@@ -5,6 +5,7 @@ import { importOnce } from './import_once.js';
 const bidi = await importOnce('./bidi_marks.js').catch(() => null);
 const markBidi = bidi ? bidi.markBidi : node => node;
 const { commentImageUrl } = await importOnce('./artifact_comments_api.js');
+const { formatReviewTargets } = await importOnce('./artifact_review_drafts_api.js');
 const editors = new WeakMap();
 export function draftPanel({ review, run, refresh, server, composing, bar }) {
     const snapshot = review.snapshot(), data = snapshot.data;
@@ -49,16 +50,17 @@ export function draftPanel({ review, run, refresh, server, composing, bar }) {
     const count = data.count || 0;
     bar.append(el('strong', '', count === 1 ? '1 comment not sent' : `${count} comments not sent`));
     bar.append(el('span', 'ac-draft-privacy', 'Draft review · only you can see it'));
-    const targets = data.targets || [];
+    const targets = formatReviewTargets(data.targets);
     if (targets.length > 3) {
         const recipients = el('details', 'ac-draft-recipients');
         const summary = markBidi(el('summary', '', `To: ${targets[0]}, ${targets[1]} and ${targets.length - 2} more`));
         summary.title = targets.join(', ');
         recipients.append(summary, markBidi(el('span', '', targets.join(', ')))); bar.append(recipients);
     } else if (targets.length) bar.append(markBidi(el('span', 'ac-draft-recipients', `To: ${targets.join(', ')}`)));
+    else if (data.can_send) bar.append(el('span', 'ac-draft-recipients', 'To: the agent'));
     const send = el('button', 'btn btn-primary', snapshot.pending ? 'Retry pending send' : 'Send comments'); send.type = 'button';
     send.disabled = (!count && !snapshot.pending) || (!data.can_send && !snapshot.pending) || snapshot.busy || composing;
-    send.addEventListener('click', () => run(async () => { const outcome = await review.send(); return outcome.status === 'queued' ? { queuedFor: data.targets?.join(', ') || 'the agent' } : (data.targets?.join(', ') || ''); }, 'Review comments sent'));
+    send.addEventListener('click', () => run(async () => { const outcome = await review.send(); const to = formatReviewTargets(data.targets).join(', '); return outcome.status === 'queued' ? { queuedFor: to || 'the agent' } : to; }, 'Review comments sent'));
     bar.append(send);
     if (composing) bar.append(el('p', '', 'Save or cancel the comment you are writing before sending.'));
     if (!data.can_send && count) bar.append(el('p', '', ({ no_uploader: 'No agent is recorded as the uploader of this file.', ambiguous_uploader: 'More than one agent uploaded this file, so Coral cannot choose who should receive the review.', no_board: 'Coral cannot tell which team should get this review. Save keeps your comment; to send it, open the file from its team\'s Artifacts.', no_agent: 'No agent is available to receive this review.', board_paused: 'The team is paused.', comments_locked: 'Comments are locked.', team_machine: "On a team's computer only the organisation's owner can send a review to an agent.", hub_unverified: 'Coral could not confirm you are this computer\'s owner through the Hub. Link this computer to the Hub again.', not_operator: 'Only the person at this computer can send a review.', not_at_computer: 'Only the person at this computer can send a review.', failed: 'Coral could not work out who should receive this review. Try again.' }[data.reason] || ('Sending is not available here' + (data.reason ? ' (' + data.reason + ')' : '') + '.')) + ' Your drafts stay saved.'));

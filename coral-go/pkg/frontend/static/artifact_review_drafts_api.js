@@ -2,6 +2,18 @@
  * published comments: an unavailable draft/send route must keep the draft private. */
 import { serverUrl } from './server_base.js';
 import { importOnce } from './import_once.js';
+import { markHidden } from './visible_marks.js';
+
+/** Cleaned recipient agent names for draft review surfaces (non-empty strings, hidden chars revealed). */
+export const formatReviewTargets = targets => (Array.isArray(targets) ? targets : [])
+    .filter(n => typeof n === 'string' && n.trim())
+    .map(n => markHidden(n.trim(), { strict: true }));
+
+/** Comma-joined recipient label for draft review copy, falling back when targets is empty/unavailable. */
+export const reviewRecipientLabel = (targets, fallback = 'the agent') => {
+    const names = formatReviewTargets(targets);
+    return names.length ? names.join(', ') : fallback;
+};
 
 const base = (hex, server) => serverUrl(`/api/artifacts/${hex}/review-drafts`, server);
 const query = board => board ? `?board=${encodeURIComponent(board)}` : '';

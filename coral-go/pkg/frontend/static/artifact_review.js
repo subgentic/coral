@@ -80,7 +80,9 @@ async function decide(team, row, decision, reason, note, quiet = false, words = 
             if (drafts?.drafts_supported && drafts.count > 0) {
                 if (!drafts.can_send) throw new Error('These draft comments cannot be sent here. Your decision and drafts are unchanged.');
                 const verb = decision === 'approve' ? 'Approve' : 'Request changes';
-                const confirmed = await new Promise(resolve => showConfirmModal(`${verb} with draft comments?`, `Send all ${drafts.count} draft comments with this decision as one review message. Going back keeps your drafts.`, () => resolve(true), () => resolve(false), { label: `${verb} and send comments`, cancelLabel: 'Back to review', danger: false }));
+                const to = reviewDrafts.reviewRecipientLabel(drafts.targets);
+                const countWords = drafts.count === 1 ? 'Send 1 draft comment' : `Send all ${drafts.count} draft comments`;
+                const confirmed = await new Promise(resolve => showConfirmModal(`${verb} with draft comments?`, `${countWords} to ${to} with this decision as one review message. Going back keeps your drafts.`, () => resolve(true), () => resolve(false), { label: `${verb} and send comments`, cancelLabel: 'Back to review', danger: false }));
                 if (!confirmed) throw new Error('Decision cancelled. Your draft comments stay saved.');
                 payload.send_drafts = { request_id: crypto.randomUUID(), revision: drafts.revision };
                 browserSession.set(key, JSON.stringify(payload));
@@ -431,7 +433,7 @@ export function attachReview(d, { reload, slots = {}, onApproved = null, closeWi
         if (on && form.hidden) {
             const source = d.querySelector('.ac-composer:has(.ac-whole-label) .ac-input');
             if (source?.value.trim() && !text.value.trim()) { carriedDraft = source; text.value = source.value; }
-            const targets = (reviewTargets?.() || []).filter(n => typeof n === 'string' && n.trim()).map(shown);
+            const targets = reviewDrafts.formatReviewTargets(reviewTargets?.());
             form.querySelector('label').textContent = targets.length ? `What should change? Send to ${targets.join(', ')}.` : 'What should change?';
         }
         if (!on && carriedDraft) { carriedDraft.value = text.value; carriedDraft.dispatchEvent(new Event('input', { bubbles: true })); carriedDraft = null; text.value = ''; }
