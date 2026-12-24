@@ -14,6 +14,33 @@ type Proc struct {
 	PID, PPID int
 	Command   string
 	CPU       float64 // percent of a core ps reports for it (0 where not read: only ParseCPU fills it)
+	PGID      int     // its process group (0 where not read: only ParseGroups fills it)
+}
+
+// ParseGroups reads `ps -axo pid=,ppid=,pgid=,pcpu=,command=`: ParseCPU's rows with each process's group (task #29235: a job that outlives its shell leaves the shell's tree, and stays in its group).
+func ParseGroups(out string) []Proc {
+	var procs []Proc
+	sc := bufio.NewScanner(strings.NewReader(out))
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) < 5 {
+			continue
+		}
+		pid, err1 := strconv.Atoi(f[0])
+		ppid, err2 := strconv.Atoi(f[1])
+		pgid, err3 := strconv.Atoi(f[2])
+		cpu, err4 := strconv.ParseFloat(strings.ReplaceAll(f[3], ",", "."), 64)
+		if err1 != nil || err2 != nil || err3 != nil || err4 != nil {
+			continue
+		}
+		line := strings.TrimSpace(sc.Text())
+		for i := 0; i < 4; i++ {
+			line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), f[i]))
+		}
+		procs = append(procs, Proc{PID: pid, PPID: ppid, PGID: pgid, Command: line, CPU: cpu})
+	}
+	return procs
 }
 
 // ParseCPU reads `ps -axo pid=,ppid=,pcpu=,command=`: Parse's rows with the CPU column (#14079: a claim's work is told from a waiting process by its CPU).

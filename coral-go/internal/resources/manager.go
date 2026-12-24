@@ -150,6 +150,9 @@ func (m *Manager) claim(ctx context.Context, resource string, who resourcequeue.
 	agent := who.Agent
 	who.Session = SessionName(ctx)
 	who.MinMemMB = MinMemAsked(ctx)
+	if who.Polls {
+		who.WaitPID = WaitPIDAsked(ctx)
+	}
 	if m.pri != nil {
 		if task, project, prio, err := m.pri.Of(ctx, agent); err == nil {
 			who.Task, who.Project, who.Priority = task, project, prio
