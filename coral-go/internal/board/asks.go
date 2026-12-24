@@ -1298,8 +1298,7 @@ func (s *Store) answerOfPre(ctx context.Context, project string, a askRow, membe
 
 // askSenderSQL is who a reply counts as, for a question (m a message, r its board_replies row): its sender, except that a server collaborator's recorded answer (a decision of kind ask, provenance
 // hub_collaborator, for this very question) counts as the Operator's. Through Coral Hub it is posted by the collaborator's Hub user, never as the Operator, so matching the sender alone left the
-// question open in every read for ever (task #28835, Hub #488). The decision stays a collaborator's: verified_operator is false. A question that is an owner-only signoff never counts a collaborator's reply: the playbook's operator.approve question (kept in task_operator_asks, so it holds whatever
-// the task's status is now or becomes, task #28838) and a question about a task in review.
+// question open in every read for ever (task #28835, Hub #488). The decision stays a collaborator's: verified_operator is false. A collaborator's reply signs off a task's question too (the playbook's operator.approve, a task in review; #28860): the Operator's decision was equal authority on a server, recorded as themselves.
 const askSenderSQL = `(CASE WHEN EXISTS (SELECT 1 FROM operator_decision_messages dm JOIN operator_decisions d ON d.id = dm.decision_id
 			WHERE dm.message_id = m.id AND d.board_id = m.project AND d.kind = 'ask' AND d.provenance = 'hub_collaborator' AND d.subject = CAST(r.reply_to AS TEXT))
 	THEN 'Operator' ELSE m.subscriber_id END)`
