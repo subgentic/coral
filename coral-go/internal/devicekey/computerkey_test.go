@@ -91,6 +91,7 @@ func TestNothingThatCopiesTheDataFolderCanTakeTheKeyFile(t *testing.T) {
 		"internal/server/routes/artifacts_store.go":             "walks the artifacts sub-folder",
 		"internal/server/routes/artifact_prune_scan.go":         "walks the artifacts sub-folder",
 		"internal/server/routes/skillsroutes/skills_publish.go": "walks a skill's own folder",
+		"internal/server/routes/sessions_files_artifact.go":     "walks an agent's own working folder for a file name and copies nothing; it names the data folder only to ask artifactReadable (task #29013)",
 		"internal/updater/apply/linux.go":                       "walks the unpacked update",
 		"internal/agent/pi.go":                                  "reads the Pi sessions sub-folder",
 		"internal/jsonl/parse_pi.go":                            "reads the Pi sessions sub-folder",
