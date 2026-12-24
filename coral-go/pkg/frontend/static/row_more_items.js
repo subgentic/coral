@@ -1,8 +1,8 @@
 // The items of a row's ⋯ menu (#137104), built when the menu is first opened: kept out of the start bundle (start bytes, #21915).
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 await loadStyles('row_more_items.css');
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 export function fillMenu(menu, id, actions) {
     menu.classList.add('row-action-menu');
     for (const a of actions) {

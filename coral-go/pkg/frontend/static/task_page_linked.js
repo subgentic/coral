@@ -7,10 +7,10 @@ const modeRows = withRowModes([{key:'name',label:'Name',width:'minmax(12rem,1fr)
 import { importOnce } from './import_once.js';
 import { boardFetch, pathId, splitKey, identityKey, boardKeyName } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
+import { el } from './dom_el.js';
 const R = await importOnce('./inbox_row.js');
 const [{ selectionBar }, Item, { serverArtifactSort }, TB] = await Promise.all([importOnce('./selection_bar.js'), importOnce('./artifact_item.js'), importOnce('./artifact_table.js'), importOnce('./task_bulk.js')]);
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', onClick); return b; };
 const HEX = /^coral:\/\/artifacts\/([a-f0-9]{64})$/i, WEB = /^https?:\/\//i, SHOWN = 50;
 const NARROW_PX = 600; // a list narrower than this (the page in the side preview pane) draws the phone's rows, as the Artifacts table does (task #23301): its columns would scroll the pane sideways

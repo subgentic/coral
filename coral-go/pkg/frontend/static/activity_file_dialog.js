@@ -7,6 +7,7 @@ import { copyText, showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
 import { whenText } from './when_text.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 await loadStyles('activity_dialog.css');
 const { createComment, uploadCommentImage } = await importOnce('./artifact_comments_api.js'); // lazy modules load the others through importOnce (import_hygiene)
 const { createImageTray } = await importOnce('./artifact_comment_images.js');
@@ -14,7 +15,6 @@ const { sendForReview } = await importOnce('./artifact_send_review.js');
 const { fileKindOf } = await importOnce('./file_kind.js');
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const DECIDED = { approve: 'Approved', changes: 'Asked for changes', deny: 'Denied', ignore: 'Dismissed', save: 'Saved', unsave: 'Moved back', supersede: 'Superseded' };
 
 /** Open the dialog of a file's row: `row` is the record's row (version or item_id is the file's digest, team the board, title its name). `openFile(row)` opens the viewer; `onDone` runs when the dialog closes. */

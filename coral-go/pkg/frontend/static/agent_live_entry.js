@@ -4,6 +4,7 @@
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { isCloud, isLocalServer, serverFetch, sessionServer } from './server_base.js';
+import { el } from './dom_el.js';
 
 let shown = null, generation = 0, note = null;
 
@@ -16,7 +17,6 @@ export function liveTarget(s) {
 /** The link of this agent that is not stopped (a draft, live or paused), from the list the server gave. */
 export const linkFor = (links, t) => (links || []).find(l => l && l.team === t.team && l.draft?.agent_key === t.key && l.state !== 'stopped') || null;
 
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 // An unavailable Live entry must stay inert across repeated selections/feed updates.
 function hideSlot(slot) {
     if (!slot.hidden) slot.hidden = true;

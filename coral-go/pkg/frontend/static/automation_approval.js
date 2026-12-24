@@ -6,6 +6,7 @@ import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
 import { modelName, typeName } from './model_labels.js';
+import { el } from './dom_el.js';
 
 /** The Approve and Deny buttons of an automation question, or null when it has any other buttons. */
 export function automationButtons(a) {
@@ -15,7 +16,6 @@ export function automationButtons(a) {
     return buttons.length === 2 && yes && no ? { approve: yes, deny: no } : null;
 }
 
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const short = h => String(h || '').slice(0, 8);
 
 /** "name:hash" of a button argument. */

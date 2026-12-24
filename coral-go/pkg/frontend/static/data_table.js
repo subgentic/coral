@@ -24,7 +24,8 @@ import { browserLocal } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
 
 const groupActions = new Map(); let groupWatch;
-export const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+export { el } from './dom_el.js';
+import { el } from './dom_el.js';
 const button = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 /** A select box with its 44 px target (#9576): the box is 16 px, so a label around it is what a finger hits (a touch screen's census counts a checkbox as its label); the label's own click is the box's and goes no further (the row's handler would open the row). */

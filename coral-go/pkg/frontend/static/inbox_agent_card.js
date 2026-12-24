@@ -9,10 +9,10 @@ import { showToast } from './utils.js';
 import { blockedReason } from './hub_access.js';
 import { resolveSessionIdentity } from './session_state.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 const { canDismissWait, dismissButton, dismissWait } = await importOnce('./dismiss_wait.js'); // the same Dismiss as the row's More menu (#23843)
 await loadStyles('permission_card_dialog.css'); // the card's own layout (#13169): not the Operator question dialog's grid
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const REJECT_FORM = /^(?:no|deny|reject|cancel)\b/i;
 
 /** Whether the row can open its card here: a permission this computer's person may answer (not a login, not a viewer through the Hub). */

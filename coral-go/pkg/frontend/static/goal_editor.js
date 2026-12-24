@@ -10,6 +10,7 @@ import { importOnce } from './import_once.js';
 import * as W from './goal_words.js';
 import { PHONE_QUERY } from './phone_layout.js';
 import { debounce } from './debounce.js';
+import { el } from './dom_el.js';
 const { assess, EXAMPLES, TASKS_MAX } = await importOnce('./goal_guide.js'); // lazy: its failure is retried
 const { createFieldPictures, savedWords } = await importOnce('./field_pictures.js');
 const { renderGoalText } = await importOnce('./goal_text.js'); // the Preview and the goal's page draw the words the same way
@@ -17,7 +18,6 @@ await loadStyles('goal_editor.css'); // not at start (page_weight): the editor's
 const HEX = /^[a-f0-9]{64}$/;
 const GOAL_DESCRIPTION_MAX = 2000; // the server's cap on a goal's outcome (MaxGoalOutcome)
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 /** An Error carrying the route's code and sentence (or the status when the answer is not JSON). */

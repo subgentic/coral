@@ -3,13 +3,13 @@
  * of shapes redrawn on every change, so Undo is dropping the last one and the export draws the same list at the picture's own size (long edge capped at 2048). Drawing is pointer events on a canvas with touch-action none; a
  * person without a pointer skips it and writes the area in words: marking up is never required. Lazy: only Mark up loads it, so the first-load graph does not grow. */
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 await loadStyles('image_markup.css');
 
 const MARK = '#e5484d', MAX_EDGE = 2048;
 const KEPT = 'The original is kept as an earlier version and the team\'s agents can see it. To hide something, remove the original instead.';
 const TOOLS = [['pen', 'Pen'], ['arrow', 'Arrow'], ['box', 'Box']];
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 /** The picture as something drawable, scaled so its long edge is at most MAX_EDGE. */
 async function load(blob) {

@@ -3,8 +3,8 @@ import { boardFetch, serverFetch, splitKey, identityKey } from './server_base.js
 import { importOnce } from './import_once.js';
 const { goalWrite } = await importOnce('./goal_write.js');
 import { toDrivers, errorOf } from './goals_adapter.js';
+import { el } from './dom_el.js';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 async function say(r) {

@@ -7,13 +7,13 @@ import { isPhoneLayout } from './phone_layout.js';
 import { whenText } from './when_text.js';
 import { copyText, showToast } from './utils.js';
 import { onAccountForgotten } from './local_store.js';
+import { el } from './dom_el.js';
 const { statusWord } = await importOnce('./backlog_word.js');
 await loadStyles('chat_ref_preview.css');
 const { build } = await importOnce('./routes.js');
 const SELECTOR = 'a.chat-task-ref, [data-ref-preview]';
 const linkTo = a => new URL(build({ view: a.dataset.kind === 'goal' ? 'inbox-goals' : 'inbox-tasks', sub: a.dataset.kind === 'goal' ? 'goals' : 'tasks', id: boardTeamKey(a.dataset.server, a.dataset.team), item: Number(a.dataset.id) }), location.href).href; // a trigger that is a button has no href of its own
 let triggerLink = null, card = null, scrim = null, openTimer = 0, closeTimer = 0, generation = 0, controller = null, sheet = false, historyOwned = false, touchY = null, popClosing = false, afterBack = null, restoringFocus = false, held = false;
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; };
 const button = (cls, text, run) => { const b = el('button', `btn ${cls}`, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const cancelClose = () => { clearTimeout(closeTimer); closeTimer = 0; };
 function clearPreview() {

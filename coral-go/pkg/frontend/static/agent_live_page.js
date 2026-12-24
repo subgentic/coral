@@ -7,6 +7,7 @@
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { browserLocal } from './safe_storage.js';
+import { el } from './dom_el.js';
 
 const { linkFor, stopLive } = await importOnce('./agent_live_entry.js');
 
@@ -54,7 +55,6 @@ async function call(path, method = 'GET', body) {
 }
 const linkPath = (id, tail = '') => `/api/live/links/${encodeURIComponent(id)}${tail}`;
 
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; };
 const btn = (text, cls, on) => { const b = el('button', `btn ${cls || ''}`.trim(), text); b.type = 'button'; if (on) b.onclick = on; return b; };
 const initial = e => (String(e || '?').trim()[0] || '?').toUpperCase();
 const initials = role => String(role || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';

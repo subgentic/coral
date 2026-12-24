@@ -7,6 +7,7 @@ import { importOnce } from './import_once.js';
 import { isCloud, inTeam, splitKey } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 await loadStyles('team_tasks.css'); // the rows' own rules, wherever they are drawn: the team Tasks tab and a goal's (task #23710)
 const { numbered } = await importOnce('./goal_task_words.js');
 const { selectionBar } = await importOnce('./selection_bar.js');
@@ -38,7 +39,6 @@ export const inFilter = (t, key, justDone) => key === 'all' || (key === 'needs_r
 /** The pills option of the team toolbar for a task list: the strip, the select-only states, and onPick(key). */
 export const filterPills = (current, c, onPick) => ({ label: 'Show tasks that are', current, items: STRIP.map(k => ({ key: k, label: filterLabel(k), count: c[k] })), selectOnly: MORE.map(k => ({ key: k, label: filterLabel(k), count: c[k] })), onPick });
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE = { 'In progress': 'in_progress', 'In review': 'review_pending', Blocked: 'blocked', Waiting: 'parked', Queued: 'pending', Backlog: 'draft', Done: 'completed' };
 const { isArchived } = await importOnce('./archived_teams.js');
 const stateOf = (t) => { const w = statusWord(t, t.review_requested); return { word: w, key: STATE[w] || 'pending' }; };

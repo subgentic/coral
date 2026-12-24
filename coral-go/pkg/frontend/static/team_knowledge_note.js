@@ -2,8 +2,8 @@
  * Cancel at the left of the pane's bar and Save at the right, a status line beside them, and Escape or Cancel ask once, in the bar, when something was typed. Lazy: the Knowledge tab imports it when the button is pressed,
  * so the page's first paint carries none of it. Built with the DOM and textContent. */
 import { teamFetch } from './server_base.js';
+import { el } from './dom_el.js';
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
 
 const drafts = new Map(); // team -> the title and text not saved yet: the pane can be closed by the phone's Back, its ✕ or another page, so they wait until Save, Discard or a reload (task #27031)

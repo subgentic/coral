@@ -6,6 +6,7 @@ import { importOnce } from './import_once.js';
 import { serverFetch, splitKey } from './server_base.js';
 import { loadStyles } from './lazy_styles.js';
 import { markHidden } from './visible_marks.js';
+import { el } from './dom_el.js';
 const DT = await importOnce('./data_table.js');
 const { activityParts } = await importOnce('./operator_activity_words.js');
 await loadStyles('thread_story.css');
@@ -16,7 +17,6 @@ const all = new Set(); // `${team}#${task}` whose collapsed story has been opene
 const drawers = new Map(); // `${team}#${task}` -> the draw of the story node on screen now: the table is drawn again (a redraw makes a new node), and a read that was in flight answers into that one, not a node that is gone
 /** Words an agent or the Operator wrote: every hidden character is written out (<U+202E>), never drawn, so nothing in a reply, an ask, a file name or a decision reorders or hides the row (Security's rule for Activity and Needs you, #14444). */
 const safe = x => markHidden(x == null ? '' : String(x), { strict: true });
-const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
 const kindWord = r => ({ file: 'a file', question: 'a question', goal: 'a goal', task: 'a task' }[r.item_kind] || 'an item');
 const EVENT_WORDS = { created: 'Task created', assigned: 'Task assigned', done: 'Task done', cancelled: 'Task cancelled' };
 const GOAL_WORDS = { created: 'Goal created', done: 'Goal done', closed: 'Goal closed', cancelled: 'Goal cancelled' };

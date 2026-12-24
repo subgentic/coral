@@ -6,13 +6,13 @@ const modeRows = withRowModes(['name','status','team','agent','updated','fold'])
  * actions on it; an action whose team is not the goal's shows its own. The library (inbox_row.js) draws the slots, the hover swap, the phone strip and the names; this file turns the
  * folder's records (inbox_activity.js) into row models. Every string is text: titles, notes and names are words an agent wrote. */
 import { importOnce } from './import_once.js';
+import { el } from './dom_el.js';
 const { decisionOf } = await importOnce('./operator_activity_filters.js');
 const { fileKindOf } = await importOnce('./file_kind.js');
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
 const { swapRows, groupBody } = await importOnce('./inbox_row.js');
 const LB = await importOnce('./list_base.js'); // the day lists kept across draws, rows reused by key (task #25755, clean-up slice 6)
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 /** The kind a row's icon shows: the item it was about, a permission or a skill by its action. */
 export const tileKind = r => /^(prompt_allow|prompt_reject|wait_)/.test(r.action || '') ? 'permission' : /^skill_/.test(r.action || '') ? 'skill' : /\.(png|jpe?g|webp|gif)$/i.test(r.title || '') && r.item_kind === 'file' ? 'image' : r.item_kind;
 /** The verdict's colour: what you did, as the record says it. */

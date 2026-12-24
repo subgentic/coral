@@ -4,9 +4,9 @@
  *   filterMenu(id, { name, label, items: [{ key, label, count }], more: [...], current, multi, onPick(key) })  ->  <span class="task-more filter-menu"><button>Name: <b>value</b></button><div role=menu>…</div></span> */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 const { moreMenu } = await importOnce('./more_menu.js');
 await loadStyles('filter_menu.css');
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = String(text); return e; };
 let made = 0;
 export function filterMenu(id, { name = 'Show', label = '', items = [], more = [], current, multi = false, onPick, wrapClass = '' }) {
     const on = key => multi ? (key === 'all' ? !(current || []).length : (current || []).includes(key)) : current === key;

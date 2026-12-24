@@ -3,10 +3,10 @@
  * text or as an attribute, never as HTML. The tray is kept by the composing state, so a redraw of the panel gives the same node back with its pictures. */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
+import { el } from './dom_el.js';
 const { drawPictureTray } = await importOnce('./picture_tray.js');
 const api = await importOnce('./artifact_comments_api.js'); // lazy: its failure is retried
 await loadStyles('pictures.css'); // the picture rules load with this module, before anything draws (page_weight: not at start)
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
 const HINT = 'Pictures are shared with this team\'s agents as they are; nothing is hidden.';
 const MAX_BYTES = 25 * 1024 * 1024; // a larger file is refused here with the reason; the server's own cap is the one that counts

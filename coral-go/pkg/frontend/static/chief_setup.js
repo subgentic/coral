@@ -6,10 +6,10 @@ import { importOnce } from './import_once.js';
 import { showToast } from './utils.js';
 import { isCloud } from './server_base.js';
 import { showConfirmModal } from './confirm_dialog.js';
+import { el } from './dom_el.js';
 const { mountSettingsView } = await importOnce('./settings_view.js');
 const { COLORS, avatarNode, lookOf } = await importOnce('./chief_look.js');
 
-const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const NAME_MAX = 40;
 const KEYS = ['chief_actions', 'chief_page', 'chief_name', 'chief_avatar', 'chief_avatar_letter', 'chief_fronts', 'chief_session', 'chief_team'];
 
