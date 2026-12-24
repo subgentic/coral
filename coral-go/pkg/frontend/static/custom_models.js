@@ -167,7 +167,7 @@ export async function applyCustomModels() {
     try { data = await requestJson('PUT', ROUTE, customModelsPayload()); } catch (e) {
         // the server names the row and the field that it refused ("custom model 2 (codex "--x"), value: ..."): Settings shows that, nothing was saved
         const d = (e && e.data) || {};
-        e.userMessage = await reasonOf(d, 'the custom models were not saved');
+        e.userMessage = await reasonOf({ ...d, message: d.error, error: d.message }, 'the custom models were not saved'); // this route's error names the row ("custom model 1 (codex ...): ...") and its message is the short reason: the row-naming sentence first, plain words for a bare code (#28946)
         throw e;
     }
     savedRevision++;

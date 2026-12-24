@@ -17,7 +17,7 @@ const { safePaused } = require('./helpers/paused');
   let held = null; const seen = [];
   safePaused(client, e => { seen.push(e.request.url); held = e.requestId; }); // the one request stays paused until the test lets it go
   await Fetch.enable({ patterns: [{ urlPattern: '*/css/group_by.css', requestStage: 'Request' }] });
-  await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired();
+  await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); // no wait for the load event: the page's test hooks load before it (#29118) and ask for the sheet that is held here, which holds the event too
   await waitFor(`!!window.__liveListServed`, 'the page has read its list');
   for (let i = 0; i < 400 && !held; i++) await ev(framesJs(1)); // the sheet's request is out (the page asked for it)
   await ev(framesJs(6)); // and a few frames pass with it held
