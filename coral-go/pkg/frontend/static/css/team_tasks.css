@@ -32,3 +32,8 @@
 /* A task of a backlog goal waits for its start (task #23898). */
 .tasks-held .ir-status .chip { background: none; border: 1px dashed var(--border-light, var(--border)); color: var(--text-secondary); }
 .tasks-held .ir-name { color: var(--text-secondary); }
+
+/* Task titles identify an action; underline only while that action is pointed at. */
+:root .tasks-rows .ir-row .ir-name { text-decoration: none; }
+:root .tasks-rows .ir-row .ir-name:is(:hover, :focus-visible) { text-decoration: underline; }
+.tasks-rows .ir-mode-details .tasks-files-placeholder { visibility: hidden; }

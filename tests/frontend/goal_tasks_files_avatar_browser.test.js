@@ -43,6 +43,22 @@ const { coralReady } = require('./helpers/wait');
                 await ev(`document.querySelector('${host} .goal-tasks-bar [data-filter="all"]')?.click(); true`); // the tab opens on Open; the four are completed
                 await waitFor(`document.querySelectorAll('${host} .ir-row[data-task-id]').length === 4`, at + 'the four tasks', 15000);
                 await new Promise(r => setTimeout(r, 100)); // sleep-ok: one settle after the list is drawn
+                await ev(`document.activeElement?.blur(); true`);
+                await client.Input.dispatchMouseEvent({ type: 'mouseMoved', x: 0, y: 0 });
+                const presentation = await ev(`(() => {
+                    const host = document.querySelector('${host}');
+                    const names = [...host.querySelectorAll('.tasks-rows .ir-name')];
+                    const bar = host.querySelector('.goal-tasks-bar');
+                    const search = bar.querySelector('input');
+                    const b = bar.getBoundingClientRect(), r = search.getBoundingClientRect();
+                    return { decorations: names.map(n => getComputedStyle(n).textDecorationLine),
+                        empty: [...host.querySelectorAll('.ir-mode-details .tasks-files-placeholder')].map(n => getComputedStyle(n).visibility),
+                        searchFits: !search.getClientRects().length || (r.top >= b.top && r.bottom <= b.bottom),
+                        topGap: parseFloat(getComputedStyle(bar).marginTop) };
+                })()`);
+                assert.ok(presentation.decorations.every(d => d === 'none'), at + 'task title and inline task number have no resting underline');
+                assert.ok(presentation.empty.every(v => v === 'hidden'), at + 'zero-file dash is hidden in two-line rows');
+                assert.ok(presentation.searchFits && presentation.topGap >= 8, at + 'search border fits in its toolbar with top spacing');
                 const rows = await ev(`(() => {
                     const vis = e => !!e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';
                     const glyphs = e => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return b.width ? b : null; };
