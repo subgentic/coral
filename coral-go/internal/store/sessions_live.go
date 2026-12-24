@@ -631,9 +631,13 @@ func (s *SessionStore) GetNameColors(ctx context.Context, sessionIDs []string) (
 	result := map[string]string{}
 	for rows.Next() {
 		var sid, color string
-		if err := rows.Scan(&sid, &color); err == nil {
-			result[sid] = color
+		if err := rows.Scan(&sid, &color); err != nil {
+			return nil, err
 		}
+		result[sid] = color
+	}
+	if err := rows.Err(); err != nil { // an error mid-iteration is an error, not a short map (task #28924)
+		return nil, err
 	}
 	return result, nil
 }

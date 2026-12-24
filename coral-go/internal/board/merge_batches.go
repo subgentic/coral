@@ -169,20 +169,38 @@ func (s *Store) mergeBatches(ctx context.Context, where string, args ...any) ([]
 		return nil, err
 	}
 	rows.Close()
+	if len(out) == 0 {
+		return out, nil
+	}
+	// the tasks of every batch in one read, in batch and position order (task #28924; it was one read per batch)
+	at := make(map[int64]int, len(out))
+	ids := make([]int64, len(out))
 	for i := range out {
-		trs, err := s.reader().QueryxContext(ctx, `SELECT task_id FROM merge_entries WHERE batch_id = ? ORDER BY position, task_id`, out[i].ID)
+		at[out[i].ID] = i
+		ids[i] = out[i].ID
+	}
+	for lo := 0; lo < len(ids); lo += askPrefetchChunk {
+		q, args, err := sqlx.In(`SELECT batch_id, task_id FROM merge_entries WHERE batch_id IN (?) ORDER BY batch_id, position, task_id`, ids[lo:min(lo+askPrefetchChunk, len(ids))])
+		if err != nil {
+			return nil, err
+		}
+		trs, err := s.reader().QueryxContext(ctx, s.reader().Rebind(q), args...)
 		if err != nil {
 			return nil, err
 		}
 		for trs.Next() {
-			var t int64
-			if err := trs.Scan(&t); err != nil {
+			var batch, t int64
+			if err := trs.Scan(&batch, &t); err != nil {
 				trs.Close()
 				return nil, err
 			}
-			out[i].TaskIDs = append(out[i].TaskIDs, t)
+			out[at[batch]].TaskIDs = append(out[at[batch]].TaskIDs, t)
 		}
+		err = trs.Err()
 		trs.Close()
+		if err != nil {
+			return nil, err
+		}
 	}
 	return out, nil
 }

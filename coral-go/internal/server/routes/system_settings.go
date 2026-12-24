@@ -41,11 +41,17 @@ func (h *SystemHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	settings := make(map[string]string)
 	for rows.Next() {
 		var k, v string
-		if err := rows.Scan(&k, &v); err == nil {
-			if !sensitiveKeys[k] {
-				settings[k] = v
-			}
+		if err := rows.Scan(&k, &v); err != nil { // a short list is not the whole list (task #28924)
+			errInternalServer(w, err.Error())
+			return
 		}
+		if !sensitiveKeys[k] {
+			settings[k] = v
+		}
+	}
+	if err := rows.Err(); err != nil {
+		errInternalServer(w, err.Error())
+		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"settings": settings})
 }

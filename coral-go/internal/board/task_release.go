@@ -166,7 +166,11 @@ func (s *Store) FillTargetReleases(ctx context.Context, tasks []Task) error {
 			}
 			plan[key{b, id}] = rel
 		}
+		err = rows.Err()
 		rows.Close()
+		if err != nil {
+			return err
+		}
 		shipped, err := s.ShippedTasks(ctx, b)
 		if err != nil {
 			return err
