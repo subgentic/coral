@@ -139,7 +139,7 @@ function fixture() {
             await waitFor('!!window.resumeJob','second upgrade before stop');
             await click('.batch-stop'); await ev('resumeJob();true'); await finished();
             assert.match(await bar(),/2 upgraded.*1 failed.*3 skipped/);
-            assert.deepEqual((await ev('calls')).sort(),['run build-box','run mac-studio','upgrade build-box','upgrade mac-studio']); // side by side: the order between computers is not fixed (task #28908)
+            assert.deepEqual((await ev('calls')).sort(),['run build-box','run lab-linux','run mac-studio','upgrade build-box','upgrade lab-linux','upgrade mac-studio']); // side by side: the order between computers is not fixed (task #28908)
         }
     } finally { await client.close(); }
 })().catch(e=>{console.error(e);process.exit(1);});
