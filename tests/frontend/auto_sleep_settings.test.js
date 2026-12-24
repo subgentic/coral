@@ -15,12 +15,10 @@ const BASE = require('./test_base').BASE;
   const MOD = `(window.__coralStatic||'/static/')`;
   const setup = settings => ev(`(() => {
     const boxes=['settings-telemetry-enabled','settings-remote-access-enabled','settings-debug-input-log','settings-board-auto-attach','settings-auto-resume','settings-auto-sleep'];
-    document.body.innerHTML='<div id="settings-modal"><div data-autosaves>'
-      +boxes.map(id=>'<div class="sv-row"><input type="checkbox" id="'+id+'"></div>').join('')
-      +'<div class="sv-row"><input id="settings-auto-sleep-minutes" type="number" min="15" max="1440"></div>'
+    document.body.innerHTML=boxes.map(id=>'<input type="checkbox" id="'+id+'">').join('')+'<input id="settings-auto-sleep-minutes" type="number">'
       +'<input id="settings-renderer-select" value="xterm">'
       +'<div id="settings-remote-access-status"></div><div id="settings-debug-input-log-status" hidden></div>'
-      +'<button id="settings-debug-input-log-delete" hidden>Delete the log</button></div></div>';
+      +'<button id="settings-debug-input-log-delete" hidden>Delete the log</button><div id="settings-modal"></div>';
     window.__settingsPut=[];
     window.fetch=async (url,opts={})=>{const u=String(url);
       if(u.endsWith('/api/settings')&&opts.method==='PUT'){window.__settingsPut.push(JSON.parse(opts.body));return new Response('{}');}
@@ -53,25 +51,27 @@ const BASE = require('./test_base').BASE;
       assert.deepEqual(await shown(), { on: false, minutes: '120' }, `${mod}: what was saved`);
     }
 
-    // Row autosave: changing each row sends a boolean and a whole number inside the range
+    // Apply: nothing changed sends neither; a change sends a boolean and a whole number inside the range
     await setup({});
     await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
-    await ev(`import(${MOD}+'settings_autosave.js').then(m=>m.wireSettingsAutosave(document.getElementById('settings-modal')))`);
-    await ev(`(async()=>{const e=document.getElementById('settings-auto-sleep');e.focus();e.checked=false;e.dispatchEvent(new Event('change',{bubbles:true}));for(let i=0;i<100&&(window.__settingsPut.length<1||e.dataset.saving==='1');i++)await new Promise(r=>setTimeout(r,5));})()`);
-    assert.equal(await ev(`window.__settingsPut[0].auto_sleep`), false, 'saved as off');
-    await ev(`(async()=>{const m=document.getElementById('settings-auto-sleep-minutes');m.focus();m.value='90';m.dispatchEvent(new Event('focusout',{bubbles:true}));for(let i=0;i<100&&(window.__settingsPut.length<2||m.dataset.saving==='1');i++)await new Promise(r=>setTimeout(r,5));})()`);
-    assert.equal(await ev(`window.__settingsPut[1].auto_sleep_idle_minutes`), '90', 'saved as 90');
-    // Outside the range or non-numeric is refused and not saved: no request, row shows error and restores previous valid value
-    for (const bad of ['5', '99999', '14', '1441', '1e3', '0x20', 'abc']) {
+    await ev(`(async()=>{document.getElementById('settings-auto-sleep').checked=false;document.getElementById('settings-auto-sleep-minutes').value='90';await Promise.resolve(window.applySettings())})()`);
+    const sent = await ev(`window.__settingsPut[0]`);
+    assert.equal(sent.auto_sleep, false, 'saved as off');
+    assert.equal(sent.auto_sleep_idle_minutes, '90', 'saved as 90');
+    // Outside the range is said and not saved (#12328; it was sent as the nearest end, so 5 became 15 silently): no request, the field marked
+    for (const bad of ['5', '99999', '14', '1441', '1e3', '0x20']) {
       const before = await ev(`window.__settingsPut.length`);
-      await ev(`(async()=>{const m=document.getElementById('settings-auto-sleep-minutes');m.type=${JSON.stringify(/^[0-9]+$/.test(bad) ? 'number' : 'text')};m.focus();m.value=${JSON.stringify(bad)};m.dispatchEvent(new Event('focusout',{bubbles:true}));for(let i=0;i<100&&m.dataset.saving==='1';i++)await new Promise(r=>setTimeout(r,5));})()`);
+      await ev(`document.getElementById('settings-auto-sleep-minutes').type = ${JSON.stringify(/^[0-9]+$/.test(bad) ? 'number' : 'text')}`); // a number box would drop '0x20' to '' before the check sees it; the check must hold either way
+      await ev(`(async()=>{document.getElementById('settings-auto-sleep-minutes').value=${JSON.stringify(bad)};await Promise.resolve(window.applySettings())})()`);
       assert.equal(await ev(`window.__settingsPut.length`), before, `${bad} is refused: no request`);
-      assert.match(await ev(`document.getElementById('settings-auto-sleep-minutes').closest('.sv-row').querySelector('.settings-save-status').textContent`), /Not saved/, `${bad} shows row error`);
-      assert.equal(await ev(`document.getElementById('settings-auto-sleep-minutes').value`), '90', `${bad} restores previous valid value`);
+      assert.equal(await ev(`document.getElementById('settings-auto-sleep-minutes').getAttribute('aria-invalid')`), 'true', `${bad} marks the field`);
     }
-    await ev(`(async()=>{const m=document.getElementById('settings-auto-sleep-minutes');m.type='number';m.focus();m.value='15';m.dispatchEvent(new Event('focusout',{bubbles:true}));for(let i=0;i<100&&(window.__settingsPut.length<3||m.dataset.saving==='1');i++)await new Promise(r=>setTimeout(r,5));})()`);
+    // letters in the box: the toast says it was not a number, not a blank (the Hub Lead's point on #12328)
+    await ev(`(async()=>{const m=document.getElementById('settings-auto-sleep-minutes');m.type='text';m.value='abc';await Promise.resolve(window.applySettings())})()`);
+    assert.match(await ev(`[...document.querySelectorAll('.toast, #toast-container, [role=status]')].map(e => e.textContent).join(' | ')`), /That was not a number/, 'letters get "That was not a number"');
+    await ev(`(async()=>{document.getElementById('settings-auto-sleep-minutes').value='15';await Promise.resolve(window.applySettings())})()`);
     assert.equal(await ev(`window.__settingsPut[window.__settingsPut.length - 1].auto_sleep_idle_minutes`), '15', '15 is saved as 15');
-    assert.equal(await ev(`document.getElementById('settings-auto-sleep-minutes').closest('.sv-row').querySelector('.settings-save-status').textContent`), 'Saved', 'valid value shows Saved');
+    assert.equal(await ev(`document.getElementById('settings-auto-sleep-minutes').getAttribute('aria-invalid')`), null, 'and the mark is gone');
 
     // The real dialog has both, with their words.
     await Page.navigate({ url: BASE }); await Page.loadEventFired();

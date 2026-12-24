@@ -132,10 +132,11 @@
 .btn:disabled:hover, .btn[disabled]:hover { background: transparent; border-color: var(--border); color: var(--text-muted); }
 .btn-primary:disabled, .btn-primary[disabled] { background: transparent; border-color: var(--border); color: var(--text-muted); }
 
-.mb-project-meta {
+.mb-project-count, .mb-project-meta {
     font-size: var(--fs-base);
     color: var(--text-secondary);
 }
+.mb-project-count { margin-left: auto; }
 .mb-earlier-loading { position: absolute; top: var(--space-xs, 4px); left: 50%; transform: translateX(-50%); z-index: 2; padding: 2px var(--space-sm, 8px); border-radius: var(--radius-ml); background: var(--bg-secondary, var(--bg)); font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--text-secondary); pointer-events: none; } /* "Loading earlier messages\u2026" floats over the top of the box while a page is out and takes no room: nothing shifts (#7762) */
 .mb-earlier-loading[hidden] { display: none; }
 .mb-earlier-line { text-align: center; padding: var(--space-xs) 0 var(--space-md); font-size: var(--fs-sm); font-weight: var(--fw-regular); color: var(--text-secondary); } /* "Loading earlier messages\u2026" and "Start of the board": quiet, one line (#7762) */

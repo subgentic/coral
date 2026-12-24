@@ -1,4 +1,4 @@
-/* Main Settings values: a complete payload for row comparisons. */
+/* Main Settings values: a complete payload for row comparisons, and a diff for the legacy combined-save probes. */
 import { defaultTerminalFont } from './terminal_font.js';
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
@@ -8,8 +8,11 @@ import { settingBool, changedSettings, defaultThemeChoice } from './settings_cor
 const { retentionSettings, receivedMaxSetting, artifactStoreMaxSetting } = await importOnce('./settings_storage.js'); // lazy like this file: a lazy module is loaded through importOnce (import_hygiene)
 const { dropUnfilledCLIPaths, editedCLIPathKeys } = await importOnce('./settings_fill.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
 const { readInboxSettings } = await importOnce('./settings_inbox.js'); // what reaches Needs you (#12144): lazy the same way
-const { settingsAtOpen } = await importOnce('./settings_snapshots.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
+const { settingsAtOpen, payloadAtOpen } = await importOnce('./settings_snapshots.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
 
+export const payloadNow = () => { try { return readSettingsForm().payload; } catch { return null; } };
+/** Keys changed since the last combined-save probe, for the legacy test surface. */
+export const changedSince = payload => Object.fromEntries(Object.entries(payload).filter(([k, v]) => !payloadAtOpen() || JSON.stringify(payloadAtOpen()[k]) !== JSON.stringify(v)));
 /** What the dialog's controls hold: the payload to save (only what the person changed, and on the hub only the per-user keys) and the values the page applies once it is saved. */
 export function readSettingsForm(all = false) {
     const themeValue = document.getElementById("settings-theme")?.value || "dark";

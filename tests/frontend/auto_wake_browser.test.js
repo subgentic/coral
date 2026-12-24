@@ -104,13 +104,10 @@ const check = (label, ok, detail) => { results.push(!!ok); console.log(`[${ok ? 
         check('Wake agents after a restart: the label first, its switch at the far end like every other row (#7636)', edge.fromEdge < 12 && edge.first === 'SPAN', JSON.stringify(edge));
         check('on pty, Settings shows the wake setting, on, cap 8, and says bypass-permission agents resume as they ran',
             row.on && row.cap === '8' && /Wake agents after a restart/.test(row.text) && /running when Coral stopped/.test(row.text) && /Wakes with saved permissions, including bypass/.test(row.text) && /including an agent that bypassed permissions/.test(require('node:fs').readFileSync(require('node:path').join(__dirname, '../../coral-go/agent_docs/settings-system.md'), 'utf8')), JSON.stringify(row)); // the row's warning says it short (#15880); the Docs answer has the whole sentence
-        await ev(`(() => { const e = document.getElementById('tb-autowake-on'); e.focus(); e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
-        await until(`window.__aw.puts.some(b => b.includes('auto_wake_after_restart')) && document.getElementById('tb-autowake-on').dataset.saving !== '1'`, 'wake switch save');
-        await ev(`(() => { const e = document.getElementById('tb-autowake-cap'); e.focus(); e.value = '12'; e.dispatchEvent(new Event('focusout', { bubbles: true })); return true; })()`);
-        await until(`window.__aw.puts.some(b => b.includes('auto_wake_cap')) && document.getElementById('tb-autowake-cap').dataset.saving !== '1'`, 'wake cap save');
-        const onPut = await ev(`JSON.parse(window.__aw.puts.find(b => b.includes('auto_wake_after_restart')))`);
-        const capPut = await ev(`JSON.parse(window.__aw.puts.find(b => b.includes('auto_wake_cap')))`);
-        check('Row save persists the two settings (a boolean and a number)', onPut.auto_wake_after_restart === false && capPut.auto_wake_cap === 12, JSON.stringify({ onPut, capPut }));
+        await ev(`document.getElementById('tb-autowake-on').checked = false; document.getElementById('tb-autowake-cap').value = '12'; window.applySettings(); true`);
+        await until(`window.__aw.puts.some(b => b.includes('auto_wake_cap'))`, 'the save');
+        const put = await ev(`JSON.parse(window.__aw.puts.find(b => b.includes('auto_wake_cap')))`);
+        check('Apply saves the two settings (a boolean and a number)', put.auto_wake_after_restart === false && put.auto_wake_cap === 12, JSON.stringify(put));
         const saved = await ev(`fetch('/api/settings').then(r => r.json()).then(j => { const s = j.settings || j; return { on: s.auto_wake_after_restart, cap: s.auto_wake_cap }; })`);
         check('the server stores them', saved.on === 'false' && saved.cap === '12', JSON.stringify(saved));
         const bad = await ev(`fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ auto_wake_cap: 99 }) }).then(r => r.status)`);

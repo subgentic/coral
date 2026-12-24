@@ -77,14 +77,12 @@ const BASE = require('./test_base').BASE;
     assert.equal(initialModalState.remoteChecked, false, 'remote access defaults to unchecked (explicit opt-in)');
     assert.doesNotMatch(initialModalState.statusText, /restart required/i, 'nothing to restart when saved and running are both local-only');
 
-    // 3. Save telemetry disabled via row autosave (remote access is already false)
+    // 3. Save telemetry disabled and remote access disabled
     await ev(`(async () => {
-      const tel = document.getElementById('settings-telemetry-enabled');
-      tel.focus();
-      tel.checked = false;
-      tel.dispatchEvent(new Event('change', { bubbles: true }));
-      for (let i = 0; i < 200 && tel.dataset.saving === '1'; i++) await new Promise(r => setTimeout(r, 10));
-      for (let i = 0; i < 200 && tel.closest('.sv-row').querySelector('.settings-save-status')?.textContent !== 'Saved'; i++) await new Promise(r => setTimeout(r, 10));
+      document.getElementById('settings-telemetry-enabled').checked = false;
+      document.getElementById('settings-remote-access-enabled').checked = false;
+      const modals = await import((window.__coralStatic||'/static/')+'modals.js');
+      await modals.applySettings();
     })()`);
 
     // Verify status text updated after save
@@ -115,9 +113,11 @@ const BASE = require('./test_base').BASE;
     assert.equal(backendPrivacy.remote_access_enabled, false, 'backend remote_access_enabled saved as false');
     assert.equal(backendPrivacy.remote_access_restart_required, false, 'restart not required because both saved and running are local-only');
 
-    // 5. Test failure feedback: simulated save error keeps modal open and rolls back the row
+    // 5. Test failure feedback: simulated save error keeps modal open
     await ev(`(() => {
       document.getElementById('settings-modal').style.display = 'flex';
+      // Save writes only what changed (settings_diff.js): change one setting so there is a save to fail.
+      document.getElementById('settings-telemetry-enabled').checked = true;
       const origFetch = window.fetch;
       window.fetch = async (url, opts = {}) => {
         if (String(url).endsWith('/api/settings') && opts.method === 'PUT') {
@@ -128,16 +128,12 @@ const BASE = require('./test_base').BASE;
     })()`);
 
     await ev(`(async () => {
-      const tel = document.getElementById('settings-telemetry-enabled');
-      tel.focus();
-      tel.checked = true;
-      tel.dispatchEvent(new Event('change', { bubbles: true }));
-      for (let i = 0; i < 200 && !(tel.closest('.sv-row').querySelector('.settings-save-status')?.textContent || '').includes('Not saved'); i++) await new Promise(r => setTimeout(r, 10));
+      const modals = await import((window.__coralStatic||'/static/')+'modals.js');
+      await modals.applySettings();
     })()`);
 
     const modalDisplayAfterError = await ev(`document.getElementById('settings-modal').style.display`);
     assert.equal(modalDisplayAfterError, 'flex', 'settings modal must remain open when save fails');
-    assert.equal(await ev(`document.getElementById('settings-telemetry-enabled').checked`), false, 'failed row save rolls back');
 
     console.log('PASS end-to-end privacy UI verification on live dashboard DOM');
   } finally {

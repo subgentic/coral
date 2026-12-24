@@ -53,12 +53,12 @@ const BASE = require('./test_base').BASE;
       assert.equal(await checked(), true, `${mod}: a saved true is on`);
     }
 
-    // Row save on a Coral that never set it sends false; turning it on sends true.
+    // Apply on a Coral that never set it sends false; turning it on sends true.
     await setup({});
     await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
-    await ev(`(async()=>{const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({auto_resume_after_api_error:readSettingsForm(true).payload.auto_resume_after_api_error});})()`);
+    await ev(`Promise.resolve(window.applySettings())`);
     assert.equal(await ev(`window.__settingsPut[0].auto_resume_after_api_error`), false, 'saved as off');
-    await ev(`(async()=>{document.getElementById('settings-auto-resume').checked=true;const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({auto_resume_after_api_error:readSettingsForm(true).payload.auto_resume_after_api_error});})()`);
+    await ev(`(async()=>{document.getElementById('settings-auto-resume').checked=true;await Promise.resolve(window.applySettings())})()`);
     assert.equal(await ev(`window.__settingsPut[1].auto_resume_after_api_error`), true, 'turned on');
 
     // The real dialog has the switch, off, with its label.

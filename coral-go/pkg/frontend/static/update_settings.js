@@ -13,7 +13,6 @@ import { el as mk } from './dom_el.js'; // the pane's rows (a startup module: th
 const { actName, releaseNotesUrl, RELEASES_REPO, ageTier, canStart, installsLocally, notAvailable, reasonText, notReadyText, foundText, fetchHubRelaunch, hubRelaunchSetAtLaunch, requestCheckNow, checkingWords, checkAnswerToast, savePrefs, saveChannel, saveAutoInstall, serverHas } = await importOnce('./update_api.js');
 const { HUB_RELAUNCH_ON, HUB_RELAUNCH_OFF, HUB_RELAUNCH_WINDOWS, HUB_RELAUNCH_AT_LAUNCH, HUB_RELAUNCH_OFF_AT_LAUNCH } = await importOnce('./update_words.js');
 const { failureNotice, getUpdateStatus, refreshUpdateStatus, relaunchOffered } = await importOnce('./update_ui.js');
-const { rememberAutosave } = await importOnce('./settings_autosave.js');
 
 
 let hubOn = null; // the hub switch as the server has it (GET /api/cloud/status), null when unknown
@@ -240,35 +239,48 @@ export async function showUpdatesPane() {
     if (s.last && s.last.result === 'relaunched' && /^hub:/.test(s.last.by) && stamp(s.last.at)) fact('last', 'Last update', `Relaunched from Coral Hub at ${stamp(s.last.at)}`); // the time, never the hub user's name
     fields.push({ key: 'privacy', type: 'notice', render: slot => slot.append(mk('p', 'update-calm update-privacy', 'Coral contacts GitHub only, to read the release list and download the package.')) });
     mountSettingsView(host, { mode: 'settings', saveBar: false, fields });
-    rememberAutosave(host);
     watchPane(s);
     // The waiting list is the operator's, and the client reads the release list only on Agentic: it shows while Agentic is the choice and the server sent releases (never through the Hub)
     const group = host.querySelector('#update-channel[role=radiogroup]');
     if (!group) return;
-    const sync = () => syncWaitingSlot(getUpdateStatus() || s);
+    const sync = () => {
+        const slot = host.querySelector('.update-waiting-slot'); slot?.replaceChildren();
+        const agentic = !!host.querySelector('#uc-agentic')?.checked;
+        const auto = host.querySelector('.update-channel-auto'); if (auto) auto.hidden = !agentic;
+        if (agentic && s.waiting.length && slot) slot.append(waitingBlock(s));
+    };
     group.addEventListener('change', sync); sync();
 }
 
-function syncWaitingSlot(s) {
-    const host = body(), slot = host?.querySelector('.update-waiting-slot');
-    if (!slot || !s) return;
-    slot.replaceChildren();
-    const agentic = !!host.querySelector('#uc-agentic')?.checked;
-    const auto = host.querySelector('.update-channel-auto'); if (auto) auto.hidden = !agentic;
-    if (agentic && s.waiting.length) slot.append(waitingBlock(s));
+/** Legacy combined-save probe: save what the pane changed: "Check for updates automatically" and the update channel (each only when it changed; a no-op when the pane was not drawn). Returns true when something was saved. */
+export async function applyUpdatePrefs() {
+    const s = getUpdateStatus();
+    if (isCloud() || !s) return false;
+    let saved = false;
+    const auto = document.getElementById('settings-update-auto');
+    if (auto && !auto.disabled && auto.checked !== (s.auto !== false)) { await savePrefs({ auto: auto.checked }, { auto: s.auto }); saved = true; }
+    const autoInstall = document.getElementById('settings-update-auto-install');
+    if (autoInstall && !autoInstall.disabled && s.autoInstall && autoInstall.checked !== s.autoInstall.on) { await saveAutoInstall(autoInstall.checked); saved = true; }
+    const picked = document.querySelector('input[name="update-channel"]:checked');
+    const channelChanged = !!(s.hasChannel && picked && picked.value !== s.channel);
+    if (channelChanged) { await saveChannel(picked.value); saved = true; }
+    if (saved) await refreshUpdateStatus();
+    if (channelChanged && body()) { await showUpdatesPane(); if (picked.value === 'agentic') redrawWhenFactsArrive(0); } // the pane shows the new channel's facts now (#5561)
+    return saved;
 }
 
-// The server answers the first status after a switch to Agentic from a cold cache: the channel only, its release list a moment later. Read it again a few times, and update the waiting slot while nothing is pending in the pane.
+// The server answers the first status after a switch to Agentic from a cold cache: the channel only, its release list a moment later. Read it again a few times, and redraw while nothing is pending in the pane.
 const RETRY_MS = [2000, 5000, 12000];
 function redrawWhenFactsArrive(i) {
     if (i >= RETRY_MS.length) return;
     setTimeout(async () => {
         if (isSignedOut()) return; /* a signed-out page makes no /api request (#12444) */
         const cur = getUpdateStatus();
-        if (!body() || !cur || cur.channel !== 'agentic' || cur.waiting.length) return; // the pane is gone, the choice changed, or the facts are here
-        const fresh = await refreshUpdateStatus();
-        if (body() && document.querySelector('input[name="update-channel"]:checked')?.value === 'agentic') syncWaitingSlot(fresh || getUpdateStatus());
-        if (!fresh?.waiting?.length) redrawWhenFactsArrive(i + 1);
+        if (!body() || !cur || cur.channel !== 'agentic' || cur.approved) return; // the pane is gone, the choice changed, or the facts are here
+        await refreshUpdateStatus();
+        const picked = document.querySelector('input[name="update-channel"]:checked');
+        if (body() && picked && picked.value === 'agentic') await showUpdatesPane();
+        redrawWhenFactsArrive(i + 1);
     }, RETRY_MS[i]);
 }
 
@@ -276,14 +288,9 @@ function redrawWhenFactsArrive(i) {
 export async function saveUpdateRow(id) {
     const s = getUpdateStatus();
     if (!s || isCloud()) throw new Error('Updates unavailable');
-    let channel = '';
     if (id === 'settings-update-auto') { const v = document.getElementById(id).checked; await savePrefs({auto:v},{auto:s.auto}); s.auto=v; }
     else if (id === 'settings-update-auto-install') { const v=document.getElementById(id).checked; await saveAutoInstall(v); s.autoInstall.on=v; }
-    else { channel=document.getElementById(id).value; await saveChannel(channel); s.channel=channel; }
+    else { const v=document.getElementById(id).value; await saveChannel(v); s.channel=v; }
     // Update the facts without replacing the focused control or its row status.
-    const fresh = await refreshUpdateStatus().catch(() => null);
-    if (channel) {
-        syncWaitingSlot(fresh || getUpdateStatus());
-        if (channel === 'agentic' && !fresh?.waiting?.length) redrawWhenFactsArrive(0);
-    }
+    refreshUpdateStatus().catch(() => {});
 }

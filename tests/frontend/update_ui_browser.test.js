@@ -215,13 +215,14 @@ const upToDate = { ...idle, not_ready_reason: 'up_to_date' }; // what the server
             const au2 = await auditRegion(ev, ['#settings-pane-updates']);
             const un2 = await axUnnamed('#settings-pane-updates');
             check(`${tag}: the pane has 4.5:1 text contrast (${JSON.stringify((au2.fails || []).slice(0, 2))}) and every control a name (${JSON.stringify(un2)})`, (au2.fails || []).length === 0 && un2.length === 0);
-            // the switches save immediately on change via row autosave
-            await ev(`window.__upd.calls.length = 0; const e = document.getElementById('settings-update-auto'); e.focus(); e.click(); true`);
-            await waitFor(`window.__upd.calls.some(c => c.method === 'PUT') && document.getElementById('settings-update-auto').dataset.saving !== '1'`, `${tag}: the save`, 6000);
+            // the switches are saved with Apply, not at once
+            await ev(`window.__upd.calls.length = 0; document.getElementById('settings-update-auto').click(); true`); await settle(200);
+            check(`${tag}: a switch is not saved until Apply (${JSON.stringify(await ev('window.__upd.calls.filter(c => c.method === "PUT")'))})`, (await ev('window.__upd.calls.filter(c => c.method === "PUT").length')) === 0);
+            await ev(`window.applySettings(); true`); await waitFor(`window.__upd.calls.some(c => c.method === 'PUT')`, `${tag}: the save`, 6000);
             const put = await ev(`window.__upd.calls.filter(c => c.method === 'PUT')`);
-            check(`${tag}: toggling the auto switch saves to its route (${JSON.stringify(put)})`, put.length === 1 && put[0].url === '/settings' && JSON.stringify(put[0].body) === '{"auto":false}');
-            // the card's states (Settings stays open on row save)
-            await setStatus(staged(3));
+            check(`${tag}: Apply saves the auto switch to its route (${JSON.stringify(put)})`, put.length === 1 && put[0].url === '/settings' && JSON.stringify(put[0].body) === '{"auto":false}');
+            // the card's states (Apply closed the dialog: open it again, or the audits below would look at nothing)
+            await setStatus(staged(3)); await open();
             for (const [what, st, expect] of [
                 ['up to date', upToDate, { title: 'Coral is up to date', act: 'Check now' }],
                 ['nothing known', idle, { title: 'Nothing is ready to install' }],

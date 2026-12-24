@@ -55,12 +55,12 @@ const BASE = require('./test_base').BASE;
       }
     }
 
-    // Row save on a Coral that never set it sends true; turning it off sends false.
+    // Apply on a Coral that never set it sends true; turning it off sends false.
     await setup({});
     await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
-    await ev(`(async()=>{const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({nudge_claude_artifacts:readSettingsForm(true).payload.nudge_claude_artifacts});})()`);
+    await ev(`Promise.resolve(window.applySettings())`);
     assert.equal(await ev(`window.__settingsPut[0].nudge_claude_artifacts`), true, 'saved as on');
-    await ev(`(async()=>{document.getElementById('settings-nudge-claude-artifacts').checked=false;const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({nudge_claude_artifacts:readSettingsForm(true).payload.nudge_claude_artifacts});})()`);
+    await ev(`(async()=>{document.getElementById('settings-nudge-claude-artifacts').checked=false;await Promise.resolve(window.applySettings())})()`);
     assert.equal(await ev(`window.__settingsPut[1].nudge_claude_artifacts`), false, 'turned off');
 
     // The real dialog has the switch, off, with its label.

@@ -27,7 +27,7 @@ export const { showAddAgentToBoard, launchTerminalToBoard, launchDefaultAgent, s
 export const { exportPersonas, importPersonas, exportTeamTemplates, exportTeamTemplate, importTeamTemplates } = personaIo;
 export const { _launchOn, hideLaunchModal } = launchCore; // _launchOn is exported for board_ids_browser
 export const { toggleFlag } = flagShortcuts;
-export const { showSettingsModal, hideSettingsModal } = settingsDialog;
+export const { showSettingsModal, hideSettingsModal, applySettings } = settingsDialog;
 // Kept on modals.js's surface (app.js and others import them from here).
 export { loadSettings, applyTheme } from './settings_core.js';
 

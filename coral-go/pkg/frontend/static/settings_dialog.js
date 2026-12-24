@@ -9,13 +9,14 @@ import { settingsRowsReady } from './settings_rows_boot.js';
 import { loadStyles } from './lazy_styles.js';
 const { loadTelemetryInstallID } = await importOnce('./settings_machine.js'); // lazy like this file: a lazy module is loaded through importOnce (import_hygiene)
 const { CLI_PATH_FIELDS, _fillMachineSettings, _fillThemeSelect, _fillDefaults, _fillApiKey, _fillCliAndModels, _fillTerminalAndBrowserPrefs, _fillFilesAndGit, whenPaneShown } = await importOnce('./settings_fill.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
-const { hideSettingsModal } = await importOnce('./settings_save.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
+const { payloadNow } = await importOnce('./settings_form.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
+const { hideSettingsModal, applySettings } = await importOnce('./settings_save.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
 const { wireSettingsRisks } = await importOnce('./settings_risks.js');
 const { wireSettingsAutosave } = await importOnce('./settings_autosave.js');
-const { setSettingsAtOpen } = await importOnce('./settings_snapshots.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
+const { setSettingsAtOpen, setPayloadAtOpen } = await importOnce('./settings_snapshots.js'); // lazy like settings_dialog.js: a lazy module is loaded through importOnce (import_hygiene)
 await importOnce('./settings_pane_bar.js'); // a phone's ⋯ and ✕ in a section's bar (task #26252), off the start path (task #26319)
 
-export { hideSettingsModal }; // the dialog's public surface stays here; closing and row saves live in settings_save.js (#8383)
+export { hideSettingsModal, applySettings }; // the dialog's public surface stays here; closing and Save live in settings_save.js (#8383)
 
 let chiefMounted = false; // one mount per open of Settings: going to another group and back keeps what was typed and not yet saved (#11839)
 const mountChief = () => { if (chiefMounted) return; chiefMounted = true; importOnce('./chief_setup.js').then(m => m.mountChiefSetup(document.getElementById('settings-chief-host'))).catch(() => { chiefMounted = false; }); }; // Settings > Chief: one screen (#11796); the hub has none
@@ -124,6 +125,7 @@ export async function showSettingsModal(group, { current = () => true } = {}) {
     if (group === 'terminal') modalEl.querySelector('#settings-defaults-advanced').open = true;
     wireSettingsRisks(modalEl);
     wireSettingsAutosave(modalEl);
+    setPayloadAtOpen(payloadNow());
     document.getElementById("settings-modal").style.display = "flex";
     importOnce('./settings_history.js').then(m => m.opened()).catch(() => {}); // Back and Forward through Settings and its sections (task #25903)
 }

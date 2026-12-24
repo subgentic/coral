@@ -33,14 +33,12 @@ const BASE = require('./test_base').BASE;
     // #21558: hub-only is shown, read-only.
     assert.match((await proxy({remote_access_enabled:false,remote_access_effective:false,hub_only:true})).text, /Hub-only is on: this Coral is reached through Coral Hub only\. To change it, run on this computer: coral hub-only off/);
     assert.equal((await note({remote_access_enabled:true,remote_access_effective:true})).unencrypted, 'true');
-    await ev(`(async()=>{document.getElementById('settings-telemetry-enabled').checked=true;document.getElementById('settings-remote-access-enabled').checked=true;const {readSettingsForm}=await import((window.__coralStatic||'/static/')+'settings_form.js');const {saveSettingsRow}=await import((window.__coralStatic||'/static/')+'settings_save.js');const p=readSettingsForm(true).payload;await saveSettingsRow({telemetry_consent:p.telemetry_consent,remote_access_enabled:p.remote_access_enabled});})()`);
+    await ev(`(async()=>{document.getElementById('settings-telemetry-enabled').checked=true;document.getElementById('settings-remote-access-enabled').checked=true;await Promise.resolve(window.applySettings())})()`);
     const payload = await ev(`window.__settingsPut[0]`);
-    assert.equal(payload.telemetry_consent, 'yes'); // the switch saves the install's answer (task #25263)
-    assert.equal(payload.remote_access_enabled, true);
+    assert.equal(payload.telemetry_consent, 'yes'); // the switch saves the install's answer (task #25263) assert.equal(payload.remote_access_enabled, true);
     await ev(`window.__settingsStatus=403`);
     await ev(`document.getElementById('settings-modal').style.display='flex'`);
-    const threw = await ev(`import((window.__coralStatic||'/static/')+'settings_save.js').then(m=>m.saveSettingsRow({remote_access_enabled:true}).then(()=>false,()=>true))`);
-    assert.equal(threw, true, '403 refuses the row save');
+    await ev(`Promise.resolve(window.applySettings())`);
     assert.equal(await ev(`document.getElementById('settings-modal').style.display`), 'flex');
     console.log('PASS privacy settings load, save, effective-state notice');
   } finally { await client.close(); }

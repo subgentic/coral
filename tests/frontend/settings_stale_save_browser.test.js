@@ -20,11 +20,10 @@ const BASE = require('./test_base').BASE;
   // Another client: a PUT straight to the server, not through this page's dialog.
   const otherClientPut = body => ev(`fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(${JSON.stringify(body)})}).then(r=>r.status)`);
   const server = () => ev(`fetch('/api/settings').then(r=>r.json()).then(d=>d.settings)`);
-  const saveField = async (id, val) => {
-    await ev(`(async()=>{const e=document.getElementById(${JSON.stringify(id)});e.focus();e.value=${JSON.stringify(val)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('focusout',{bubbles:true}));for(let i=0;i<200&&(e.dataset.saving==='1'||e.closest('.sv-row')?.querySelector('.settings-save-status')?.textContent!=='Saved');i++)await new Promise(r=>setTimeout(r,20));return e.value;})()`);
-  };
+  const field = (id, value) => ev(`(()=>{const e=document.getElementById(${JSON.stringify(id)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));return e.value;})()`);
   const value = id => ev(`document.getElementById(${JSON.stringify(id)}).value`);
   const openDialog = () => ev(`Promise.resolve(window.showSettingsModal()).then(()=>true)`);
+  const save = () => ev(`Promise.resolve(window.applySettings()).then(()=>true)`);
   const CLAUDE = 'settings-cli-path-claude', CODEX = 'settings-cli-path-codex', WDIR = 'settings-working-dir';
   let original = {};
   const { cliFixture, cliFixtureDir } = require('./helpers/cli_fixture'), fixtures = cliFixtureDir();
@@ -32,8 +31,6 @@ const BASE = require('./test_base').BASE;
   try {
     await Page.enable(); await Page.navigate({ url: BASE }); await Page.loadEventFired();
     await ev(`new Promise(r=>{const t=setInterval(()=>{if(window.__coralStatic||document.readyState==='complete'){clearInterval(t);r(true)}},50)})`);
-    // Clearing cli_path_codex in step 4 triggers recheckProviderCard('codex') -> /api/system/cli-check, which on an empty path would probe PATH codex and trip #4354.
-    await ev(`(() => { const orig = window.fetch; window.fetch = (u, o) => { if (new URL(String(u), location.href).pathname === '/api/system/cli-check') return Promise.resolve(new Response(JSON.stringify({ found: false, status: 'missing' }), { status: 200, headers: { 'Content-Type': 'application/json' } })); return orig(u, o); }; return true; })()`);
     original = await server();
     const keep = k => original[k] || '';
     const exe1 = cliFixture(fixtures, 'claude'), exe2 = cliFixture(fixtures, 'codex'); // programs that answer --version: a CLI path is checked on save (task #24752)
@@ -46,7 +43,8 @@ const BASE = require('./test_base').BASE;
 
     // 2. A path another client saves while the dialog is open survives a Save of an unrelated field.
     assert.equal(await otherClientPut({ cli_path_codex: exe2, cli_path_claude: exe2 }), 200); // codex new, claude changed again
-    await saveField(WDIR, '/tmp/coral-stale-save-test');
+    await field(WDIR, '/tmp/coral-stale-save-test');
+    await save();
     let s = await server();
     assert.equal(s.default_working_dir, '/tmp/coral-stale-save-test', 'the field the person changed is saved');
     assert.equal(s.cli_path_codex, exe2, 'a path another client saved meanwhile is not overwritten');
@@ -54,25 +52,27 @@ const BASE = require('./test_base').BASE;
 
     // 3. A path changed in the dialog still saves.
     await openDialog();
-    for (let i = 0; i < 60 && await value(CLAUDE) !== exe2; i++) await new Promise(r => setTimeout(r, 50));
-    await saveField(CLAUDE, exe1);
+    await field(CLAUDE, exe1);
+    await save();
     s = await server();
     assert.equal(s.cli_path_claude, exe1, 'a changed path is saved');
     assert.equal(s.cli_path_codex, exe2, 'and the one beside it is as it was');
 
     // 4. A field cleared on purpose is cleared.
     await openDialog();
-    for (let i = 0; i < 60 && await value(CODEX) !== exe2; i++) await new Promise(r => setTimeout(r, 50));
-    await saveField(CODEX, '');
+    await field(CODEX, '');
+    await save();
     s = await server();
     assert.equal(s.cli_path_codex || '', '', 'a path cleared on purpose is cleared');
     assert.equal(s.cli_path_claude, exe1, 'and the other is untouched');
-    // 5. Row status says Saved on a real change; blurring an unchanged field sends nothing.
-    assert.equal(await ev(`document.getElementById(${JSON.stringify(CODEX)}).closest('.sv-row').querySelector('.settings-save-status').textContent`), 'Saved', 'a save of a change announces Saved on the row');
+    // 5. Saving with nothing changed says so (one line for every form); a real change still says saved.
+    const lastToast = () => ev(`[...document.querySelectorAll('.toast')].map(t => t.textContent).pop() || ''`);
+    assert.match(await lastToast(), /Saved: CLI paths/, 'a save of a change names what it saved (the CLI paths)');
     await openDialog();
     for (let i = 0; i < 60 && await value(CLAUDE) !== exe1; i++) await new Promise(r => setTimeout(r, 50));
-    const unchangedPuts = await ev(`(async()=>{let n=0;const orig=window.fetch;window.fetch=(u,o={})=>{if(String(u).endsWith('/api/settings')&&o.method==='PUT')n++;return orig(u,o);};try{const e=document.getElementById(${JSON.stringify(CLAUDE)});e.focus();e.dispatchEvent(new Event('focusout',{bubbles:true}));await new Promise(r=>setTimeout(r,100));return n;}finally{window.fetch=orig;}})()`);
-    assert.equal(unchangedPuts, 0, 'blurring an unchanged field sends no PUT');
+    await ev(`document.querySelectorAll('.toast').forEach(t => t.remove()); true`);
+    await save();
+    assert.match(await lastToast(), /Nothing to save: no setting changed\./, 'an unchanged Save says there was nothing to save');
     console.log('PASS settings dialog opens fresh and saves only what changed');
   } finally {
     require('./helpers/cli_fixture').removeFixtureDir(fixtures);

@@ -33,10 +33,7 @@ const GIB = 1024 ** 3;
                 return R(u, o); };
             return true; })()`);
         const MOD = `(window.__coralStatic || '/static/')`;
-        const commitField = async (id, val) => {
-            await ev(`(() => { const i = document.getElementById(${JSON.stringify(id)}); i.focus(); ${val !== undefined ? `i.value = ${JSON.stringify(val)};` : ''} i.dispatchEvent(new Event('focusout', { bubbles: true })); return true; })()`);
-            await waitFor(`document.getElementById(${JSON.stringify(id)}).dataset.saving !== '1'`, `row save ${id}`, 6000);
-        };
+        const save = () => ev(`Promise.resolve(window.applySettings()).then(() => true)`);
         // Scroll the dialog's own scroller (the page itself does not scroll) so the row is in view, a little below the top.
         const showRow = () => ev(`(() => { const i = document.getElementById('settings-received-max'); let p = i.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(p).overflowY))) p = p.parentElement; if (p) p.scrollTop += i.getBoundingClientRect().top - p.getBoundingClientRect().top - 80; return true; })()`);
         const lastPut = () => ev(`window.__puts[window.__puts.length - 1] || null`);
@@ -71,20 +68,17 @@ const GIB = 1024 ** 3;
 
         console.log('2. Save sends it only when changed, in whole bytes; 0 is no limit; an emptied field is unchanged');
         await ev(`window.__puts.length = 0; true`);
-        await commitField('settings-received-max');
+        await save();
         assert.ok(!(await ev(`window.__puts.some(b => 'received_artifacts_max_bytes' in b)`)), 'an untouched field never turns the default into a saved value');
-        await ev(`window.__puts.length = 0; true`);
-        await commitField('settings-received-max', '5');
-        await waitFor(`window.__puts.some(b => 'received_artifacts_max_bytes' in b)`, '5 GiB saved', 6000);
+        await ev(`document.getElementById('settings-received-max').value = '5'; window.__puts.length = 0; true`);
+        await save();
         assert.equal((await lastPut()).received_artifacts_max_bytes, String(5 * GIB));
-        await ev(`window.__puts.length = 0; true`);
-        await commitField('settings-received-max', '0');
-        await waitFor(`window.__puts.some(b => 'received_artifacts_max_bytes' in b)`, '0 saved', 6000);
+        await ev(`document.getElementById('settings-received-max').value = '0'; window.__puts.length = 0; true`);
+        await save();
         assert.equal((await lastPut()).received_artifacts_max_bytes, '0', '0 clears the limit');
         // An emptied field is unchanged: it must never save 0 (no limit) by accident, for this limit or the artifact store's.
-        await ev(`window.__puts.length = 0; true`);
-        await commitField('settings-received-max', '');
-        await commitField('settings-artifact-store-max', '');
+        await ev(`document.getElementById('settings-received-max').value = ''; document.getElementById('settings-artifact-store-max').value = ''; window.__puts.length = 0; true`);
+        await save();
         assert.ok(!(await ev(`window.__puts.some(b => 'received_artifacts_max_bytes' in b || 'artifact_store_max_bytes' in b)`)), 'an emptied GiB field saves nothing');
         await ev(`window.hideSettingsModal(); window.__status = { ...window.__status, max_bytes: 0 }; window.showSettingsModal('cleanup'); true`);
         await waitFor(`document.getElementById('settings-received-max').dataset.loaded === '1' && !/ of /.test((document.getElementById('settings-received-size') || {}).textContent || ' of ')`, 'the no-limit line (just the total, no "of")', 8000);
@@ -122,7 +116,7 @@ const GIB = 1024 ** 3;
         await shot('received-cap-notice');
         await ev(`import(${MOD} + 'received_cap_notice.js').then(m => m.checkReceivedCap()).then(() => true)`); await sleep(300); // sleep-ok: shows that nothing more happens (no condition to wait for)
         assert.equal(await ev(`window.__puts.length`), 1, 'the next check, with the server no longer saying it is due, says and saves nothing');
-        assert.equal(await ev(`[...document.querySelectorAll('.toast')].filter(t => /New files are refused above this limit/.test(t.textContent)).length`), 1);
+        assert.equal(await ev(`(document.body.innerText.match(/New files are refused above this limit/g) || []).length`), 1);
 
         console.log('4. Received files no board lists: listed, and deleted only after a confirmation, by the exact digests');
         // More than the 50 the server names: the line counts all of them, says that the button takes the oldest 50, and the button names 50.

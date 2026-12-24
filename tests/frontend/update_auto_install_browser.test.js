@@ -119,8 +119,10 @@ const stagedFrom = (source, relaunch = {}) => { const st = staged('1.4.160', {},
             await require('./helpers/wait').waitFor(ev, `!!document.getElementById('settings-update-auto-install')`, 'the Updates pane drawing its install switch', { timeout: 15000 }); // the pane draws from the update status when its group is shown: wait for it, not a quiet spell (a loaded gate returned before it was there)
             let b = await box();
             check('settings: "Install updates automatically when idle" is there and on (' + JSON.stringify(b) + ')', b && b.checked && /Install updates automatically when idle/.test(b.label));
-            await ev(`(() => { const e = document.getElementById('settings-update-auto-install'); e.focus(); e.click(); return true; })()`);
-            await require('./helpers/wait').waitFor(ev, `window.__saved.some(s => /"update_auto_install":false/.test(s))`, 'update_auto_install saved via row autosave', { timeout: 6000 });
+            await ev(`document.getElementById('settings-update-auto-install').click(); true`);
+            await ev(`(window.applySettings || window.saveSettingsModal || (() => {}))(); true`);
+            await settle(500);
+            await ev(`import(${S} + 'update_settings.js').then(m => m.applyUpdatePrefs && m.applyUpdatePrefs()).then(() => true)`);
             const saved = await ev(`window.__saved`);
             check('settings: turning it off saves update_auto_install=false as an ordinary setting (' + JSON.stringify(saved) + ')', saved.some(s => /"update_auto_install":false/.test(s)));
         }
