@@ -270,6 +270,7 @@ node task_jump.test.mjs
 node enroll_page.test.js
 node cloud_rekey.test.mjs
 node cloud_signin_return.test.mjs
+node cloud_post_offline.test.mjs
 node iframe_src_census.test.mjs
 node message_listener_census.test.mjs
 node html_interpolation_census.test.js

@@ -693,7 +693,7 @@ export async function launchSession() {
             }
         }
     } catch (e) {
-        showToast("Could not start the agent. Check that the folder exists and that the agent is installed, then try again.", true);
+        showToast(`Could not start the agent: ${e?.message || 'no reason given'}. Check that the folder exists and that the agent is installed, then try again.`, true);
     } finally {
         if (launchBtn) { launchBtn.disabled = false; launchBtn.textContent = 'Launch'; }
         if (launch.mode !== 'terminal') _syncLaunchBlock();
