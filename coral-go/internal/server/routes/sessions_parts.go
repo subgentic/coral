@@ -151,6 +151,9 @@ type sessionsHandlerWebSocket struct {
 	// wsBuildHook, when set by a test before any connection, runs at the start of every shared local build of the websocket list (#6991).
 	wsBuildHook func()
 
+	// statusReadsAsleepTranscripts, set by a test, makes team status read a sleeping or archived agent's transcript as it did before goal #501's N2: the differential test compares the two (task #29006).
+	statusReadsAsleepTranscripts bool
+
 	// wsHeartbeat overrides wsHeartbeatInterval when set (nanoseconds; tests).
 	wsHeartbeat atomic.Int64
 

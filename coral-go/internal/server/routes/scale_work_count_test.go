@@ -24,8 +24,7 @@ import (
 // Work-count checks for the 1,000-agent plan (goal #501, N12, task #29004). They count work (statements, transcript files opened, builds), never time, so they cannot flake.
 //
 // A check that main fails today is held back until the item that fixes it lands: it runs when CORAL_SCALE_CHECKS=1 (the scale harness sets it, and prints the failure as the
-// baseline) and is skipped otherwise. When the item lands, delete its scaleKnownRed line, and the check runs on every change. Today only the sleeping-transcript check is held:
-// main opens every sleeping agent's transcript for a status (measured: 4.5 s for 1,000 agents).
+// baseline) and is skipped otherwise; when the item lands, its scaleKnownRed line is deleted and the check runs on every change. None is held now (N2 landed).
 const scaleChecksEnv = "CORAL_SCALE_CHECKS"
 
 func scaleKnownRed(t *testing.T, item string) {
@@ -111,7 +110,6 @@ func TestScaleWork_StatusStatementsDoNotGrowWithAgents(t *testing.T) {
 
 // Status opens no sleeping agent's transcript.
 func TestScaleWork_StatusOpensNoSleepingTranscript(t *testing.T) {
-	scaleKnownRed(t, "N2")
 	_, h, terminal, ss := setupSessionsTestServer(t)
 	team := scaleFleet(t, h, ss, terminal, 60, 0) // all asleep
 	before := jsonl.TranscriptOpens()
@@ -171,3 +169,5 @@ func TestScaleWork_ConcurrentTicksShareOneBuild(t *testing.T) {
 	}
 	require.EqualValues(t, 1, builds.Load(), "101 reads of an unchanged list cost one build")
 }
+
+func jsonlOpens() int64 { return jsonl.TranscriptOpens() }
