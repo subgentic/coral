@@ -289,6 +289,7 @@ func TestHostFlagDefaultsAreThisComputer(t *testing.T) {
 		"cmd/coral/main.go:defineServerFlags:remote":        "default false",
 		"cmd/coral-tray/main.go:main:host":                  `default "": hostArgs hands the server no --host`,
 		"cmd/coral/main.go:defineServerFlags:hub":           "not an address: hub mode does not change the bind",
+		"cmd/coral-board/resource.go:resourceDefine:host":   "default empty: the ssh alias a resource's heavy runs go to (coral-board heavy run, #29234); not a listener, and nothing it does opens a port",
 		"cmd/coral-board/resource.go:resourceDefine:remote": "default false: names a resource's machine for heavy runs over ssh (coral-board heavy run, #14354); not a listener, and nothing it does opens a port",
 	}
 	for _, src := range productionSources(t) {

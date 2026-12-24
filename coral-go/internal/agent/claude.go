@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	at "github.com/subgentic/coral/internal/agenttypes"
+	"github.com/subgentic/coral/internal/fsreplace"
 	"github.com/subgentic/coral/internal/logsafe"
 	"io"
 	"log/slog"
@@ -422,7 +423,7 @@ func copyFileAtomic(src, dst string) (err error) {
 	if err = out.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmpPath, dst)
+	return fsreplace.Rename(tmpPath, dst) // a bare os.Rename over a file a reader holds fails on Windows (#9738)
 }
 
 // ClaudeHooksRev is the revision of the hooks Coral installs in Claude (coralHooks). It goes up

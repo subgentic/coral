@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/fsreplace"
 	"os"
 	"path/filepath"
 	"sort"
@@ -227,7 +228,7 @@ func (s *PolicyStore) Set(p Policy) (Policy, error) {
 		name := tmp.Name()
 		_, werr := tmp.Write(b)
 		cerr := tmp.Close()
-		if werr != nil || cerr != nil || os.Chmod(name, 0o600) != nil || os.Rename(name, s.path) != nil {
+		if werr != nil || cerr != nil || os.Chmod(name, 0o600) != nil || fsreplace.Rename(name, s.path) != nil {
 			os.Remove(name)
 			return n, errors.Join(werr, cerr, errors.New("the policy file could not be written"))
 		}
