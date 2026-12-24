@@ -30,7 +30,6 @@ type BoardNotifier struct {
 	holdFn       func(sessionName string) bool // whether this agent's nudge is held a moment so a context compaction goes in first (#15066); nil: none is
 	isPausedFn   func(project string) bool
 	autoWakeFn   func(ctx context.Context, sessionID string) bool // wakes an auto-asleep agent a directed message or task is waiting for (#12111)
-	autoWakes    map[string][]time.Time                           // per board, when it woke agents: at most autoWakeBoardCap an hour
 	sleepingFn   func(ctx context.Context, sessionID string) bool // whether the session's row says it is sleeping: a Sleep team marks it before it pauses the board, so the lift never acts on a sleeping agent (#11204)
 	liftSleepFn  func(project string, seenAwake time.Time) bool   // lifts a pause that sleep put on the board (not a person's) unless it was made after seenAwake; true when it did (#11182, #11204)
 	pauseLogMu   sync.Mutex

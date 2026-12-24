@@ -284,13 +284,10 @@ func (h *SessionsHandler) receivedArtifactsMaxBytes() int64 {
 	return n
 }
 
-// receivedStatus is what GET /api/system/artifact-store reports for Settings: the total, the cap and whether the one-time notice is due (at 80%
+// receivedStatusContext is what GET /api/system/artifact-store reports for Settings: the total, the cap and whether the one-time notice is due (at 80%
 // of a cap the Operator has not yet been told about). The unlisted files' digests (items) go to the Operator only: a digest is enough to read the
 // file through GET /api/artifacts/{id}, and an unlisted file is one whose message never came to any board here (#4489, Security's #4488); everyone else
 // gets the count and size.
-func (h *SessionsHandler) receivedStatus(withItems bool) map[string]any {
-	return h.receivedStatusContext(context.Background(), withItems)
-}
 func (h *SessionsHandler) receivedStatusContext(ctx context.Context, withItems bool) map[string]any {
 	dir := h.cfg.CoralDir()
 	used, objects, _, unlisted := receivedUsageContext(ctx, dir, time.Now())

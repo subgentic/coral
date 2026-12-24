@@ -264,18 +264,6 @@ func (s *TeamStore) GetActiveMembers(ctx context.Context, teamID int64) ([]TeamM
 	return members, err
 }
 
-// getSleepingMembers returns all sleeping members for a team.
-func (s *TeamStore) getSleepingMembers(ctx context.Context, teamID int64) ([]TeamMember, error) {
-	var members []TeamMember
-	err := s.reader().SelectContext(ctx, &members,
-		`SELECT id, team_id, agent_name, agent_config_json, session_id, status, created_at, stopped_at, search_reach
-		 FROM team_members WHERE team_id = ? AND status = 'sleeping' ORDER BY id`, teamID)
-	for i := range members {
-		members[i].HydrateConfig()
-	}
-	return members, err
-}
-
 // GetMembersForResurrect returns members whose stopped_at matches the team's stopped_at.
 // These are the agents that were still active when the team was killed.
 func (s *TeamStore) GetMembersForResurrect(ctx context.Context, teamID int64) ([]TeamMember, error) {

@@ -180,25 +180,6 @@ func sanitizeAll(snaps []GitSnapshot, err error) ([]GitSnapshot, error) {
 	return snaps, err
 }
 
-// getRecentGitSnapshots returns recent snapshots across all agents, optionally filtered by time.
-func (s *GitStore) getRecentGitSnapshots(ctx context.Context, since string, limit int) ([]GitSnapshot, error) {
-	var snaps []GitSnapshot
-	var err error
-	if since != "" {
-		err = s.reader().SelectContext(ctx, &snaps,
-			`SELECT `+gitSnapshotCols+`
-			 FROM git_snapshots WHERE recorded_at >= ?
-			 ORDER BY recorded_at DESC, id DESC LIMIT ?`,
-			since, limit)
-	} else {
-		err = s.reader().SelectContext(ctx, &snaps,
-			`SELECT `+gitSnapshotCols+`
-			 FROM git_snapshots ORDER BY recorded_at DESC, id DESC LIMIT ?`,
-			limit)
-	}
-	return sanitizeAll(snaps, err)
-}
-
 // GetGitSnapshots returns recent snapshots for an agent.
 func (s *GitStore) GetGitSnapshots(ctx context.Context, agentName string, limit int) ([]GitSnapshot, error) {
 	snaps, _, err := s.GetGitSnapshotsPage(ctx, agentName, limit, nil)
@@ -423,25 +404,6 @@ func (s *GitStore) GetChangedFiles(ctx context.Context, agentName string, sessio
 			agentName, diffMode)
 	}
 	return files, true, err
-}
-
-// getAllChangedFileCounts returns file counts per agent/session.
-func (s *GitStore) getAllChangedFileCounts(ctx context.Context) (map[string]int, error) {
-	var rows []struct {
-		Key   string `db:"key"`
-		Count int    `db:"cnt"`
-	}
-	err := s.reader().SelectContext(ctx, &rows,
-		`SELECT COALESCE(session_id, agent_name) AS key, COUNT(*) AS cnt
-		 FROM git_changed_files GROUP BY key`)
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[string]int, len(rows))
-	for _, r := range rows {
-		result[r.Key] = r.Count
-	}
-	return result, nil
 }
 
 // reader is the read connection: lists and pages do not wait for the writer (task #28923).

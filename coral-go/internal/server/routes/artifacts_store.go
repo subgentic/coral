@@ -176,11 +176,7 @@ type diffSizeCache struct {
 	sb, sn int64
 }
 
-// Settings reads only already-counted diff totals. A deep recount refreshes them.
-func cachedDiffStoreSizes(dir string) (tb, tn, sb, sn int64) {
-	return diffSizes.cached(dir)
-}
-
+// cached reads only already-counted diff totals (Settings uses it). A deep recount refreshes them.
 func (d *diffSizeCache) cached(dir string) (tb, tn, sb, sn int64) {
 	d.Lock()
 	defer d.Unlock()

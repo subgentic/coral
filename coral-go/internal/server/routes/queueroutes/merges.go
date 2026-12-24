@@ -27,7 +27,6 @@ type MergesHandler struct {
 	bs   *board.Store
 	ss   *store.SessionStore
 	git  landedcommits.Ancestry
-	now  func() time.Time
 	wait time.Duration // the most one request spends on git; rows not answered by then are "unknown" and the next request, finding the cache filled, finishes them
 	urls *urlProbe     // reads the addresses of url stages (slice 13)
 	auto mergeAuto     // the release batches kept current from git (#25153)

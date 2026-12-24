@@ -11,10 +11,7 @@ import (
 // Cross-computer relays (#21890, slice 5b-2): the shadow check of a relayed message's computer signature. It reads the values the signature covers from the raw body (before any trim, with presence), counts the verdict, and never
 // changes what the relay path does: the verdict is for the counters and the log only.
 
-// relayObserver is the shadow check, set by the server. It gets the relay as B received it (Hub id and sender server id are the manager's own and B's stamp, filled by the caller below).
-type relayObserver func(ctx context.Context, in devicekey.RelayIn) error
-
-// SetRelayObserver installs the shadow check of relayed messages; nil (the default) checks nothing.
+// SetRelayObserver installs the shadow check of relayed messages; nil (the default) checks nothing. It gets the relay as B received it (Hub id and sender server id are the manager's own and B's stamp, filled by the caller below).
 func (h *BoardHandler) SetRelayObserver(fn func(ctx context.Context, in devicekey.RelayIn) error) {
 	h.relayObserve = fn
 }

@@ -10,7 +10,6 @@ var (
 	messageKey                   = chatkit.MessageKey
 	messageKeySecretFor          = chatkit.MessageKeySecretFor
 	withKeys                     = chatkit.WithKeys
-	findKey                      = chatkit.FindKey
 	writeKeyLookup               = chatkit.WriteKeyLookup
 	chatSlice                    = chatkit.ChatSlice
 	historyFile                  = chatkit.HistoryFile

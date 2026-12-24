@@ -38,11 +38,6 @@ func MountRemoteProxy(r chi.Router, resolver proxy.Resolver) http.Handler {
 	return remoteroutes.MountRemoteProxy(r, resolver, proxyContext)
 }
 
-// CheckRemoteHealth probes a remote's /api/health.
-func CheckRemoteHealth(ctx context.Context, baseURL, apiKey string, allowPrivate bool, timeout time.Duration) RemoteHealth {
-	return remoteroutes.CheckRemoteHealth(ctx, baseURL, apiKey, allowPrivate, timeout)
-}
-
 // CheckTargetHealth probes a computer's /api/health through its target (an ssh stream or plain HTTP).
 func CheckTargetHealth(ctx context.Context, t proxy.Target, timeout time.Duration) RemoteHealth {
 	return remoteroutes.CheckTargetHealth(ctx, t, timeout)

@@ -79,23 +79,6 @@ func indexFor(key string) *imageIndex {
 	return ix
 }
 
-// forgetImageIndex drops what is known of one transcript (a session that ended).
-func forgetImageIndex(path, agentType string) {
-	indexMu.Lock()
-	defer indexMu.Unlock()
-	key := agentType + "\x00" + path
-	if _, ok := indexes[key]; !ok {
-		return
-	}
-	delete(indexes, key)
-	for i, k := range indexOrder {
-		if k == key {
-			indexOrder = append(indexOrder[:i:i], indexOrder[i+1:]...)
-			break
-		}
-	}
-}
-
 // FindImage finds the image a chip's reference (agent.ImageRef) names in the transcript at path and returns its decoded bytes. A pasted image is recorded in the
 // transcript itself: Claude as a content block {type: "image", source: {type: "base64", data}}, Codex as a data URL (input_image's image_url, or the event's
 // images list). Each line that can hold one is decoded and its images hashed (and remembered, line by line, in the transcript's index); the first match is returned.

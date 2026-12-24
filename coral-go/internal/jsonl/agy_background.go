@@ -35,9 +35,6 @@ const (
 // AgyBgParser reads one transcript. The zero value is ready to use.
 type AgyBgParser struct{}
 
-// Reset is the parser's reset hook for a replaced transcript (it holds nothing).
-func (AgyBgParser) Reset() {}
-
 // AgyBgConversation is the conversation id a transcript_full.jsonl path names (brain/<conversation>/.system_generated/logs/transcript_full.jsonl), or "" for any other path.
 func AgyBgConversation(transcriptPath string) string {
 	p := filepath.ToSlash(transcriptPath)

@@ -405,29 +405,6 @@ func (s *ScheduleStore) ListActiveRuns(ctx context.Context) ([]ScheduledRun, err
 	return runs, err
 }
 
-// getRunningCount returns the count of pending/running runs.
-func (s *ScheduleStore) getRunningCount(ctx context.Context) (int, error) {
-	var count int
-	err := s.reader().GetContext(ctx, &count,
-		"SELECT COUNT(*) FROM scheduled_runs WHERE status IN ('pending', 'running')")
-	return count, err
-}
-
-// getAllJobSessionIDs returns session_ids for all runs (for filtering from live sessions).
-func (s *ScheduleStore) getAllJobSessionIDs(ctx context.Context) (map[string]bool, error) {
-	var ids []string
-	err := s.reader().SelectContext(ctx, &ids,
-		"SELECT session_id FROM scheduled_runs WHERE session_id IS NOT NULL")
-	if err != nil {
-		return nil, err
-	}
-	result := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		result[id] = true
-	}
-	return result, nil
-}
-
 // ListOneshotRuns returns recent one-shot (API-triggered) runs.
 func (s *ScheduleStore) ListOneshotRuns(ctx context.Context, limit int, status *string) ([]ScheduledRun, error) {
 	runs, _, err := s.ListOneshotRunsPage(ctx, limit, status, nil)

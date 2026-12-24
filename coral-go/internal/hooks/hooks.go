@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var tmuxUUIDRe = regexp.MustCompile(`^[a-z]+-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$`)
@@ -190,12 +191,19 @@ func CoralAPITimeout(base, method, path string, data any, timeout time.Duration)
 	return json.RawMessage(result), nil
 }
 
-// Truncate shortens a string, adding "..." if it exceeds maxLen.
+// Truncate shortens a string, adding "..." if it exceeds maxLen bytes. The cut backs up to the start of a character, so a multi-byte character is never left in half.
 func Truncate(s string, maxLen int) string {
 	if len(s) <= maxLen {
 		return s
 	}
-	return s[:maxLen-3] + "..."
+	cut := maxLen - 3
+	if cut < 0 {
+		cut = 0
+	}
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut] + "..."
 }
 
 // StrVal extracts a string value from a map by key, returning "" if missing or wrong type.

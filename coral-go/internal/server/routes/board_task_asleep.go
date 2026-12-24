@@ -65,12 +65,7 @@ func joinShown(entries []string) string {
 	return strings.Join(entries, ", ")
 }
 
-// withWarning is the task as the route answers it, with a "warning" beside it when there is one: the task's own fields stay where they were.
-func withWarning(task *board.Task, warning string) any {
-	return withWarningOrWoke(task, warning, "")
-}
-
-// withWarningOrWoke is withWarning plus an optional "woke" name when task assignment auto-woke a sleeping assignee (#28366).
+// withWarningOrWoke is the task as the route answers it, with a "warning" beside it when there is one (the task's own fields stay where they were), plus an optional "woke" name when task assignment auto-woke a sleeping assignee (#28366).
 func withWarningOrWoke(task *board.Task, warning, woke string) any {
 	if (warning == "" && woke == "") || task == nil {
 		return task

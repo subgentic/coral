@@ -57,10 +57,6 @@ func winLauncherScript() string {
 }
 
 const (
-	// winPS is the program the launcher task runs: this system's own Windows PowerShell.
-	winPS = `Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'`
-	// winLauncherArgPrefix is what the task's arguments start with: a fixed shape naming this install's own launcher.
-	winLauncherArgPrefix = `('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$I+'\run-coral.ps1" ')`
 	// winPlain is true when the install folder is made of plain characters (no ' ; $ or backtick; winHead already refuses " ^ & | < > %): only then is the launcher used.
 	winPlain = `$plain=-not(($I -match '[\x27;$]') -or $I.Contains([string][char]96));`
 	// winStoppedOff is the stop's first move: the marker the launcher looks for, then the task off, then the task ended (the launcher's powershell goes with it).

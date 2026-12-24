@@ -98,10 +98,6 @@ func askedTheOperator(a *board.AskInfo) bool {
 	return false
 }
 
-// operatorWaitChatMaxAge is how old an agent's last chat reply may be and still be judged: the check runs every few minutes, so a reply this old that was never judged is not new, and a transcript read after a restart
-// does not call up an old conversation.
-const operatorWaitChatMaxAge = time.Hour
-
 // noteChatOperatorWaits (#12138 part 2): the chat half. An agent's NEWEST chat reply (its transcript's last message, from the agent, not Coral's typed words) that waits on the Operator (board.WaitsOnOperator: an @Operator, or a waiting
 // phrase with the word) and is between OperatorWaitGrace and an hour old, with no --ask to the Operator and no "for review" file linked by that author within the grace of the reply (board.OperatorWaitCovered), is the same line and nudge
 // as a board post. Said once per reply (the reply's time is its ref); the line has how long ago, never the reply's words. Only the newest reply is read: an agent that has said more since has the Operator's wait in an older one that

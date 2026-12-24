@@ -18,9 +18,8 @@ import (
 // turned the alert on, whether the branch work lands on has stood still for the team's wait while tasks were completed since it moved (note). It reads the local branch only: no CI, no GitHub.
 // The words of the alert are a line of the orchestrator's check (the health check's own Needs you line); it posts nothing itself.
 type LandingWatch struct {
-	store  *board.Store
-	logger interface{ Warn(msg string, args ...any) }
-	tip    func(ctx context.Context, root, branch string) (repo, hash string, committed time.Time, err error)
+	store *board.Store
+	tip   func(ctx context.Context, root, branch string) (repo, hash string, committed time.Time, err error)
 	// release says where a branch stands against the newest tag matching a pattern that it contains (the release alert, #8948).
 	release func(ctx context.Context, root, branch, pattern string) (releaseState, error)
 

@@ -28,10 +28,6 @@ const offBooksPostScan = 200
 // It is the team's setting off_books.max_lines (#20136); this is its default.
 const maxOffBooksPerCheck = board.OffBooksMaxLinesDefault
 
-// postGrace is how long after a task is completed a post still counts as made on it.
-// It is the team's setting off_books.post_grace_min (#20136); this is its default.
-const postGrace = board.OffBooksPostGraceDefault * time.Minute
-
 var (
 	shaTokenRe     = regexp.MustCompile(`\b[0-9a-f]{7,40}\b`)
 	taskNumberRe   = regexp.MustCompile(`#\d+`)

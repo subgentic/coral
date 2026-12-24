@@ -88,11 +88,6 @@ func TestScheduledRuns(t *testing.T) {
 	require.NotNil(t, active)
 	assert.Equal(t, "running", active.Status)
 
-	// Running count
-	count, err := s.getRunningCount(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 1, count)
-
 	// Complete the run
 	err = s.UpdateScheduledRun(ctx, runID, map[string]interface{}{
 		"status":      "completed",
@@ -104,11 +99,6 @@ func TestScheduledRuns(t *testing.T) {
 	lastRun, err := s.GetLastRunForJob(ctx, job.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "completed", lastRun.Status)
-
-	// All job session IDs
-	ids, err := s.getAllJobSessionIDs(ctx)
-	require.NoError(t, err)
-	assert.True(t, ids["sess-abc"])
 
 	// Recent runs (with job name)
 	recent, err := s.ListAllRecentRuns(ctx, 50)

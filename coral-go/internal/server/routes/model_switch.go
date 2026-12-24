@@ -246,12 +246,12 @@ func (h *SessionsHandler) SwitchModel(w http.ResponseWriter, r *http.Request) {
 	if body.Thinking != nil {
 		lp = &level
 	}
-	started := h.startLiveSwitch(r.Context(), name, agentType, ls, mp, lp)
+	started := h.startLiveSwitch(name, agentType, ls, mp, lp)
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "switch": started})
 }
 
 // startLiveSwitch starts a checked switch of a live agent's model and/or level in the background: typed once the agent is between turns, stored when its transcript confirms it.
-func (h *SessionsHandler) startLiveSwitch(ctx context.Context, name, agentType string, ls *store.LiveSession, mp, lp *string) modelSwitch {
+func (h *SessionsHandler) startLiveSwitch(name, agentType string, ls *store.LiveSession, mp, lp *string) modelSwitch {
 	var model, level string
 	sw := &modelSwitch{State: switchPending}
 	if mp != nil {
@@ -307,7 +307,7 @@ func (h *SessionsHandler) SpendSwitchModel(ctx context.Context, sessionID, model
 		return false, err
 	}
 	if awake {
-		h.startLiveSwitch(ctx, naming.SessionName(ls.AgentType, ls.SessionID), ls.AgentType, ls, &model, nil)
+		h.startLiveSwitch(naming.SessionName(ls.AgentType, ls.SessionID), ls.AgentType, ls, &model, nil)
 		return true, nil
 	}
 	return false, h.ss.UpdateContextWindow(ctx, sessionID, proxy.LookupContextWindow(model), model)

@@ -31,9 +31,6 @@ const maxStandaloneUploadSessions = 200
 // maxTeamArtifactTeams bounds the teams one read walks (each is a read of its task results and uploads); a person with more has the first of them by name, and the reply says it was cut.
 const maxTeamArtifactTeams = 50
 
-// maxTeamArtifactTeamFilter bounds the team names one request may give.
-const maxTeamArtifactTeamFilter = 50
-
 var allTeamArtifactParamNames = func() map[string]bool {
 	m := map[string]bool{"team": true}
 	for k, v := range teamArtifactParamNames {

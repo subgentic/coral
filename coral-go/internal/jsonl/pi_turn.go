@@ -12,9 +12,7 @@ import (
 // message). A turn in the middle of a model call has only the user entry, which is a turn going on.
 
 var (
-	piUserRole      = []byte(`"user"`)
-	piAssistantRole = []byte(`"assistant"`)
-	piToolCallType  = []byte(`"toolCall"`)
+	piToolCallType = []byte(`"toolCall"`)
 )
 
 // piToolNameOK is what a tool name looks like; anything else is not counted by name (and the names kept are bounded).

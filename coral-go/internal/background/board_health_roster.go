@@ -13,10 +13,6 @@ import (
 
 // The roster of the orchestrator's check (#4583): what each agent is doing, who waits on whom, who sleeps with a message for it unread, and the one escalation a long wait earns.
 
-// waitEscalateAfter is how long an agent waits on someone before that someone is told, once.
-// It is the default of the team's wait_escalate.after_min (#20136).
-const waitEscalateAfter = board.WaitEscalateAfterDefault * time.Minute
-
 // ruleWaitEscalation names the escalation in the store's counters: one per (awaited agent, wait id).
 const ruleWaitEscalation = "wait-escalation"
 

@@ -195,8 +195,7 @@ func TestTeamStore_SleepWakeCycle(t *testing.T) {
 	err = s.UpdateTeamStatus(ctx, team.ID, "sleeping")
 	require.NoError(t, err)
 
-	sleeping, err := s.getSleepingMembers(ctx, team.ID)
-	require.NoError(t, err)
+	sleeping := sleepingMembers(t, s, team.ID)
 	assert.Len(t, sleeping, 2)
 
 	active, err := s.GetActiveMembers(ctx, team.ID)
@@ -326,8 +325,7 @@ func TestTeamStore_SleepWake_StoppedMemberStaysStopped(t *testing.T) {
 	err = s.UpdateTeamStatus(ctx, team.ID, "sleeping")
 	require.NoError(t, err)
 
-	sleeping, err := s.getSleepingMembers(ctx, team.ID)
-	require.NoError(t, err)
+	sleeping := sleepingMembers(t, s, team.ID)
 	assert.Len(t, sleeping, 2, "only the 2 active members should be sleeping")
 
 	// Verify the individually stopped member is still stopped, not sleeping
@@ -426,4 +424,12 @@ func TestTeamStore_ResurrectSkipsAMemberStoppedOnTheSameInstant(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, members, 1)
 	assert.Equal(t, "Agent1", members[0].AgentName)
+}
+
+// sleepingMembers reads a team's sleeping members straight from the table: the product reads active members only.
+func sleepingMembers(t *testing.T, s *TeamStore, teamID int64) []TeamMember {
+	t.Helper()
+	var members []TeamMember
+	require.NoError(t, s.db.SelectContext(context.Background(), &members, `SELECT id, team_id, agent_name, status FROM team_members WHERE team_id = ? AND status = 'sleeping' ORDER BY id`, teamID))
+	return members
 }

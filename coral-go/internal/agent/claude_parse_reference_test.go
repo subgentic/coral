@@ -83,3 +83,22 @@ func parseClaudeSessions(fpath string, mtime float64) ([]IndexedSession, error) 
 		FTSBody:          buildFTSBody(summary, &fts),
 	}}, nil
 }
+
+// extractFirstText gets the first text string from message content.
+func extractFirstText(content any) string {
+	switch c := content.(type) {
+	case string:
+		return c
+	case []any:
+		for _, block := range c {
+			if b, ok := block.(map[string]any); ok {
+				if bt, _ := b["type"].(string); bt == "text" {
+					if t, _ := b["text"].(string); t != "" {
+						return t
+					}
+				}
+			}
+		}
+	}
+	return ""
+}
