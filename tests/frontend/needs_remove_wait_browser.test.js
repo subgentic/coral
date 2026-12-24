@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const BASE = require('./test_base').BASE;
+const { openFolded } = require('./helpers/needs_ledger');
 const { removeBoards } = require('./helpers/board_cleanup');
 (async () => {
  const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -33,6 +34,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
    const remove=async(keyboard=false)=>{
     const button=`document.querySelector('.inbox-remove-wait')`;
     await waitFor(`!!(${button})`,'direct Remove action');
+    await openFolded(ev,waitFor); // task #28842: a closed permission row keeps its Remove explanation inside Show details
     if(width===390){
      await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>{const set=v=>{window.T.state.liveSessions=window.T.state.liveSessions.map(r=>r.session_id==='retained-agent-id'?{...r,waiting_since:v(r.waiting_since)}:r);window.__retained=window.T.state.liveSessions.find(r=>r.session_id==='retained-agent-id');m.updateInboxTab();};const w0=window.__retained.waiting_since;set(()=>new Date(Date.parse(w0)-1000).toISOString());set(()=>w0);return true;})`);
      await waitFor(`!!(${button})`,'direct Remove survives a refreshed row');

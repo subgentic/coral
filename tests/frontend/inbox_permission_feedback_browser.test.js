@@ -7,6 +7,7 @@ const CDP = require('./helpers/cdp');
 const { BASE } = require('./test_base');
 const { readyMock } = require('./helpers/ready_mock_agent');
 const { touchTap } = require('./helpers/touch_tap');
+const { openFolded } = require('./helpers/needs_ledger');
 if (process.platform === 'win32') { console.log('SKIPPED: ready mock wrapper requires POSIX'); process.exit(0); }
 (async () => {
     const client = await CDP({ port: Number(process.env.CDP_PORT || 9222) });
@@ -43,6 +44,7 @@ if (process.platform === 'win32') { console.log('SKIPPED: ready mock wrapper req
             // Tap only once the Inbox has stopped changing (#21708). The old wait watched the first choice alone, for 500 ms: a live update that redraws the list after that leaves the touch on a button that is gone,
             // the answer is never sent and the agent stays waiting (a flake on the Linux runner). Now any change under the list (the page's own redraws) restarts the quiet time, and it is checked again at the touch.
             await ev(`if (!window.__inboxMutAt) { window.__inboxMutAt = performance.now(); new MutationObserver(() => { window.__inboxMutAt = performance.now(); }).observe(document.getElementById('group-table-view'), { subtree: true, childList: true, attributes: true, characterData: true }); } true`);
+            await openFolded(ev, waitFor); // task #28842: a closed permission row keeps its choices inside Show details
             let point;
             for (let tries = 0; ; tries++) {
                 assert.ok(tries < 20, kind + ': the Inbox never stopped changing');

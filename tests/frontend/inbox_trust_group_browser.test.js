@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const {connect}=require('./agent_view_harness');
 const {coralReady}=require('./helpers/wait');
 const BASE=require('./test_base').BASE;
+const { openFolded } = require('./helpers/needs_ledger');
 const FOLDER='/Users/qa/work/trust-group';
 const MENU={ask_id:'trust-ask',unnumbered:true,question:'Quick safety check',trust_offer:true,trust_folder:FOLDER,options:[{n:1,label:'No, exit',action:'select'},{n:2,label:'Yes, I trust this folder',action:'select'}]};
 (async()=>{
@@ -17,6 +18,7 @@ const MENU={ask_id:'trust-ask',unnumbered:true,question:'Quick safety check',tru
    await waitFor(`window.__qaState?.liveSessions?.length===3`,'three waiting agents');
    await ev(`import((window.__coralStatic||'/static/')+'inbox_tab.js').then(m=>{m.updateInboxTab();return m.selectInboxTab('needs')}).then(()=>true)`);
    await waitFor(`document.querySelectorAll('#group-table-view .inbox-trust-group').length===1`,'one trust card per recorded folder');
+   await openFolded(ev,waitFor); // task #28842: the closed row keeps its buttons inside Show details
    assert.ok(await ev(`document.querySelector('.inbox-trust-group').textContent.includes(${JSON.stringify(FOLDER)})`),'full recorded folder visible');
    assert.ok(await ev(`document.querySelector('.inbox-trust-group').textContent.includes('3 agents')`),'agent count visible');
    assert.ok(await ev(`document.querySelector('.inbox-trust-group').textContent.includes('lasting')`),'lasting grant explained');
