@@ -1,5 +1,35 @@
 # Release Notes
 
+## v2.2.3 — Resource queue config, the held v2.2.2 fixes, a backend and frontend audit, and Codex and Antigravity updates
+
+Task numbers in brackets. Built on v2.2.2. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **The held v2.2.2 items are back, with their test fixes** (#28941, #28842, #28972, #29069, #28943, #28945, #28946, #28979, with #29118, #29149, #29150, #29151, #29152, #29153, #29159): dashboard test hooks load on demand, the Connect screen shows one provider at a time with native install commands, reminder text shows in full and sidebar reminders can be edited, off-screen Inbox polling and idle Hub join countdowns stop, failed user actions say so, refusals show plain words and never a server code such as `operator_only`, and Codex that updated itself is relaunched in its shell.
+- **Resource queue, generic and visible** (#29054, #29055, #29057, #29058, design-14170 areas 1, 2, 5, 6, #29235, #29236, #29237): `GET /api/task-pools` and `GET /api/resources/history` (the runs that ended), a team with no agent to add says so, the config takes a host, label, refuse list, extra wrapper words, an enforce list and veto rules, opt-in board-post heavy-run matching, a process that is gone is now seen as gone, and a drained box stays drained on import.
+- **Coral Hub and collaborators** (#29090, #29041, #29116, #29202): the Hub status says whether the live connection received `server_collab/1`, a server collaborator's goal move is attributed to them and not the Operator, the previous owner is told when an in-progress task is taken from them, and a task read while it is handed out never comes back with no assignee and no pool.
+- **Agents** (#29249, #29250, #29215, #29216): an Antigravity permission prompt drawn after 6 s is still recorded and no message is typed into it, Codex 0.180's `request_user_input_async` question tool is recognized, and two CI fixes.
+- **Wait cycles** (#29268): the board refuses a wait that would deadlock a cycle of agents.
+
+#### Backend audit (Goal #499)
+
+- **Reads and the database** (SQL audit 2.3, 2.4, #28935, Go audit 4.4): rows.Err() is checked, ask-list facts are batched, the agent-page poll hydrates personal tasks in one read, and field diffs skip marshalling when the types are known.
+- **Terminal and board robustness** (#28928, #28929, #28933, #28934, #28932): PipePane is not a toggle, `coral-board read` never moves its cursor past an undelivered page, typed text always gets its Enter, a tmux failure is not "the terminal is gone", and hooks and CLIs treat refused posts and cut-off replies as failures.
+- **Workflows and housekeeping** (#28931, #28937, #28942): a workflow kill stops the workflow, startup settles runs a stopped Coral left running, dead code is deleted, and device keys get a daily housekeeping pass.
+- **Hardening** (#29050 and the audit batch): history indexers read past 1 MB lines, resume copies the newest transcript atomically, and a panic restart no longer reaps watched runs.
+
+#### Frontend audit (Goal #500)
+
+- **Needs you starts ungrouped** (#28914, #28944): Group by goal and Show tasks start off, and the remembered Needs you, Saved and Group by choices live in `inbox_state.js`.
+- **Fewer timers and leaks** (#28948, #28949, #28951, #28952, #28954 and the audit's perf batch): the Agents tab poll and the header read join the request in flight, workflow run clocks refresh in place, a scripted frame is swept when it leaves, and unused platform imports, selectors and shared helpers are consolidated.
+
+#### Held for v2.2.4
+
+- **#28950** (remove the legacy Settings combined-save) and **#29079** (settings_lists save error format and the `apiRead` migration) were taken out of this release: each broke a browser suite (`launch_set_path_save` and the startup golden; `label_injection_tainted`). Their owners fix them for v2.2.4.
+
 ## v2.2.2 — A faster board, Windows and Codex fixes, attributed collaborators, and a safer desktop
 
 Task numbers in brackets. Built on v2.2.1. A prerelease until the Operator promotes it.
