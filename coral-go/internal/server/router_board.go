@@ -90,6 +90,7 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	boardHandler.SetTaskArtifactWriter(s.cfg.CoralDir(), sessHandler.PersistTaskChanges)
 	s.goBackground(func(context.Context) { boardHandler.WarmUploads() }) // the first artifacts read after a start no longer pays for reading every upload record (#13292)
 	sessStore := store.NewSessionStore(s.db)
+	s.goBackground(func(ctx context.Context) { runEvery(ctx, deviceHousekeepingEvery, deviceHousekeeping(sessStore)) }) // the trusted-device list and its nonces, daily (audit 6.4)
 	boardHandler.SetBoardChatFlagsClearer(sessStore.DeleteBoardChatFlags)
 	boardHandler.SetAllowlistFlag(routes.AllowlistEnabled(sessStore))
 	boardHandler.SetChiefBoard(s.chiefBoardID)
@@ -485,6 +486,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	// Coral Live (#21047): the person's own controls at this computer, never through the Hub; every one answers 404 live_closed while the gate is shut.
 	liveHandler := routes.NewLiveHandler(boardHandler)
 	s.liveHandler = liveHandler
+	liveHandler.SetAgentState(s.liveAgentStateOf()) // working, waiting and asleep on the public frame; unset, every agent read as idle (audit 6.4)
 	liveHandler.SetViewerHub(live.TunnelViewerHub{Send: s.liveSendStatus})
 	liveHandler.SetLinkCreator(live.TunnelViewerHub{Send: s.liveSendStatus})
 	liveHandler.SetLinkStopper(live.TunnelViewerHub{Send: s.liveSendStatus})
