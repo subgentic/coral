@@ -31,6 +31,7 @@ export function rows(q) {
 }
 const button = (words, run, cls = 'btn btn-small') => { const b = t('button', cls, words); b.type = 'button'; b.addEventListener('click', e => { e.stopPropagation(); run(); }); return b; };
 const link = (words, run) => button(words, run, 'pb-link');
+const description = "A playbook is a reusable YAML template that defines your team's workflow steps, agents, and rules.";
 const doc = () => go({ view: 'docs', id: 'playbooks' });
 const status = p => p.state !== 'invalid' && p.waiting_approval ? t('span', 'chip ask-chip ask-chip-warn', 'Waiting for approval') : t('span', p.state === 'invalid' ? 'chip ir-tone-red' : 'chip ir-tone-green', p.state === 'invalid' ? 'Does not load' : 'Ready');
 const notes = p => (p.notes || []).length ? t('span', 'chip ask-chip ask-chip-warn', `${p.notes.length} note${p.notes.length === 1 ? '' : 's'}`) : null;
@@ -49,7 +50,7 @@ export function toolbar(q, onSearch) {
         bar = t('div', 'pb-toolbar');
         const head = t('div', 'toolbar list-bar-search-row page-header'), title = t('span', 'inbox-folder-head'), h = t('h2', null, 'Playbooks'); h.id = 'group-table-title'; h.tabIndex = -1;
         const n = t('span', 'session-group-count'); n.dataset.pbCount = '';
-        const info = t('span', 'pb-info', 'i'); info.title = 'Playbooks choose which asks a team takes, which team starts, and which task rules Coral checks.'; info.setAttribute('aria-label', info.title);
+        const info = t('span', 'pb-info', 'i'); info.title = description; info.setAttribute('aria-label', info.title);
         title.append(h, n, info);
         const docs = DL.docsButton('playbooks'); docs.classList.add('pb-doc'); head.append(title, docs);
         const search = t('input', 'field pb-search'); search.type = 'search'; search.placeholder = 'Search playbooks'; search.setAttribute('aria-label', 'Search playbooks'); search.addEventListener('input', () => onSearch(search.value));
@@ -66,7 +67,20 @@ function empty(q) {
     const box = t('div', 'empty-state empty-state-tight empty-state-file pane pane-frame');
     if (!loaded || failed) { box.append(t('p', 'empty-state-line', failed ? 'The playbooks could not be read.' : 'Reading the playbooks.')); if (failed) box.append(button('Try again', refresh)); return box; }
     if (q || mode !== 'all') { box.append(t('p', 'empty-state-line', 'No playbook matches the search and filter.')); return box; }
-    const title = t('p', 'empty-state-line'); title.append(t('b', null, 'No playbook yet.')); box.append(title, t('p', null, "A playbook is one short file that says which asks a team takes, which team starts, and which task rules Coral checks. Put name.yaml in a repository's .coral/playbooks folder, or in this Coral's own folder:"), pathLine(ownFolder), link('How to write a playbook', doc)); return box;
+    box.classList.add('pb-guide');
+    const start = t('p', 'pb-start');
+    start.append('Save your template as ', t('code', null, 'bug-report.yaml'), ' in one of these folders. Use ', t('code', null, 'name: bug-report'), ' inside the file.');
+    const folders = t('dl', 'pb-locations');
+    const repo = t('dd'), personal = t('dd');
+    repo.append(t('code', null, '.coral/playbooks/'), t('p', null, 'Share it with your team from the repository root.'));
+    const hint = t('p');
+    hint.append('Set ', t('code', null, 'team.dir'), ' to the folder where the team should work.');
+    personal.append(pathLine(ownFolder), hint);
+    folders.append(t('dt', null, 'Repository'), repo, t('dt', null, 'Personal'), personal);
+    box.append(t('h3', 'empty-state-line', 'No playbook yet.'), t('p', null, description),
+        t('p', null, 'For example, route each bug report to a developer and require a review before closing it.'),
+        link('How to write a playbook', doc), start, folders);
+    return box;
 }
 function askLink(p) { if (p.state === 'invalid') return t('span'); return p.ask_count ? link(asksWord(p), () => showAsks(p)) : t('span', 'pb-muted', asksWord(p)); }
 function summary(p) {
