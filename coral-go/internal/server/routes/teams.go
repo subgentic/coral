@@ -72,17 +72,13 @@ func (h *TeamsHandler) ListTeams(w http.ResponseWriter, r *http.Request) {
 		names[i] = t.Name
 	}
 	labels := h.teamBoardLabels(r, names)
+	counts, err := h.ts.MemberCounts(r.Context()) // one grouped query, not two member reads and a team read for every team (task #28923)
+	if err != nil {
+		errInternalServer(w, err.Error())
+		return
+	}
 	results := make([]teamSummary, 0, len(teams))
 	for _, t := range teams {
-		// Count members
-		all, _ := h.ts.GetActiveMembers(r.Context(), t.ID)
-		// For total count, query all members (not just active)
-		full, err := h.ts.GetTeam(r.Context(), t.Name)
-		memberCount := 0
-		if err == nil && full != nil {
-			memberCount = len(full.Members)
-		}
-
 		results = append(results, teamSummary{
 			ID:          t.ID,
 			Name:        t.Name,
@@ -90,8 +86,8 @@ func (h *TeamsHandler) ListTeams(w http.ResponseWriter, r *http.Request) {
 			Status:      t.Status,
 			WorkingDir:  t.WorkingDir,
 			IsWorktree:  t.IsWorktree,
-			MemberCount: memberCount,
-			ActiveCount: len(all),
+			MemberCount: counts[t.ID].Total,
+			ActiveCount: counts[t.ID].Active,
 			CreatedAt:   t.CreatedAt,
 			UpdatedAt:   t.UpdatedAt,
 			StoppedAt:   t.StoppedAt,

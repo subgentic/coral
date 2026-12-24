@@ -95,7 +95,7 @@ func (s *TeamStore) CreateTeam(ctx context.Context, t *Team) (*Team, error) {
 // GetTeam returns a team by name with its member list.
 func (s *TeamStore) GetTeam(ctx context.Context, name string) (*Team, error) {
 	var t Team
-	err := s.db.GetContext(ctx, &t,
+	err := s.reader().GetContext(ctx, &t,
 		`SELECT id, name, config_json, status, working_dir, is_worktree, created_at, updated_at, stopped_at
 		 FROM teams WHERE name = ?`, name)
 	if err == sql.ErrNoRows {
@@ -107,7 +107,7 @@ func (s *TeamStore) GetTeam(ctx context.Context, name string) (*Team, error) {
 	t.HydrateConfig()
 
 	var members []TeamMember
-	err = s.db.SelectContext(ctx, &members,
+	err = s.reader().SelectContext(ctx, &members,
 		`SELECT id, team_id, agent_name, agent_config_json, session_id, status, created_at, stopped_at, search_reach
 		 FROM team_members WHERE team_id = ? ORDER BY id`, t.ID)
 	if err != nil {
@@ -123,7 +123,7 @@ func (s *TeamStore) GetTeam(ctx context.Context, name string) (*Team, error) {
 // GetTeamByID returns a team by ID without members.
 func (s *TeamStore) GetTeamByID(ctx context.Context, teamID int64) (*Team, error) {
 	var t Team
-	err := s.db.GetContext(ctx, &t,
+	err := s.reader().GetContext(ctx, &t,
 		`SELECT id, name, config_json, status, working_dir, is_worktree, created_at, updated_at, stopped_at
 		 FROM teams WHERE id = ?`, teamID)
 	if err == sql.ErrNoRows {
@@ -139,19 +139,43 @@ func (s *TeamStore) GetTeamByID(ctx context.Context, teamID int64) (*Team, error
 // ListTeams returns all teams, optionally filtered by status.
 func (s *TeamStore) ListTeams(ctx context.Context, statusFilter string) ([]Team, error) {
 	var teams []Team
+	var err error
 	if statusFilter != "" {
-		err := s.db.SelectContext(ctx, &teams,
+		err = s.reader().SelectContext(ctx, &teams,
 			`SELECT id, name, config_json, status, working_dir, is_worktree, created_at, updated_at, stopped_at
 			 FROM teams WHERE status = ? ORDER BY updated_at DESC, id DESC`, statusFilter)
-		return teams, err
+	} else {
+		err = s.reader().SelectContext(ctx, &teams,
+			`SELECT id, name, config_json, status, working_dir, is_worktree, created_at, updated_at, stopped_at
+			 FROM teams ORDER BY updated_at DESC, id DESC`)
 	}
-	err := s.db.SelectContext(ctx, &teams,
-		`SELECT id, name, config_json, status, working_dir, is_worktree, created_at, updated_at, stopped_at
-		 FROM teams ORDER BY updated_at DESC, id DESC`)
 	for i := range teams {
 		teams[i].HydrateConfig()
 	}
 	return teams, err
+}
+
+// MemberCount is how many members a team has and how many of them are active.
+type MemberCount struct {
+	Total  int `db:"total"`
+	Active int `db:"active"`
+}
+
+// MemberCounts counts every team's members in one query, keyed by team id; a team with no members is absent (its zero value is the count).
+func (s *TeamStore) MemberCounts(ctx context.Context) (map[int64]MemberCount, error) {
+	var rows []struct {
+		TeamID int64 `db:"team_id"`
+		MemberCount
+	}
+	if err := s.reader().SelectContext(ctx, &rows,
+		`SELECT team_id, COUNT(*) AS total, COALESCE(SUM(status = 'active'), 0) AS active FROM team_members GROUP BY team_id`); err != nil {
+		return nil, err
+	}
+	out := make(map[int64]MemberCount, len(rows))
+	for _, r := range rows {
+		out[r.TeamID] = r.MemberCount
+	}
+	return out, nil
 }
 
 // UpdateTeamStatus sets the team status and updates timestamps.
@@ -231,7 +255,7 @@ func (s *TeamStore) UpdateMemberStatus(ctx context.Context, memberID int64, stat
 // GetActiveMembers returns all active members for a team.
 func (s *TeamStore) GetActiveMembers(ctx context.Context, teamID int64) ([]TeamMember, error) {
 	var members []TeamMember
-	err := s.db.SelectContext(ctx, &members,
+	err := s.reader().SelectContext(ctx, &members,
 		`SELECT id, team_id, agent_name, agent_config_json, session_id, status, created_at, stopped_at, search_reach
 		 FROM team_members WHERE team_id = ? AND status = 'active' ORDER BY id`, teamID)
 	for i := range members {
@@ -243,7 +267,7 @@ func (s *TeamStore) GetActiveMembers(ctx context.Context, teamID int64) ([]TeamM
 // getSleepingMembers returns all sleeping members for a team.
 func (s *TeamStore) getSleepingMembers(ctx context.Context, teamID int64) ([]TeamMember, error) {
 	var members []TeamMember
-	err := s.db.SelectContext(ctx, &members,
+	err := s.reader().SelectContext(ctx, &members,
 		`SELECT id, team_id, agent_name, agent_config_json, session_id, status, created_at, stopped_at, search_reach
 		 FROM team_members WHERE team_id = ? AND status = 'sleeping' ORDER BY id`, teamID)
 	for i := range members {
@@ -256,7 +280,7 @@ func (s *TeamStore) getSleepingMembers(ctx context.Context, teamID int64) ([]Tea
 // These are the agents that were still active when the team was killed.
 func (s *TeamStore) GetMembersForResurrect(ctx context.Context, teamID int64) ([]TeamMember, error) {
 	var members []TeamMember
-	err := s.db.SelectContext(ctx, &members,
+	err := s.reader().SelectContext(ctx, &members,
 		`SELECT m.id, m.team_id, m.agent_name, m.agent_config_json, m.session_id, m.status, m.created_at, m.stopped_at, m.search_reach
 		 FROM team_members m
 		 JOIN teams t ON t.id = m.team_id
@@ -327,7 +351,7 @@ func (s *TeamStore) StopTeam(ctx context.Context, teamID int64) error {
 // GetMemberBySessionID finds a team member by its current session ID.
 func (s *TeamStore) GetMemberBySessionID(ctx context.Context, sessionID string) (*TeamMember, error) {
 	var m TeamMember
-	err := s.db.GetContext(ctx, &m,
+	err := s.reader().GetContext(ctx, &m,
 		`SELECT id, team_id, agent_name, agent_config_json, session_id, status, created_at, stopped_at, search_reach
 		 FROM team_members WHERE session_id = ?`, sessionID)
 	if err == sql.ErrNoRows {
@@ -342,3 +366,6 @@ func (s *TeamStore) GetMemberBySessionID(ctx context.Context, sessionID string) 
 
 // teamStopNow is StopTeam's clock (a var for tests).
 var teamStopNow = NowUTC
+
+// reader is the read connection: lists and pages do not wait for the writer (task #28923).
+func (s *TeamStore) reader() *sqlx.DB { return s.db.Reader() }
