@@ -25,5 +25,5 @@ export function mountGoalComments(host, { team, goalId, onCount = () => {} }) {
     let watch = null;
     // + Comment (the Comments tab, task #23710): the composer opens on the whole goal once the panel has read the goal's comments and drawn its Comment button (a person who cannot comment gets no composer)
     const compose = () => { const go = () => { const b = box.querySelector('.ac-whole'); if (!b) return false; watch?.disconnect(); watch = null; b.click(); return true; }; if (!go()) { watch = new MutationObserver(go); watch.observe(box, { childList: true, subtree: true }); } };
-    return { showThread: id => comments.showThread(id), compose, destroy() { watch?.disconnect(); comments.close(); box.remove(); } };
+    return { showThread: id => comments.showThread(id), compose, destroy() { watch?.disconnect(); comments.destroy(); box.remove(); } };
 }

@@ -6,7 +6,7 @@ const { state } = await importUi('state');
 state.selectedTeam = '@m2/dev'; // current context must not redirect a separately mounted goal
 const { registerBundled } = await importUi('import_once');
 let opened;
-registerBundled({ 'artifact_comments.js': { attachComments: () => ({ open: (...args) => { opened = args; }, docWhole() {}, close() {} }) } });
+registerBundled({ 'artifact_comments.js': { attachComments: () => ({ open: (...args) => { opened = args; }, docWhole() {}, close() {}, destroy() {} }) } });
 const { goalSubject, mountGoalComments } = await importUi('goal_comments');
 const api = await importUi('artifact_comments_api');
 const calls = [];

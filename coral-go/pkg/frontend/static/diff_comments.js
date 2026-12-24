@@ -172,7 +172,7 @@ export async function attachDiffComments(slot, file, view, texts, base = '', fie
     });
     slot.prepend(lineButton);
     paint(); placeIcon();
-    const handle = { place: placeIcon, destroy() { soon.cancel(); slot.removeEventListener('mouseup', soon); slot.removeEventListener('keyup', soon); slot.removeEventListener('touchend', soon); comments.close(); lineButton.remove(); box.remove(); btn.remove(); icon.remove(); mounted.delete(slot); } };
+    const handle = { place: placeIcon, destroy() { soon.cancel(); slot.removeEventListener('mouseup', soon); slot.removeEventListener('keyup', soon); slot.removeEventListener('touchend', soon); comments.destroy(); lineButton.remove(); box.remove(); btn.remove(); icon.remove(); mounted.delete(slot); } };
     mounted.set(slot, handle);
 }
 

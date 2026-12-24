@@ -86,6 +86,8 @@ let panelSeq = 0; // one id per panel (the viewer's and the docked pane's)
 const written = new Map();
 const fileKeyOf = st => JSON.stringify([st.server || '', st.board || '', st.hex]);
 export function attachComments(dialog, body, host, opts = {}) {
+    const ac = new window.AbortController(), observers = []; // destroy() aborts the page-wide listeners and disconnects these, so a closed diff or goal panel leaves nothing behind (task #28938)
+    const track = o => { observers.push(o); return o; };
     const mark = (n, on) => { if (dialog.layoutMark) dialog.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) dialog.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else dialog.removeAttribute(n); } else dialog.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const sourcePolicy = data => opts.readOnly?.() ? { ...data, canComment: false, canLock: false, reason: 'Open this file from its original team to write comments.', comments: data.comments.map(c => ({ ...c, can: { reply: false, edit: false, delete: false, resolve: false } })) } : data;
     const st = { metadataReady: false, undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
@@ -114,7 +116,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         e.preventDefault(); setWidth(next);
     });
     resizer.addEventListener('dblclick', () => setWidth(AC_DEFAULT_W));
-    window.addEventListener('resize', () => { if (host.isConnected) setWidth(currentWidth(), false, !!host.style.getPropertyValue('--ac-w')); });
+    window.addEventListener('resize', () => { if (host.isConnected) setWidth(currentWidth(), false, !!host.style.getPropertyValue('--ac-w')); }, { signal: ac.signal });
     setWidth(savedWidth || AC_DEFAULT_W, false, !!savedWidth);
     const reviewBar = el('div', 'ac-draft-bar'); reviewBar.hidden = true; host.after(reviewBar);
     host.append(resizer, panel); if (!opts.toggleHost) (dialog.querySelector('.artifact-viewer-actions') || dialog.querySelector('.artifact-viewer-header'))?.prepend(toggle);
@@ -142,10 +144,10 @@ export function attachComments(dialog, body, host, opts = {}) {
     // Available on both the side column and the bottom sheet; never reserve a
     // column the person cannot hide.
     const syncToggle = () => { toggle.hidden = !st.shownNow; paintToggle(); };
-    new MutationObserver(() => paintToggle()).observe(dialog, { attributes: true, attributeFilter: ['data-document-review', 'class'] }); // the review mark comes after the panel is built: the button's name follows it
+    track(new MutationObserver(() => paintToggle())).observe(dialog, { attributes: true, attributeFilter: ['data-document-review', 'class'] }); // the review mark comes after the panel is built: the button's name follows it
     // The drawn text changes after the comments were placed (a code block coloured once highlight.js has loaded): their ranges follow it, a moment after it settles (#5311).
     let relocateTimer = 0;
-    new MutationObserver(() => { if (!shown()) return; clearTimeout(relocateTimer); const again = () => { if (!st.data || !st.text) return; if (panelSelection()) { relocateTimer = setTimeout(again, 400); return; } paint(true); }; relocateTimer = setTimeout(again, 150); }).observe(body, { childList: true, subtree: true, characterData: true });
+    track(new MutationObserver(() => { if (!shown()) return; clearTimeout(relocateTimer); const again = () => { if (!st.data || !st.text) return; if (panelSelection()) { relocateTimer = setTimeout(again, 400); return; } paint(true); }; relocateTimer = setTimeout(again, 150); })).observe(body, { childList: true, subtree: true, characterData: true });
 
     // ── the data
     const allThreads = () => {
@@ -253,7 +255,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     }
     const liveStart = () => { ctxGen++; clearInterval(liveTimer); liveTimer = pollEvery(liveTick, LIVE_MS, { machine: () => st.server || '' }); }; // pollEvery: its ticks wait out an overloaded Coral or computer and a hidden tab
     const liveStop = () => { ctxGen++; clearInterval(liveTimer); liveTimer = 0; };
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && liveTimer) liveTick(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && liveTimer) liveTick(); }, { signal: ac.signal });
 
     const { locate, hover, paint, forget } = createHighlights({ st, dialog, body, panel, threads, groupOf, render });
 
@@ -542,7 +544,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     };
     // Resize delivery runs after layout and before paint. A later animation frame
     // could move the sheet between a pointer's geometry read and its click.
-    const footObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(measureFootRoom) : null;
+    const footObserver = typeof ResizeObserver === 'function' ? track(new ResizeObserver(measureFootRoom)) : null;
     if (footEl) footObserver?.observe(footEl);
     footObserver?.observe(reviewBar);
     if (statusEl) footObserver?.observe(statusEl);
@@ -557,9 +559,9 @@ export function attachComments(dialog, body, host, opts = {}) {
         panel.inert = !st.shownNow || !open;
         body.inert = !!st.shownNow && sheet() && open && !st.video && phone.matches && !draftMode(); // only a phone's sheet is modal: a docked pane's open sheet leaves the file above it to scroll (#14846)
     }
-    phone.addEventListener('change', () => { syncInert(); syncOn(); });
+    phone.addEventListener('change', () => { syncInert(); syncOn(); }, { signal: ac.signal });
     dialog.addEventListener('av-review-layout', () => { if (st.shownNow && columnForced() && !isOpen()) setSheet(true); if (host.style.getPropertyValue('--ac-w')) setWidth(currentWidth(), false); }); // the review context (data-document-review) arrives after the comments: the column opens when it does
-    if (opts.observe && typeof ResizeObserver === 'function') new ResizeObserver(() => { syncInert(); syncToggle(); paintToggle(); }).observe(opts.observe); // the pane's width decides whether the panel is a sheet
+    if (opts.observe && typeof ResizeObserver === 'function') track(new ResizeObserver(() => { syncInert(); syncToggle(); paintToggle(); })).observe(opts.observe); // the pane's width decides whether the panel is a sheet
 
     // ── a card or a highlight is made current, and the other follows
     const syncThread = id => importOnce('./open_link.js').then(m => m.keepThread(id)).catch(() => {}); // the address names the thread on show (#15253)
@@ -625,7 +627,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         if (foot) { const bottom = foot.getClientRects().length ? foot.getBoundingClientRect().top : reviewBar.getClientRects().length ? reviewBar.getBoundingClientRect().top : box.bottom; const h = selBtn.offsetHeight || 44, w = selBtn.offsetWidth || 110, t = bottom - h - 8; x = window.innerWidth - w - 12; y = s.rect.bottom + 6 > t - 4 ? Math.max(8, s.rect.top - h - 6) : t; }
         selBtn.style.left = x + 'px'; selBtn.style.top = y + 'px';
     }
-    document.addEventListener('selectionchange', () => { if (!shown()) return; clearTimeout(selTimer); selTimer = setTimeout(syncSelButton, 120); });
+    document.addEventListener('selectionchange', () => { if (!shown()) return; clearTimeout(selTimer); selTimer = setTimeout(syncSelButton, 120); }, { signal: ac.signal });
     selBtn.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays while the button is pressed
     selBtn.addEventListener('click', () => {
         const s = selectionAnchor();
@@ -767,5 +769,6 @@ export function attachComments(dialog, body, host, opts = {}) {
         },
         docRendered(source, text) { st.metadataReady = true; st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh(); },
         close() { keepWriting(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
+        destroy() { ac.abort(); for (const o of observers) o.disconnect(); clearTimeout(relocateTimer); clearTimeout(flashTimer); this.close(); },
     };
 }
