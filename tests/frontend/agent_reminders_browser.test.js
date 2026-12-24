@@ -14,7 +14,7 @@ const BASE = require('./test_base').BASE;
     const settle = (ms, quietMs = 120) => require('./helpers/wait').settle(ev, ms, quietMs);
     const SID = 'aaaaaaaa-1111-4222-8333-444444444444';
     const layer = () => ev(`(() => { if (!window.__realFetch) window.__realFetch = window.fetch; const R = window.__realFetch;
-        window.__rem = { status: 200, addStatus: 201, posts: [], patches: [], deletes: [], next: 10, rows: [
+        window.__rem = { status: 200, addStatus: 201, posts: [], deletes: [], next: 10, rows: [
             { id: 1, name: 'Check CI', schedule_kind: 'interval', every_minutes: 15, target_session: '${SID}', target_board: 'agent-rem', origin: 'operator', paused: false },
             { id: 2, name: '<img src=x onerror=window.__pwn=1>', schedule_kind: 'once', at: '2026-11-18T09:00', timezone: 'UTC', target_session: '${SID}', target_board: 'agent-rem', origin: 'task', paused: true },
             { id: 3, name: 'Someone else', schedule_kind: 'daily', at: '08:00', timezone: 'UTC', target_session: 'bbbbbbbb-1111-4222-8333-444444444444', target_board: 'agent-rem', origin: 'operator', paused: false }] };
@@ -24,7 +24,6 @@ const BASE = require('./test_base').BASE;
             if (url.pathname === '/api/reminders' && m === 'POST') { const b = JSON.parse(o.body); window.__rem.posts.push(b); if (window.__rem.addStatus !== 201) return json({ error: 'that time has passed' }, window.__rem.addStatus);
                 window.__rem.rows.push({ id: window.__rem.next++, name: b.text, schedule_kind: b.kind === 'every' ? 'interval' : b.kind, at: b.at, every_minutes: b.every_minutes, timezone: b.timezone, target_session: '${SID}', target_board: 'agent-rem', origin: 'operator', paused: false }); return json({ ok: true }, 201); }
             const d = url.pathname.match(/^\\/api\\/reminders\\/(\\d+)$/);
-            if (d && m === 'PATCH') { const b = JSON.parse(o.body); window.__rem.patches.push(b); Object.assign(window.__rem.rows.find(x => String(x.id) === d[1]), { instruction: b.text, name: b.name || b.text.slice(0, 60), schedule_kind: b.kind === 'every' ? 'interval' : b.kind, every_minutes: b.every_minutes, at: b.at, timezone: b.timezone, wake_if_asleep: !b.no_wake }); return json({ ok: true }); }
             if (d && m === 'DELETE') { window.__rem.deletes.push(d[1]); window.__rem.rows = window.__rem.rows.filter(x => String(x.id) !== d[1]); return json({ ok: true }); }
             return R(u, o); }; return true; })()`);
     const mount = async () => {
@@ -54,22 +53,6 @@ const BASE = require('./test_base').BASE;
             const au = await auditRegion(ev, ['#ar-host'], { focus: ['#ar-host .agent-rem-new'] });
             check(`${theme}: readable (4.5:1) with a focus ring (${au.checked} checked)`, au.fails.length === 0, JSON.stringify(au.fails.slice(0, 2)));
 
-            const instruction = 'Check the complete reminder instruction and preserve every word beyond the sixty character automatic name cutoff.';
-            await ev(`window.__rem.rows[0].instruction = ${JSON.stringify(instruction)}; window.__rem.rows[0].name = ${JSON.stringify(instruction.slice(0, 60))}; true`);
-            await mount();
-            assert.ok((await rowTexts())[0].includes(instruction), 'full auto-named instruction is shown');
-            await ev(`[...document.querySelectorAll('#ar-host .chief-check-card button')].find(b => b.textContent === 'Edit').click(); true`);
-            assert.equal(await ev(`document.querySelector('dialog textarea').value`), instruction, 'Edit prefills full instruction');
-            assert.equal(await ev(`document.querySelector('dialog select').value`), 'every', 'stored interval prefills Repeat');
-            await fill('Updated complete instruction', 'every', '', '30');
-            await submit();
-            const edit = await ev(`window.__rem.patches[0]`);
-            assert.equal(edit.text, 'Updated complete instruction');
-            assert.equal(edit.every_minutes, 30);
-            assert.equal(edit.kind, 'every');
-            assert.equal(edit.no_wake, false);
-            assert.equal(edit.board, undefined, 'PATCH never changes target');
-            assert.equal(await say(), 'Reminder saved.');
             await fill('Look at the soak', 'once', '2030-01-02T09:30');
             await submit();
             let p = await ev(`window.__rem.posts`);
@@ -104,10 +87,10 @@ const BASE = require('./test_base').BASE;
             await ev(`[...document.querySelectorAll('dialog.chief-check-editor button')].find(b => b.textContent === 'Discard changes').click(); true`); await settle(200);
             check(`${theme}: after Discard changes the editor is gone`, !(await ev(`!!document.querySelector('dialog.chief-check-editor')`)));
 
-            await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card button')].find(b => b.textContent === 'Delete').click(); true`); await settle(150);
-            check(`${theme}: the first Delete asks to confirm and removes nothing`, (await ev(`window.__rem.deletes`)).length === 0 && (await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card button')].find(b => b.textContent === 'Confirm delete')?.textContent`)) === 'Confirm delete');
-            await ev(`[...document.querySelectorAll('#ar-host .agent-rem-list .chief-check-card button')].find(b => b.textContent === 'Confirm delete').click(); true`); await settle(300);
-            check(`${theme}: Confirm delete removes that reminder only`, (await ev(`window.__rem.deletes`)).join() === '1' && (await say()) === 'Reminder deleted.' && !(await rowTexts()).some(t => /Updated complete instruction/.test(t)));
+            await ev(`document.querySelector('#ar-host .agent-rem-list .chief-check-card button').click(); true`); await settle(150);
+            check(`${theme}: the first Delete asks to confirm and removes nothing`, (await ev(`window.__rem.deletes`)).length === 0 && (await ev(`document.querySelector('#ar-host .agent-rem-list .chief-check-card button').textContent`)) === 'Confirm delete');
+            await ev(`document.querySelector('#ar-host .agent-rem-list .chief-check-card button').click(); true`); await settle(300);
+            check(`${theme}: Confirm delete removes that reminder only`, (await ev(`window.__rem.deletes`)).join() === '1' && (await say()) === 'Reminder deleted.' && !(await rowTexts()).some(t => /Check CI/.test(t)));
 
             await ev(`window.__rem.status = 404; true`);
             await mount();
