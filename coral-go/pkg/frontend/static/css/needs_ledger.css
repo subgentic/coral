@@ -505,5 +505,6 @@
 .nl-row.autoc-folded :is(.nl-question-box, .nl-other-text, .nl-body-extra, .ir-choices) { display: none; } /* a closed row is its title line and its meta line: the words, the card and every button wait for Show details (the Operator, #28842) */
 .nl-permission.autoc-folded :is(.nl-command, .nl-body-extra, .nl-actions) { display: none; } /* a permission's command and its Allow and No stay out of the closed line (the Operator, #28842) */
 .nl-row .autoc-toggle.btn { margin-left: 4px; position: relative; min-height: 0 !important; height: auto; padding-block: 0 !important; line-height: inherit; vertical-align: baseline; } /* a text-size button on the meta line, so a closed row stays as tall as a review row; its tap area reaches past it */
-.nl-row .autoc-toggle::after { content: ''; position: absolute; inset: -13px -4px; }
+@media (pointer: coarse) { .nl-row .autoc-toggle::after { content: ''; position: absolute; inset: -13px -4px; } } /* a finger's 44 px target: only where there is a finger, or the pad would sit over the agent and star beside it */
+.nl-row.autoc-folded > .ir-main > .nl-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a closed row's title is one line, as every row's is: the whole title shows once it is opened */
 .nl-row.autoc-folded :is([data-automation-state], .autoc-kind) { display: none; }
