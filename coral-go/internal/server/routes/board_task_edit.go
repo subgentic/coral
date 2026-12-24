@@ -360,6 +360,7 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	if refused {
 		return
 	}
+	lastPool, _ := h.bs.LastPoolID(r.Context(), project, taskID)                                     // the named pool it came from: an unassign with no pool named puts it back there, not in Team (#29022)
 	task, err := h.bs.ReassignTaskBy(r.Context(), project, taskID, body.Assignee, body.SubscriberID) // who did it, for the task's steps (#25366)
 	if err != nil {
 		if errors.Is(err, board.ErrTaskReassignRefused) {
@@ -380,6 +381,9 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Assignee == "" && task.Workflow.ReviewOf == 0 { // unassigned: it waits in the named pool, or the Team pool, for a free member (goal #474)
 		id := poolID
+		if id == 0 {
+			id = lastPool
+		}
 		if id == 0 {
 			id, _ = h.bs.TeamPoolID(r.Context(), project)
 		}

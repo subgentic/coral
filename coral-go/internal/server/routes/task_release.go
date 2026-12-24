@@ -53,6 +53,9 @@ func (h *BoardHandler) ReleaseTaskByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !body.KeepAssigned {
+		if task.Pool != nil {
+			h.routePoolsBG(project) // it is back in the named pool it came from: a free member of that pool gets it (#29022)
+		}
 		h.goBG(func() {
 			ctx := context.Background()
 			// Not a broadcast (#19623): the Orchestrator is told, the board keeps the line, nobody else is woken. Untagged when the team has none.

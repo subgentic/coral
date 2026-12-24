@@ -27,14 +27,16 @@ func (s *Store) RoutePoolTasks(ctx context.Context, project string, skip func(*S
 	defer s.routeMu.Unlock()
 
 	var waiting []struct {
-		ID     int64  `db:"id"`
-		PoolID int64  `db:"pool_id"`
-		Pool   string `db:"name"`
+		ID         int64  `db:"id"`
+		PoolID     int64  `db:"pool_id"`
+		Pool       string `db:"name"`
+		ReleasedBy string `db:"released_by"` // the member who put it back in this pool: not given it again by a pass (#29022)
 	}
 	if err := s.db.SelectContext(ctx, &waiting,
-		`SELECT board_tasks.id, p.id AS pool_id, p.name FROM board_tasks
+		`SELECT board_tasks.id, p.id AS pool_id, p.name, COALESCE(lp.released_by, '') AS released_by FROM board_tasks
 		 JOIN board_task_pools tp ON tp.task_id = board_tasks.id
 		 JOIN board_pools p ON p.id = tp.pool_id AND p.board_id = board_tasks.board_id
+		 LEFT JOIN board_task_last_pool lp ON lp.task_id = board_tasks.id AND lp.pool_id = tp.pool_id
 		 WHERE board_tasks.board_id = ? AND board_tasks.status = 'pending' AND COALESCE(board_tasks.assigned_to, '') = ''
 		 AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
 		 ORDER BY CASE board_tasks.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, board_tasks.created_at, board_tasks.id`, project); err != nil {
@@ -65,7 +67,7 @@ func (s *Store) RoutePoolTasks(ctx context.Context, project string, skip func(*S
 		var bestIdle string
 		for i := range subs {
 			sub := &subs[i]
-			if taken[sub.SubscriberID] || !containsFold(members[w.PoolID], sub.SubscriberID) {
+			if taken[sub.SubscriberID] || !containsFold(members[w.PoolID], sub.SubscriberID) || (w.ReleasedBy != "" && strings.EqualFold(w.ReleasedBy, sub.SubscriberID)) {
 				continue
 			}
 			if strings.TrimSpace(sub.SessionName) == "" || isOrchestrator(sub.SubscriberID, sub.JobTitle, sub.CanPeek) || asleep[sub.SubscriberID] || auto[sub.SubscriberID] || (skip != nil && skip(sub)) {

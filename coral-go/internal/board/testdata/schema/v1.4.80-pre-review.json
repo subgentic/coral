@@ -1153,6 +1153,12 @@
       "type": "table"
     },
     {
+      "name": "board_task_last_pool",
+      "sql": "CREATE TABLE board_task_last_pool (\n\t\t\ttask_id INTEGER PRIMARY KEY,\n\t\t\tpool_id INTEGER NOT NULL,\n\t\t\treleased_by TEXT NOT NULL DEFAULT ''\n\t\t)",
+      "tbl_name": "board_task_last_pool",
+      "type": "table"
+    },
+    {
       "name": "board_task_pools",
       "sql": "CREATE TABLE board_task_pools (\n\t\t\ttask_id INTEGER PRIMARY KEY,\n\t\t\tpool_id INTEGER NOT NULL\n\t\t)",
       "tbl_name": "board_task_pools",
@@ -1581,6 +1587,12 @@
     {
       "name": "board_task_pools_assigned",
       "sql": "CREATE TRIGGER board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_task_pools_remember",
+      "sql": "CREATE TRIGGER board_task_pools_remember BEFORE UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN INSERT OR REPLACE INTO board_task_last_pool(task_id, pool_id, released_by)\n\t\t\t\tSELECT tp.task_id, tp.pool_id, '' FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = NEW.id AND p.builtin = 0; END",
       "tbl_name": "board_tasks",
       "type": "trigger"
     },
@@ -7479,6 +7491,38 @@
           "notnull": 1,
           "pk": 0,
           "type": "INTEGER"
+        }
+      ],
+      "indexes": []
+    },
+    "board_task_last_pool": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "pool_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "released_by",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
         }
       ],
       "indexes": []
