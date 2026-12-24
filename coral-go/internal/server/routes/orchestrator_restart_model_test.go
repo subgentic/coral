@@ -75,6 +75,8 @@ func TestTheOrchestratorRestartsAnAgentOntoAFullModelIDAndNothingElseChanges(t *
 				_, err = r.h.ts.InsertAgentEvent(context.Background(), &store.AgentEvent{AgentName: "Dev2", SessionID: &old, EventType: "stop", Summary: "stop", CreatedAt: time.Now().UTC().Format(store.ISOFormat)})
 				require.NoError(t, err)
 				require.Eventually(t, func() bool { return !r.liveSessionIDs()[old] }, 5*time.Second, 20*time.Millisecond)
+				// The old session is archived before the new one is started, typed to and announced: the board line is the last step.
+				require.Eventually(t, func() bool { return r.boardSaid("[Coral] Orchestrator restarted Dev2 onto model claude-sonnet-5-5") }, 5*time.Second, 20*time.Millisecond, "the queued restart finished")
 			} else {
 				code, out := r.agentPost("Orchestrator", "restart", "Dev2", body)
 				require.Equal(t, http.StatusOK, code, "%v", out)
