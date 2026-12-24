@@ -33,13 +33,14 @@ function build(data, server) {
     const me = String(data?.me || '');
     const counts = new Map();
     for (const p of list) if (p.name) counts.set(p.name.toLowerCase(), (counts.get(p.name.toLowerCase()) || 0) + 1);
+    const anonHub = list.filter(p => !p.name && p.kind === 'coral-hub').length; // two or more unnamed Coral Hub people: each is told apart by the number Coral gave them (task #28913)
     const byKey = new Map();
     list.forEach((p, i) => {
-        const name = String(p.name || ''), anon = !name;
+        const name = String(p.name || ''), anon = !name, numbered = anon && p.kind === 'coral-hub' && anonHub > 1 && Number(p.n) > 0;
         byKey.set(String(p.key), {
-            key: String(p.key), server: normServer(server), name: name || 'Operator', anon, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
+            key: String(p.key), server: normServer(server), name: name || (numbered ? `Operator ${Number(p.n)}` : 'Operator'), anon, numbered, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
             first: String(p.first || ''), last: String(p.last || ''), today: Number(p.today) || 0,
-            color: i % COLOURS + 1, initials: initialsOf(name), you: String(p.key) === me,
+            color: i % COLOURS + 1, initials: numbered ? `O${Number(p.n)}` : initialsOf(name), you: String(p.key) === me,
             strong: !anon && counts.get(name.toLowerCase()) > 1, // two people typed the same name: where they come from is shown in the normal text colour (mock part 5)
         });
     });
@@ -92,15 +93,15 @@ export function personOf(key, server) {
 /** The square mark: initials on the person's colour (dashed and grey for "Operator"). Decorative: the name beside it says who. */
 export function markHtml(p, { big = false } = {}) {
     if (!p) return '';
-    return `<span class="pav p${Number(p.color)}${big ? ' big' : ''}${p.anon ? ' anon' : ''}" aria-hidden="true">${escapeHtml(p.anon ? 'Op' : p.initials)}</span>`;
+    return `<span class="pav p${Number(p.color)}${big ? ' big' : ''}${p.anon && !p.numbered ? ' anon' : ''}" aria-hidden="true">${escapeHtml(p.anon && !p.numbered ? 'Op' : p.initials)}</span>`;
 }
 
 /** The square mark as a node, for a row's owner slot (task #25367): the same look as markHtml, built with textContent (a name is never markup). Decorative: the row's second line says who. */
 export function markNode(p, { label = true } = {}) {
     const s = document.createElement('span');
-    s.className = `pav p${Number(p.color)}${p.anon ? ' anon' : ''} row-person`;
+    s.className = `pav p${Number(p.color)}${p.anon && !p.numbered ? ' anon' : ''} row-person`;
     s.setAttribute('aria-hidden', 'true');
-    s.textContent = p.anon ? 'Op' : p.initials;
+    s.textContent = p.anon && !p.numbered ? 'Op' : p.initials;
     if (label) s.title = `${p.name}, ${p.via}`;
     return s;
 }
@@ -145,16 +146,25 @@ export const isBehind = (item, key) => !key || item.created_person === key || it
 export const typedHere = p => !!p && p.you && p.key === 'local';
 
 /** Whether these person keys are only the person looking (task #26894, the Operator: "the Operator (you) shouldn't show when it's just me"): no key is a named person whose name differs from theirs.
- *  The same person typing through a Hub or the phone (another key, the same name) counts as one, and a Hub person with no name yet is not someone else. True when the Coral is not shared. */
+ *  The same person typing through a Hub or the phone (another key, the same name) counts as one, and a self-hosted Hub person with no name yet is not someone else. Unnamed Coral Hub people are: each account is
+ *  its own person, so two of them (or one beside the person looking) are more than one (task #28913). A key this read does not know yet asks for a fresh read (at most every 5 s, like personOf), so a person
+ *  who just wrote is named within seconds, not at the next minute. True when the Coral is not shared. */
 export function onlyMe(keys, server) {
     const s = slot(server).state;
     if (!s.shared) return true;
     const me = s.byKey.get(s.me), mine = me && !me.anon ? me.name.toLowerCase() : '';
+    const who = new Set();
+    let unknown = false;
     for (const k of keys) {
-        const p = k ? s.byKey.get(String(k)) : null;
-        if (p && !p.you && !p.anon && p.name.toLowerCase() !== mine) return false;
+        if (!k) continue;
+        const p = s.byKey.get(String(k));
+        if (!p) { unknown = true; continue; }
+        if (p.you || (!p.anon && p.name.toLowerCase() === mine)) who.add('me');
+        else if (!p.anon) return false;
+        else if (p.kind === 'coral-hub') who.add(`hub:${p.key}`);
     }
-    return true;
+    if (unknown) { const at = slot(server).at; if (at && Date.now() - at > 5000) loadPeople(true, server); }
+    return who.size < 2;
 }
 const onlyMeSeen = new WeakMap();
 /** onlyMe over a board's loaded messages (their person keys), read again only when the list grows or the people change: a board draws row by row. */
@@ -215,7 +225,7 @@ const ABOUT = {
     'coral-hub': () => 'The email of their Coral Hub account.',
 };
 function about(p) {
-    if (p.anon) return 'No name yet, so shown as Operator.';
+    if (p.anon) return `No name yet, so shown as ${p.name}.`;
     if (ABOUT[p.kind]) return ABOUT[p.kind]();
     return p.set === 'here' ? 'A name set at this computer.' : 'A name this person typed. Coral has not checked it.';
 }
