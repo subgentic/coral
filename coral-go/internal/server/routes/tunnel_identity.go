@@ -230,6 +230,10 @@ func serveAsHubOperator(w http.ResponseWriter, r *http.Request, next http.Handle
 	if rec.status == 0 {
 		rec.status = http.StatusOK
 	}
+	if id := hubOwnerRequest(r); id.Collab && id.HubUserID != "" { // a server collaborator acts with the Operator's authority and is recorded as themselves, never as the owner (#28860)
+		recordHubOperatorActionAs(r.Context(), bs, user, "collab:"+id.HubUserID, r.Method, r.URL.Path, project, rec.status)
+		return
+	}
 	recordHubOperatorAction(r.Context(), bs, user, r.Method, r.URL.Path, project, rec.status)
 }
 

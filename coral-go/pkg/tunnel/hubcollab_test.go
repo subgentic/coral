@@ -452,7 +452,7 @@ func TestEveryOwnerRouteHasACollabDecision(t *testing.T) {
 func TestCollabIsNeverStampedOnTheSensitiveOwnerRoutes(t *testing.T) {
 	for _, c := range []struct{ m, p string }{
 		{"PUT", "/api/board/b/orchestrator-grant"}, {"PUT", "/api/board/b/guide-roster"}, {"PUT", "/api/custom-modes"}, {"POST", "/api/sessions/live/a/keep-full-access"},
-		{"POST", "/api/hub-auto-accept"}, {"POST", "/api/board/b/cross-team/enable"}, {"GET", "/api/device-keys/list"}, {"POST", UpdateRelaunchPath}, {"PUT", "/api/board/b/settings"},
+		{"POST", "/api/hub-auto-accept"}, {"POST", "/api/board/b/cross-team/enable"}, {"GET", "/api/device-keys/list"}, {"POST", UpdateRelaunchPath},
 		{"GET", "/api/analytics/tasks"}, {"POST", "/api/dropbox/push"},
 	} {
 		assert.False(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)

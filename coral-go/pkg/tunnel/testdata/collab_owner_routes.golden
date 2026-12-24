@@ -78,6 +78,8 @@ A owner-only POST /api/board/{project}/asks/{messageID}/close
 A owner-only POST /api/board/{project}/goal-images
 A owner-only POST /api/board/{project}/goals/{id}/done-state
 A owner-only POST /api/board/{project}/goals/{id}/move
+A owner-only POST /api/board/{project}/proposals/{id}/approve
+A owner-only POST /api/board/{project}/proposals/{id}/reject
 A owner-only POST /api/saved
 A owner-only POST /api/sessions/live/{name}/auto-sleep
 A owner-only POST /api/sessions/live/{name}/dismiss-wait
@@ -88,6 +90,7 @@ A owner-only POST /api/sessions/live/{name}/waiting/send
 A owner-only PUT /api/artifacts/{hex64}/star
 A owner-only PUT /api/board/{project}/artifacts/{id}/review
 A owner-only PUT /api/board/{project}/artifacts/{id}/tags
+A owner-only PUT /api/board/{project}/settings
 A owner-sees DELETE /api/artifacts/{hex64}/comments/{id}
 A owner-sees DELETE /api/board/{project}/tasks/{id}/reminder
 A owner-sees DELETE /api/pinned-folders
@@ -168,8 +171,6 @@ D owner-only GET /api/workflows/{id}/runs
 D owner-only POST /api/board/{project}/goals/{id}/driver
 D owner-only POST /api/board/{project}/operator-artifacts
 D owner-only POST /api/board/{project}/operator-artifacts/message
-D owner-only POST /api/board/{project}/proposals/{id}/approve
-D owner-only POST /api/board/{project}/proposals/{id}/reject
 D owner-only POST /api/live/links/{id}/stop
 D owner-only POST /api/scheduled/validate-cron
 D owner-only POST /api/sessions/live/{name}/keep-full-access
@@ -184,7 +185,6 @@ D owner-only PUT /api/artifacts/{hex64}/private
 D owner-only PUT /api/artifacts/{hex64}/trust-preview
 D owner-only PUT /api/board/{project}/guide-roster
 D owner-only PUT /api/board/{project}/orchestrator-grant
-D owner-only PUT /api/board/{project}/settings
 D owner-only PUT /api/custom-models
 D owner-only PUT /api/custom-modes
 D owner-only PUT /api/teams/detail/{name}/daily-knowledge

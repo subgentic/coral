@@ -187,10 +187,8 @@ func (h *BoardHandler) postButtonReply(r *http.Request, project string, askID in
 	if err != nil {
 		return 0, err
 	}
-	_ = h.bs.SetAskButtonReply(ctx, project, b.ID, msg.ID) // first: from here the claim is never given back, so a second click cannot post a second reply
-	if !byCollab {
-		h.bs.RecordOperatorAnswer(ctx, project, askID, b.Label) // a task's sign-off question (#25148): the person's click is its answer, like a typed Yes or No; a collaborator's signs nothing off
-	}
+	_ = h.bs.SetAskButtonReply(ctx, project, b.ID, msg.ID)  // first: from here the claim is never given back, so a second click cannot post a second reply
+	h.bs.RecordOperatorAnswer(ctx, project, askID, b.Label) // a task's sign-off question (#25148): the person's click is its answer, like a typed Yes or No; a server collaborator's counts too, recorded as theirs (#28860)
 	if q, err := h.bs.GetMessageByID(ctx, project, askID); err == nil && q != nil {
 		h.typeAnswerToAsker(project, asker, q.Content, b.Label, byCollab) // its chat shows the click too (task #28082)
 	}

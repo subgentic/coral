@@ -383,6 +383,9 @@ func (h *BoardHandler) ReviewArtifact(w http.ResponseWriter, r *http.Request) {
 		notice = denyNotice(title, item.Name, id, noticeData(body.Reason, reviewReasonCap, names), names)
 	}
 	notice += pictureNote
+	if _, collab := collabCaller(r); collab { // a server collaborator's decision is theirs and is not the Operator's word (task #28860); the file's decision row names them (hub_collaborator:<id>)
+		notice = strings.Replace(notice, "[Coral] The operator ", "[Coral] A server collaborator (not the Operator) ", 1)
+	}
 	if state == board.ReviewApproved { // the Orchestrator is told too, so the team does not keep editing an approved file (#17674)
 		if orch, err := h.bs.TeamOrchestrator(r.Context(), project); err == nil && orch != "" && !board.SameIdentity(orch, title) {
 			notice = strings.Replace(notice, "@"+title+" [Coral]", "@"+title+" @"+cleanAgentName(orch)+" [Coral]", 1)
