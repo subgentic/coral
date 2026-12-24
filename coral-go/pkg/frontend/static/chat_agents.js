@@ -44,6 +44,7 @@ class CodexChatAdapter extends ChatAgentAdapter {
             view_image: ["Image", "Read"],
             imagegen: ["Image", "Write"],
             request_user_input: ["Question", "AskUserQuestion"],
+            request_user_input_async: ["Question", "AskUserQuestion"], // Codex 0.180 (#29250)
             web__run: ["Web", "WebSearch"],
             web_search: ["Web", "WebSearch"],
             spawn_agent: ["Agent", "Agent"],
@@ -54,7 +55,7 @@ class CodexChatAdapter extends ChatAgentAdapter {
         return {
             name,
             icon,
-            isQuestion: (raw === "request_user_input" || leaf === "request_user_input") && Array.isArray(tool.questions),
+            isQuestion: (/^request_user_input(_async)?$/.test(raw) || /^request_user_input(_async)?$/.test(leaf)) && Array.isArray(tool.questions),
             questionLabel: "Question",
         };
     }

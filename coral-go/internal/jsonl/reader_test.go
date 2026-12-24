@@ -450,6 +450,12 @@ func TestCodexFunctionCall_CompositeAndQuestionSummaries(t *testing.T) {
 		t.Fatalf("questions not surfaced: %#v", question)
 	}
 
+	// Codex 0.180 asks with request_user_input_async (#29250): the same questions surface.
+	async := codexFunctionCall("functions.request_user_input_async", "call-2b", `{"questions":[{"question":"Which?","options":[]}]}`)
+	if asyncQuestions, ok := async["questions"].([]any); !ok || len(asyncQuestions) != 1 {
+		t.Fatalf("request_user_input_async questions not surfaced: %#v", async)
+	}
+
 	wrapped := codexCustomToolCall("exec", "call-3", `const r = await tools.view_image({path:"shot.png"}); image(r.image_url);`)
 	if wrapped["input_summary"] != "view_image" || wrapped["operation"] != "view_image" {
 		t.Fatalf("wrapped tool not normalized: %#v", wrapped)

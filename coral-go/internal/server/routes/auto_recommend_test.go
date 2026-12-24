@@ -315,6 +315,12 @@ func TestAutoRecommendNeedsTheLiveQuestionCall(t *testing.T) {
 	r4.h.pending.set(r4.sid, r4.call("toolu_q2", "request_user_input", 0))
 	r4.passes(10 * time.Minute)
 	assert.Empty(t, r4.raw())
+
+	// Codex 0.180 asks with request_user_input_async (#29250): it is a question call too, so with another in flight which one is on screen is not known
+	r5 := newRecRig(t, "0009", recQuestion("Which color?", "Red (Recommended)", "Green"))
+	r5.h.pending.set(r5.sid, r5.call("toolu_q3", "request_user_input_async", 0))
+	r5.passes(10 * time.Minute)
+	assert.Empty(t, r5.raw(), "request_user_input_async counts as a question call")
 }
 
 func TestAutoRecommendAChangedQuestionStartsTheGraceAgain(t *testing.T) {
