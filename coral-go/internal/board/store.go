@@ -116,6 +116,16 @@ func (s *Store) PingReader(ctx context.Context) error {
 	return db.GetContext(ctx, &one, "SELECT 1")
 }
 
+// PoolStats are the writer's and the read pool's connection counts and waits (the runtime line and the stall dump, #29003). The reader is the writer when there is no separate one.
+func (s *Store) PoolStats() (writer, reader sql.DBStats) {
+	writer = s.db.Stats()
+	reader = writer
+	if s.readDB != nil {
+		reader = s.readDB.Stats()
+	}
+	return writer, reader
+}
+
 func (s *Store) SetSessionsDB(db *sqlx.DB) {
 	s.sessionsDB = db
 }
