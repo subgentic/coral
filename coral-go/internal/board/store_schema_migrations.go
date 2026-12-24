@@ -126,6 +126,10 @@ func (s *Store) createBoardLookupIndexes(ctx context.Context) {
 		// The same lookup with the sender compared case-insensitively (task #26743): the waiting-on-agent query compares lower(subscriber_id), which idx_board_messages_sender cannot answer. Additive; a failed build only logs.
 		"CREATE INDEX IF NOT EXISTS idx_board_messages_sender_lower ON board_messages(project, lower(subscriber_id), id)",
 		// Only the replies to a task are in it, so building it touches no old row (#5463).
+		// The reads that cross every board (task #28921): the reminder sweep (30 s), the lapsed-park sweep (each minute) and the live list's current tasks scanned every task. remind_at and parked_until are migrated columns, so these follow their ALTERs.
+		"CREATE INDEX IF NOT EXISTS idx_board_tasks_remind ON board_tasks(remind_at) WHERE remind_at IS NOT NULL AND reminded_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_board_tasks_parked_until ON board_tasks(parked_until) WHERE parked_until IS NOT NULL",
+		"CREATE INDEX IF NOT EXISTS idx_board_tasks_status_session ON board_tasks(status, session_id)",
 		"CREATE INDEX IF NOT EXISTS idx_board_messages_task ON board_messages(project, task_id, id) WHERE task_id IS NOT NULL",
 	} {
 		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
