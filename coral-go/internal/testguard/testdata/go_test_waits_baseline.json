@@ -539,6 +539,9 @@
   "coral-go/internal/ptymanager/tmux_tree_kill_unix_test.go": {
     "elapsed": 2
   },
+  "coral-go/internal/ptymanager/tmux_viewer_stream_28934_test.go": {
+    "sleep": 6
+  },
   "coral-go/internal/ptymanager/unknown_shell_settle_test.go": {
     "elapsed": 4
   },
@@ -608,6 +611,9 @@
   },
   "coral-go/internal/server/routes/agent_lock_test.go": {
     "sleep": 1
+  },
+  "coral-go/internal/server/routes/agy_late_prompt_29249_test.go": {
+    "sleep": 2
   },
   "coral-go/internal/server/routes/agy_prompt_watch_test.go": {
     "sleep": 3,
@@ -827,6 +833,9 @@
   "coral-go/internal/server/routes/queueroutes/resources_test.go": {
     "sleep": 1
   },
+  "coral-go/internal/server/routes/reassign_in_progress_notice_test.go": {
+    "sleep": 1
+  },
   "coral-go/internal/server/routes/relaunch_keeps_place_test.go": {
     "sleep": 2
   },
@@ -857,6 +866,9 @@
   },
   "coral-go/internal/server/routes/saved_message_test.go": {
     "elapsed": 2
+  },
+  "coral-go/internal/server/routes/scale_caches_29009_test.go": {
+    "sleep": 1
   },
   "coral-go/internal/server/routes/schedule_init_repo_followups_test.go": {
     "elapsed": 1
@@ -982,11 +994,23 @@
   "coral-go/internal/server/routes/ws_artifacts_kick_test.go": {
     "elapsed": 1
   },
+  "coral-go/internal/server/routes/ws_board_unread_29230_test.go": {
+    "sleep": 1,
+    "elapsed": 1
+  },
   "coral-go/internal/server/routes/ws_inbox_rev_test.go": {
     "elapsed": 1
   },
   "coral-go/internal/server/routes/ws_kick_test.go": {
     "sleep": 2,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/ws_pace_29007_test.go": {
+    "sleep": 5,
+    "elapsed": 2
+  },
+  "coral-go/internal/server/routes/ws_remote_badge_29217_test.go": {
+    "sleep": 6,
     "elapsed": 2
   },
   "coral-go/internal/server/routes/ws_remote_latency_test.go": {
