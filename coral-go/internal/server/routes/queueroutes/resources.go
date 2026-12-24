@@ -389,6 +389,7 @@ type agentBody struct {
 	MinMemMB     int     `json:"min_mem_mb,omitempty"` // a claim: the least free memory the box needs (the CLI's --min-mem), on top of the pool's own floor (task #28362)
 	RunID        string  `json:"run_id,omitempty"`     // a claim --run: its own id, so two runs of one agent on one resource share its entry and each gives back only its share (#21790)
 	RunPID       int     `json:"run_pid,omitempty"`    // a claim --run: the coral-board process that runs the command; believed only from this computer, so a killed run frees its share (#21800)
+	WaitPID      int     `json:"wait_pid,omitempty"`   // a claim --wait: the coral-board process that waits; believed only from this computer, so a killed wait is skipped at once and never granted a slot (task #29235)
 	ParentPID    int     `json:"parent_pid,omitempty"` // a claim by an agent: the shell that ran coral-board (a job in the background keeps the slot while it runs, #13718)
 	ExitCode     *int    `json:"exit_code,omitempty"`  // release of a claim --run: how the run ended, so an agent waiting on it is told (#24452)
 	Log          string  `json:"log,omitempty"`        // release of a claim --run: the path of the run's full-output log on the caller's computer, which the "ended" notice names (task #26109)
@@ -432,7 +433,8 @@ func (h *ResourcesHandler) Claim(w http.ResponseWriter, r *http.Request) {
 	}
 	runID := cleanText(body.RunID, 64)
 	runPID := localRunPID(r, body.RunPID)
-	res, err := h.M.ClaimRun(resources.WithMinMem(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), clampMinMem(body.MinMemMB)), name, who, cleanText(body.Note, 200), runID, runPID, body.Pattern)
+	claimCtx := resources.WithWaitPID(resources.WithMinMem(resources.WithSession(r.Context(), routekit.CallerActor(r).Session), clampMinMem(body.MinMemMB)), localRunPID(r, body.WaitPID))
+	res, err := h.M.ClaimRun(claimCtx, name, who, cleanText(body.Note, 200), runID, runPID, body.Pattern)
 	if err != nil {
 		h.fail(w, err)
 		return

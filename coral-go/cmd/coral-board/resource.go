@@ -548,6 +548,9 @@ func resourceClaim(rest []string) {
 	}
 	me := resolveSubscriberID()
 	body := map[string]any{"subscriber_id": me, "note": flagText(*note, "note"), "parent_pid": os.Getppid(), "min_mem_mb": *minMem} // the shell that runs this command: a job in the background keeps the slot while it runs
+	if *wait {
+		body["wait_pid"] = os.Getpid() // the process that waits: if it is killed, the server sees it gone, skips its place at once and never grants it a slot nobody would use (task #29235)
+	}
 	runID := ""
 	if *run {
 		runID = newRunID() // this run's own: a second run of the same agent on the resource shares the slot, and this one's end gives back only its share (#21790)

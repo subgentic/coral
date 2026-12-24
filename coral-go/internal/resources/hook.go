@@ -88,19 +88,61 @@ func (b handBind) active(procs []proctree.Proc) bool {
 	if b.shell <= 1 {
 		return false
 	}
-	me, alive := proctree.Find(procs, b.shell)
-	if !alive {
-		return false
-	}
-	if me.Command != b.shellAt && processWorks(me) {
+	if me, alive := proctree.Find(procs, b.shell); alive && me.Command != b.shellAt && processWorks(me) {
 		return true
 	}
-	for _, d := range proctree.Descendants(procs, b.shell) {
-		if !b.before[d.PID] && processWorks(d) {
+	for _, d := range b.tree(procs) {
+		if processWorks(d) {
 			return true
 		}
 	}
 	return false
+}
+
+// tree is every live process the claim started (task #29235: the slot lives while one of them does), and it remembers them in b.seen. Three ways a process is the claim's: it is below the claiming shell and was
+// not there at the claim; it is in the process group the shell leads (a job that outlived its shell has left the shell's tree, and is still in its group); or it was seen below the shell at an earlier look and is
+// still the same program (a shell that leads no group). What those started is the claim's too. The shell itself and what ran before the claim are never counted.
+func (b handBind) tree(procs []proctree.Proc) []proctree.Proc {
+	if b.shell <= 1 {
+		return nil
+	}
+	in := map[int]bool{}
+	var out []proctree.Proc
+	add := func(p proctree.Proc) {
+		if p.PID <= 1 || p.PID == b.shell || b.before[p.PID] || in[p.PID] {
+			return
+		}
+		in[p.PID] = true
+		out = append(out, p)
+	}
+	if _, alive := proctree.Find(procs, b.shell); alive {
+		for _, d := range proctree.Descendants(procs, b.shell) {
+			add(d)
+		}
+	}
+	for _, p := range procs {
+		if b.group > 1 && p.PGID == b.group {
+			add(p)
+		} else if cmd, was := b.seen[p.PID]; was && cmd == p.Command {
+			add(p)
+		}
+	}
+	for i := 0; i < len(out); i++ { // out grows as it is walked: every process found is asked for what it started
+		for _, d := range proctree.Descendants(procs, out[i].PID) {
+			add(d)
+		}
+	}
+	if b.seen != nil {
+		for pid := range b.seen {
+			if !in[pid] {
+				delete(b.seen, pid) // gone, or another program under a reused number
+			}
+		}
+		for _, p := range out {
+			b.seen[p.PID] = p.Command
+		}
+	}
+	return out
 }
 
 // HookEvent says what the hook did. Pattern is the manager's pattern, never the command.
@@ -136,6 +178,8 @@ type handBind struct {
 	shell     int             // the shell that ran the claim, in the agent's own process tree (0: not known or not believed: the claim follows its call alone)
 	shellAt   string          // that shell's command line at the claim: a shell that exec'd the job has another one later
 	before    map[int]bool    // the processes below the shell at the claim: older jobs of a persistent shell are not this call's work
+	group     int             // task #29235: the process group the claiming shell leads (0: it leads none, or groups were not read): what is in it belongs to the claim even after the shell has ended
+	seen      map[int]string  // task #29235: the processes the claim started, as last seen (pid -> command line): one that left the shell's tree (its parent ended) is still the claim's while it is the same program
 	ended     bool            // the call (or its turn) has ended: the slot goes back as soon as the work is gone too
 	idleSince time.Time       // #14079: since when no process of the claim's work was using CPU or was a known test runner (zero: it is working, or not looked at yet)
 }
@@ -158,9 +202,17 @@ func (h *Hook) BindHand(session, agent, resource string, toolCalls []string, she
 		if procs, ok := h.o.Procs(); ok { // ps, never under the lock
 			if _, inTree := findBelow(procs, agentPID, shell); inTree {
 				me, _ := proctree.Find(procs, shell)
-				b.shell, b.shellAt, b.before = shell, me.Command, map[int]bool{}
+				b.shell, b.shellAt, b.before, b.seen = shell, me.Command, map[int]bool{}, map[int]string{}
 				for _, d := range proctree.Descendants(procs, shell) {
 					b.before[d.PID] = true
+				}
+				if me.PGID == shell { // the shell leads its own process group: what it starts stays in it
+					b.group = shell
+					for _, p := range procs {
+						if p.PGID == shell {
+							b.before[p.PID] = true
+						}
+					}
 				}
 			}
 		}
@@ -192,24 +244,16 @@ func findBelow(procs []proctree.Proc, root, pid int) (proctree.Proc, bool) {
 	return proctree.Proc{}, false
 }
 
-// workRuns says whether what the call started under the bound shell still runs: the shell became the job (another command line), or a process that was not there at the claim is below it.
+// workRuns says whether what the call started under the bound shell still runs: the shell became the job (another command line), or a process the claim started is alive (tree: below the shell, in its group, or seen
+// there before its parent ended).
 func (b handBind) workRuns(procs []proctree.Proc) bool {
 	if b.shell <= 1 {
 		return false
 	}
-	me, alive := proctree.Find(procs, b.shell)
-	if !alive {
-		return false
-	}
-	if me.Command != b.shellAt {
+	if me, alive := proctree.Find(procs, b.shell); alive && me.Command != b.shellAt {
 		return true
 	}
-	for _, d := range proctree.Descendants(procs, b.shell) {
-		if !b.before[d.PID] {
-			return true
-		}
-	}
-	return false
+	return len(b.tree(procs)) > 0
 }
 
 // handsWork reads the process list once (never under the lock), only when some ended hand claim has a shell to look at.

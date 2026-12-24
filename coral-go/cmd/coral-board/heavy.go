@@ -121,7 +121,7 @@ func cmdHeavy() {
 	attempt := 0
 retry:
 	for {
-		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "pattern": pattern, "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid(), "min_mem_mb": *minMem})
+		data, status, err := resourceCall("POST", "/"+*pool+"/claim", map[string]any{"subscriber_id": me, "note": "heavy run", "pattern": pattern, "parent_pid": os.Getppid(), "run_id": runID, "run_pid": os.Getpid(), "wait_pid": os.Getpid(), "min_mem_mb": *minMem}) // wait_pid: a wait that is killed is skipped at once (task #29235)
 		if err != nil || (status != http.StatusOK && status != http.StatusAccepted) {
 			resourceFail("Could not claim "+*pool, err, status, data)
 			return

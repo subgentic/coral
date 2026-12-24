@@ -72,7 +72,7 @@ func (s *Server) registerResources(r chi.Router, sess *routes.SessionsHandler) {
 		Procs: func() ([]proctree.Proc, bool) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			defer cancel()
-			return proctree.SnapshotCPU(ctx) // with each process's CPU share: a hold is kept only while something uses it (#14079)
+			return proctree.SnapshotGroups(ctx) // with each process's CPU share: a hold is kept only while something uses it (#14079); and its group, so a job that outlived its shell is still the claim's (task #29235)
 		},
 		IdleGrace: idleGraceFromEnv(),
 		Notify: func(agent, text string) { // an idle holder lost its slot: the Orchestrator of its team is told

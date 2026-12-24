@@ -37,5 +37,8 @@ func Snapshot(ctx context.Context) (procs []Proc, ok bool) { return nil, false }
 
 func SnapshotCPU(ctx context.Context) (procs []Proc, ok bool) { return Snapshot(ctx) }
 
+// SnapshotGroups: not read on Windows (no ps); ok is false, as for SnapshotCPU.
+func SnapshotGroups(ctx context.Context) (procs []Proc, ok bool) { return Snapshot(ctx) }
+
 // SnapshotLoad: not known on Windows.
 func SnapshotLoad(ctx context.Context) (procs []LoadProc, ok bool) { return nil, false }

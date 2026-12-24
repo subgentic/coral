@@ -113,6 +113,7 @@ type Claimant struct {
 	RunPID   int      // #21800: the process of that `claim --run` on the server's own computer (0: not known, or not local); a run whose process is gone is dropped on the next Reap, so a killed run frees the slot at once
 	Session  string   // #27179: the verified agent session the claim came from (the same name can be on two teams); "": not known
 	MinMemMB int      // task #28362: the least free memory (MB) the member that takes this claim must have, on top of its pool's own floor; 0: the pool's floor only
+	WaitPID  int      // task #29235: the process of the `claim --wait` that waits for this place, on the server's own computer (0: not known, or not local). A place whose waiting process is gone is skipped at once and never granted; cleared when the waiter has been told of its grant
 	RunID    string   // #21790: the id of one `claim --run` (its own, made by the CLI): a second ask from the same agent joins the entry, and the run that ends gives back only its own share of it. "": a plain claim
 }
 
@@ -815,6 +816,11 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 		}
 		if e.Waiting() {
 			e.Polled = q.now()
+			if who.Polls { // the command that asks now is the one that waits (task #29235): a new `claim --wait` after a killed one, or an ask that names no process
+				e.WaitPID = who.WaitPID
+			}
+		} else {
+			e.WaitPID = 0 // the agent has been told of its grant: the hold no longer stands on the command that waited for it
 		}
 		if who.Priority > e.Priority {
 			e.Priority = who.Priority
@@ -850,6 +856,9 @@ func (q *Queue) Claim(key string, who Claimant) (Result, error) {
 	q.entries = append(q.entries, e)
 	q.note("enqueued", e)
 	q.fill(key)
+	if !e.Waiting() {
+		e.WaitPID = 0 // granted at once: this answer tells it
+	}
 	res := q.resultOf(e)
 	err := q.save()
 	q.unlockEmit()
@@ -1250,6 +1259,12 @@ func (q *Queue) abandoned(e *Entry) bool {
 	return q.cfg.WaitStale > 0 && e.Waiting() && e.Claimant.Polls && !e.Polled.IsZero() && q.now().Sub(e.Polled) > q.cfg.WaitStale
 }
 
+// waiterGone says the `claim --wait` process a place or an untold grant stands on is surely gone (task #29235): killed, or ended with its shell. Not known (no process given, a claim from another computer) is never gone:
+// such a place is judged by its asking alone (abandoned).
+func (q *Queue) waiterGone(e *Entry) bool {
+	return e.WaitPID > 1 && q.cfg.PidAlive != nil && !q.cfg.PidAlive(e.WaitPID)
+}
+
 // resumedAfter is how long Reap may go unrun before the silence of the waiting commands is no longer held against them: twice the stale window, far past the 15 s tick and past a slow pass.
 func resumedAfter(stale time.Duration) time.Duration { return 2 * stale }
 
@@ -1310,7 +1325,13 @@ func (q *Queue) Reap() (ended []Entry, err error) {
 			keys[e.Resource] = true
 			continue
 		}
-		if e.Waiting() && e.Away.IsZero() && q.abandoned(e) { // a stopped `claim --wait` (#14170): its place is kept for the grace as for an agent that walked away, and skipped meanwhile; asking again clears it
+		if !e.Waiting() && !dead && q.waiterGone(e) { // granted to a `claim --wait` that was killed before it was told (task #29235): nobody knows of this hold, so it is not kept until its lease
+			q.noteWhy("gone", "waiter gone", e)
+			ended = append(ended, *e)
+			keys[e.Resource] = true
+			continue
+		}
+		if e.Waiting() && e.Away.IsZero() && (q.abandoned(e) || q.waiterGone(e)) { // a stopped `claim --wait` (#14170): its place is kept for the grace as for an agent that walked away, and skipped meanwhile; asking again clears it
 			e.Away = now.Add(DefaultAwayGrace)
 			q.note("away", e)
 			changed = true
@@ -1728,7 +1749,7 @@ func (q *Queue) bestWaiter(m string) *Entry {
 			if !q.eligible(x, m) {
 				continue // not this member's to take (its needs, a veto): a later entry of the line may be
 			}
-			if !x.Away.IsZero() || q.abandoned(x) { // an agent that is away is skipped (#13706): the slot goes to the next one who is here, and the absent one keeps its place at the front; so is one whose waiting command ended (#14170)
+			if !x.Away.IsZero() || q.abandoned(x) || q.waiterGone(x) { // an agent that is away is skipped (#13706): the slot goes to the next one who is here, and the absent one keeps its place at the front; so is one whose waiting command ended (#14170)
 				continue
 			}
 			if best == nil || q.before(x, best) {
