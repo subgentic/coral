@@ -3,7 +3,7 @@ const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','fold'], { newColumn: true }); // Compact: New in its own column (task #24523); only Needs you's rows are New, so only it gives New a column (task #24609: an empty 44 px track widened team Tasks' State)
 /* #22094: the approved Needs you list. Existing owners supply every action;
  * this view only groups, lays out and selects the rows already read by Inbox. Its rows are the shared row (inbox_row.js, goal #347, task #22404). */
-import { el, foldRow } from './dom_el.js';
+import { el } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
@@ -305,7 +305,7 @@ export function needsLedger(cfg) {
             actionNode = el('div', 'nl-actions nl-review-only'); actionNode.append(review);
         }
         const inline = !!(answerOnly || actionNode?.classList?.contains('nl-review-only')); // one compact action beside the strip, not a block of its own (task #26221)
-        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', foldable: isPermission || (isQuestion && !ask && !wait && (row.operatorAsk?.buttons || []).some(b => /^approve-(check|automation|queue-address)$/.test(b.action))), /* only an approval keeps its hover bar apart: a plain question's choices line holds it as before */ key, depth, title, cls: `nl-row${inline ? ' nl-inline-act' : ''}${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
+        const m = { kind: file ? 'item' : isPermission ? 'permission' : isQuestion ? 'question' : 'item', key, depth, title, cls: `nl-row${inline ? ' nl-inline-act' : ''}${isQuestion ? ' nl-question' : ''}${isPermission ? ' nl-permission' : ''}${file ? ' nl-file' : ''}${wait ? ' nl-waiting-agent' : ''}`, data: { 'needs-key': key, ...(file && cfg.fileCommented?.(row) ? { commented: '' } : {}) },
             select: selectOf([row], `Select ${safe(file ? title : name(row))}`), open: { run: n => openRow(row, n) }, context,
             body: extra.childNodes.length ? extra : undefined, choices: actionNode || undefined, status: (wait ? wait.chip : statusOf(row, isQuestion, isPermission, fresh)) || undefined, unread: fresh, seen: !fresh && !row.waitItem, // seen but not answered: the row stays, dimmed (task #27631)
              time: at(row) ? { at: at(row) } : undefined, actions: hover, more };
@@ -318,7 +318,6 @@ export function needsLedger(cfg) {
         const review = file ? row.review.reviewKey || `${row.review.team}:${row.review.id}` : '', askKey = row.operatorAsk ? askFeedbackKey(row.operatorAsk) : '', sig = inputOf(m, [fresh, review, askKey]);
         const kept0 = same(key, sig, m, [row]); if (kept0) { gloss(kept0, { server: cfg.server(row), board: about(row).team }, '.ir-name,.ir-quote-line,.ir-body'); return kept0; } // made from what it is made from now: the row on the page, not made again
         const node = modeRows.rowOf(m).row, box = alias(node, m, fresh);
-        if (isPermission || (isQuestion && !ask && !wait && (row.operatorAsk?.buttons || []).some(b => /^approve-(check|automation|queue-address)$/.test(b.action)) && node.querySelector('.nl-question-box, .ir-choices'))) foldRow(node, node.querySelector('.nl-body-extra') || node, node.querySelector('.nl-meta') || node.querySelector('.nl-body') || node, `needs/${key}`); if ((row.operatorAsk?.buttons || []).some(b => /^approve-(check|automation|queue-address)$/.test(b.action))) node.classList.add('autoc-ask'); if ((row.operatorAsk?.buttons || []).some(b => b.action === 'approve-automation')) node.classList.add('autoc-auto'); // every row is one compact line closed: a permission's command and buttons, a question's body show once it is opened (task #28842)
         if (file) node.dataset.inboxReview = review;
         if (askKey) node.dataset.inboxAsk = askKey;
         const old = kept(node, m, [row]); if (sig) inputs.set(old || node, sig); gloss(old || node, { server: cfg.server(row), board: about(row).team }, '.ir-name,.ir-quote-line,.ir-body'); if (old) return old; // the same row: the one on the page stays, with its glossary words and any action under way

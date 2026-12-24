@@ -355,7 +355,7 @@ function fill(s, cell, withDismiss = true, primaryOpen = false) {
             };
             more.addEventListener('click', e => { e.stopPropagation(); open = true; block.classList.add('is-open'); apply(); block.focus({ preventScroll: true }); });
             block.addEventListener('scroll', apply, { passive: true });
-            if (typeof ResizeObserver === 'function') { for (const o of cmdObservers) if (!o.block.isConnected) { o.ro.disconnect(); cmdObservers.delete(o); } /* a folded row's block is not drawn (task #28842): it reports no size change when it leaves the page, so a later block sweeps its observer away */ const ro = new ResizeObserver(() => { if (!block.isConnected) { ro.disconnect(); cmdObservers.delete(live); return; } apply(); }), live = { ro, block }; cmdObservers.add(live); ro.observe(block); cell._cmdObserver = ro; } // one observer per drawn block: it goes when the cell is drawn again (below) or the block leaves the page
+            if (typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => { if (!block.isConnected) { ro.disconnect(); return; } apply(); }); ro.observe(block); cell._cmdObserver = ro; } // one observer per drawn block: it goes when the cell is drawn again (below) or the block leaves the page
             gate = { clipped: () => !allowed(), apply };
         }
         if (browser) { const note = document.createElement('span'); note.className = 'inbox-trust-note inbox-browser-note'; note.textContent = BROWSER_NOTE; cell.append(note); } // what the one button does, and why the other two are not buttons (#14151)
@@ -447,7 +447,6 @@ export function rowActions(s) {
 }
 
 /** The Answer cell of a Needs you row: empty for a review or a run, for a viewer through the Hub, otherwise the one-time choices once they are read. `dismiss: false` leaves the Dismiss to the row's ⋯ menu (a phone's). */
-const cmdObservers = new Set(); // the command blocks' size observers still on, swept when their block has left the page
 export function answerCell(s, { dismiss = true, primaryOpen = false, omitCommandQuestion = false } = {}) {
     if (s.waiting_for_input && waitIgnored(s) && !s.sleeping && !s.archived) {
         const cell = document.createElement('span'); cell.className = 'inbox-answers';

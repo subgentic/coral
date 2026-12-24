@@ -6,7 +6,6 @@ const fs = require('node:fs');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
-const { openFolded } = require('./helpers/needs_ledger');
 
 const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This task could use your Chrome browser.', title: 'Claude wants to use your browser', ask_id: 'browser-ask', unnumbered: true, browser_menu: true, options: [{ n: 1, label: 'Install extension', action: 'select' }, { n: 2, label: 'Not now', action: 'select', selected: true }, { n: 3, label: "Don't ask again", action: 'select' }], ...extra });
 
@@ -45,7 +44,6 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             const rowButtons = () => ev(`[...document.querySelectorAll('#group-table-view .inbox-answers button:not(.inbox-dismiss)')].map(b => b.textContent)`);
             // a real click on a button of the row: scrolled into view, the point on it is the button itself, never something over it
             const click = async text => {
-                await openFolded(ev, waitFor); // task #28842: a permission row opens before its choices are drawn
                 await waitFor(`!document.querySelector('#group-table-view .inbox-answers button.inbox-arming')`, `${at}a freshly drawn Yes is armed after 400 ms (#14302)`, 3000).catch(() => {});
                 // a real pointer comes to the button before it presses: the row's choices are drawn while the row is hovered or focused (ir-choices-hover), so a press with no move raced the hover (task #27951)
                 const at0 = await ev(`(() => { const b = [...document.querySelectorAll('#group-table-view .inbox-answers button')].find(x => x.textContent === ${JSON.stringify(text)}); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
@@ -72,7 +70,6 @@ const MENU = (extra = {}) => ({ question: 'Claude wants to use your browser This
             check(/Claude wants to use your browser/.test(rowWords) && !/Notification:/.test(rowWords), `${at}the row's headline is what it asks, not the event's 'Notification:' prefix (#16658): ` + JSON.stringify(rowWords.slice(0, 120)));
             const note = await ev(`(() => { const n = document.querySelector('#group-table-view .inbox-answers .inbox-browser-note'); return n && n.textContent; })()`);
             check(note && /Not now: Claude goes on without browser tools; nothing is installed/.test(note) && /Dismiss only hides this notice; Claude keeps waiting/.test(note) && /open the agent/.test(note), `${at}the sentence says what Not now and Dismiss do and where the rest is (#17803): ` + JSON.stringify(note));
-            await openFolded(ev, waitFor); await ev(framesJs(2)); // task #28842: measured open, as a person presses it
             const geo = await ev(`(() => { const bs = [...document.querySelectorAll('#group-table-view .inbox-answers button:not(.inbox-dismiss)')].map(b => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width), left: Math.round(r.left), right: Math.round(r.right) }; }); const n = document.querySelector('#group-table-view .inbox-browser-note'); n.scrollIntoView({ block: 'center' }); const nr = n.getBoundingClientRect(); return { bs, vw: innerWidth, noteLeft: Math.round(nr.left), noteRight: Math.round(nr.right), wide: document.documentElement.scrollWidth > innerWidth + 1 }; })()`);
             check(geo.bs.every(b => b.left >= 0 && b.right <= geo.vw && b.w > 0) && geo.noteLeft >= 0 && geo.noteRight <= geo.vw && !geo.wide, `${at}the button and the sentence are on the screen, nothing sideways: ` + JSON.stringify(geo));
             if (mobile) check(geo.bs.every(b => b.h >= 44 && b.w >= 44), `${at}Not now is a 44 px target: ` + JSON.stringify(geo));

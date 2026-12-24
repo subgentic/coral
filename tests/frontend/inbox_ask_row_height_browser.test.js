@@ -20,10 +20,6 @@ const { removeBoards } = require('./helpers/board_cleanup');
         { id: 52, asker: 'Yes No Asker', text: '@Operator May I merge the export fix now? It changes how the nightly job names its files, and every report from tonight on gets the new name, so the old links in the team notes stop working until someone updates them.', buttons: [{ id: 1, label: 'Yes', action: 'reply', state: 'pending' }, { id: 2, label: 'No', action: 'reply', state: 'pending' }] },
         { id: 53, asker: 'Button Asker', text: '@Operator Which database should the notes app use? Each choice changes the setup the other agents follow.', buttons: [{ id: 1, label: 'Postgres', action: 'reply', state: 'pending' }, { id: 2, label: 'SQLite', action: 'reply', state: 'pending' }, { id: 3, label: 'Something else', action: 'reply', state: 'pending' }] },
         { id: 54, asker: 'Long Asker', text: LONG },
-        // task #28842: an approval of a check, an automation or a Deploys address is one compact line too, and its card or script shows once the row is opened
-        { id: 55, asker: 'Automation Asker', text: '@Operator [Coral] An automation waits for your approval: nightly-deps (team ' + team + '). It starts off.\nDescription: a daily run.\nStep 1: make test', buttons: [{ id: 1, label: 'Approve', action: 'approve-automation', arg: 'nightly-deps:' + 'a'.repeat(64), state: 'pending' }, { id: 2, label: 'Deny', action: 'deny-automation', arg: 'nightly-deps:' + 'a'.repeat(64), state: 'pending' }] },
-        { id: 56, asker: 'Check Asker', text: '@Operator [Coral] A custom check waits for your approval: disk-free.\nIt runs as Dev with the arguments "--days" in /Users/me/repo. SHA-256 ' + 'ab12'.repeat(16) + '.', buttons: [{ id: 1, label: 'Approve', action: 'approve-check', arg: 'disk-free:' + 'b'.repeat(64), state: 'pending' }, { id: 2, label: 'Deny', action: 'deny-check', arg: 'disk-free:' + 'b'.repeat(64), state: 'pending' }] },
-        { id: 57, asker: 'Address Asker', text: '@Operator [Coral] A Deploys stage reads an address: https://example.com/health\nApprove it to let Coral call it.', buttons: [{ id: 1, label: 'Approve', action: 'approve-queue-address', arg: 'stage:' + 'c'.repeat(64), state: 'pending' }, { id: 2, label: 'Deny', action: 'deny-queue-address', arg: 'stage:' + 'c'.repeat(64), state: 'pending' }] },
     ];
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -60,16 +56,6 @@ const { removeBoards } = require('./helpers/board_cleanup');
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('needs')).then(() => true)`);
             await expandGoals(ev, waitFor);
             await compare('Inbox Needs you', '#group-table-view');
-            // task #28842: each approval row opens with its Show details button: its buttons and words are drawn then, and not before
-            for (const [who, action, word] of [['Automation Asker', 'approve-automation', 'Approve'], ['Check Asker', 'approve-check', 'Approve'], ['Address Asker', 'approve-queue-address', 'Approve']]) {
-                const st = () => ev(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(x => x.textContent.includes(${JSON.stringify(who)})); if (!r) return null; const vis = n => !!n && n.getClientRects().length > 0, b = r.querySelector('[data-automation-action=approve], [data-check-action=approve]'); return { toggle: (r.querySelector('[data-automation-toggle]') || {}).textContent, approve: vis(b), words: vis(r.querySelector('.nl-question-box, .nl-other-text')) }; })()`);
-                await waitFor(`!!([...document.querySelectorAll('#group-table-view .nl-row')].find(x => x.textContent.includes(${JSON.stringify(who)}))?.querySelector('[data-automation-toggle]'))`, at + who + ': a Show details button', 8000);
-                const closed = await st();
-                check(closed && closed.toggle === 'Show details' && !closed.approve && !closed.words, `${at}${who}: closed it draws no Approve and no words: ` + JSON.stringify(closed));
-                await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(x => x.textContent.includes(${JSON.stringify(who)})).querySelector('[data-automation-toggle]').click(); true`);
-                await waitFor(`(() => { const r = [...document.querySelectorAll('#group-table-view .nl-row')].find(x => x.textContent.includes(${JSON.stringify(who)})); const b = r && r.querySelector('[data-automation-action=approve], [data-check-action=approve]'); return !!b && b.getClientRects().length > 0; })()`, `${at}${who}: Approve once the row is opened`, 8000);
-                await ev(`[...document.querySelectorAll('#group-table-view .nl-row')].find(x => x.textContent.includes(${JSON.stringify(who)})).querySelector('[data-automation-toggle]').click(); true`); // shut again: the later steps count the closed heights
-            }
             // one click (or tap) on the row's Answer opens the question: its whole words and its choices
             const dlg = `document.querySelector('dialog.inbox-ask-dialog[open]')`, offers = `[...(${dlg}?.querySelectorAll('.inbox-ask-offers-list button') || [])].map(b => b.textContent.trim())`;
             await ev(`document.querySelector('#group-table-view button[aria-label="Answer the question of Yes No Asker"]').click(); true`);
