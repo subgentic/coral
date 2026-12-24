@@ -60,13 +60,44 @@ func TestStampActorIsFromTheStreamOnAWriteOnly(t *testing.T) {
 	} {
 		h.HubUser = tc.hub
 		out := http.Header{ActorHeader: {"hub-user-ffffffff"}} // a copy the request carried is removed first
-		stampActor(out, h, tc.method)
+		stampActor(out, h, tc.method, "/api/anything")
 		if tc.want == "" {
 			assert.Empty(t, out.Values(ActorHeader), "%s %q", tc.method, tc.hub)
 		} else {
 			assert.Equal(t, []string{tc.want}, out.Values(ActorHeader), "%s %q", tc.method, tc.hub)
 		}
 	}
+}
+
+// #28912: GET /api/people and GET /api/people/me are the two reads that carry the actor; every other GET, and every HEAD, still does not.
+func TestStampActorIsOnTheTwoPeopleReadsAndNoOtherGet(t *testing.T) {
+	h := Header{HubUser: "hub-user-1234abcd"}
+	for _, tc := range []struct {
+		method, path string
+		want         bool
+	}{
+		{http.MethodGet, "/api/people", true},
+		{http.MethodGet, "/api/people/me", true},
+		{http.MethodGet, "/api/people/me/name", false},
+		{http.MethodGet, "/api/people/", false},
+		{http.MethodGet, "/api/people/other", false},
+		{http.MethodGet, "/api/sessions", false},
+		{http.MethodGet, "/API/people", false},
+		{http.MethodHead, "/api/people", false},
+		{http.MethodHead, "/api/people/me", false},
+		{http.MethodPut, "/api/people/me/name", true},
+	} {
+		out := http.Header{ActorHeader: {"hub-user-ffffffff"}}
+		stampActor(out, h, tc.method, tc.path)
+		if tc.want {
+			assert.Equal(t, []string{"hub-user-1234abcd"}, out.Values(ActorHeader), "%s %s", tc.method, tc.path)
+		} else {
+			assert.Empty(t, out.Values(ActorHeader), "%s %s", tc.method, tc.path)
+		}
+	}
+	out := http.Header{}
+	stampActor(out, Header{HubUser: ""}, http.MethodGet, "/api/people")
+	assert.Empty(t, out.Values(ActorHeader), "no well-formed label, no header, even on a people read")
 }
 
 // End to end, through a real tunnel: the id of the connection reaches the local server on HTTP, a Hub's forged copies are replaced, and two connections stamp their own ids.

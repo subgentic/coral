@@ -303,7 +303,7 @@ func (l *LocalHandler) serveHTTP(ctx context.Context, s *Stream) {
 	stampUploader(req.Header, h, h.Method, dec)
 	stampLinks(req.Header, s, h.Method, dec)
 	stampLink(req.Header, l.LinkID)
-	stampActor(req.Header, h, h.Method)
+	stampActor(req.Header, h, h.Method, dec)
 	redactRoute := l.redactFor(viewerTier(h))() && redactsRoute(h.Method, dec)
 	if redactRoute {
 		// A partial body could start inside a token: the whole reply is fetched and redacted.
