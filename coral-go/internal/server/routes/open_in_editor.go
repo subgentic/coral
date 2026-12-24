@@ -26,6 +26,17 @@ func revealCaller(r *http.Request) bool {
 	return !cloud.Tunneled(r) && humanInputCaller(r) && auth.IsDirectLocalPeer(r) && auth.PeerReason(r) == "" // the connection is Coral's own user's: Finder opens in that user's session (task #26500)
 }
 
+// desktopOpenRefusal is the one caller check of the routes that act on this computer's desktop (task #28939 item 5.2): opening a file in an editor and showing it in the file manager are the person at this computer's own dashboard (revealCaller, and a dashboard click, not a signed CLI, an API key or a Hub owner). It returns the refusal text, or "" for a caller that may. who is the text for a caller that is not that person, dash the text for one that is a person but not a dashboard click.
+func desktopOpenRefusal(r *http.Request, who, dash string) string {
+	if !revealCaller(r) {
+		return who
+	}
+	if kind, _ := r.Context().Value(callerKindKey{}).(string); kind != callerDashCookie && kind != callerDashNoCookie {
+		return dash
+	}
+	return ""
+}
+
 // ListEditors returns the desktop editors installed on this machine.
 // GET /api/system/editors
 func (h *SessionsHandler) ListEditors(w http.ResponseWriter, r *http.Request) {
@@ -33,7 +44,7 @@ func (h *SessionsHandler) ListEditors(w http.ResponseWriter, r *http.Request) {
 	reveal := ""
 	// Editors open on the machine running Coral, so they are only offered to a browser on that
 	// same machine (#3585: a proxied request, or any request with the setting on, is not local).
-	if auth.IsDirectLocal(r) {
+	if auth.IsDirectLocal(r) && desktopOpenRefusal(r, "x", "x") == "" { // and only to the person at this computer's dashboard: the list is what OpenInEditor accepts (task #28939 item 5.2)
 		editors = append(editors, installedEditors()...)
 	}
 	if revealCaller(r) {
@@ -47,8 +58,8 @@ func (h *SessionsHandler) ListEditors(w http.ResponseWriter, r *http.Request) {
 // resolve-path, so only files inside the agent's git root open.
 // POST /api/sessions/live/{name}/open-in-editor {filepath, session_id, editor}
 func (h *SessionsHandler) OpenInEditor(w http.ResponseWriter, r *http.Request) {
-	if !auth.IsDirectLocal(r) {
-		errForbidden(w, "Editors can only be opened from this computer")
+	if msg := desktopOpenRefusal(r, "Editors can only be opened by the person on this computer", "Open the file from this computer's dashboard"); msg != "" {
+		errForbidden(w, msg)
 		return
 	}
 	var body struct {
@@ -85,13 +96,8 @@ func (h *SessionsHandler) OpenInEditor(w http.ResponseWriter, r *http.Request) {
 // with the path as one argument, never through a shell.
 // POST /api/sessions/live/{name}/reveal-file {filepath, session_id}
 func (h *SessionsHandler) RevealFile(w http.ResponseWriter, r *http.Request) {
-	if !revealCaller(r) {
-		errForbidden(w, "Files can only be shown by the person on this computer")
-		return
-	}
-	kind, _ := r.Context().Value(callerKindKey{}).(string)
-	if kind != callerDashCookie && kind != callerDashNoCookie {
-		errForbidden(w, "Show the file from this computer's dashboard")
+	if msg := desktopOpenRefusal(r, "Files can only be shown by the person on this computer", "Show the file from this computer's dashboard"); msg != "" {
+		errForbidden(w, msg)
 		return
 	}
 	var body struct {

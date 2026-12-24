@@ -334,19 +334,55 @@ const textHubAutoAcceptBody = `the body is {"allow": true} or {"allow": false} a
 // dashboard rather than at `coral cloud connect`. With strict local auth an agent token is
 // already refused by the identity observer (operatorOnlyRoutes).
 func (h *CloudHandler) refuseSystemSetting(w http.ResponseWriter, r *http.Request) bool {
+	return !systemSettingCaller(w, r, systemSettingNeed{Same: h.sameUser, Dashboard: true})
+}
+
+// systemSettingNeed says what a handler of this computer's own settings asks of its caller (task #28939 item 5.3). Each site keeps the refusal code it always answered, so the dashboard's matching on them is unchanged.
+type systemSettingNeed struct {
+	// Same answers "is the caller the OS user Coral runs as"; nil, or "cannot tell", skips the check as the cloud routes do.
+	Same func(*http.Request) (same, supported bool)
+	// Dashboard: positively this computer's dashboard in a browser (not the command line, an agent token or a proxy), 403 local_dashboard_required otherwise.
+	Dashboard bool
+	// Person is the refusal text for a caller that is not a person (an agent with forged browser headers), 403 operator_only; "" skips the check.
+	Person string
+	// JSON: the body must be JSON (415 otherwise, requireJSON's answer).
+	JSON bool
+	// TunnelCode and TunnelText are the refusal for a request through Coral Hub: 403 with that code ("" = no code).
+	TunnelCode, TunnelText string
+}
+
+// systemSettingCaller is the one check for the /api/system settings that change how this computer runs: never through Coral Hub, never another OS user, from the dashboard when asked, a person when asked, JSON when asked. It writes the refusal and returns false, or returns true.
+func systemSettingCaller(w http.ResponseWriter, r *http.Request, need systemSettingNeed) bool {
 	const where = "This is set in the Coral dashboard on the computer running Coral"
-	if cloud.Tunneled(r) {
-		errForbidden(w, where+", not through Coral Hub")
-		return true
-	}
-	if same, supported := h.sameUser(r); supported && !same {
-		writeError(w, http.StatusForbidden, "other_user", where+", as the user Coral runs as")
-		return true
-	}
-	if r.Header.Get(cloud.CLIAuthHeader) == "" && localDashboard(r) {
+	if cloud.Tunneled(r) || viaTunnel(r) {
+		text := need.TunnelText
+		if text == "" {
+			text = where + ", not through Coral Hub"
+		}
+		if need.TunnelCode == "" {
+			errForbidden(w, text)
+		} else {
+			writeError(w, http.StatusForbidden, need.TunnelCode, text)
+		}
 		return false
 	}
-	writeError(w, http.StatusForbidden, "local_dashboard_required", where+": open Settings there")
+	if need.Same != nil {
+		if same, supported := need.Same(r); supported && !same {
+			writeError(w, http.StatusForbidden, "other_user", where+", as the user Coral runs as")
+			return false
+		}
+	}
+	if need.Dashboard && (r.Header.Get(cloud.CLIAuthHeader) != "" || !localDashboard(r)) {
+		writeError(w, http.StatusForbidden, "local_dashboard_required", where+": open Settings there")
+		return false
+	}
+	if need.JSON && !requireJSON(w, r) {
+		return false
+	}
+	if need.Person != "" && !humanInputCaller(r) {
+		writeError(w, http.StatusForbidden, "operator_only", need.Person) // a person only: never an agent with forged browser headers (#3634)
+		return false
+	}
 	return true
 }
 
@@ -386,15 +422,7 @@ func (h *CloudHandler) HubMode(w http.ResponseWriter, r *http.Request) {
 // RestartServer: POST /api/system/restart, on this computer only, from the dashboard,
 // and only where this process can restart itself (the desktop apps); 409 elsewhere.
 func (h *CloudHandler) RestartServer(w http.ResponseWriter, r *http.Request) {
-	if h.refuseSystemSetting(w, r) {
-		return
-	}
-	if !requireJSON(w, r) {
-		return
-	}
-	if !humanInputCaller(r) {
-		writeError( // a person only: never an agent with forged browser headers (#3634)
-			w, http.StatusForbidden, "operator_only", "only the Operator can restart Coral")
+	if !systemSettingCaller(w, r, systemSettingNeed{Same: h.sameUser, Dashboard: true, JSON: true, Person: "only the Operator can restart Coral"}) {
 		return
 	}
 	if h.Restart == nil {

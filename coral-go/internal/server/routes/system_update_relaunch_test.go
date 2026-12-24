@@ -132,6 +132,9 @@ func (e *relaunchEnv) do(h http.HandlerFunc, method, path, body string, hdr map[
 	for k, v := range hdr {
 		req.Header.Set(k, v)
 	}
+	if _, agent := hdr["X-Test-Not-A-Person"]; !agent && path == "/api/system/update/settings" {
+		req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, callerDashCookie)) // as the identity middleware marks this computer's dashboard (task #28939 item 5.3: changing a setting needs a person)
+	}
 	rec := httptest.NewRecorder()
 	h(rec, req)
 	var out map[string]any

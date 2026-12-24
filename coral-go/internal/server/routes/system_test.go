@@ -2,7 +2,9 @@ package routes
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -94,13 +96,13 @@ func TestDatabaseSecurityModeContract(t *testing.T) {
 		assert.Equal(t, "", status["migration_command"])
 	}
 
-	req := httptest.NewRequest(http.MethodPut, "/api/system/database-security", bytes.NewBufferString(`{"mode":"key_file","password":"leak"}`))
+	req := dashboardPut("/api/system/database-security", bytes.NewBufferString(`{"mode":"key_file","password":"leak"}`))
 	req.Header.Set("Content-Type", "application/json")
 	bad := httptest.NewRecorder()
 	r.ServeHTTP(bad, req)
 	assert.Equal(t, http.StatusBadRequest, bad.Code)
 
-	req = httptest.NewRequest(http.MethodPut, "/api/system/database-security", bytes.NewBufferString(`{"mode":"key_file"}`))
+	req = dashboardPut("/api/system/database-security", bytes.NewBufferString(`{"mode":"key_file"}`))
 	req.Header.Set("Content-Type", "application/json")
 	set := httptest.NewRecorder()
 	r.ServeHTTP(set, req)
@@ -114,7 +116,7 @@ func TestDatabaseSecurityModeContract(t *testing.T) {
 		original := []byte(`{"database_encryption":"key_file","key_file":"existing.key"}`)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, dbcrypt.BootstrapName), original, 0600))
 		clear := httptest.NewRecorder()
-		r.ServeHTTP(clear, httptest.NewRequest(http.MethodPut, "/api/system/database-security", bytes.NewBufferString(`{"mode":"disabled"}`)))
+		r.ServeHTTP(clear, dashboardPut("/api/system/database-security", bytes.NewBufferString(`{"mode":"disabled"}`)))
 		assert.Equal(t, http.StatusConflict, clear.Code)
 		after, err := os.ReadFile(filepath.Join(dir, dbcrypt.BootstrapName))
 		require.NoError(t, err)
@@ -423,4 +425,14 @@ func formatFloat(v any) string {
 
 func formatInt64(v int64) string {
 	return strconv.FormatInt(v, 10)
+}
+
+// dashboardPut is a PUT as this computer's dashboard sends it: a loopback browser fetch from the page itself, a person, JSON (task #28939 item 5.3).
+func dashboardPut(path string, body io.Reader) *http.Request {
+	r := httptest.NewRequest(http.MethodPut, "http://127.0.0.1:8420"+path, body)
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.Header.Set("Origin", "http://127.0.0.1:8420")
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.Header.Set("Content-Type", "application/json")
+	return r.WithContext(context.WithValue(r.Context(), callerKindKey{}, callerDashCookie))
 }

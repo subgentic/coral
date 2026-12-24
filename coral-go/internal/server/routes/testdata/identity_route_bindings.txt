@@ -425,5 +425,7 @@ PUT /api/sessions/live/{name}/file-content | token-session | operator-only
 PUT /api/sessions/live/{name}/icon | unbound | operator-only
 PUT /api/sessions/live/{name}/instructions | unbound | operator-only
 PUT /api/sessions/live/{name}/name-color | unbound | operator-only
+PUT /api/system/database-security | token-session | operator-only
+PUT /api/system/update/settings | token-session | operator-only
 PUT /api/teams/detail/{name}/daily-knowledge | token-session | operator-only
 PUT /api/teams/detail/{name}/daily-knowledge/auto-apply | token-session | operator-only

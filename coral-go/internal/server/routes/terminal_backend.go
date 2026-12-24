@@ -34,14 +34,7 @@ func backendChoice() bool {
 // refusePersonSystemSetting is refuseSystemSetting plus a person: an agent's token never
 // passes, whatever browser headers it sends.
 func (h *CloudHandler) refusePersonSystemSetting(w http.ResponseWriter, r *http.Request) bool {
-	if h.refuseSystemSetting(w, r) {
-		return true
-	}
-	if !humanInputCaller(r) {
-		writeError(w, http.StatusForbidden, "operator_only", "only the Operator can change the terminal backend")
-		return true
-	}
-	return false
+	return !systemSettingCaller(w, r, systemSettingNeed{Same: h.sameUser, Dashboard: true, Person: "only the Operator can change the terminal backend"})
 }
 
 // TerminalBackend: GET/PUT /api/system/terminal-backend. PUT {"backend": "tmux"|"pty"} saves

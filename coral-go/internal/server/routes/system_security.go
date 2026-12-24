@@ -59,6 +59,9 @@ func (h *SystemHandler) DatabaseSecurityStatus(w http.ResponseWriter, r *http.Re
 // SetDatabaseSecurity changes only the saved mode. It never accepts a
 // password/key and takes effect after a successful restart/unlock.
 func (h *SystemHandler) SetDatabaseSecurity(w http.ResponseWriter, r *http.Request) {
+	if !systemSettingCaller(w, r, systemSettingNeed{Same: h.same, Dashboard: true, JSON: true, Person: "only the Operator can change the database security setting"}) {
+		return
+	}
 	var raw map[string]json.RawMessage
 	if !readJSON(w, r, &raw) {
 		return

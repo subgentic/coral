@@ -147,6 +147,7 @@ func (s *Server) useMiddleware(r *chi.Mux) {
 	s.goBackground(func(ctx context.Context) { RunMemberGrantSweeper(ctx, s.boardStore, linkCap, memberGrantSweepEvery) })
 	// Through Coral Hub, no path under the home directory and no hidden file names (#3559).
 	r.Use(routes.HubPaths)
+	r.Use(routes.HubTargetByList(s.ownHubServerID)) // acting on one agent or team through the hub: the server the hub names must be this one, for every route in tunnel.HubTargetPatterns (#16032, task #28939 item 5.4)
 	// While Coral listens on this computer only, a request that came through a proxy is worth a warning (never a refusal) (#21527).
 	r.Use(s.watchForProxy)
 	// NOTE: middleware.RealIP was intentionally removed. It rewrites r.RemoteAddr
@@ -364,6 +365,12 @@ func (s *Server) newRouteHandlers() *routeHandlers {
 	routes.ProtectDataDir(s.cfg.CoralDir())
 	sysHandler := routes.NewSystemHandler(s.db, s.cfg)
 	s.sysHandler = sysHandler
+	sysHandler.SetPeerCheck(func(r *http.Request) (bool, bool) { // the settings routes refuse another OS user (task #28939 item 5.3)
+		if s.cloudHandler == nil {
+			return false, false
+		}
+		return s.cloudHandler.SameUser(r)
+	})
 	sysHandler.SetPasswordSet(s.keyStore.PasswordSet)
 	sessHandler.SetRequireDevice(routes.RequireTrustedDeviceFromSettings(store.NewSessionStore(s.db))) // a terminal frame through the Hub cannot be signed (#21883)
 	sessHandler.SetPiModelCheck(sysHandler.PiModelProblem)                                             // a Pi model that Pi does not list is said so at launch (#11105)
@@ -443,7 +450,6 @@ func (s *Server) newRouteHandlers() *routeHandlers {
 // registerSessions: the live-session, agent task, note, event and WebSocket routes.
 func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	sessHandler := h.sess
-	hubTarget := routes.HubTargetGuard(s.ownHubServerID) // typing into an agent through the hub: the hub names the server it routed to, and it must be this one (#16032)
 	// Live sessions
 	r.Get("/api/sessions/resolve", sessHandler.ResolveByPIDs)
 	r.Get("/api/sessions/live", sessHandler.List)
@@ -471,20 +477,20 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.Get("/api/sessions/live/{name}/git", sessHandler.Git)
 	r.Get("/api/sessions/live/{name}/branches", sessHandler.Branches)
 	r.Get("/api/sessions/live/{name}/branches/detail", sessHandler.BranchDetail) // one branch: its commits and changed files over the base (#17543)
-	r.With(hubTarget).Post("/api/sessions/live/{name}/send", sessHandler.Send)
+	r.Post("/api/sessions/live/{name}/send", sessHandler.Send)
 	r.Delete("/api/sessions/live/{name}/held/{id}", sessHandler.CancelHeld)
-	r.With(routes.RefuseSignInLink, hubTarget).Post("/api/sessions/live/{name}/goal", sessHandler.RequestGoal)
+	r.With(routes.RefuseSignInLink).Post("/api/sessions/live/{name}/goal", sessHandler.RequestGoal)
 	s.goalMetrics = routes.NewGoalMetricsHandler(s.db)
 	r.Get("/api/goals/metrics", s.goalMetrics.Metrics)
 	callMetrics := routes.NewCallMetricsHandler(s.db)
 	callMetrics.Register(r)
-	r.With(hubTarget).Post("/api/sessions/live/{name}/keys", sessHandler.Keys)
+	r.Post("/api/sessions/live/{name}/keys", sessHandler.Keys)
 	r.Post("/api/sessions/live/{name}/resize", sessHandler.Resize)
-	r.With(hubTarget).Post("/api/sessions/live/{name}/kill", sessHandler.Kill)
+	r.Post("/api/sessions/live/{name}/kill", sessHandler.Kill)
 	r.Get("/api/sessions/live/{name}/waiting", sessHandler.ListWaiting)             // what waits for the agent: its unread board messages and the last send not typed (#7727)
 	r.Post("/api/sessions/live/{name}/waiting/send", sessHandler.SendWaitingNow)    // Send now (#7727)
 	r.Post("/api/sessions/live/{name}/waiting/dismiss", sessHandler.DismissWaiting) // Dismiss: mark the listed messages read for the agent without typing anything (#12713)
-	r.With(hubTarget).Post("/api/sessions/live/{name}/restart", sessHandler.Restart)
+	r.Post("/api/sessions/live/{name}/restart", sessHandler.Restart)
 	r.Post("/api/sessions/live/{name}/model", sessHandler.SwitchModel) // the live model and thinking-level switch (#4969)
 	r.Post("/api/sessions/live/{name}/resume", sessHandler.Resume)
 	r.Post("/api/sessions/live/{name}/notices/pause", sessHandler.PauseNotices)   // hold Coral's notices to one agent (#11387): the Operator's, the owner's through the Hub
@@ -528,12 +534,12 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 
 	// Team sleep/wake
 	r.Get("/api/sessions/live/team/{boardName}/sleep-status", sessHandler.SleepStatus)
-	r.With(hubTarget).Post("/api/sessions/live/team/{boardName}/sleep", sessHandler.Sleep)
-	r.With(hubTarget).Post("/api/sessions/live/team/{boardName}/wake", sessHandler.Wake)
+	r.Post("/api/sessions/live/team/{boardName}/sleep", sessHandler.Sleep)
+	r.Post("/api/sessions/live/team/{boardName}/wake", sessHandler.Wake)
 
 	// Individual session sleep/wake
-	r.With(hubTarget).Post("/api/sessions/live/{sessionID}/sleep", sessHandler.SleepSession)
-	r.With(hubTarget).Post("/api/sessions/live/{sessionID}/wake", sessHandler.WakeSession)
+	r.Post("/api/sessions/live/{sessionID}/sleep", sessHandler.SleepSession)
+	r.Post("/api/sessions/live/{sessionID}/wake", sessHandler.WakeSession)
 	r.Get("/api/sessions/live/{sessionID}/agent-candidate", sessHandler.AgentCandidate) // #391: Operator only (operatorOnlyRoutes)
 	r.Post("/api/sessions/live/{sessionID}/record-agent", sessHandler.RecordAgent)
 	r.Post("/api/sessions/record-agents", sessHandler.RecordAgents)
@@ -598,8 +604,8 @@ func (s *Server) registerSessions(r *chi.Mux, h *routeHandlers) {
 	r.With(routes.RedactSignInLink).Post("/api/sessions/live/{name}/events", sessHandler.CreateEvent)
 	r.With(routes.RedactSignInLink).Post("/api/sessions/live/{name}/turn-end", sessHandler.TurnEndHandoff)
 	r.With(routes.RedactSignInLink).Post("/api/sessions/live/{name}/pending-tool", sessHandler.SetPendingTool)
-	r.With(hubTarget).Post("/api/sessions/live/{name}/answer-prompt", sessHandler.AnswerPrompt)
-	r.With(hubTarget).Post("/api/sessions/live/{name}/dismiss-wait", sessHandler.DismissWait)
+	r.Post("/api/sessions/live/{name}/answer-prompt", sessHandler.AnswerPrompt)
+	r.Post("/api/sessions/live/{name}/dismiss-wait", sessHandler.DismissWait)
 	r.Post("/api/sessions/live/{name}/auto-sleep", sessHandler.AutoSleepOpt)
 	r.Post("/api/sessions/live/{name}/keep-full-access", sessHandler.KeepFullAccessOpt)
 	r.Get("/api/launch-disclosure", sessHandler.GetLaunchDisclosure)                                          // #14353: the first-launch notice, owner only

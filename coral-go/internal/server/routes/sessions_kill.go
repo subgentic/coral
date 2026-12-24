@@ -13,7 +13,9 @@ import (
 	"github.com/subgentic/coral/internal/agent"
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/board"
+	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/ptymanager"
+	"github.com/subgentic/coral/internal/store"
 )
 
 // Kill terminates a tmux session.
@@ -30,10 +32,22 @@ func (h *SessionsHandler) Kill(w http.ResponseWriter, r *http.Request) {
 		writeSessionIDRequired(w)
 		return
 	}
+	// The row the session id names, read once and BEFORE anything changes (task #28939 item 5.1). The route name must be that agent's: a mismatched pair used to remove one agent's row and end another's terminal. Row gone (the terminal may still be there), sleeping and stopped rows all go on as before.
+	var found *store.LiveSession
+	if body.SessionID != "" {
+		if ls, err := h.ss.GetLiveSession(r.Context(), body.SessionID); err == nil && ls != nil {
+			found = ls
+		}
+	}
+	if found != nil && !killNameMatches(found, name) {
+		slog.Warn("kill refused: the name is not the session's", "session_id", body.SessionID, "route_name", name, "stored_name", found.AgentName)
+		writeError(w, http.StatusConflict, "session_target_mismatch", errSessionTargetMismatch)
+		return
+	}
 	if _, ok := collabCaller(r); ok { // a server collaborator may end any agent on the server; the creator is kept in the Activity row (#28585)
 		team := ""
-		if ls, err := h.ss.GetLiveSession(r.Context(), body.SessionID); err == nil && ls != nil && ls.BoardName != nil {
-			team = *ls.BoardName
+		if found != nil && found.BoardName != nil {
+			team = *found.BoardName
 		}
 		noteCollabAction("kill", body.SessionID, team, name, collabCreator(r, h.bs, "session", body.SessionID, team), r)
 	}
@@ -200,4 +214,9 @@ func (h *SessionsHandler) putSubscriptionBack(ctx context.Context, sub *board.Su
 		return
 	}
 	writeBoardStateFile(sub.SessionName, sub.Project, sub.JobTitle, h.cfg)
+}
+
+// killNameMatches reports whether the route name is the one of the live row it kills: the stored agent name or the canonical terminal name (type-<id>), the two spellings validateExactLiveTarget accepts. Task #28939 item 5.1.
+func killNameMatches(ls *store.LiveSession, name string) bool {
+	return name == ls.AgentName || name == naming.SessionName(ls.AgentType, ls.SessionID)
 }
