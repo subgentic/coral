@@ -32,6 +32,8 @@ type TmuxBackend struct {
 	sessions map[string]*tmuxSession // keyed by session name
 	tails    map[string]*logTail     // keyed by session name; one tail per session
 
+	recovering sync.Map // session name -> *sync.Mutex: one recoverSession per name at a time (#28928)
+
 	untrackSampler func() // ends the descendant sampler's look at this backend's panes (Close)
 }
 
@@ -332,7 +334,20 @@ func (b *TmuxBackend) AgentPIDs() []int {
 // recoverSession discovers a session from live tmux panes and registers it
 // in the in-memory map. This handles the post-restart case where tmux sessions
 // survive but TmuxBackend's map is empty. Returns the recovered session or nil.
+//
+// One recovery per name at a time (#28928): two tabs reconnecting after a restart each found the map empty and each ran close-then-pipe, so one could close the pipe
+// the other had just opened. The second caller waits, then takes the session the first registered.
 func (b *TmuxBackend) recoverSession(name string) *tmuxSession {
+	mu, _ := b.recovering.LoadOrStore(name, &sync.Mutex{})
+	lock := mu.(*sync.Mutex)
+	lock.Lock()
+	defer lock.Unlock()
+	b.mu.RLock()
+	existing := b.sessions[name]
+	b.mu.RUnlock()
+	if existing != nil {
+		return existing
+	}
 	ctx := context.Background()
 	panes, err := b.client.ListPanes(ctx)
 	if err != nil {

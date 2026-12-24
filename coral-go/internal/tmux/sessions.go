@@ -222,9 +222,11 @@ func (c *Client) SetEnvironment(ctx context.Context, session, key, value string)
 	return err
 }
 
-// PipePane sets up pipe-pane logging for a tmux session.
+// PipePane sets up pipe-pane logging for a tmux session: afterwards the pane's output goes to logFile, whatever its pipe was before. It is safe to call again on a pane that already has a pipe.
+// It must not use -o: that is tmux's toggle, which on a pane that already has a pipe closes it and opens none (the same call three times gave pane_pipe 1, 0, 1), so a wake of a
+// still-running agent switched its log off (#28928). Without -o an existing pipe is replaced by the new one, and the command appends (cat >>), so nothing already logged is lost.
 func (c *Client) PipePane(ctx context.Context, target, logFile string) error {
-	_, err := c.run(ctx, "pipe-pane", "-t", target, "-o", pipePaneCommand(logFile))
+	_, err := c.run(ctx, "pipe-pane", "-t", target, pipePaneCommand(logFile))
 	return err
 }
 
