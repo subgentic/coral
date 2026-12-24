@@ -372,9 +372,16 @@ func openTranscript(path, agentType string) (*os.File, error) {
 	return openTranscriptFile(path)
 }
 
+// transcriptOpens counts transcript files opened for reading (the work-count checks of the scale harness, task #29004: status must open none for a sleeping agent).
+var transcriptOpens atomic.Int64
+
+// TranscriptOpens is how many transcript files this process has opened for reading since it started.
+func TranscriptOpens() int64 { return transcriptOpens.Load() }
+
 // openTranscriptFile opens path, through transcriptlink.OpenRollout when it is inside Codex's
 // sessions folder.
 func openTranscriptFile(path string) (*os.File, error) {
+	transcriptOpens.Add(1)
 	if filepath.Base(filepath.Dir(filepath.Dir(path))) == "pi-sessions" { // a Pi session's file, in a folder the agent can write: through a root, never a link
 		return openPiTranscript(path)
 	}
