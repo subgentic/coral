@@ -1,3 +1,4 @@
+import { copyWithToast } from './copied_note.js';
 import { responseUpdateError } from './server_base.js';
 import { cachedServerAccess } from './hub_access.js';
 /* Changed files panel — load and render per-agent file diffs */
@@ -6,7 +7,7 @@ import { state } from './state.js';
 import { isSignedOut } from './overload.js';
 import { worktreeMode, setWorktreeMode } from './agent_file_api.js';
 import { deriveSessionState } from './render.js';
-import { copyText, escapeHtml, escapeAttr, showToast, refusedTooLarge } from './utils.js';
+import { escapeHtml, escapeAttr, refusedTooLarge } from './utils.js';
 import { registerActions, textOf } from './actions.js';
 import { initFilesSourcePicker, syncFilesSourceTeam } from './team_artifacts.js';
 import { fileIconHtml } from './file_explorer.js';
@@ -250,7 +251,7 @@ export function updateChangedFileCount(count) {
 }
 
 export function copyFilePath(filepath) {
-    copyText(filepath).then(ok => showToast(ok ? 'Path copied' : 'Could not copy the path', !ok));
+    copyWithToast(filepath, 'Path copied', 'Could not copy the path');
 }
 
 function getStatusLabel(status) {

@@ -2,7 +2,7 @@
  * running here: the file is read through that agent's own file-content route, which keeps it inside the agent's folder and refuses the files the route refuses everywhere (#3794). With no running
  * agent the result stays plain text, as it was. The text is shown as text (textContent, no markup from it). */
 import { serverFetch, sessionServer } from './server_base.js';
-import { attachDialogFocus } from './dialog_focus.js';
+import { openNativeDialog } from './modal_chrome.js';
 import { importOnce } from './import_once.js';
 
 /** Turn the paths in the text of `host` (its text nodes outside a link) into buttons that open the file. `session` is the live agent that did the work. */
@@ -28,9 +28,8 @@ export async function openResultFile(session, rel) {
     const dlg = document.createElement('dialog'); dlg.className = 'task-result-file';
     const head = document.createElement('h3'); head.textContent = rel;
     const body = document.createElement('pre'); body.className = 'task-result-file-text'; body.textContent = 'Loading…'; body.style.cssText = 'max-height:60vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere'; // a long file scrolls inside the dialog
-    const close = document.createElement('button'); close.type = 'button'; close.className = 'btn'; close.textContent = 'Close'; close.onclick = () => dlg.close();
-    dlg.append(head, body, close); dlg.addEventListener('close', () => dlg.remove());
-    document.body.append(dlg); attachDialogFocus(dlg); dlg.showModal();
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'btn'; close.textContent = 'Close'; close.dataset.dialogClose = '';
+    openNativeDialog({ dialog: dlg, children: [head, body, close], backdrop: false });
     try {
         const qs = new URLSearchParams({ filepath: rel });
         if (session.session_id) qs.set('session_id', session.session_id);

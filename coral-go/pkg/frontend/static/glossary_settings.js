@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 import { el as node } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 const { readGlossary, writeGlossary, glossaryWritable, glossaryAllowed, glossaryContext } = await importOnce('./glossary_data.js');
@@ -74,7 +75,7 @@ async function editWord(word, term = '') {
     if (word && !readonly) dialog.append(button('Remove word', async () => {
         close(); await removeWord(word, () => editWord(word));
     },'btn btn-danger'));
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true}); document.body.append(dialog); dialog.showModal();
+     openNativeDialog({ dialog: dialog, backdrop: false });
     if (word?.new && glossaryWritable(context.server)) writeGlossary(context.server,context.board,'POST',`/${word.id}/seen`).then(()=>openGlossary(context)).catch(()=>{});
 }
 

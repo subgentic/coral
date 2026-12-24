@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* Coral artifact rendering for the preview pane (manifests, reports, media, sandboxed HTML) */
 
 import { renderJSONPreview } from './preview_json.js';
@@ -21,8 +22,7 @@ const MAX_ARTIFACT_MANIFEST_ENTRIES = 200;
 function _sizeLabel(bytes) {
     if (!Number.isFinite(bytes) || bytes < 0) return 'unknown size';
     if (bytes < 1024) return `${bytes} bytes`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return formatBytes(bytes);
 }
 
 // A file we do not preview says what it is in words (task #23280): the list's Type column uses the same table (artifact_kinds.js, task #23301).

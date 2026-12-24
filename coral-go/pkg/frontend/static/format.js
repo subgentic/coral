@@ -125,3 +125,12 @@ export function plural(n, one, many = one + 's', { localized = false } = {}) {
 
 /** What an empty Analytics chart or table says: what makes data appear, and, unless the range is already the longest (30 days, `month`), to try a longer one (#10521). */
 export const noDataWords = (period, lead = 'No data in this range yet.') => `${lead} It appears once an agent has done some work${period === 'month' ? '.' : '; try a longer range.'}`;
+
+/** Binary byte counts; callers choose precision and labels without copying the arithmetic. */
+export function formatBytes(n, { decimals = 1, units = 'KB', empty = '', maxUnit = 2, minUnit = 0 } = {}) {
+    if (n == null || !Number.isFinite(Number(n))) return empty;
+    const value = Number(n), names = units === 'KiB' ? ['B', 'KiB', 'MiB', 'GiB', 'TiB'] : ['B', 'KB', 'MB', 'GB', 'TB'];
+    let unit = Math.min(Math.max(0, minUnit), names.length - 1);
+    while (unit < Math.min(maxUnit, names.length - 1) && value >= 1024 ** (unit + 1)) unit++;
+    return `${unit ? (value / 1024 ** unit).toFixed(decimals) : value} ${names[unit]}`;
+}

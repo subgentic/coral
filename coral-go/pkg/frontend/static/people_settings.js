@@ -1,3 +1,4 @@
+import { agoText } from './when_text.js';
 /* Settings: "Your name on this Coral" and "People on this Coral" (task #25340, the approved mock part 6). On a shared Coral (someone has used it through a Hub) the first Settings pane starts with the name
  * of the person looking and, at this computer, everyone who has used this Coral: their mark and name, where they come from (set by Coral), who gave the name, when last active, and a Rename button. The
  * person at this computer can correct any name (an empty name goes back to "Operator"); a Coral Hub person's email is not typed here. Through a Hub the pane shows only the person's own name. A Coral
@@ -14,13 +15,7 @@ const SET_WORDS = { here: 'set here', self: 'typed by them' };
 const PENCIL = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
 function ago(iso) {
-    const t = Date.parse(iso || '');
-    if (!Number.isFinite(t)) return '—';
-    const min = Math.floor((Date.now() - t) / 60000);
-    if (min < 1) return 'now';
-    if (min < 60) return `${min} min ago`;
-    if (min < 24 * 60) return `${Math.floor(min / 60)} h ago`;
-    return new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' });
+    return agoText(Date.parse(iso || ''), { floor: 'now', fallback: '—', dateAfterDays: 1, date: t => new Date(t).toLocaleDateString([], { day: 'numeric', month: 'short' }) });
 }
 
 function nameWords(p) {

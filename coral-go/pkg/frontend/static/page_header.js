@@ -1,3 +1,4 @@
+import { copyWithToast } from './copied_note.js';
 /* One page header for every list page (design guidelines 4.2, #15814): two rows, the same order everywhere.
  *
  *   Row 1:  Title  count                                  [More]  [Primary]
@@ -14,7 +15,6 @@
  *   docs:      an agent_docs topic: a Docs button between More and the Primary (docs_link.js, task #24946) */
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
-import { copyText, showToast } from './utils.js';
 const { docsButton } = await importOnce('./docs_link.js'); // loaded once (it registers its action), like the other lazy parts
 const { moreMenu } = await importOnce('./more_menu.js');
 const { agentCopyText } = await importOnce('./agent_doc_map.js');
@@ -30,7 +30,7 @@ export function pageHeader(row, { idp, more = [], agentCopy = null, docs = '' } 
     row.querySelector(':scope > .page-header-actions')?.remove();
     const primary = row.querySelector(':scope > .team-tb-action'); // the toolbar's create button, drawn again at each draw
     const items = [...more];
-    if (agentCopy) items.push({ label: COPY_FOR_AGENT, title: 'Copy this page’s command and where an agent reads about it', separatorBefore: items.length > 0, run: () => copyText(agentCopyText(agentCopy.key, typeof agentCopy.subject === 'function' ? agentCopy.subject() : agentCopy.subject || '')).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok)) });
+    if (agentCopy) items.push({ label: COPY_FOR_AGENT, title: 'Copy this page’s command and where an agent reads about it', separatorBefore: items.length > 0, run: () => copyWithToast(agentCopyText(agentCopy.key, typeof agentCopy.subject === 'function' ? agentCopy.subject() : agentCopy.subject || ''), 'Copied: paste it to an agent', 'Could not copy') });
     const group = document.createElement('div'); group.className = 'page-header-actions';
     if (items.length) group.append(moreMenu(`${idp || 'page'}-more`, items, { label: 'More actions', wrapClass: 'page-header-more', menuClass: 'page-header-more-menu' }));
     if (docs) group.append(docsButton(docs));

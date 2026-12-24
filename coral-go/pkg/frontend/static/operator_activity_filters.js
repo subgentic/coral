@@ -94,7 +94,7 @@ export const loadFilters = () => {
     return hasField ? f : { ...f, important: true };
 };
 /** Kept always, Everything too: removing the record would bring Important back on the next page. */
-export const saveFilters = f => { try { browserLocal.set(storageKey('inbox-activity'), JSON.stringify({ ...clean(f), q: '' })); } catch { /* storage unavailable: the choice lasts until the page is closed */ } };
+export const saveFilters = f => { try { browserLocal.setJson(storageKey('inbox-activity'), { ...clean(f), q: '' }); } catch { /* storage unavailable: the choice lasts until the page is closed */ } };
 
 const stamp = r => Date.parse(r.at || '') || 0;
 

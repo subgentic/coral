@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* Inbox Artifacts only: the shared row table, server sorting, goal groups and the phone fact strip.
  * Team/agent/task/goal artifact tables keep their own adapter. All names and facts enter as text or owned DOM nodes. */
 const { artifactTypeTone } = await importOnce('./artifact_icon_kind.js');
@@ -23,7 +24,7 @@ const button = (text, run, cls = 'btn btn-small') => { const b = el('button', cl
 // On phones the value comes first in a reversed flex row. When space runs out, the key wraps to a clipped second line. The accessible name stays whole (#27475).
 const keyed = (key, value, run, cls) => { const b = button('', run, cls + ' atc-keyed'); const box = el('span', 'atc-in'); box.append(el('span', 'atc-key', key), el('span', 'atc-val', value)); b.append(box); b.setAttribute('aria-label', key + value); b.title = key + value; return b; };
 const status = (words, review = 'To review') => /Approved/.test(words) ? {text:'✓ Approved',tone:'green'} : /denied|refused/i.test(words) ? {text:'× Denied',tone:'red'} : /Changes requested/.test(words) ? {text:'↺ Sent back',tone:'amber'} : /Saved/.test(words) ? {text:'Saved',tone:'neutral'} : /review|decision/i.test(words) ? {text:review,tone:/Read/.test(words)?'neutral':'blue'} : words ? {text:words,tone:'neutral'} : null;
-const sizeWords = n => { const b = Number(n); return n == null || !Number.isFinite(b) ? '' : b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${Math.round(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`; }; // inbox mock v4: 48 KB, 1.2 MB (task #22620)
+const sizeWords = n => formatBytes(n, { decimals: Number(n) >= 1048576 ? 1 : 0 }); // inbox mock v4: 48 KB, 1.2 MB (task #22620)
 const fileKind = item => /html/.test(item.media_type || '') ? 'html' : /^image/.test(item.media_type || '') ? 'image' : /csv|spreadsheet/.test(item.media_type || '') ? 'table' : 'doc';
 // A list narrower than this (the side panel is open beside it) reads in the phone row layout: the facts (type, size, goal) under the name, not columns that drop away until nothing is left (task #23301).
 const NARROW_PX = 600;
@@ -51,9 +52,9 @@ export function artifactsTable(cfg) {
     if(v.context!==cfg.selectable.contextKey){v.context=cfg.selectable.contextKey;v.goals=new Map();}
     list.classList.toggle('ir-table', !phone);list.classList.toggle('ir-narrow', phone && !isPhoneLayout());list.classList.toggle('ia-noteam',!!cfg.noTeam);if(phone)list.setAttribute('role','list');else list.setAttribute('role','table');
     list.setAttribute('aria-label', cfg.label); if (!phone && Number.isFinite(cfg.total)) list.setAttribute('aria-rowcount', String(cfg.total + 1)); else list.removeAttribute('aria-rowcount');
-    let saved = null; try { saved = JSON.parse(browserLocal.get(SORT_KEY)); } catch { /* use newest */ }
+    let saved = null; try { saved = browserLocal.getJson(SORT_KEY, null); } catch { /* use newest */ }
     st.sort ||= saved && SORT_WORDS[saved.key] && ['asc','desc'].includes(saved.dir) ? saved : {key:'updated',dir:'desc'};
-    const order = (key,dir) => { st.sort={key,dir}; browserLocal.set(SORT_KEY,JSON.stringify(st.sort)); cfg.onPageSort(SORT_WORDS[key][dir==='desc'?1:0]); };
+    const order = (key,dir) => { st.sort={key,dir}; browserLocal.setJson(SORT_KEY, st.sort); cfg.onPageSort(SORT_WORDS[key][dir==='desc'?1:0]); };
     const eligible = item => cfg.selectable.canSelect(item);
     const sync = () => {
         if(!phone&&cfg.controlsHost&&!cfg.controlsHost.classList.contains('team-toolbar-selecting'))cfg.controlsHost.style.setProperty('--artifact-toolbar-height',cfg.controlsHost.getBoundingClientRect().height+'px');

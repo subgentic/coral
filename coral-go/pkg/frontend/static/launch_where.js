@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 /* The shared "Where" step of a launch (#20388, mock #20111), for New agent, New team and New terminal: the computer it runs on (with change), the recent repos on THAT computer with their branch and state, the branch it works on
  * (this folder as it is, a new worktree, a worktree that exists, another branch), and the setup check pinned above the footer: each item with a plain reason and, where there is one, the fix a click away. Everything is asked of the
  * computer the launch is for (through the per-computer routes: GET /api/launch/where and /api/launch/check, and cli-check for the agent's CLI), never of this one. Words from a computer are text, never markup.
@@ -64,8 +65,7 @@ export async function mountLaunchWhere(kind) {
     const where = node('div', 'launch-where-computer'); where.dataset.launchWhereComputer = kind;
     (row || input).before(where); // the computer comes first: everything below is that computer's
     const p = panels[kind] = { host, kind, input, computer: where, choice: 'here', name: '', base: '', folder: '', folderEdited: false, other: '', existing: '', confirmCheckout: false, refresh: () => refresh(p) };
-    let timer = 0;
-    const later = () => { clearTimeout(timer); timer = setTimeout(() => refresh(p), 350); };
+    const later = debounce(() => refresh(p), 350);
     input.addEventListener('input', later); input.addEventListener('change', later);
     refresh(p);
     return p;
@@ -233,7 +233,7 @@ function drawBranch(p, where, here) {
         const dirIn = node('input', 'field launch-where-input'); dirIn.id = dirId; dirIn.type = 'text'; dirIn.spellcheck = false; dirIn.setAttribute('aria-label', 'Worktree folder');
         const defaultDir = () => `${where.worktree_dir || ''}/${p.name}`;
         dirIn.value = p.folderEdited ? p.folder : defaultDir();
-        let t = 0; const again = () => { clearTimeout(t); t = setTimeout(() => refresh(p), 350); };
+        const again = debounce(() => refresh(p), 350);
         nameIn.addEventListener('input', () => { p.name = nameIn.value.trim(); if (!p.folderEdited) dirIn.value = defaultDir(); again(); publish(p); });
         dirIn.addEventListener('input', () => { p.folder = dirIn.value.trim(); p.folderEdited = !!p.folder && p.folder !== defaultDir(); again(); publish(p); });
         const lab = (t, hint) => { const r = node('div', 'launch-where-labelrow'); r.append(node('label', 'launch-where-label', t)); if (hint) r.append(node('span', 'launch-where-hint', hint)); return r; };

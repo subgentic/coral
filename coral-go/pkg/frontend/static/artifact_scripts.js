@@ -8,7 +8,7 @@
  * digest that was trusted. Any other answer (a failed read of the trust, a different hash, a file over the preview budget, no way to hash) leaves scripts OFF, with the plain preview. */
 import { serverFetch } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
-import { browserLocal } from './safe_storage.js';
+import { browserLocal, isPlainObject } from './safe_storage.js';
 
 const HOST_URL = '/static/artifact_host.html';
 const MAX_HEIGHT = 20000;
@@ -21,13 +21,13 @@ export const STORE_MAX_KEYS = 200;
 const STORE_INDEX = 'coral-artifact-data-index'; // the digests that have stored data, oldest first
 export const STORE_MAX_FILES = 20; // past this many files the oldest one's data is dropped (task #23407)
 export const STORE_TOTAL_BYTES = 1024 * 1024; // what every file keeps together: the dashboard's own settings share this origin's quota (task #23427)
-function readIndex() { try { const a = JSON.parse(browserLocal.get(STORE_INDEX) || '[]'); return Array.isArray(a) ? a.filter(h => typeof h === 'string' && HEX_RE.test(h)) : []; } catch { return []; } }
+function readIndex() { return browserLocal.getJson(STORE_INDEX, []).filter(h => typeof h === 'string' && HEX_RE.test(h)); }
 
 /** Remove what one version of a file kept (the person turned its scripts off, a newer version took over, the store is full). */
 export function forgetStore(hex) {
     if (!HEX_RE.test(hex)) return;
     browserLocal.remove(STORE_PREFIX + hex);
-    browserLocal.set(STORE_INDEX, JSON.stringify(readIndex().filter(h => h !== hex)));
+    browserLocal.setJson(STORE_INDEX, readIndex().filter(h => h !== hex));
 }
 
 /** Mark this digest as the newest used and drop the oldest data past the file cap and the total size cap (never this digest's own). false when the index could not be written. */
@@ -37,14 +37,14 @@ function touchStore(hex) {
     const size = h => (browserLocal.get(STORE_PREFIX + h) || '').length;
     let total = idx.reduce((n, h) => n + size(h), 0);
     while (total > STORE_TOTAL_BYTES && idx.length > 1) { const old = idx.shift(); total -= size(old); browserLocal.remove(STORE_PREFIX + old); }
-    return browserLocal.set(STORE_INDEX, JSON.stringify(idx)); // false: the browser refused it
+    return browserLocal.setJson(STORE_INDEX, idx); // false: the browser refused it
 }
 
 /** What a file kept in localStorage last time: a plain object of text keys to text values; {} for anything else (a damaged record, no storage). */
 export function readStore(hex) {
     if (!HEX_RE.test(hex)) return {};
     try {
-        const o = JSON.parse(browserLocal.get(STORE_PREFIX + hex) || '{}');
+        const o = browserLocal.getJson(STORE_PREFIX + hex, {}, isPlainObject);
         if (!o || typeof o !== 'object' || Array.isArray(o)) return {};
         const out = {};
         for (const [k, v] of Object.entries(o)) if (typeof v === 'string') out[k] = v;
@@ -67,7 +67,7 @@ export function applyStoreChange(hex, m) {
     if (!browserLocal.set(STORE_PREFIX + hex, text) || !touchStore(hex)) { // the browser is full: undo, so there is no half-written entry and no stale digest
         if (before === null) browserLocal.remove(STORE_PREFIX + hex); else browserLocal.set(STORE_PREFIX + hex, before);
         let was = []; try { was = JSON.parse(index || '[]').filter(h => typeof h === 'string' && HEX_RE.test(h) && browserLocal.get(STORE_PREFIX + h) !== null); } catch { /* an unreadable index is an empty one */ }
-        browserLocal.set(STORE_INDEX, JSON.stringify(was)); // as it was, less the files the eviction already dropped
+        browserLocal.setJson(STORE_INDEX, was); // as it was, less the files the eviction already dropped
         return 'quota';
     }
     return true;

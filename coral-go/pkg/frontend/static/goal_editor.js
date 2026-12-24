@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* The New goal screen, direction A "Writing room" (#12724, the Operator's pick from the three mockups): a roomy editor in a near-full-screen sheet (a phone's own screen), with the title, what should be true (a
  * Markdown-lite toolbar), done when, the pictures, the team and the driver. It creates the same goal the old dialog did: POST /api/board/<team>/goals with createBody's body. Local rules only (no model, no
  * agent call). Lazy: goals_view.js openCreate imports it when New goal is pressed. Everything drawn is built with the DOM and textContent. */
@@ -202,9 +203,7 @@ export function openGoalEditor(opts = {}) {
     const place = () => { if (phone.matches) { main.prepend(chips); main.append(rail); } else { head.append(chips); form.append(rail); } };
     place(); phone.addEventListener('change', place);
     form.append(head, actions, main, pane);
-    dlg.append(form); document.body.append(dlg);
-
-    const loadDrivers = () => { const asked = project; return boardFetch(asked, '/subscribers').then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status)))).then(json => {
+    dlg.append(form); const loadDrivers = () => { const asked = project; return boardFetch(asked, '/subscribers').then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status)))).then(json => {
         if (asked !== project) return; // the team was changed while this answer was on its way: it is the other team's agents (a slower answer must not fill the list)
         const people = toDrivers(json);
         dr.replaceChildren(...people.map(p => new Option(p.label, p.id)), new Option('No driver yet', ''));
@@ -270,7 +269,7 @@ export function openGoalEditor(opts = {}) {
             if (opts.onCreated) await opts.onCreated(project, told, backlog);
         } catch (ex) { err.textContent = `The goal was not created: ${W.errorWords(ex && ex.code, ex && ex.message)}`; go.disabled = false; sync(); }
     });
-    dlg.addEventListener('close', () => { summarySoon.cancel(); for (const u of previewUrls) URL.revokeObjectURL(u); if (tray) tray.destroy(); dlg.remove(); if (opts.onClose) opts.onClose(); });
-    dlg.showModal(); t.focus();
+    const nativeClosed = () => { summarySoon.cancel(); for (const u of previewUrls) URL.revokeObjectURL(u); if (tray) tray.destroy();  if (opts.onClose) opts.onClose(); };
+    openNativeDialog({ dialog: dlg, backdrop: false, onClose: nativeClosed }); t.focus();
     return dlg;
 }

@@ -1,3 +1,4 @@
+const { copyArtifactLink : sharedCopyArtifactLink } = await importOnce('./artifact_clipboard.js');
 const { artifactFooterShare } = await importOnce('./artifact_sharing.js');
 const { artifactThumbnail, thumbnailPath } = await importOnce('./artifact_thumbnail.js');
 const { keepPlace, letGo } = await importOnce('./keep_place.js'); // the reader's place across a redraw (task #26990)
@@ -770,7 +771,7 @@ export function createArtifactsList({ inbox = false, inboxTable = null, goalId =
             else if (hex) actions.push({ label: 'Open', primary: true, run: () => importOnce('./artifact_viewer.js').then(m => m.openArtifactViewer(hex, { ...viewerOptions(item), server: link.server, ...viewerContext(item, opener) }), () => window.open(link.url, '_blank', 'noopener,noreferrer')) });
             if (link.preview) actions.push({ label: 'Share', render: () => artifactFooterShare({ hex, url: link.url, server: link.server, filename: name, mediaType: item.media_type }) });
             else actions.push({ label: 'Open link', primary: true, href: link.url });
-            if (!link.preview) actions.push({ label: 'Copy link', menu: 2, run: () => { copyText(hex ? `coral://artifacts/${hex}` : new URL(link.url, location.href).href).then(ok => showToast(ok ? 'Link copied' : 'The link could not be copied', !ok)); } });
+            if (!link.preview) actions.push({ label: 'Copy link', menu: 2, run: () => { sharedCopyArtifactLink({ hex, url: link.url }); } });
             if (fileIdOf(item)) actions.push({ label: 'Copy file ID', menu: 3, title: 'The file\'s stable id: pass it to --new-version-of (add @<version> for one version)', run: () => copyFileId(item, showToast) });
             if (hex && item.earlier_versions > 0) actions.push({ label: `${item.earlier_versions + 1} versions`, menu: 3, title: 'List every version of this file, newest last', run: () => importOnce('./artifact_version_list.js').then(m => { const server = link.server, board = splitKey(inbox ? item.board_id : model.project).name; return m.openVersionList({ hex, server, board, name, current: { hex, created_at: item.created_at, produced_by: item.produced_by }, earlier: [], open: v => importOnce('./artifact_viewer.js').then(a => a.openArtifactViewer(v.hex, { server, filename: name, board })) }); }).catch(() => showToast('The versions could not be listed', true)) });
             if (hex) actions.push({ label: 'Star', menu: 4, description: 'Adds it to your Starred list', title: item.starred ? 'Starred (click to remove the star)' : 'Star: add it to your Starred list (it can still be cleaned up)', pressed: !!item.starred, run: b => toggleStar(hex, name, b, item) });

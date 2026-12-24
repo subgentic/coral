@@ -3,11 +3,14 @@
 // the hub tunnel takes on this route only (#4527; before, safeRef refused it as TierNever and the
 // page said "Failed to load"). Any other "~" form starts at the home. A local Browse is unchanged.
 import assert from 'node:assert/strict';
+import { installDom } from './helpers/jsdom_env.mjs';
+installDom({ mode: 'local' });
 
 globalThis.location = { protocol: 'https:', host: 'hub.example', origin: 'https://hub.example' };
 const els = {};
-const el = (id, extra = {}) => (els[id] = Object.assign({ id, value: '', dataset: {}, style: { display: 'none' }, innerHTML: '', textContent: '', dispatchEvent() {}, querySelector: () => null }, extra));
-globalThis.document = { getElementById: id => els[id] || null, addEventListener() {} };
+const el = (id, extra = {}) => (els[id] = Object.assign({ id, value: '', dataset: {}, style: { display: 'none' }, innerHTML: '', textContent: '', replaceChildren(...nodes) { this.innerHTML = nodes.map(n => n.outerHTML).join(''); }, dispatchEvent() {}, querySelector: () => null }, extra));
+const realGet = document.getElementById.bind(document);
+document.getElementById = id => els[id] || realGet(id);
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 const asked = [];
 globalThis.fetch = async (url) => {
@@ -33,6 +36,7 @@ assert.equal(m.browseStartPath('~/proj', false, '~'), '~/proj', 'local: "~" path
 
 const open = async (server, typed, coralRoot = '') => {
     for (const id of ['dir-browser', 'browser-list', 'browser-current-path']) el(id);
+    els['dir-browser'].dataset.folderWindow = '1'; // Routing only: the window chrome has its own browser suite.
     el('launch-dir', { value: typed, dataset: { coralRoot } });
     m.setDirServerResolver(() => server);
     asked.length = 0;

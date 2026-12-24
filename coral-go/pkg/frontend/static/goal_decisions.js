@@ -83,7 +83,7 @@ export function updateGoalTracker(next) {
 /** Source-qualified cache: a failed refresh keeps the prior records with an error. */
 export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, closeGoal, questions = () => [], openQuestion = () => {}, dismissQuestion = null, teamPage = false, selection = null, sort = null, onSort = null, newGoal = () => {} }) {
     mounts.get(teamPage)?.dispose();
-    if (!onSort && !sort) { try { const saved = JSON.parse(browserLocal.get('coral-goals-column-sort')); if (modes.columns.some(c => c.key === saved?.key && c.sort) && ['asc','desc'].includes(saved.dir)) sort = saved; } catch { /* newest first */ } }
+    if (!onSort && !sort) { try { const saved = browserLocal.getJson('coral-goals-column-sort', null); if (modes.columns.some(c => c.key === saved?.key && c.sort) && ['asc','desc'].includes(saved.dir)) sort = saved; } catch { /* newest first */ } }
     // The list has two sections when the backlog has goals in it (#23898): the goals the team works on, in the order asked for, and the backlog under them.
     const waiting = goals.filter(Backlog.isBacklog), working = goals.filter(g => !Backlog.isBacklog(g));
     goals = [...working, ...waiting];
@@ -116,7 +116,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
     };
     const header = () => rowHeader({ modes, columns: modes.columns, sort: sort ? {...sort,key:sort.key === 'time'?'updated':sort.key} : null, select: selection?.all, onSort: (key,dir) => {
         if (onSort) { onSort(key === 'updated'?'time':key,dir); return; }
-        sort={key,dir};browserLocal.set('coral-goals-column-sort',JSON.stringify(sort));sortCards();const next=header();heading.replaceWith(next);heading=next;heading.querySelector(`[data-ir-ctl="sort:${key}"]`)?.focus({preventScroll:true});
+        sort={key,dir};browserLocal.setJson('coral-goals-column-sort', sort);sortCards();const next=header();heading.replaceWith(next);heading=next;heading.querySelector(`[data-ir-ctl="sort:${key}"]`)?.focus({preventScroll:true});
     }});
     heading=header();list.append(heading);
     if (!goals.length && !teamPage) { const empty = el('div', 'empty-state'); empty.append(el('p', 'empty-state-line', 'No goals yet. A goal says what the team is for and when it is done; tasks belong to it.'), button('btn btn-primary', 'New goal', newGoal)); list.append(empty); }

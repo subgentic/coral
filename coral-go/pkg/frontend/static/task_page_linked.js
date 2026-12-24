@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes([{key:'name',label:'Name',width:'minmax(12rem,1fr)'},{key:'kind',label:'Kind',width:'100px'},'agent','status','refs','updated'], { ownHeader: true, aliases: { time: 'updated' } });
 /* A task's page lists everything linked to it in ONE flat list of shared rows (task #23861; the Operator's approved mock task-page-flat-rows-23861.html, after "lots of weird groupings" on
@@ -31,9 +32,9 @@ function openFile(item, project, files, opener) {
 /** A text result (an artifact with content and no address) in a small dialog: its name and its words, as text. */
 function showText(name, content) {
     const d = el('dialog', 'modal linked-result-text'); d.setAttribute('aria-label', name);
-    const close = button('btn btn-small', 'Close', () => d.close());
+    const close = el('button', 'btn btn-small', 'Close'); close.type = 'button'; close.dataset.dialogClose = '';
     d.append(el('h3', 'goals-sub', name), Object.assign(el('pre', 'team-task-text'), { textContent: content }), close);
-    d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); close.focus();
+    openNativeDialog({ dialog: d, focus: close, backdrop: false });
 }
 
 /** The section for `task`, or null when nothing is linked to it. ctx: { project, openTask(t), onChanged() }. */

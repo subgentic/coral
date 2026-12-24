@@ -1,3 +1,5 @@
+import { openNativeDialog } from './modal_chrome.js';
+import { secondsAgo as agoS } from './when_text.js';
 /* The one-agent Coral Live page (task #25884; the Operator-approved mock of task #25840; Security's conditions, board message #328108). One page from the agent's header or its Needs you row: what is
  * shared, who can watch, and the preview. Nothing is shared until the person reads the preview, ticks the box and presses Go live, here at this computer.
  * - The list of people lives on Coral Hub: it is read fresh when the page opens, and again before Go live and Confirm, and what the Hub answers is what is shown (condition 5).
@@ -58,7 +60,7 @@ const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls)
 const btn = (text, cls, on) => { const b = el('button', `btn ${cls || ''}`.trim(), text); b.type = 'button'; if (on) b.onclick = on; return b; };
 const initial = e => (String(e || '?').trim()[0] || '?').toUpperCase();
 const initials = role => String(role || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
-const agoS = s => (Number.isInteger(s) && s >= 0 && s <= 31 * 86400 ? (s < 60 ? 'less than a minute ago' : s < 120 ? '1 minute ago' : s < 7200 ? `${Math.floor(s / 60)} minutes ago` : `${Math.floor(s / 3600)} hours ago`) : '');
+
 const when = iso => {
     const d = new Date(Date.parse(iso)); if (!Number.isFinite(d.getTime())) return '';
     const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -85,13 +87,12 @@ class LivePage {
         this.link = null; this.viewers = null; this.preview = null; this.read = false; this.busy = false; this.msg = ''; this.hubOk = true; this.hubLinks = [];
         this.period = ASK_AGAIN_DAYS[0]; this.shownEmails = '';
         const d = this.dlg = el('dialog', 'alp'); d.setAttribute('aria-labelledby', 'alp-title');
-        d.addEventListener('close', () => { d.remove(); if (open === this) open = null; });
+        const nativeClosed = () => { if (open === this) open = null; };
         d.addEventListener('cancel', () => {});
         // Under the app's top bar, as the mock draws it: the views stay in sight (the page is modal, so they wait until it closes).
         const bar = document.querySelector('.top-nav-tabs')?.parentElement; const bottom = bar ? Math.round(bar.getBoundingClientRect().bottom) : 0;
         if (bottom > 0 && bottom < innerHeight / 3) { d.style.top = `${bottom}px`; d.style.height = `calc(100% - ${bottom}px)`; }
-        document.body.append(d);
-        d.showModal();
+        openNativeDialog({ dialog: d, backdrop: false, onClose: nativeClosed });
     }
     close() { if (this.dlg.open) this.dlg.close(); else this.dlg.remove(); }
     changed(extra = {}) { document.dispatchEvent(new CustomEvent('coral:live-changed', { detail: extra })); importOnce('./live_needs.js').then(m => m.refreshLiveAttention()).catch(() => {}); }
@@ -241,8 +242,8 @@ class LivePage {
     unconfirmed(ids) {
         const key = `coral-live-unconfirmed:${this.link?.id || ''}`;
         try {
-            if (ids) { if (ids.length) browserLocal.set(key, JSON.stringify([...new Set(ids)])); else browserLocal.remove(key); }
-            const kept = JSON.parse(browserLocal.get(key) || '[]');
+            if (ids) { if (ids.length) browserLocal.setJson(key, [...new Set(ids)]); else browserLocal.remove(key); }
+            const kept = browserLocal.getJson(key, [], Array.isArray);
             const on = new Set((this.viewers?.viewers || []).map(v => v.id));
             return Array.isArray(kept) ? kept.filter(id => typeof id === 'string' && on.has(id)) : [];
         } catch { return []; }

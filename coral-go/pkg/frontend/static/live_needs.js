@@ -1,3 +1,4 @@
+import { secondsAgo as agoS } from './when_text.js';
 // Persistent local Needs-you cards (#21030). Refresh uses the list route, which
 // applies the backend's clock. No timer and no dismiss/reconfirm from a feed.
 import { importOnce } from './import_once.js';
@@ -66,7 +67,7 @@ function paint() {
 
 // One agent's link (task #25884, the approved mock): one row that stays while live and cannot be dismissed. It names the agent and how many people can watch, as the Hub last said; never an email.
 const when = iso => { const d = new Date(Date.parse(iso)); if (!Number.isFinite(d.getTime())) return ''; const hm = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? `${hm} today` : `${d.toLocaleDateString()} ${hm}`; };
-const agoS = s => (Number.isInteger(s) && s >= 0 && s <= 31 * 86400 ? (s < 60 ? 'less than a minute ago' : s < 120 ? '1 minute ago' : s < 7200 ? `${Math.floor(s / 60)} minutes ago` : `${Math.floor(s / 3600)} hours ago`) : '');
+
 function oneAgentRow(link) {
     const key = link.draft.agent_key;
     const role = link.agents?.find(a => a.key === key)?.role || key;

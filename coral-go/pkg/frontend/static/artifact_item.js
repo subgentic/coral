@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* What a team artifact item says about itself, pure (no page state): its managed id and key, its readable name, type and size words, when it was made, and where its bytes are (linkOfItem). The team page's Artifacts tab
  * (team_artifacts_page.js) and a goal's Artifacts section (goal_artifacts.js) both read an item through these (moved out of team_artifacts_page.js, #8592; no behaviour change). Lazy: the modules above import it. */
 import { serverUrl, artifactPath, splitKey, normServer } from './server_base.js';
@@ -37,13 +38,7 @@ export function linkOfItem(item, { server: at, project }) {
     return null;
 }
 
-export function sizeText(n) {
-    if (n == null || !Number.isFinite(Number(n))) return '';
-    const b = Number(n);
-    if (b < 1024) return `${b} B`;
-    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
-    return `${(b / 1024 / 1024).toFixed(1)} MB`;
-}
+export function sizeText(n) { return formatBytes(n); }
 export function typeText(item) {
     const mime = String(item.media_type || '').split(';')[0].trim().toLowerCase();
     const named = { 'text/markdown': 'Markdown', 'text/x-markdown': 'Markdown', 'text/html': 'HTML', 'application/xhtml+xml': 'HTML', 'application/json': 'JSON', 'application/pdf': 'PDF', 'text/plain': 'Text', 'text/csv': 'CSV', 'image/png': 'PNG' };

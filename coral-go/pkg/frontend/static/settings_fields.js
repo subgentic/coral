@@ -243,8 +243,8 @@ const accountsLines = slot => {
     const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     const cloud = isCloud();
     const KEPT = 'coral-accounts-last-check'; // the last answer of Check, shown when Settings opens again (#17345, walk 65 F7): a line with no status read as unchecked
-    const kept = () => { try { return JSON.parse(browserLocal.get(KEPT) || '{}') || {}; } catch { return {}; } };
-    const remember = (cli, signedIn, provider) => browserLocal.set(KEPT, JSON.stringify({ ...kept(), [cli]: { signedIn, provider, at: Date.now() } }));
+    const kept = () => { try { return browserLocal.getJson(KEPT, {}) || {}; } catch { return {}; } };
+    const remember = (cli, signedIn, provider) => browserLocal.setJson(KEPT, { ...kept(), [cli]: { signedIn, provider, at: Date.now() } });
     const paint = (a, signedIn, provider, at) => {
         const to = provider ? ` to ${provider}` : '', when = at ? `, last checked ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
         if (signedIn === true) { a.status.textContent = `Signed in${to}${when}`; a.signIn.hidden = true; }

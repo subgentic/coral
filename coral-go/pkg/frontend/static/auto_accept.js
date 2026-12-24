@@ -293,15 +293,12 @@ export function syncAutoAcceptHeader() {
 const PAUSED_SEEN_KEY = 'coral-auto-accept-seen';
 const PAUSED_SEEN_MAX = 200;
 function readPausedSeen() {
-    try {
-        const list = JSON.parse(browserLocal.get(storeKey(PAUSED_SEEN_KEY)) || '[]');
-        return Array.isArray(list) ? list.filter(k => typeof k === 'string') : [];
-    } catch { return []; } // not JSON: start again
+    return browserLocal.getJson(storeKey(PAUSED_SEEN_KEY), [], Array.isArray).filter(k => typeof k === 'string');
 }
 function rememberPauseShown(key) {
     const list = readPausedSeen().filter(k => k !== key);
     list.push(key);
-    browserLocal.set(storeKey(PAUSED_SEEN_KEY), JSON.stringify(list.slice(-PAUSED_SEEN_MAX)));
+    browserLocal.setJson(storeKey(PAUSED_SEEN_KEY), list.slice(-PAUSED_SEEN_MAX));
 }
 // Codes for something the owner did themselves: no notice (they know), only the reason on the switch.
 const OWNER_CODES = new Set(['stopped_by_owner', 'hub_allow_off']);

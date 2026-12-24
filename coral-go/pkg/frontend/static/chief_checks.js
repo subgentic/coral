@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* Chief's local configurator: sources describe inventory, checks deliver text. */
 import { el } from './dom_el.js';
 import { importOnce } from './import_once.js';
@@ -148,8 +149,8 @@ export async function showChiefChecks() {
         finally { if (!closed) refresh.disabled = false; }
     }
     dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-    dialog.addEventListener('close', () => { closed = true; clearInterval(timer); dialog.remove(); if (opened === dialog) opened = null; });
-    document.body.append(dialog); dialog.showModal(); close.focus();
+    const nativeClosed = () => { closed = true; clearInterval(timer);  if (opened === dialog) opened = null; };
+    openNativeDialog({ dialog: dialog, backdrop: false, onClose: nativeClosed }); close.focus();
     const timer = pollEvery(() => { if (!closed) readTriggers(); }, 10000);
     await load();
 }

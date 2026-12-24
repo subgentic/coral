@@ -10,7 +10,7 @@ import { browserLocal } from './safe_storage.js';
 import { visibleName } from './artifact_names.js';
 
 const DISMISSED_KEY = 'coral.proposals.dismissed.v1';
-const dismissed = () => { try { return new Set(JSON.parse(browserLocal.get(DISMISSED_KEY) || '[]')); } catch { return new Set(); } };
+const dismissed = () => { try { return new Set(browserLocal.getJson(DISMISSED_KEY, [])); } catch { return new Set(); } };
 let items = [], reading = null, activated = false, lastRead = 0, fails = 0; // fails: reads in a row with a computer that failed, refused or was shedding load: the next unforced read waits longer (doubling, at most 10 minutes: coral-hub Security, #13389)
 const gap = () => { const base = Number(globalThis.__coralProposalsMs) || 20000; return fails ? Math.min(base * 2 ** fails, 600000) : base; };
 const listeners = [];
@@ -68,7 +68,7 @@ export function refreshProposals(force = false) {
 /** Forgets an expired proposal in this browser (it stays on the machine, as expired). */
 export function dismissExpired(p) {
     const hide = dismissed(); hide.add(`${p.board_id}:${p.id}`);
-    try { browserLocal.set(DISMISSED_KEY, JSON.stringify([...hide].slice(-500))); } catch { /* the row comes back at the next read */ }
+    try { browserLocal.setJson(DISMISSED_KEY, [...hide].slice(-500)); } catch { /* the row comes back at the next read */ }
     items = items.filter(x => x.rowKey !== p.rowKey); changed();
 }
 

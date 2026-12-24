@@ -1,7 +1,7 @@
 /* Shared pieces of an Activity row: how long the activity took and what else is known about it */
 
 import { escapeHtml, escapeAttr } from './utils.js';
-import { formatDuration } from './format.js';
+import { formatDuration, formatBytes } from './format.js';
 import { browserLocal } from './safe_storage.js';
 import { formatClockTime } from './format.js';
 import { getToolIcon } from './event_icons.js';
@@ -25,7 +25,7 @@ function eventDetailText(ev) {
     const d = parseDetail(ev) || {};
     const r = d.response || {};
     if (r.code != null) parts.push(`HTTP ${r.code}${r.codeText ? ' ' + r.codeText : ''}`);
-    if (Number.isFinite(r.bytes)) parts.push(r.bytes >= 1024 ? `${Math.round(r.bytes / 1024)} KB` : `${r.bytes} B`);
+    if (Number.isFinite(r.bytes)) parts.push(formatBytes(r.bytes, { maxUnit: 1, decimals: 0 }));
     if (r.interrupted || d.interrupted) parts.push('interrupted');
     if (d.error) parts.push(`error: ${d.error}`);
     return parts.join(' · ');

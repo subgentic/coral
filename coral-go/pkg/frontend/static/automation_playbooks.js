@@ -1,9 +1,10 @@
+import { copyWithToast } from './copied_note.js';
 /* The local Playbooks library (#26302, approved mock B). The intake's matching
  * order is kept; filters only hide rows. Every file/ask word is text, never HTML. */
 import { importOnce } from './import_once.js';
 import { go } from './nav.js';
 import { isCloud } from './server_base.js';
-import { showView, copyText, showToast } from './utils.js';
+import { showView, showToast } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 import { shortWhen } from './when_text.js';
 await loadStyles('automation_playbooks.css');
@@ -102,7 +103,7 @@ export function table({ rows: shown, q, state, open }) {
     } };
 }
 
-const pathLine = path => { const line = t('div', 'pb-path'); line.append(t('code', null, path), button('Copy path', () => copyText(path).then(ok => showToast(ok ? 'Path copied' : 'Could not copy the path', !ok)))); return line; };
+const pathLine = path => { const line = t('div', 'pb-path'); line.append(t('code', null, path), button('Copy path', () => copyWithToast(path, 'Path copied', 'Could not copy the path'))); return line; };
 const section = (title, content) => { const sec = t('section', 'pb-section'); sec.append(t('h3', null, title), content); return sec; };
 const eventWords = on => ({ 'task.create': 'When a shared task is created', 'task.submit_review': 'When a task is sent for review', 'task.complete': 'When a task is completed', 'goal.all_tasks_done': "When all the goal's tasks are done" })[on] || on;
 const join = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs.at(-1);
@@ -152,7 +153,7 @@ function detail(d) {
         page.append(ruleSection, section('Brief for the Orchestrator', t('p', 'pane pane-frame pb-panel', d.brief || 'No brief.')));
         if (p.notes?.length) { const ul = t('ul', 'pane pane-frame pb-panel'); for (const note of p.notes) ul.append(t('li', null, note)); page.append(section('Notes', ul)); }
     }
-    const text = t('div', 'pb-file-text'), copy = button('Copy text', () => copyText(d.text).then(ok => showToast(ok ? 'Text copied' : 'Could not copy the text', !ok))), pre = t('pre', 'pb-yaml'); copy.disabled = !d.text_available;
+    const text = t('div', 'pb-file-text'), copy = button('Copy text', () => copyWithToast(d.text, 'Text copied', 'Could not copy the text')), pre = t('pre', 'pb-yaml'); copy.disabled = !d.text_available;
     const line = /\bline (\d+)\b/i.exec(p.reason || '');
     if (d.text_available && line) String(d.text).split('\n').forEach((words, i) => pre.append(i + 1 === Number(line[1]) ? t('mark', null, words + '\n') : words + '\n'));
     else pre.textContent = d.text_available ? d.text : 'This file could not be read as a regular file of 64 KB or less.';

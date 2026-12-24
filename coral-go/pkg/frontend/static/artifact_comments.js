@@ -1,3 +1,5 @@
+import { agoText } from './when_text.js';
+import { debounce } from './debounce.js';
 import { plural } from './format.js';
 /* Comments in the artifact viewer (#5182, phase 1): a side panel (a bottom sheet on a phone) of the artifact's threads, highlights of what each is about, a Comment button by a text selection,
  * a composer, and the actions the server says this viewer may use. Everything shown is text (textContent, never HTML). The server is the gate: a control the viewer cannot use is hidden, a write
@@ -55,13 +57,7 @@ const KIND = { owner: 'owner', hub: 'Coral Hub', agent: 'agent' };
 
 function ago(iso) {
     const t = Date.parse(iso);
-    if (!t) return '';
-    const s = Math.max(0, (Date.now() - t) / 1000);
-    if (s < 60) return 'just now';
-    if (s < 3600) return `${plural(Math.floor(s / 60), 'minute')} ago`;
-    if (s < 86400) return `${plural(Math.floor(s / 3600), 'hour')} ago`;
-    if (s < 172800) return 'yesterday';
-    return `${plural(Math.floor(s / 86400), 'day')} ago`;
+    return t ? agoText(t, { style: 'words' }) : '';
 }
 
 // An initials circle for an author, as Docs and Paper draw one: the first letters of the name's words, on one of a few fixed hues chosen by the author's id, so the same person is the same
@@ -600,7 +596,7 @@ export function attachComments(dialog, body, host, opts = {}) {
     body.addEventListener('mouseleave', () => hover(null));
 
     // ── the Comment button by a selection
-    let selTimer = 0;
+    const syncSelectionSoon = debounce(syncSelButton, 120);
     function selectionAnchor() {
         const sel = window.getSelection();
         if (!st.text || !st.data || !st.data.canComment || st.data.locked || !sel || sel.isCollapsed || !sel.rangeCount) return null; // a document that is not text takes whole-document comments only
@@ -625,7 +621,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         if (foot) { const bottom = foot.getClientRects().length ? foot.getBoundingClientRect().top : reviewBar.getClientRects().length ? reviewBar.getBoundingClientRect().top : box.bottom; const h = selBtn.offsetHeight || 44, w = selBtn.offsetWidth || 110, t = bottom - h - 8; x = window.innerWidth - w - 12; y = s.rect.bottom + 6 > t - 4 ? Math.max(8, s.rect.top - h - 6) : t; }
         selBtn.style.left = x + 'px'; selBtn.style.top = y + 'px';
     }
-    document.addEventListener('selectionchange', () => { if (!shown()) return; clearTimeout(selTimer); selTimer = setTimeout(syncSelButton, 120); });
+    document.addEventListener('selectionchange', () => { if (!shown()) return; syncSelectionSoon(); });
     selBtn.addEventListener('mousedown', (e) => e.preventDefault()); // the selection stays while the button is pressed
     selBtn.addEventListener('click', () => {
         const s = selectionAnchor();
@@ -766,6 +762,6 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh();
         },
         docRendered(source, text) { st.metadataReady = true; st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh(); },
-        close() { keepWriting(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; clearTimeout(selTimer); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
+        close() { keepWriting(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; syncSelectionSoon.cancel(); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
     };
 }

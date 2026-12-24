@@ -6,7 +6,7 @@ import { state } from './state.js';
 import { loadStyles } from './lazy_styles.js';
 import { sessionServer, serverFetch } from './server_base.js';
 import { showToast } from './utils.js';
-import { browserLocal } from './safe_storage.js';
+import { browserLocal, isPlainObject } from './safe_storage.js';
 import { storeKey } from './local_store.js';
 
 const sent = new Map();     // `${sid}|${id}` -> text, a send over the socket that has not been answered yet
@@ -20,14 +20,14 @@ const MINE_KEY = 'coral-held-mine';
 const MINE_MAX_AGE_MS = 24 * 3600 * 1000;
 /** The held message ids this browser sent (#10301): two devices on one Coral see the same queue, and each can cancel only what it sent. Kept in this browser, so a reload or another tab of it still owns them. */
 function readMine() {
-    try { const v = JSON.parse(browserLocal.get(storeKey(MINE_KEY)) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
+    return browserLocal.getJson(storeKey(MINE_KEY), {}, isPlainObject);
 }
 function isMine(id) { return Object.prototype.hasOwnProperty.call(readMine(), String(id)); }
 function rememberMine(id) {
     const now = Date.now(), mine = readMine();
     for (const k of Object.keys(mine)) if (now - mine[k] > MINE_MAX_AGE_MS) delete mine[k];
     mine[String(id)] = now;
-    try { browserLocal.set(storeKey(MINE_KEY), JSON.stringify(mine)); } catch { /* storage unavailable: the lines show as another device's until it works */ }
+    try { browserLocal.setJson(storeKey(MINE_KEY), mine); } catch { /* storage unavailable: the lines show as another device's until it works */ }
 }
 const open = new Set();      // `${sid}|${held id}` of the queued lines the person has tapped open to read whole (#6794); a line leaves it when it is sent or cancelled
 

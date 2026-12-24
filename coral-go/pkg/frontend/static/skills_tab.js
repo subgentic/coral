@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 const { computerUpdateError } = await importOnce('./computer_update_error.js');
 /* The Skills tab (#12078, goal #191): the Operator's list of skills (the shared data table, sortable, set column widths), the approval view with every file and its text, the scanner's warnings and the two-step
  * approval of a skill with scripts, and Import. Instructions use the strict Markdown renderer, including escaped HTML comments; raw files remain available as text. Local Coral only; an agent has none of these routes. */
@@ -32,7 +33,7 @@ let rows = [], everyRow = [], folder = '', query = '', showStatus = '', loadErro
 
 const host = () => document.getElementById('skills-view');
 const publisher = r => (cloud() ? '' : r.publisher_kind === 'operator' ? 'Operator' : r.publisher_kind === 'coral' ? 'Coral (example)' : `${r.publisher_agent}${r.publisher_team ? ' · ' + r.publisher_team : ''}`);
-const kb = n => (n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`);
+const kb = n => n >= 1024 ? formatBytes(n, { maxUnit: 1 }) : `${n} B`;
 const short = h => String(h || '').slice(0, 12);
 // ── through a Coral Hub (#19627): the page READS one linked computer's skills, owner only, through the Hub. The Hub sends a list of rows without who published them or which teams use them, and a skill's page with its
 // SKILL.md text alone (scripts, other files and scanner lines stay on the computer). Import, approve, reject, remove and Use in a team are the person's act on the computer, so they are not drawn here. ──

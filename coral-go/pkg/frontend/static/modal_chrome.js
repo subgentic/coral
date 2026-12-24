@@ -61,10 +61,24 @@ function hideDialog(modal) {
 /** The native <dialog> counterpart (#5705): the control marked data-dialog-close closes it, so does a click on its backdrop, and it removes itself from the
  *  page when it closes (focus returns to the opener by itself). The Close button is found by that attribute, never by its place in the header: Team settings
  *  bound its Close to the first header button, Rename board, and Team view still does the same by selector. Escape is the dialog's own. */
-export function bindNativeDialog(dialog, { remove = true } = {}) {
+export function bindNativeDialog(dialog, { remove = true, backdrop = true } = {}) {
     for (const b of dialog.querySelectorAll('[data-dialog-close]')) b.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    if (backdrop) dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
     if (remove) dialog.addEventListener('close', () => dialog.remove());
+}
+
+/** Open a native dialog with one removal/focus lifecycle; callers preserve their backdrop policy. */
+export function openNativeDialog({ dialog = document.createElement('dialog'), cls, labelledBy, children = [], focus, onClose, backdrop = true } = {}) {
+    if (cls) dialog.className = cls;
+    if (labelledBy) dialog.setAttribute('aria-labelledby', labelledBy);
+    dialog.append(...children);
+    bindNativeDialog(dialog, { backdrop });
+    if (onClose) dialog.addEventListener('close', onClose, { once: true });
+    document.body.append(dialog);
+    attachDialogFocus(dialog);
+    dialog.showModal();
+    focus?.focus();
+    return dialog;
 }
 
 /** A dialog that stays in the page (built once, shown and hidden) says how it closes: Escape and the backdrop call `hide` instead of setting display:none, which left it half open (#12290). */

@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* Read-only status and Hub history, opened separately from Settings (ST10). */
 import { healthCard, localMachineHealth } from './machine_health.js';
 import { el as mk } from './dom_el.js';
@@ -15,9 +16,8 @@ async function open(title, opener = document.activeElement) {
     const body = mk('div', 'modal-body'); body.tabIndex = 0;
     const foot = mk('div', 'modal-footer'), close = mk('button', 'btn', 'Close'); close.type = 'button';
     close.addEventListener('click', () => current.close()); foot.append(close);
-    current.append(head, body, foot); document.body.append(current);
-    current.addEventListener('close', () => { current.remove(); if (opener?.isConnected) opener.focus({preventScroll:true}); }, {once:true});
-    current.showModal(); close.focus();
+    current.append(head, body, foot); const nativeClosed = () => { if (opener?.isConnected) opener.focus({ preventScroll: true }); };
+    openNativeDialog({ dialog: current, backdrop: false, onClose: nativeClosed }); close.focus();
     return { dialog: current, body };
 }
 export async function showComputerStatus() {

@@ -1,3 +1,4 @@
+import { debounce } from './debounce.js';
 import { importOnce } from './import_once.js';
 /* Share via Dropbox (#14944, design v3, mock v4 approved by the Operator on #197874): the dialog the file's More actions menu opens (and, for a
  * board chat, the chat's own menu). It asks every time who can open the copy: Specific people (by email, the default), People in your team (only
@@ -81,7 +82,7 @@ export function attachSuggestions(textarea, host, load) {
     const list = mk('div', 'dropbox-share-suggest'); list.hidden = true;
     list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'Suggested addresses');
     host.append(list);
-    let seq = 0, timer = 0;
+    let seq = 0;
     const hide = () => { list.hidden = true; list.replaceChildren(); };
     const show = (emails) => {
         const typed = new Set(typedAddresses(textarea.value));
@@ -104,7 +105,7 @@ export function attachSuggestions(textarea, host, load) {
         const mine = ++seq;
         load(q).then(res => { if (mine === seq && res && res.status === 200 && Array.isArray(res.body.emails)) show(res.body.emails); else if (mine === seq) hide(); }, () => { if (mine === seq) hide(); });
     };
-    const later = () => { clearTimeout(timer); timer = setTimeout(ask, 150); };
+    const later = debounce(ask, 150);
     textarea.addEventListener('input', later);
     textarea.addEventListener('focus', later);
     textarea.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !list.hidden) { ev.stopPropagation(); hide(); } }); // Escape closes the list first, the dialog next

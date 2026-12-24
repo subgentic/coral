@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 // The review size guard's warning on a task that is in review (#21027): shown only when the team's setting is on and the diff is over a limit. A warning, never a block. The verdict is GET
 // /api/board/{project}/tasks/{id}/review-size: {applies, over, lines, files, skipped_lines, skipped_files, limit_lines, limit_files, over_limit, send_back_note, split_ask}; no setting, no diff (404) or a
 // refusal draw nothing. With the team's Over the limit set to send_back or split (#21059) the banner carries one button: Send back to author (an editable note, then POST .../review-size/send-back) or
@@ -32,10 +33,10 @@ function openSendBack(v, ctx) {
     const note = el('textarea'); note.rows = 5; note.maxLength = 4096; note.value = v.send_back_note || ''; note.setAttribute('aria-label', 'Note to the author');
     const err = el('p', 'review-size-error'); err.setAttribute('role', 'alert');
     const send = el('button', 'btn btn-primary', 'Send back'); send.type = 'submit';
-    const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button'; cancel.addEventListener('click', () => dlg.close());
+    const cancel = el('button', 'btn', 'Cancel'); cancel.type = 'button'; cancel.dataset.dialogClose = '';
     const actions = el('div', 'modal-actions'); actions.append(cancel, send);
     form.append(title, el('p', 'review-size-lead', 'The author gets this note and the task goes back to them. Edit it if you like.'), note, err, actions);
-    dlg.append(form); document.body.append(dlg);
+    dlg.append(form);
     form.addEventListener('submit', async e => {
         e.preventDefault(); err.textContent = ''; send.disabled = true;
         try {
@@ -44,8 +45,7 @@ function openSendBack(v, ctx) {
             dlg.close(); showToast(`Sent back to ${author}`); ctx.onDone?.();
         } catch (ex) { err.textContent = `Not sent back: ${ex.message}`; send.disabled = false; }
     });
-    dlg.addEventListener('close', () => dlg.remove());
-    dlg.showModal(); note.focus();
+    openNativeDialog({ dialog: dlg, focus: note, backdrop: false });
 }
 
 /** Split into follow-ups: says what the Orchestrator will be asked, then asks it. The review stays open. */

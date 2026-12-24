@@ -1,5 +1,5 @@
+import { copyWithToast } from './copied_note.js';
 /* The robot button (#15063, the Operator): "Copy for an agent" as a small icon, the same everywhere. It copies the object's own line and where in the docs the agent should read (agent_doc_map.js). */
-import { copyText, showToast } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
 const { agentCopyText } = await importOnce('./agent_doc_map.js'); // the table of where to read (a node test checks it)
@@ -20,7 +20,7 @@ export function agentCopyButton(key, subject = '', opts = {}) {
 
 /** The copy itself, for a menu item or a labelled button that is not the robot (#15993): the object's line and where in the docs to read, then the toast. */
 export function copyForAgent(key, subject = '') {
-    return copyText(agentCopyText(key, typeof subject === 'function' ? subject() : subject)).then(ok => showToast(ok ? 'Copied: paste it to an agent' : 'Could not copy', !ok));
+    return copyWithToast(agentCopyText(key, typeof subject === 'function' ? subject() : subject), 'Copied: paste it to an agent', 'Could not copy');
 }
 
 /** A labelled Quiet button (words, no lone robot) for a screen with no More menu (Settings > General, #15993). */

@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* An agent's permission card, in a dialog over the Inbox (#11837, moment 3): a Needs you row for an agent that waits on a permission (the folder-trust card every new agent opens with) used to send the person to the Agents tab,
  * out of the Inbox on the very first step. Open now shows what the agent asks, the lines it wants to run, and the card's own choices as buttons, answered through the same route as the chat card (POST .../answer-prompt: the
  * server re-reads the terminal and sends the choice only if it is still on screen under that label, and for the ask the dialog was drawn for: ask_id). This is the full card, so the choices that last ("trust this folder",
@@ -44,7 +45,7 @@ export function openAgentCard(s) {
     const err = el('p', 'inbox-ask-error'); err.setAttribute('role', 'alert');
     const row = el('div', 'inbox-ask-buttons');
     const open = el('button', 'btn', 'Open agent'); open.type = 'button'; open.addEventListener('click', () => { finish(); openAgent(s); });
-    const close = el('button', 'btn', 'Close'); close.type = 'button'; close.addEventListener('click', () => finish());
+    const close = el('button', 'btn', 'Close'); close.type = 'button'; close.dataset.dialogClose = '';
     row.append(open);
     if (canDismissWait(s, s.waiting_kind)) { // every kind of question can be put away here, a multi-select's too: it has no one choice to take, so Close was the only way out (#23843)
         const d = dismissButton('btn inbox-dismiss', s); d.setAttribute('aria-label', `Dismiss the wait of ${who}`);
@@ -53,10 +54,8 @@ export function openAgentCard(s) {
     }
     row.append(close);
     dlg.append(title, sub, body, err, row);
-    const finish = () => { dlg.close(); dlg.remove(); };
-    dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
-    dlg.addEventListener('close', () => dlg.remove());
-    document.body.append(dlg); dlg.showModal(); close.focus();
+    const finish = () => dlg.close();
+    openNativeDialog({ dialog: dlg, focus: close, backdrop: false });
 
     const draw = card => {
         body.replaceChildren(); err.textContent = '';

@@ -3,14 +3,11 @@
 import assert from 'node:assert';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { JSDOM } from 'jsdom';
+import { installDom } from './helpers/jsdom_env.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.resolve(here, '../../coral-go/pkg/frontend/static');
-const dom = new JSDOM('<!doctype html><body><script id="coral-boot" type="application/json">{"mode":"local"}</script></body>', { url: 'http://127.0.0.1:8420/' });
-for (const k of ['window', 'document', 'navigator', 'localStorage', 'location', 'sessionStorage', 'getComputedStyle', 'HTMLElement', 'Node', 'Event', 'CustomEvent', 'MutationObserver', 'AbortController', 'Element', 'HTMLDialogElement']) {
-    Object.defineProperty(globalThis, k, { value: dom.window[k] ?? globalThis[k], configurable: true, writable: true });
-}
+installDom({ mode: 'local' });
 globalThis.fetch = async () => new Response('', { status: 200, headers: { 'content-type': 'text/css' } });
 const { state } = await import(pathToFileURL(path.join(dir, 'state.js')).href);
 const { proposalActions } = await import(pathToFileURL(path.join(dir, 'inbox_proposals.js')).href);
@@ -25,3 +22,5 @@ assert.deepEqual(labels(row('unknown')), [], 'a computer that has not said it ca
 assert.match(proposalActions(row('older')).textContent, /Decide it on that computer/);
 assert.deepEqual(labels(row('local')), ['Approve', 'Edit', 'Reject'], "this computer's own proposals are decided as ever");
 console.log('proposals_actions_hub: ok');
+
+process.exit(0); // The shared dialog imports the page's timers.

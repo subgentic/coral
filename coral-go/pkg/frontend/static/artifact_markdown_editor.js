@@ -1,3 +1,4 @@
+import { openNativeDialog } from './modal_chrome.js';
 /* Editing a Markdown file in two modes (#25475, the Operator): Live (artifact_markdown_pm.js, the default) and Raw text.
  * Blocks left alone keep their source bytes; Raw splices only the changed range back into the original. */
 import { importOnce } from './import_once.js';
@@ -52,10 +53,9 @@ export function createMarkdownEditor({ body, footer, dialog, context, source: in
         const words = el('p', null, 'Your changes have not been saved as a new version.');
         const actions = el('div', 'modal-actions'), keep = makeButton('Keep editing', '', () => prompt.close());
         const discard = makeButton('Discard changes', 'btn-danger', () => { source = original; keptDrafts.length = 0; prompt.close(); next(); });
-        actions.append(keep, discard); prompt.append(title, words, actions); document.body.append(prompt);
-        prompt.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
-        prompt.addEventListener('close', () => { confirmOpen = false; prompt.remove(); if (!dead) { if (!saveButton.disabled) saveButton.focus(); else if (live) live.focus(); else documentHost.querySelector('.amd-raw')?.focus(); } }, { once: true });
-        prompt.showModal(); keep.focus(); return true;
+        actions.append(keep, discard); prompt.append(title, words, actions); prompt.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+        const nativeClosed = () => { confirmOpen = false;  if (!dead) { if (!saveButton.disabled) saveButton.focus(); else if (live) live.focus(); else documentHost.querySelector('.amd-raw')?.focus(); } };
+        openNativeDialog({ dialog: prompt, backdrop: false, onClose: nativeClosed }); keep.focus(); return true;
     };
     const exit = () => onExit(baseDigest);
     const cancel = () => { if (!beforeLeave(exit)) exit(); };

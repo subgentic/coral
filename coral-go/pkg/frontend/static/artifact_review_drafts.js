@@ -7,8 +7,8 @@ import { storeKey } from './local_store.js';
 export function createDraftReview({ hex, server, board, changed }) {
     let active = true, generation = 0, data = null, pending = null, busy = false;
     const pendingKey = storeKey('coral-review-send:' + JSON.stringify([server || '', board || '', hex]));
-    try { const saved = JSON.parse(browserSession.get(pendingKey) || 'null'); if (saved && typeof saved.request_id === 'string' && Number.isInteger(saved.revision)) pending = saved; } catch { /* malformed local state is not a request */ }
-    const keepPending = () => { if (pending) browserSession.set(pendingKey, JSON.stringify(pending)); else browserSession.remove(pendingKey); };
+    try { const saved = browserSession.getJson(pendingKey, null); if (saved && typeof saved.request_id === 'string' && Number.isInteger(saved.revision)) pending = saved; } catch { /* malformed local state is not a request */ }
+    const keepPending = () => { if (pending) browserSession.setJson(pendingKey, pending); else browserSession.remove(pendingKey); };
     const update = () => { if (active) changed?.({ data, busy, pending }); };
     async function refresh() {
         const current = ++generation;

@@ -1,9 +1,10 @@
+const { copyWithToast } = await importOnce('./copied_note.js');
 /* A file decision in Activity opens in a dialog like the one for an answered question (#15792, the Operator's mockup v3): what was decided and when, one comment box that takes pictures (Attach image, paste, drop), and the
  * buttons (task #24758, option A of the mock of task #24756: Send comment beside Attach image; Copy link and Reopen at the left, Close and Open file at the right): Copy link, Reopen for review (the file goes back to Needs you waiting for a decision: a new round, the file's own Send for review) and Open file (the viewer). Lazy: loaded by the Activity folder when a
  * file's row is opened. A file's name and the words with it are an agent's, written as text. */
 import { splitKey, decisionNeedsPerson } from './server_base.js';
 import { importOnce } from './import_once.js';
-import { copyText, showToast } from './utils.js';
+import { showToast } from './utils.js';
 import { markHidden } from './visible_marks.js';
 import { whenText } from './when_text.js';
 import { loadStyles } from './lazy_styles.js';
@@ -63,7 +64,7 @@ export function openFileDecision(row, { openFile, onDone } = {}) {
     const opener = document.activeElement;
     const finish = () => { tray.destroy(); dlg.close(); dlg.remove(); if (onDone) onDone(); if (opener && opener !== document.body && opener.isConnected) opener.focus({ preventScroll: true }); };
     close.addEventListener('click', finish); dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
-    copy.addEventListener('click', async () => { if (await copyText(`coral://artifacts/${hex}`)) showToast('Link copied.'); else showToast('Could not copy the link.', true); });
+    copy.addEventListener('click', async () => { await copyWithToast(`coral://artifacts/${hex}`, 'Link copied.', 'Could not copy the link.'); });
     open.addEventListener('click', () => { finish(); if (openFile) openFile(row); });
     reopen.addEventListener('click', async () => {
         reopen.disabled = true; err.textContent = '';

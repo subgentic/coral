@@ -1,5 +1,6 @@
+import { copyWithToast } from './copied_note.js';
 /* The dashboard's prompt and alert dialogs, and copying a folder path (moved out of render.js, #4996; no behaviour change). */
-import { copyText, escapeAttr, AGENT_NAME_PALETTE, showToast } from './utils.js';
+import { escapeAttr, AGENT_NAME_PALETTE } from './utils.js';
 
 // opts.color = { value, auto }: show a colour row (palette swatches plus an
 // "Auto" swatch showing `auto`); onConfirm then receives (text, color) where
@@ -73,5 +74,5 @@ export function hideAlertModal() {
 
 export function copyFolderPath(path) {
     if (!path) return;
-    copyText(path).then(ok => showToast(ok ? 'Copied path to clipboard' : 'Could not copy the path', !ok));
+    copyWithToast(path, 'Copied path to clipboard', 'Could not copy the path');
 }

@@ -1,10 +1,11 @@
+const { copyArtifactLink } = await importOnce('./artifact_clipboard.js');
 // #23712: sharing has one home on every file viewer, beside its name.
 import { state } from './state.js';
 import { importOnce } from './import_once.js';
 import { isCloud, serverUrl, isLocalServer } from './server_base.js';
 import { showToast } from './notifications.js';
 import { loadStyles } from './lazy_styles.js';
-import { escapeAttr, copyText } from './utils.js';
+import { escapeAttr } from './utils.js';
 
 /** Dropbox's web view of the Apps folder: the link the hub gives when it does not know the name of Coral's folder in it (routes.dropboxAppsURL, task #26567). */
 const DROPBOX_APPS = 'https://www.dropbox.com/home/Apps';
@@ -38,7 +39,7 @@ export function artifactSharing(d, { preview = false, footer = false } = {}) {
     button.addEventListener('click', async e => { e.stopPropagation(); (await importOnce('./menu_button.js')).toggleMenu(button); });
     menu.addEventListener('click', async () => { (await importOnce('./menu_button.js')).closeMenus({ restoreFocus: footer }); });
     if (footer) {
-        menu.querySelector('[data-share=copy]').addEventListener('click', async () => { const file = current; if (file) { const ok = await copyText(file.hex ? `coral://artifacts/${file.hex}` : new URL(file.url, location.href).href); showToast(ok ? 'Link copied' : 'The link could not be copied', !ok); } });
+        menu.querySelector('[data-share=copy]').addEventListener('click', async () => { const file = current; if (file) { await copyArtifactLink(file); } });
         menu.querySelector('[data-share=download]').addEventListener('click', async () => { const file = current; if (!file) return; try { const m = await importOnce('./artifact_download.js'); await m.downloadArtifact(file.url, m.sanitizeDownloadName(file.filename || 'artifact')); } catch (e) { showToast(e.message || 'The artifact could not be downloaded', true); } });
     }
     const shareOpener = () => !preview && !footer && (!button.getBoundingClientRect().width || getComputedStyle(button).visibility === 'hidden') ? d.querySelector('.artifact-viewer-more') || button : button;

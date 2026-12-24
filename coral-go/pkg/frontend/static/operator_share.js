@@ -1,3 +1,4 @@
+import { formatBytes } from './format.js';
 /* Share a file with an agent (#11376): on an agent's Artifacts tab, files dropped on the list, or chosen with its button (a phone has no drag), are stored as the team's artifacts uploaded by the Operator
  * (POST /api/board/{team}/operator-artifacts, one request a file) and ONE message tells the agent (.../operator-artifacts/message, the digests just stored). Everything the person is told is in words:
  * what is happening, what was refused and why. A file is only sent: it is never opened, run or rendered here. Names are the person's files', shown as text (textContent), made visible with visibleName. */
@@ -13,7 +14,7 @@ let descSeq = 0;
 const MAX_BYTES = 64 * 1024 * 1024; // the store's limit for one file (the same as an agent's upload)
 const NAME_MAX = 160;
 const FILES_MAX = 20; // the most one message names
-const mib = n => `${Math.round(n / (1024 * 1024))} MiB`;
+const mib = n => formatBytes(n, { units: 'KiB', minUnit: 2, maxUnit: 2, decimals: 0 });
 
 /** A header value is bytes: a name with letters beyond Latin-1 goes as its UTF-8 bytes, one per character, which is what the server reads. */
 const asHeader = s => String.fromCharCode(...new TextEncoder().encode(s));
@@ -102,7 +103,7 @@ export function mountOperatorShare(root, ctx) {
                 const shown = visibleName(f.name);
                 const why = checkFile(f);
                 if (why) { problems.push(`${shown}: ${why}`); continue; }
-                say(`Uploading ${i + 1} of ${list.length}: ${shown} (${f.size < 1024 * 1024 ? `${Math.max(1, Math.round(f.size / 1024))} KiB` : mib(f.size)})`);
+                say(`Uploading ${i + 1} of ${list.length}: ${shown} (${f.size < 1024 * 1024 ? formatBytes(Math.max(1024, f.size), { units: 'KiB', maxUnit: 1, minUnit: 1, decimals: 0 }) : mib(f.size)})`);
                 try {
                     const r = await boardFetch(c.project, teamMode ? `/operator-artifacts${c.goalId ? `?goal_id=${encodeURIComponent(c.goalId)}` : ''}` : `/operator-artifacts?session_id=${encodeURIComponent(c.session)}`, {
                         method: 'POST', body: f,

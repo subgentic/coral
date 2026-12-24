@@ -1,3 +1,4 @@
+import { agoText } from './when_text.js';
 /* Pure rules for the browser-password screens (#3948). No DOM, no state: unit-tested on their own
  * (tests/frontend/password_rules.test.mjs).
  *
@@ -54,13 +55,7 @@ export function timeLeft(expiresAtMs, nowMs = Date.now()) {
 
 /** A short "2 days ago" style age for a past time (ms epoch). */
 export function ageText(thenMs, nowMs = Date.now()) {
-    if (!Number.isFinite(thenMs)) return '';
-    const s = Math.max(0, (nowMs - thenMs) / 1000);
-    if (s < 60) return 'now';
-    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
-    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
-    const d = Math.floor(s / 86400);
-    return d === 1 ? 'yesterday' : `${d} days ago`;
+    return agoText(thenMs, { now: nowMs, floor: 'now' });
 }
 
 /** Milliseconds since the epoch for one of the server's RFC3339 times, NaN when it is not one. */
