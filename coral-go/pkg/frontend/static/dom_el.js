@@ -6,6 +6,7 @@ const opened = new Set(); // board/name/hash of the approvals the Operator opene
 
 /** A closed row is one compact line like every Inbox row (task #28842): the card and Approve and Deny show only once the row is opened, with the Show details button in its meta line. */
 export function foldRow(row, msg, host, key) {
+    if (row.querySelector('[data-automation-toggle]')) return; // the row library folds every question row; a card drawn later finds its toggle there
     const toggle = el('button', 'btn btn-quiet btn-small autoc-toggle'); toggle.type = 'button'; toggle.setAttribute('data-automation-toggle', '');
     if (!msg.id) msg.id = 'autoc-' + key.replace(/[^a-z0-9]+/gi, '-');
     toggle.setAttribute('aria-controls', msg.id);
