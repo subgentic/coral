@@ -8,6 +8,7 @@ const words = {
     upgrade: ['Upgrade', 'Upgrading', 'upgraded', 'Upgraded'],
     start: ['Start Coral', 'Starting Coral', 'started', 'Started Coral'],
 };
+const PARALLEL = 4; // the hub allows four provisioning actions under way at once (provisionMaxActing)
 const count = n => n + (n === 1 ? ' computer' : ' computers');
 function skip(s, action) {
     if (action === 'reconnect') return '';
@@ -156,7 +157,7 @@ export function computerBatch(execute) {
             });
             bar.append(el('strong', '', finished ? name + ' finished' : verb + ' ' + count(job.total)), el('span', '', summary.join(' · ')));
             if (!finished) {
-                const stop = button('stop', job.stop ? 'Stopping…' : 'Stop after this one', () => { job.stop = true; paint(); });
+                const stop = button('stop', job.stop ? 'Stopping…' : states('running').length > 1 ? 'Stop after these' : 'Stop after this one', () => { job.stop = true; paint(); });
                 stop.disabled = !!job.stop;
                 bar.append(stop, el('span', '', 'Reloading clears this list and stops waiting computers from starting. Work already running on the hub continues.'));
                 const active = states('running')[0];
@@ -207,33 +208,39 @@ export function computerBatch(execute) {
     async function runJob(action, results, items) {
         selected.clear();
         job = { action, results: new Map(results.map(r => [r.id, r])), total: items.length };
-        for (const r of items) {
-            if (job.stop || isSignedOut()) {
-                r.state = 'skipped';
-                r.note = job.stop ? 'Stopped' : 'Signed out';
-                continue;
+        // Up to PARALLEL computers at once (task #28908): each one's plan is its own on the hub, which itself allows four actions under way. Each worker takes the next waiting computer; Stop and a sign-out keep the ones still waiting from starting.
+        const queue = [...items];
+        const work = async () => {
+            for (let r = queue.shift(); r; r = queue.shift()) {
+                if (job.stop || isSignedOut()) {
+                    r.state = 'skipped';
+                    r.note = job.stop ? 'Stopped' : 'Signed out';
+                    continue;
+                }
+                r.state = 'running';
+                r.note = 'Connecting…';
+                paint();
+                const progress = note => {
+                    if (r.note === note) return;
+                    r.note = note;
+                    // A step changes one row. Keep the focused Stop button in place.
+                    if (!table?.isConnected) return;
+                    const tr = [...table.querySelectorAll('.dt-row')].find(row => row.dataset.key === r.id);
+                    if (tr) result(tr);
+                    announce(r.name + ' · ' + note);
+                };
+                try {
+                    await execute(action, r, progress);
+                    r.state = 'done';
+                    r.note = words[action][3] + (action === 'upgrade' ? ' to ' + r.target + (r.down ? ' and started' : '') : '');
+                } catch (e) {
+                    r.state = 'failed';
+                    r.note = e.message || 'Could not reach the hub.';
+                }
+                paint();
             }
-            r.state = 'running';
-            r.note = 'Connecting…';
-            paint();
-            const progress = note => {
-                if (r.note === note) return;
-                r.note = note;
-                // A step changes one row. Keep the focused Stop button in place.
-                if (!table?.isConnected) return;
-                const tr = [...table.querySelectorAll('.dt-row')].find(row => row.dataset.key === r.id);
-                if (tr) result(tr);
-                announce(r.name + ' · ' + note);
-            };
-            try {
-                await execute(action, r, progress);
-                r.state = 'done';
-                r.note = words[action][3] + (action === 'upgrade' ? ' to ' + r.target + (r.down ? ' and started' : '') : '');
-            } catch (e) {
-                r.state = 'failed';
-                r.note = e.message || 'Could not reach the hub.';
-            }
-        }
+        };
+        await Promise.all(Array.from({ length: Math.min(PARALLEL, items.length) }, work));
         job.finished = true;
         paint();
     }
