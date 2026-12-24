@@ -2,6 +2,7 @@
 // from completion with latency backoff, hidden tabs skipped, change detection.
 // Run: node team_availability_polling.test.mjs
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom();
@@ -31,7 +32,7 @@ const settle = () => { const r = release; release = []; r.forEach(f => f()); ret
 let hidden = false;
 Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
 
-const { refreshTeamAvailability, refreshTeamAvailabilityIfChanged, getCachedAgentAvailability } = await importUi('team_availability');
+const { refreshTeamAvailability, refreshTeamAvailabilityIfChanged, getCachedAgentAvailability, pollTeamAvailability } = await importUi('team_availability');
 
 // 1. Concurrent background polls share one request; only the starter gets data.
 const first = refreshTeamAvailability('alpha');
@@ -153,6 +154,28 @@ now += 60_000;
 payload = { agents: [{ session_id: 's9', name: 'Steady', availability: 'busy' }] };
 const w4 = refreshTeamAvailability('delta'); await settle(); const d4 = await w4;
 assert.equal(d4.agents[0].availability, 'busy', 'a changed status comes back whole');
+
+// 9. The team page's own timers (task #28948): the Agents tab's 15 s poll and the header's 3 s / 30 s read ask for the status, but are not a user action, so they
+// join a request already in flight (the sidebar's, or each other's) and send the validator: one /status for all three, and a 304 when nothing changed.
+now += 60_000;
+payload = { agents: [{ session_id: 's7', name: 'Page', availability: 'available' }] };
+const calls9 = calls;
+const side = refreshTeamAvailability('epsilon'); // the sidebar's badge poll, in flight
+const tabPoll = pollTeamAvailability('epsilon'), headerPoll = pollTeamAvailability('epsilon');
+assert.equal(calls, calls9 + 1, 'the page timers join the sidebar request in flight: no second /status');
+await settle(); const [tabData, headerData] = await Promise.all([tabPoll, headerPoll]); await side;
+assert.equal(tabData, headerData, 'both timers get the one answer');
+now += 60_000;
+const calls9b = calls;
+const again = pollTeamAvailability('epsilon'); // inside the 5 s gate this is not skipped: a timer's tick is the read it wanted, but it is validated
+assert.equal(calls, calls9b + 1);
+await settle(); const againData = await again;
+assert.notEqual(sent[sent.length - 1], '', 'a page timer poll sends the validator');
+assert.equal(againData, tabData, 'unchanged: a 304 hands back the data already held');
+for (const file of ['team_agents_page.js', 'team_page.js']) {
+    const src = fs.readFileSync(new URL(`../../coral-go/pkg/frontend/static/${file}`, import.meta.url), 'utf8');
+    assert.ok(/pollTeamAvailability\(/.test(src), `${file} reads the status for its timer through pollTeamAvailability`);
+}
 
 Date.now = realNow;
 console.log('PASS team availability polling: in-flight dedupe, completion throttle + backoff, hidden tabs, change detection, errors, 304');
