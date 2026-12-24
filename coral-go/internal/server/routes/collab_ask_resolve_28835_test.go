@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -126,6 +127,14 @@ func TestACollaboratorAnswerSignsOffAPlaybookQuestionAsThemselves(t *testing.T) 
 	require.NotNil(t, m.Ask.OperatorDecision)
 	assert.False(t, m.Ask.OperatorDecision.Verified, "verified_operator stays false: push, deploy and spend still need the Operator")
 	assert.Equal(t, collabOne, m.Ask.OperatorDecision.DecidedBy, "the decision names the collaborator, never the owner")
+	// What an agent reads before a push, deploy, release or spend (coral-board ask show --json): the answer is a collaborator's, never verified_operator, so those actions stay waiting for the Operator.
+	raw, err := json.Marshal(m.Ask.OperatorDecision)
+	require.NoError(t, err)
+	var wire map[string]any
+	require.NoError(t, json.Unmarshal(raw, &wire))
+	assert.Equal(t, "collaborator", wire["answered_by"])
+	assert.Equal(t, false, wire["verified_operator"])
+	assert.Equal(t, true, wire["verified_collaborator"])
 }
 
 // Task #28860: an actorless board write of a collaborator (pause, a task's approval...) is served with the Operator's authority by TunnelIdentityGuard and its Operator-actions row names the
