@@ -2,7 +2,7 @@
  * kept only because a test mentioned them (js_unused exempted both). They live here now and nowhere else, behind one namespace, window.__coralTest,
  * installed only when the page's boot data says testHooks (a dev build started with CORAL_TEST_HOOKS=1, which the suites' runner sets; a release build
  * never asks for it). The window functions the suites used to call (window.sendCommand ...) are also set on window from here, for the suites that have
- * not moved to the namespace yet. Taking the hooks out of a build is deleting this file and the one line in app.js that imports it. */
+ * not moved to the namespace yet. Taking the hooks out of a build is deleting this file and its loader in app.js. */
 import { importOnce } from './import_once.js';
 import { state } from './state.js';
 import { testHooksOn } from './server_base.js';
@@ -18,7 +18,7 @@ import { loadChangedFiles } from './changed_files.js';
 import { loadAgentEvents } from './agentic_state.js';
 import { selectScheduledJob } from './scheduler.js';
 import { go } from './nav.js';
-import { openPreviewTab } from './preview_pane.js';
+import { closeAllTabs as closeAllPreviewTabs, openPreviewTab } from './preview_pane.js';
 import { hideServersModal } from './servers.js';
 import { hideFolderTagDropdown } from './folder_tags.js';
 /** The Automations tab on a folder (jobs or workflows), as a link to it would open it. */
@@ -55,8 +55,7 @@ const windowHooks = {
     sendCommand, sendCommandWithTeam, sendBoardProtocol, resendInputPrompt, sendRawKeys, cycleModeToggle, sendQuickCommand,
     executeMacro, deleteMacro, killSession, getTerminal, switchHistoryTab,
     loadAgentTasks, loadBoardTasks, renderBoardTaskList, loadChangedFiles, loadAgentEvents,
-    selectScheduledJob, openAutomationsFolder, editScheduledJob, openPreviewTab, hideServersModal,
-    closeAllPreviewTabs: () => document.querySelectorAll('.preview-tab-close').forEach(b => b.click()),
+    selectScheduledJob, openAutomationsFolder, editScheduledJob, closeAllPreviewTabs, openPreviewTab, hideServersModal,
     ...Object.fromEntries(['cancelSelectMode', 'deleteMessageBoardProject', 'showExportBoardModal', 'showMessageBoardProjects', 'postBoardMessage', 'toggleSelectMode'].map(n => [n, (...args) => importOnce('./message_board.js').then(m => m[n](...args))])),
     hideFolderTagDropdown, buildSessionTooltip, showTeamWorkingMode,
     triggerWorkflow, showWorkflowCreateModal, editWorkflow, saveWorkflow, workflowsBackToList,
@@ -70,9 +69,8 @@ const probes = {
     _resetRateForTests, _resetLivePrune, _resetOverloadForTests, _resetWaitingSeedForTests, _boardBodyCacheStatsForTests,
 };
 
-/** Called once by app.js: installs window.__coralTest, and the window functions, when the page asks for them. */
-export function installTestHooks() {
-    if (!testHooksOn()) return;
+// Keep the boot check even if the module is loaded directly.
+if (testHooksOn()) {
     window.__coralTest = { ...windowHooks, ...probes };
     Object.assign(window, windowHooks);
 }

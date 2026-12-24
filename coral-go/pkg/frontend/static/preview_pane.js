@@ -372,6 +372,17 @@ export function closeArtifactTab(hex) {
     if (tab) _closeTabNow(tab.id);
 }
 
+export function closeAllTabs() {
+    _clearTaskPreview();
+    _destroyEditor();
+    _tabs.forEach(_disposeTab);
+    _tabs = [];
+    _activeId = null;
+    _renderTabs();
+    _renderToolbar(null);
+    _body()?.replaceChildren();
+    _hidePane();
+}
 
 /* ── Rendering ─────────────────────────────────────────────── */
 
