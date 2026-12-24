@@ -1,5 +1,41 @@
 # Release Notes
 
+## v2.2.2 — A faster board, Windows and Codex fixes, attributed collaborators, and a safer desktop
+
+Task numbers in brackets. Built on v2.2.1. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **A wedged server and a stale Codex banner are fixed** (#28907): an AB-BA deadlock that could freeze the server is gone, a stale Codex limit banner clears, and a start just typed no longer loses a race with the wake and send 401 check.
+- **The board is faster** (#28920, #28921, #28922, #28923): board status reads open personal tasks with one light query, person lookups filter by board and three `board_tasks` indexes were added, Codex indexing looks up stale aliases before deleting, and git, schedule and team reads run off the writer with member counts in one grouped query.
+- **Attributed collaborators and Hub users** (#28999, #28912, #28913): a server collaborator's working-mode, goal-driver and skill-attach actions are told to the agent and recorded as theirs, the tunnel stamps the Hub actor on people reads, and chat tells several Hub users apart with a byline.
+- **Agy 1.6.3 chats read properly** (#28903, #28904): parallel results and the new file tools parse, mid-turn prose and tool cards show, and the Hub byline appears.
+- **Chat file links open uploaded files** (#29013, #29130): when a link names a file the folder does not have, the team's uploaded file opens; a folder that is no repository is searched by name first.
+- **Reminders** (#29062, #29053): `coral-board remind --cron`, and an agent's own reminder floor drops from 15 to 5 minutes; the artifact comment composer shows the recipient agent's name.
+- **Smoother Needs you and Goals** (#28977, #28983, #28915, #28916, #28964): one permission preview and clearer closed prompts, the Getting started guide offers Dismiss only, Goals task rows link to their goals, the Playbooks empty state explains itself with an example, and the first-run password dialog says what it is for.
+- **Parallel computer updates** (#28908): Upgrade, Start Coral and Reconnect on several computers run up to four at once.
+- **Windows** (#28962): reading Dropbox's machine id no longer flashes a console window.
+- **Resource Queue** (#29014): the pool shows what its members use, and each waiter says what it waits for.
+
+#### Security and robustness
+
+- **Desktop-open guard and kill checks** (#28939): open-in-editor, reveal and the editor list are only for the person at this computer's dashboard; a kill refuses a name that is not the session's; a Hub wrong-computer guard covers team kill, team reset, Send now, model and resume; one caller check covers database security and the update switch.
+- **Hub proxy close codes** (#29044): a machine read that fails after access is withdrawn closes with 4403, not 1011.
+- **Connect granted automations** (#28930): the job store and scheduler read the granted automations correctly.
+- **Comments panels** (#28938): closed diff and goal panels remove their page listeners and observers.
+- **Runtime telemetry** (#29003): live memory, GC share, rebuilds per second and the longest DB wait are logged.
+- **Go cleanup** (#28905) and a single selection bar (#28906).
+
+#### Still owner-only on the Coral server
+
+A Hub account's permissions are not the same as what a Coral server keeps for its owner. These stay owner-only on the server, even for a collaborator the Hub has granted access to: the working-mode custom instructions and presets, the cross-team settings (`cross_team_*`, `require_goal`, `goal_requests`), and the `collab_launch_override`. A collaborator's other actions follow the Hub account's permissions (see v2.2.1).
+
+### Not in this release
+
+These were approved and are held for v2.2.3 after they failed the browser or Go gates when combined: #28842 (compact Inbox rows), #28972 (the Claude and Codex first-run connect screen), #29069 (Reminders card full text and Edit), #28943 (off-screen Inbox polling), #28945 (failed user actions say so), #28941 (test hooks and the start bundle) and #28979 (Codex post-update relaunch).
+
 ## v2.2.1 — Collaborators get equal in-server authority, and Codex replies stay readable
 
 Task numbers in brackets. Built on v2.2.0. A prerelease until the Operator promotes it.
