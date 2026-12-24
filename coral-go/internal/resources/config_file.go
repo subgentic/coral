@@ -222,8 +222,10 @@ func (m *Manager) Import(cf *ConfigFile, dryRun bool) (ImportResult, error) {
 	res := ImportResult{DryRun: dryRun}
 	cur := m.Queue().Snapshot()
 	existing := map[string]bool{}
+	old := map[string]resourcequeue.Resource{}
 	for _, r := range cur.Resources {
 		existing[r.Key] = true
+		old[r.Key] = r
 	}
 	// 1. the settings
 	next := m.Settings()
@@ -252,6 +254,17 @@ func (m *Manager) Import(cf *ConfigFile, dryRun bool) (ImportResult, error) {
 		r, err := cr.build()
 		if err != nil {
 			return res, err
+		}
+		if o, ok := old[r.Key]; ok { // what a file cannot say stays as the Operator left it: a drained box stays drained, and a file's facts do not drop the runner fact (as `resource define` keeps both)
+			r.Drained = o.Drained
+			if rv, has := o.Facts[resourcequeue.RunnerFact]; has && len(r.Facts) > 0 {
+				facts := make(map[string]string, len(r.Facts)+1)
+				for k, v := range r.Facts {
+					facts[k] = v
+				}
+				facts[resourcequeue.RunnerFact] = rv
+				r.Facts = facts
+			}
 		}
 		if !existing[r.Key] && r.Description == "" {
 			return res, badFile("resource %q is new and needs a description: what it runs, how to reach it and its rules (description or how_to)", r.Key)

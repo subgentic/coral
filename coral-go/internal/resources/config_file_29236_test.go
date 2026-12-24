@@ -185,3 +185,28 @@ func TestTheConfigurationCodeNamesNothingOfCoralsOwn(t *testing.T) {
 		}
 	}
 }
+
+// QA's MUST on #29236: `resource define` keeps a drained box drained and a runner fact; a file that names the box must not undo either.
+func TestAnImportKeepsADrainedResourceDrained(t *testing.T) {
+	m := importRig(t)
+	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "box9", Slots: 1, Description: "by hand", Drained: true}))
+	cf, err := ParseConfigFile([]byte("resources:\n  - {name: box9, slots: 2}\n"))
+	require.NoError(t, err)
+	_, err = m.Import(cf, false)
+	require.NoError(t, err)
+	st := mustStatus(t, m, "box9")
+	assert.Equal(t, 2, st.Resource.Slots, "the file's slots were applied")
+	assert.True(t, st.Resource.Drained, "a box drained for maintenance is not reopened by a file")
+}
+
+func TestAnImportThatGivesFactsKeepsTheRunnerFactTheFileCannotSet(t *testing.T) {
+	m := importRig(t)
+	require.NoError(t, m.Queue().Define(resourcequeue.Resource{Key: "box9", Slots: 1, Description: "by hand", Facts: map[string]string{resourcequeue.RunnerFact: "ssh", "os": "linux"}}))
+	cf, err := ParseConfigFile([]byte("resources:\n  - {name: box9, slots: 1, facts: {os: darwin}}\n"))
+	require.NoError(t, err)
+	_, err = m.Import(cf, false)
+	require.NoError(t, err)
+	f := mustStatus(t, m, "box9").Resource.Facts
+	assert.Equal(t, "darwin", f["os"], "the file's fact replaced the old one")
+	assert.Equal(t, "ssh", f[resourcequeue.RunnerFact], "the runner fact stays")
+}
