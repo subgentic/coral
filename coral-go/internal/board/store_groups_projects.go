@@ -242,6 +242,7 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM board_pool_launches WHERE board_id = ?", 1},                                              // the launches a pool made for its tasks (Pools 4)
 		{"DELETE FROM board_pool_notes WHERE task_id IN " + mine, 1},                                           // what the board said of a waiting task
 		{"DELETE FROM board_task_pools WHERE task_id IN " + mine, 1},                                           // the pool a waiting task was in (goal #474)
+		{"DELETE FROM board_task_pool_home WHERE task_id IN " + mine, 1}, // the pool a task had before somebody took it (task #29022)
 		{"DELETE FROM board_pool_members WHERE pool_id IN (SELECT id FROM board_pools WHERE board_id = ?)", 1}, // the pools of the team and who is in them
 		{"DELETE FROM board_pools WHERE board_id = ?", 1},
 		{"DELETE FROM board_tasks WHERE board_id = ?", 1},

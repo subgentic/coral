@@ -109,7 +109,8 @@ func TestTaskPoolAndAssigneeAreExclusive(t *testing.T) {
 	got, _ = s.GetTask(ctx, "team", task.ID)
 	require.Equal(t, "Servers", *got.Pool)
 
-	// Assigning a pooled task to someone clears the pool (any path: the claim too).
+	// Assigning a pooled task to someone clears the pool (any path: the claim too). A bare claim only offers it to a member of the pool (task #29022).
+	require.NoError(t, s.AddPoolMember(ctx, "team", p.ID, "Dev A"))
 	_, err = s.ClaimTask(ctx, "team", "Dev A")
 	require.NoError(t, err)
 	got, _ = s.GetTask(ctx, "team", task.ID)

@@ -862,11 +862,17 @@ func (s *Store) claimCandidates(ctx context.Context, project, subscriberID strin
 	if err := s.db.SelectContext(ctx, &assigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil {
 		return nil, err
 	}
-	if err := s.db.SelectContext(ctx, &unassigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` ORDER BY `+priorityOrder, project); err != nil {
+	if err := s.db.SelectContext(ctx, &unassigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND `+poolAllowsSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil {
 		return nil, err
 	}
 	return append(assigned, unassigned...), nil
 }
+
+// poolAllowsSQL is true for a task that waits in no pool, in the built-in Team pool, or in a named pool the claimer (the query's last ?) belongs to: a bare claim never hands a task of a named pool to somebody
+// outside it, even when every member is busy (task #29022). A task asked for by its number is still the asker's to take.
+const poolAllowsSQL = `(NOT EXISTS (SELECT 1 FROM board_task_pools tp WHERE tp.task_id = board_tasks.id)
+	OR EXISTS (SELECT 1 FROM board_task_pools tp JOIN board_pools bp ON bp.id = tp.pool_id
+		WHERE tp.task_id = board_tasks.id AND (bp.builtin = 1 OR EXISTS (SELECT 1 FROM board_pool_members m WHERE m.pool_id = bp.id AND m.subscriber_id = ? COLLATE NOCASE))))`
 
 // claimOne tries to claim one candidate in a transaction. A candidate whose dependencies are not met is put back to blocked (stale queue metadata) and not claimed; one that was taken meanwhile is not
 // claimed either; both say false with no error, so the claim goes on to the next. When the subscriber took another task meanwhile the answer is errSlotHeld.

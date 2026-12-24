@@ -60,10 +60,27 @@ func (s *Store) ensurePoolsSchema(ctx context.Context) error {
 			task_id INTEGER PRIMARY KEY,
 			pool_id INTEGER NOT NULL
 		)`,
-		// Whoever sets an assignee, by any path (the claim, an edit, a review hand-off), takes the pool off the task.
-		`CREATE TRIGGER IF NOT EXISTS board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks
+		// The pool a task had before somebody took it (task #29022): kept while the task has an assignee, so letting the task go puts it back in the same pool instead of in none.
+		`CREATE TABLE IF NOT EXISTS board_task_pool_home (
+			task_id INTEGER PRIMARY KEY,
+			pool_id INTEGER NOT NULL
+		)`,
+		// Whoever sets an assignee, by any path (the claim, an edit, a review hand-off), takes the pool off the task, and the pool is remembered as its home.
+		`DROP TRIGGER IF EXISTS board_task_pools_assigned`,
+		`CREATE TRIGGER board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks
 			WHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to <> ''
-			BEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END`,
+			BEGIN
+				INSERT OR REPLACE INTO board_task_pool_home(task_id, pool_id) SELECT task_id, pool_id FROM board_task_pools WHERE task_id = NEW.id;
+				DELETE FROM board_task_pools WHERE task_id = NEW.id;
+			END`,
+		// An assignee taken off again (a release, a reassign to nobody) returns the task to its home pool.
+		`DROP TRIGGER IF EXISTS board_task_pools_unassigned`,
+		`CREATE TRIGGER board_task_pools_unassigned AFTER UPDATE OF assigned_to ON board_tasks
+			WHEN (NEW.assigned_to IS NULL OR NEW.assigned_to = '') AND NEW.status = 'pending'
+			BEGIN
+				INSERT OR IGNORE INTO board_task_pools(task_id, pool_id) SELECT task_id, pool_id FROM board_task_pool_home WHERE task_id = NEW.id AND pool_id IN (SELECT id FROM board_pools);
+				DELETE FROM board_task_pool_home WHERE task_id = NEW.id;
+			END`,
 	} {
 		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
 			return err
@@ -214,6 +231,7 @@ func (s *Store) DeletePool(ctx context.Context, board string, id int64) error {
 	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM board_task_pools WHERE pool_id = ?`,
+		`DELETE FROM board_task_pool_home WHERE pool_id = ?`,
 		`DELETE FROM board_pool_members WHERE pool_id = ?`,
 		`DELETE FROM board_pools WHERE id = ?`,
 	} {
@@ -267,6 +285,9 @@ func (s *Store) SetTaskPool(ctx context.Context, board string, taskID int64, poo
 		return err
 	}
 	if poolID == nil {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM board_task_pool_home WHERE task_id = ?`, taskID); err != nil {
+			return err
+		}
 		_, err := s.db.ExecContext(ctx, `DELETE FROM board_task_pools WHERE task_id = ?`, taskID)
 		return err
 	}

@@ -1153,6 +1153,12 @@
       "type": "table"
     },
     {
+      "name": "board_task_pool_home",
+      "sql": "CREATE TABLE board_task_pool_home (\n\t\t\ttask_id INTEGER PRIMARY KEY,\n\t\t\tpool_id INTEGER NOT NULL\n\t\t)",
+      "tbl_name": "board_task_pool_home",
+      "type": "table"
+    },
+    {
       "name": "board_task_pools",
       "sql": "CREATE TABLE board_task_pools (\n\t\t\ttask_id INTEGER PRIMARY KEY,\n\t\t\tpool_id INTEGER NOT NULL\n\t\t)",
       "tbl_name": "board_task_pools",
@@ -1580,7 +1586,13 @@
     },
     {
       "name": "board_task_pools_assigned",
-      "sql": "CREATE TRIGGER board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END",
+      "sql": "CREATE TRIGGER board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN\n\t\t\t\tINSERT OR REPLACE INTO board_task_pool_home(task_id, pool_id) SELECT task_id, pool_id FROM board_task_pools WHERE task_id = NEW.id;\n\t\t\t\tDELETE FROM board_task_pools WHERE task_id = NEW.id;\n\t\t\tEND",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_task_pools_unassigned",
+      "sql": "CREATE TRIGGER board_task_pools_unassigned AFTER UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN (NEW.assigned_to IS NULL OR NEW.assigned_to = '') AND NEW.status = 'pending'\n\t\t\tBEGIN\n\t\t\t\tINSERT OR IGNORE INTO board_task_pools(task_id, pool_id) SELECT task_id, pool_id FROM board_task_pool_home WHERE task_id = NEW.id AND pool_id IN (SELECT id FROM board_pools);\n\t\t\t\tDELETE FROM board_task_pool_home WHERE task_id = NEW.id;\n\t\t\tEND",
       "tbl_name": "board_tasks",
       "type": "trigger"
     },
@@ -7476,6 +7488,29 @@
           "dflt_value": null,
           "hidden": 0,
           "name": "seq",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        }
+      ],
+      "indexes": []
+    },
+    "board_task_pool_home": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "pool_id",
           "notnull": 1,
           "pk": 0,
           "type": "INTEGER"
