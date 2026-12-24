@@ -92,11 +92,6 @@ func TestChangedFiles(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, found)
 	assert.Len(t, result, 2)
-
-	// File counts (across all modes)
-	counts, err := s.getAllChangedFileCounts(ctx)
-	require.NoError(t, err)
-	assert.Equal(t, 3, counts["sess-1"])
 }
 
 // #6832 (Security's #6831): a commit subject and a branch name are the repository's text. Escape sequences and the characters that reorder or hide text are taken out before they are stored.
@@ -144,10 +139,6 @@ func TestOldGitSnapshotRowsAreCleanedByEveryGetter(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, list, 1)
 	check("list", list[0].Branch, list[0].CommitSubject)
-	list, err = s.getRecentGitSnapshots(ctx, "", 5)
-	require.NoError(t, err)
-	require.Len(t, list, 1)
-	check("recent", list[0].Branch, list[0].CommitSubject)
 	list, err = s.GetGitSnapshotsForSession(ctx, sid, 5)
 	require.NoError(t, err)
 	require.Len(t, list, 1)

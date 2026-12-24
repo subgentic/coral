@@ -184,11 +184,9 @@ type viewersView struct {
 func (lh *LiveHandler) viewersView(l live.Link, vs []live.Viewer) viewersView {
 	rows := make([]viewerRow, 0, len(vs))
 	on := map[string]bool{}
-	emails := make([]string, 0, len(vs))
 	for _, v := range vs {
 		rows = append(rows, viewerRow(v))
 		on[v.Email] = true
-		emails = append(emails, v.Email)
 	}
 	ks := lh.kept()
 	prev := ks.get(keptKey(l))

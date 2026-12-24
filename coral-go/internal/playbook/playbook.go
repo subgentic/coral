@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -954,7 +955,11 @@ func sortedStrings[V any](m map[string]V) []string {
 
 func clip(s string) string {
 	if len(s) > 40 {
-		return s[:40]
+		n := 40
+		for n > 0 && !utf8.RuneStart(s[n]) { // never cut a character in half
+			n--
+		}
+		return s[:n]
 	}
 	return s
 }

@@ -5,7 +5,6 @@ import (
 	"math"
 	"net/http"
 	"sort"
-	"strconv"
 	"sync"
 	"time"
 
@@ -138,17 +137,9 @@ func (h *ResourceQueueAnalyticsHandler) Read(w http.ResponseWriter, r *http.Requ
 	if !routekit.OperatorOnlyRead(w, r) {
 		return
 	}
-	days := 7
-	if v := r.URL.Query().Get("days"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n <= 0 {
-			routekit.ErrBadRequest(w, "days is a positive number")
-			return
-		}
-		days = n
-	}
-	if days > resources.HistoryDays {
-		days = resources.HistoryDays
+	days, ok := analyticsDays(w, r, 7, resources.HistoryDays)
+	if !ok {
+		return
 	}
 	now := h.clock()
 	until := now.Truncate(24 * time.Hour).Add(24 * time.Hour) // the end of today, UTC

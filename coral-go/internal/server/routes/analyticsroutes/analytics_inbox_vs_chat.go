@@ -4,7 +4,6 @@ import (
 	"log/slog"
 	"net/http"
 	"sort"
-	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -48,17 +47,9 @@ func (h *InboxVsChatHandler) Read(w http.ResponseWriter, r *http.Request) { // t
 		routekit.ErrBadRequest(w, "invalid team")
 		return
 	}
-	days := 28
-	if v := q.Get("days"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n <= 0 {
-			routekit.ErrBadRequest(w, "days is a positive number")
-			return
-		}
-		days = n
-	}
-	if days > board.MaxActivityDays {
-		days = board.MaxActivityDays
+	days, ok := analyticsDays(w, r, 28, board.MaxActivityDays)
+	if !ok {
+		return
 	}
 	now := h.clock()
 	until := now.Truncate(24 * time.Hour).Add(24 * time.Hour) // the end of today, UTC: today's day bucket is whole

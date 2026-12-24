@@ -26,9 +26,6 @@ var codexBgKey = []byte(`"CommandExecution"`)
 // CodexBgParser reads one rollout. The zero value is ready to use.
 type CodexBgParser struct{}
 
-// Reset is the parser's reset hook for a replaced rollout (it holds nothing).
-func (CodexBgParser) Reset() {}
-
 // Line returns the end of the job the line records, if it records one.
 func (CodexBgParser) Line(line []byte) []BgEvent {
 	if !bytes.Contains(line, codexBgKey) {

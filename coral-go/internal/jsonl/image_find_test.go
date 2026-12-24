@@ -242,3 +242,20 @@ func BenchmarkFindImage20Images(b *testing.B) {
 		})
 	}
 }
+
+// forgetImageIndex drops what is known of one transcript: the benchmark starts each round cold with it (the product never needs it: the index is capped).
+func forgetImageIndex(path, agentType string) {
+	indexMu.Lock()
+	defer indexMu.Unlock()
+	key := agentType + "\x00" + path
+	if _, ok := indexes[key]; !ok {
+		return
+	}
+	delete(indexes, key)
+	for i, k := range indexOrder {
+		if k == key {
+			indexOrder = append(indexOrder[:i:i], indexOrder[i+1:]...)
+			break
+		}
+	}
+}

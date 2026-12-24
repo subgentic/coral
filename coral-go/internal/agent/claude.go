@@ -86,25 +86,6 @@ func (a *ClaudeAgent) ExtractSessions(basePath string, knownMtimes map[string]fl
 	return sessions, nil
 }
 
-// extractFirstText gets the first text string from message content.
-func extractFirstText(content any) string {
-	switch c := content.(type) {
-	case string:
-		return c
-	case []any:
-		for _, block := range c {
-			if b, ok := block.(map[string]any); ok {
-				if bt, _ := b["type"].(string); bt == "text" {
-					if t, _ := b["text"].(string); t != "" {
-						return t
-					}
-				}
-			}
-		}
-	}
-	return ""
-}
-
 // keepFullAccess is params as the Operator's "keep Full access" choice (#14061, #14085) has them: Bypass, no permission flag of the person's or the preset's beside it, and no allow or deny
 // rules from the capabilities (the settings builder checks KeepFullAccess too). A launch without the choice is returned as it was.
 func keepFullAccess(params LaunchParams) LaunchParams {

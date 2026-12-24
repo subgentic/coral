@@ -3,7 +3,6 @@ package analyticsroutes
 import (
 	"log/slog"
 	"net/http"
-	"strconv"
 	"sync"
 	"time"
 
@@ -47,21 +46,12 @@ func (h *LimitWaitsHandler) Read(w http.ResponseWriter, r *http.Request) {
 	if !routekit.OperatorOnlyRead(w, r) {
 		return
 	}
-	days := 7
-	if v := r.URL.Query().Get("days"); v != "" {
-		n, err := strconv.Atoi(v)
-		if err != nil || n <= 0 {
-			routekit.ErrBadRequest(w, "days is a positive number")
-			return
-		}
-		days = n
+	days, ok := analyticsDays(w, r, 7, limitwaits.KeepDays)
+	if !ok {
+		return
 	}
-	if days > limitwaits.KeepDays {
-		days = limitwaits.KeepDays
-	}
-	team := r.URL.Query().Get("team")
-	if team != "" && !routekit.CommentBoardRe.MatchString(team) {
-		routekit.ErrBadRequest(w, "team must be a team name")
+	team, ok := analyticsTeam(w, r)
+	if !ok {
 		return
 	}
 	now := time.Now()

@@ -110,14 +110,6 @@ func (h *BoardHandler) announceToBacklog(ctx context.Context, project, actor str
 	h.goBG(func() { h.postNotice(context.Background(), project, text) })
 }
 
-// heldOrRestWarning is what the writer of an assignment is told beyond the task: that it is held in a backlog goal, or that its assignee will not read it now (#17657).
-func (h *BoardHandler) heldOrRestWarning(ctx context.Context, project string, task *board.Task, assignee string) string {
-	if refusal := board.HeldRefusal(task); refusal != nil {
-		return refusal.Error() + ". Nobody is told of it until then."
-	}
-	return h.assigneeRestWarning(ctx, project, assignee)
-}
-
 // backlogHidden reports whether this read of project's goals leaves out the ones in the backlog: an agent that is not the team's Orchestrator is not shown them.
 func (h *BoardHandler) backlogHidden(r *http.Request, project string) bool {
 	return goalsBacklogHidden(r, h.bs, project)

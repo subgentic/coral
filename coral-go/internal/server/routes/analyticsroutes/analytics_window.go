@@ -9,6 +9,7 @@ import (
 	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 )
 
@@ -105,4 +106,32 @@ func windowStamp(custom bool, t time.Time) string {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339)
+}
+
+// analyticsDays reads the days a read counts back: def when the query has none, at most max, and a positive whole number or a bad request (answered here: ok is false and the caller returns).
+// It reads days from the request itself, which tools/gen_route_queries.py follows into the helper, so the tunnel lists the name for every handler that calls it.
+func analyticsDays(w http.ResponseWriter, r *http.Request, def, max int) (days int, ok bool) {
+	days = def
+	if v := r.URL.Query().Get("days"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			routekit.ErrBadRequest(w, "days is a positive number")
+			return 0, false
+		}
+		days = n
+	}
+	if days > max {
+		days = max
+	}
+	return days, true
+}
+
+// analyticsTeam reads the team filter: empty for all teams, else a team name, or a bad request (answered here: ok is false and the caller returns).
+func analyticsTeam(w http.ResponseWriter, r *http.Request) (team string, ok bool) {
+	team = r.URL.Query().Get("team")
+	if team != "" && !routekit.CommentBoardRe.MatchString(team) {
+		routekit.ErrBadRequest(w, "team must be a team name")
+		return "", false
+	}
+	return team, true
 }

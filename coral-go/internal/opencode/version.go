@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 )
 
 // Version is an opencode build's version, as `opencode --version` prints it. Coral supports the public 1.x release (its server reads OPENCODE_SERVER_PASSWORD and its TUI attaches with `opencode attach <url>`) and
@@ -37,6 +38,9 @@ func ParseVersion(s string) (Version, error) {
 func truncate(s string, n int) string {
 	s = strings.ToValidUTF8(s, "")
 	if len(s) > n {
+		for n > 0 && !utf8.RuneStart(s[n]) { // never cut a character in half
+			n--
+		}
 		return s[:n] + "..."
 	}
 	return s

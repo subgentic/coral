@@ -97,7 +97,6 @@ func readLine(br *bufio.Reader) (string, error) {
 type Reader struct {
 	br    *bufio.Reader
 	want  map[string]bool
-	seen  int
 	max   func(name string) int64
 	asset string
 	began bool

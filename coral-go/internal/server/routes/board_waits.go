@@ -201,8 +201,6 @@ func (h *BoardHandler) PollWait(w http.ResponseWriter, r *http.Request) {
 			errInternalServer(w, err.Error())
 			return
 		}
-		if wait != nil {
-		}
 		if wait == nil {
 			writeJSON(w, http.StatusOK, map[string]any{"status": "resolved"})
 			return

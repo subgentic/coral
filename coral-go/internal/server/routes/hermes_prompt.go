@@ -36,7 +36,6 @@ var (
 	hermesFooterRe    = regexp.MustCompile(`^\s*(↑/↓ to select|type your answer and press Enter)`)
 	hermesOptionRe    = regexp.MustCompile(`^\s*([❯>]\s*)?(\d{1,2})\.\s+(.+?)\s*$`)
 	hermesQuestionRe  = regexp.MustCompile(`^\s*▸\s*(.+?)\s*$`)
-	hermesCountRe     = regexp.MustCompile(`^\d+ questions?$`)
 	hermesCutRe       = regexp.MustCompile(`(?i)\s*(?:…|\.\.\.)?\s*\(\s*choose\s+show\s+full\s+command\s*\)\s*$`)
 )
 

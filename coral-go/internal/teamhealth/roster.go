@@ -93,7 +93,6 @@ type ScheduledWait struct {
 
 // Roster is everything the check says about the agents.
 type Roster struct {
-	legacy    bool   // the check before the action list (#11729), kept for the tests that pin it
 	Recipient string // the recipient's own name, shown as "YOU (<name>)"
 	Counts    map[string]int
 	Claimable int // pending tasks nobody holds, that can be claimed
