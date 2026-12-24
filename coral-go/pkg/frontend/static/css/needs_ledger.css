@@ -508,4 +508,4 @@
 @media (pointer: coarse) { .nl-row .autoc-toggle::after { content: ''; position: absolute; inset: -13px -4px; } } /* a finger's 44 px target: only where there is a finger, or the pad would sit over the agent and star beside it */
 .nl-row.autoc-folded > .ir-main > .nl-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* a closed row's title is one line, as every row's is: the whole title shows once it is opened */
 .nl-row.autoc-folded :is([data-automation-state], .autoc-kind) { display: none; }
-@media (max-width: 767px) { .nl-row.autoc-bare.autoc-folded > .ir-side { min-height: 28px; } } /* a closed row with no choices line has a third line as tall as an Answer pill's, the height every other row keeps there on a phone (task #28842) */
+@media (max-width: 767px) { .nl-row.autoc-folded > .ir-main > .ir-choices { display: block; height: 28px; margin: 0; } } /* on a phone every row keeps its third line, 28 px, whether it holds an Answer pill or nothing yet (a closed approval): the rows stay one height (task #28842) */
