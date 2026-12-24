@@ -13,7 +13,7 @@ import (
 )
 
 // The Operator's two changes to a goal that an orchestrator may not make (#12693): who drives it, and which team it belongs to. Person only: an agent token, a key and a Hub grantee get 403, and through the Hub only the
-// account this computer is linked to (refuseNonOwner), as for the buttons on a question.
+// account this computer is linked to (refuseNonOwner), as for the buttons on a question; a server collaborator the owner invited may change the driver too, as themselves (task #28999).
 
 func operatorGoalCaller(w http.ResponseWriter, r *http.Request, what string) bool {
 	if refuseNonOwner(w, r) {
@@ -57,7 +57,11 @@ func (h *BoardHandler) SetGoalDriver(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	h.announceGoalDriver(project, "Operator", g, cur.Driver)
+	actor, by := "Operator", ""
+	if id, ok := collabCaller(r); ok { // a server collaborator's change is theirs (task #28999): the board line names them, and the Activity row (activityRoutes) is under collab:<id>
+		actor, by = "collab:"+id, goalDriverByCollaborator(id)
+	}
+	h.announceGoalDriverBy(project, actor, g, cur.Driver, by)
 	h.markMadeByOrchestrator(r.Context(), project, g)
 	writeJSON(w, http.StatusOK, g)
 }

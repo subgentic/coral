@@ -227,7 +227,28 @@ func (h *BoardHandler) CreateGoal(w http.ResponseWriter, r *http.Request) {
 // when it has no task in progress. Nothing is said when there is no driver, when it is the writer, or (on an update) when the driver did not change from before. A message or nudge that cannot be sent is logged:
 // the goal is already written.
 func (h *BoardHandler) announceGoalDriver(project, actor string, g *board.Goal, before string) {
+	h.announceGoalDriverBy(project, actor, g, before, "")
+}
+
+// goalDriverByCollaborator is the sentence a goal's driver notice ends with when a server collaborator made the change (task #28999): who, by their own id, and that it is not the Operator.
+func goalDriverByCollaborator(id string) string {
+	return "Set by a server collaborator, a person the owner invited and not the Operator (collab:" + id + ")."
+}
+
+// announceGoalDriverBy is announceGoalDriver with who made the change said on the board line (by, "" for none: the Operator's and an agent's change read as before). A change a collaborator made
+// that leaves the goal with no driver is said too, so the team reads whose change it was; the typed nudge is fixed words and names no one.
+func (h *BoardHandler) announceGoalDriverBy(project, actor string, g *board.Goal, before, by string) {
 	driver := strings.TrimSpace(g.Driver)
+	if by != "" {
+		by = " " + by
+		if driver == "" && strings.TrimSpace(before) != "" && g.State != board.GoalProposed {
+			id := g.ID
+			h.goBG(func() {
+				h.postNotice(context.Background(), project, fmt.Sprintf("[Goal #%d] this goal has no driver now.%s", id, by))
+			})
+			return
+		}
+	}
 	if g.State == board.GoalProposed || driver == "" || board.SameIdentity(driver, before) || board.SameIdentity(driver, actor) {
 		return
 	}
@@ -237,10 +258,10 @@ func (h *BoardHandler) announceGoalDriver(project, actor string, g *board.Goal, 
 		show := "coral-board goal show " + strconv.FormatInt(id, 10)
 		busy, _ := h.bs.HasActiveTaskForAssignee(ctx, project, driver, 0)
 		if busy { // as a task assigned to an agent that is busy: the message waits for them, no one is interrupted
-			h.postNotice(ctx, project, fmt.Sprintf("[Goal #%d] %s now drives %q — notification deferred while they have an active task; run '%s'", id, driver, h.noticeText(ctx, project, title), show))
+			h.postNotice(ctx, project, fmt.Sprintf("[Goal #%d] %s now drives %q — notification deferred while they have an active task; run '%s'%s", id, driver, h.noticeText(ctx, project, title), show, by))
 			return
 		}
-		h.postNotice(ctx, project, fmt.Sprintf("@%s [Goal #%d] you now drive this goal: %s — run '%s' to read it", driver, id, h.noticeText(ctx, project, title), show))
+		h.postNotice(ctx, project, fmt.Sprintf("@%s [Goal #%d] you now drive this goal: %s — run '%s' to read it%s", driver, id, h.noticeText(ctx, project, title), show, by))
 		if h.terminal != nil {
 			_ = h.sendTaskNudge(ctx, project, driver, typedGoalDriverNudge(id))
 		}

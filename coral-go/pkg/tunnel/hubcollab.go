@@ -83,8 +83,9 @@ var collabDeniedPrefixes = []string{
 }
 var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/", "/working-mode/presets", // a preset is instruction text for agents with no author on it: the owner's alone (task #28999, Security)
 	// Routes that speak or decide in the Operator's name (task #28710, Security): each stays denied until its own commit gives it a true collab:<id> attribution and tests.
-	// Opened so, each by its own commit (task #28999): /working-mode (the settings notice and the Activity row name the collaborator).
-	"/operator-artifacts", "/goals/{id}/driver", "/sessions/live/{name}/skills"}
+	// Opened so, each by its own commit (task #28999): /working-mode (the settings notice and the Activity row name the collaborator),
+	// /goals/{id}/driver (the board line names the collaborator; the Activity row is theirs).
+	"/operator-artifacts", "/sessions/live/{name}/skills"}
 
 // CollabStampRoute reports whether the connector may stamp a server collaborator's identity on (method, decodedPath): an owner route whose mode lets the handler decide (OwnerRefuse, OwnerSees) and
 // that is not one of the denied routes above (and not the deletion of an artifact).

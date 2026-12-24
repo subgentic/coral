@@ -77,6 +77,7 @@ A owner-only POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settl
 A owner-only POST /api/board/{project}/asks/{messageID}/close
 A owner-only POST /api/board/{project}/goal-images
 A owner-only POST /api/board/{project}/goals/{id}/done-state
+A owner-only POST /api/board/{project}/goals/{id}/driver
 A owner-only POST /api/board/{project}/goals/{id}/move
 A owner-only POST /api/board/{project}/proposals/{id}/approve
 A owner-only POST /api/board/{project}/proposals/{id}/reject
@@ -169,7 +170,6 @@ D owner-only GET /api/workflows/runs/recent
 D owner-only GET /api/workflows/runs/{id}
 D owner-only GET /api/workflows/{id}
 D owner-only GET /api/workflows/{id}/runs
-D owner-only POST /api/board/{project}/goals/{id}/driver
 D owner-only POST /api/board/{project}/operator-artifacts
 D owner-only POST /api/board/{project}/operator-artifacts/message
 D owner-only POST /api/live/links/{id}/stop
