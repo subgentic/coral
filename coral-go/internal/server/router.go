@@ -365,6 +365,12 @@ func (s *Server) newRouteHandlers() *routeHandlers {
 	routes.ProtectDataDir(s.cfg.CoralDir())
 	sysHandler := routes.NewSystemHandler(s.db, s.cfg)
 	s.sysHandler = sysHandler
+	sysHandler.SetPeerCheck(func(r *http.Request) (bool, bool) { // the settings routes refuse another OS user (task #28939 item 5.3)
+		if s.cloudHandler == nil {
+			return false, false
+		}
+		return s.cloudHandler.SameUser(r)
+	})
 	sysHandler.SetPasswordSet(s.keyStore.PasswordSet)
 	sessHandler.SetRequireDevice(routes.RequireTrustedDeviceFromSettings(store.NewSessionStore(s.db))) // a terminal frame through the Hub cannot be signed (#21883)
 	sessHandler.SetPiModelCheck(sysHandler.PiModelProblem)                                             // a Pi model that Pi does not list is said so at launch (#11105)

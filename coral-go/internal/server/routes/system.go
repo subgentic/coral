@@ -35,7 +35,9 @@ type SystemHandler struct {
 	// models lists each agent CLI's models (#4065).
 	models *agentmodels.Service
 	// signinTerminal opens a terminal session that runs a server-built sign-in command (#16716); set by the server wiring.
-	passwordSet    func() bool
+	passwordSet func() bool
+	// same is whether the caller is the OS user Coral runs as, set by the server wiring (task #28939 item 5.3); nil in a test without it.
+	same           func(*http.Request) (same, supported bool)
 	signinTerminal func(ctx context.Context, dir, name, command string) (map[string]any, error)
 	db             *store.DB
 	ss             *store.SessionStore
@@ -147,3 +149,6 @@ func (h *SystemHandler) RefreshIndexer(w http.ResponseWriter, r *http.Request) {
 // ── Team Import ─────────────────────────────────────────────────────────
 
 // ── Team Generation (async) ─────────────────────────────────────────
+
+// SetPeerCheck sets how the settings routes tell the OS user Coral runs as from another one (task #28939 item 5.3).
+func (h *SystemHandler) SetPeerCheck(f func(*http.Request) (same, supported bool)) { h.same = f }

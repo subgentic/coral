@@ -190,7 +190,7 @@ func (h *UpdateRelaunchHandler) SetAuto(w http.ResponseWriter, r *http.Request) 
 		errNotFound(w, "not found")
 		return
 	}
-	if !h.localOnly(w, r) || !requireJSON(w, r) {
+	if !systemSettingCaller(w, r, systemSettingNeed{JSON: true, Person: "only the Operator can change whether Coral checks for updates", TunnelCode: "local_only", TunnelText: "this is for this computer's own dashboard and command line"}) {
 		return
 	}
 	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, autoBodyMax))
