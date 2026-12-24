@@ -1,10 +1,12 @@
 // Transcript sidebar tab for a Codex agent, end to end: a real Codex rollout
 // file (coral-go/internal/jsonl/testdata/codex_rollout.jsonl) is placed in the
 // test server's isolated CODEX_HOME and read through the real /chat endpoint.
-// Checks that Codex turns fold the same way Claude turns do: user message,
-// one collapsed "N steps" group (commentary, exec_command, shell, apply_patch,
-// view_image), then the final answer. Also appends to the rollout while the
-// tab is open to check live polling folds a superseded reply into the group.
+// Checks that Codex turns fold tool calls the same way Claude turns do:
+// standalone commentary and final_answer messages stay visible outside
+// .work-group and split consecutive tool runs (exec_command, shell /
+// apply_patch, view_image). Also appends to the rollout while the tab is open
+// to check live streamed commentary stays visible outside .work-group when
+// tool calls follow.
 const { viewModeJs } = require('./helpers/live_view_mode');
 const CDP = require('./helpers/cdp');
 const fs = require('fs');
@@ -56,21 +58,21 @@ async function run() {
 
   const C = `document.getElementById('live-history-messages')`;
   const top = () => ev(`Array.from(${C}.children).filter(el => !el.classList.contains('load-more-btn')).map(el => el.classList.contains('work-group')
-      ? { kind: 'group', open: el.open, steps: el.querySelector('.work-group-count').textContent, latest: el.querySelector('.work-group-latest').textContent }
-      : { kind: el.classList.contains('human') ? 'user' : 'reply', final: el.classList.contains('turn-final'), text: el.querySelector('.message-text').innerText.trim() })`);
+      ? { kind: 'group', open: el.open, steps: el.querySelector('.work-group-count').textContent, latest: el.querySelector('.work-group-latest').textContent, bubbles: el.querySelectorAll(':scope > .work-group-body > .chat-bubble').length }
+      : { kind: el.classList.contains('human') ? 'user' : 'reply', final: el.classList.contains('turn-final'), commentary: el.classList.contains('commentary'), visible: el.checkVisibility({ checkVisibilityCSS: true }), opacity: getComputedStyle(el).opacity, text: el.querySelector('.message-text').innerText.trim() })`);
 
   check('chat history came from the real /chat endpoint', (await ev(`window.__chatFetches`)) > 0);
   let t = await top();
-  check('turn 1 folds into user, group, final; turn 2 has no group', JSON.stringify(t.map(x => x.kind)) === '["user","group","reply","user","reply"]', JSON.stringify(t.map(x => x.kind)));
-  check('no duplicated messages from response_item copies', t.filter(x => x.kind === 'user').length === 2 && t.filter(x => x.kind === 'reply').length === 2);
-  check('group is collapsed and counts six steps', t[1] && !t[1].open && t[1].steps === '6 steps', t[1] && t[1].steps);
-  check('group summary names the latest tool (view_image path)', t[1] && t[1].latest === '/repo/game/shot.png', t[1] && t[1].latest);
-  check('final answers are visible', t[2] && t[2].final && t[2].text.startsWith('Added index.html and styles.css.') && t[4].text === 'The page title is Snowy Mountains.');
-  check('commentary and commands are hidden while collapsed', await ev(`(() => { const x = ${C}.innerText; return !x.includes("I'll inspect the project structure first.") && !x.includes('rg --files') && !x.includes('Snowy Mountains</title>'); })()`));
+  check('turn 1 keeps standalone commentary outside work groups and splits tool runs; turn 2 has no group', JSON.stringify(t.map(x => x.kind)) === '["user","reply","group","reply","group","reply","user","reply"]', JSON.stringify(t.map(x => x.kind)));
+  check('no duplicated messages from response_item copies', t.filter(x => x.kind === 'user').length === 2 && t.filter(x => x.kind === 'reply').length === 4, JSON.stringify(t.map(x => [x.kind, x.text])));
+  check('both work groups are collapsed, hold two tool steps each, and contain no commentary bubbles', t[2] && !t[2].open && t[2].steps === '2 steps' && t[2].bubbles === 0 && t[4] && !t[4].open && t[4].steps === '2 steps' && t[4].bubbles === 0, JSON.stringify([t[2], t[4]]));
+  check('second group summary names the latest tool (view_image path)', t[4] && t[4].latest === '/repo/game/shot.png', t[4] && t[4].latest);
+  check('commentary and final answers are visible outside work groups with full opacity', t[1] && t[1].final && t[1].commentary && t[1].visible && t[1].opacity === '1' && t[1].text === "I'll inspect the project structure first." && t[3] && t[3].final && t[3].commentary && t[3].visible && t[3].opacity === '1' && t[3].text === "The folder is empty, so I'll add the page files." && t[5] && t[5].final && t[5].text.startsWith('Added index.html and styles.css.') && t[7] && t[7].text === 'The page title is Snowy Mountains.', JSON.stringify([t[1], t[3], t[5], t[7]]));
+  check('commentary is visible while groups are collapsed; commands and diffs stay hidden', await ev(`(() => { const x = ${C}.innerText; return x.includes("I'll inspect the project structure first.") && x.includes("The folder is empty, so I'll add the page files.") && !x.includes('rg --files') && !x.includes('Snowy Mountains</title>'); })()`));
 
-  await ev(`${C}.querySelector('.work-group > summary').click(); true`);
+  await ev(`Array.from(${C}.querySelectorAll('.work-group > summary')).forEach(s => s.click()); true`);
   await sleep(100);
-  const calls = await ev(`Array.from(${C}.querySelector('.work-group').querySelectorAll('.tool-call')).map(d => ({ id: d.dataset.toolUseId || null, name: d.querySelector('.tool-call-name').getAttribute('title'),
+  const calls = await ev(`Array.from(${C}.querySelectorAll('.work-group .tool-call')).map(d => ({ id: d.dataset.toolUseId || null, name: d.querySelector('.tool-call-name').getAttribute('title'),
       label: d.querySelector('.tool-call-label').textContent, open: d.open, h: d.getBoundingClientRect().height,
       command: (d.querySelector('.tool-card-command')||{}).textContent || null, output: (d.querySelector('.tool-card-output')||{}).textContent || null,
       adds: d.querySelectorAll('.diff-line.diff-add').length, dels: d.querySelectorAll('.diff-line.diff-del').length }))`);
@@ -80,23 +82,22 @@ async function run() {
   check('exec_command row labelled by its cmd', by('exec_command').label === 'pwd && rg --files | head -200' && by('exec_command').command === 'pwd && rg --files | head -200', by('exec_command').label);
   check('legacy shell argv shown as a command', by('shell').command === 'bash -lc ls -la' && /total 8/.test(by('shell').output), by('shell').command);
   check('apply_patch row lists files and renders the patch as a diff', by('apply_patch').label === 'index.html, styles.css' && by('apply_patch').adds >= 3 && by('apply_patch').dels === 1, JSON.stringify(by('apply_patch')));
-  check('commentary visible once the group is opened', await ev(`${C}.innerText.includes("I'll inspect the project structure first.")`));
 
-  // Live: explicitly marked commentary stays in the work group while the turn runs.
+  // Live: streamed standalone commentary renders outside .work-group and stays visible when tool calls follow.
   const ts = (s) => `2026-09-20T10:${s}Z`;
   append({ timestamp: ts('02:00.000'), type: 'event_msg', payload: { type: 'user_message', message: 'Add falling snow.', images: [] } },
          { timestamp: ts('02:01.000'), type: 'event_msg', payload: { type: 'agent_message', message: "I'll add a particle system.", phase: 'commentary' } });
   let last;
-  for (let i = 0; i < 30; i++) { t = await top(); last = t[t.length - 1]; if (last.kind === 'group' && last.steps === '1 step') break; await sleep(200); }
-  check('streamed commentary remains a work step, not a final answer', last.kind === 'group' && last.steps === '1 step', JSON.stringify(last));
+  for (let i = 0; i < 30; i++) { t = await top(); last = t[t.length - 1]; if (last.kind === 'reply' && last.text === "I'll add a particle system.") break; await sleep(200); }
+  check('streamed commentary renders as a visible top-level reply outside work-group', last.kind === 'reply' && last.final && last.commentary && last.visible && last.opacity === '1' && last.text === "I'll add a particle system.", JSON.stringify(last));
 
   append({ timestamp: ts('02:02.000'), type: 'response_item', payload: { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: 'npm test' }), call_id: 'call_live1' } },
          { timestamp: ts('02:03.000'), type: 'response_item', payload: { type: 'function_call_output', call_id: 'call_live1', output: 'ok' } },
          { timestamp: ts('02:04.000'), type: 'event_msg', payload: { type: 'agent_message', message: 'Snow is falling.', phase: 'final_answer' } });
   for (let i = 0; i < 30; i++) { t = await top(); if (t[t.length - 1].text === 'Snow is falling.') break; await sleep(200); }
-  const tail = t.slice(-3);
-  check('superseded reply folds into a new group once work follows', JSON.stringify(tail.map(x => x.kind)) === '["user","group","reply"]' && tail[1].steps === '2 steps' && tail[1].latest === 'npm test' && tail[2].text === 'Snow is falling.', JSON.stringify(tail));
-  check('opened group stays open across polls', t[1].open === true);
+  const tail = t.slice(-4);
+  check('tool calls after streamed commentary start a separate work group without folding commentary', JSON.stringify(tail.map(x => x.kind)) === '["user","reply","group","reply"]' && tail[1].text === "I'll add a particle system." && tail[2].steps === '1 step' && tail[2].bubbles === 0 && tail[2].latest === 'npm test' && tail[3].text === 'Snow is falling.', JSON.stringify(tail));
+  check('opened groups stay open across polls', t[2].open === true && t[4].open === true);
 
   await client.close();
   const failed = results.filter(r => r === 'FAIL').length;

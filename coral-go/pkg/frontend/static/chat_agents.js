@@ -26,12 +26,10 @@ class ClaudeChatAdapter extends ChatAgentAdapter {}
 class PiChatAdapter extends ChatAgentAdapter {}
 
 class CodexChatAdapter extends ChatAgentAdapter {
-    assistantPlacement(message) {
-        // Codex records this distinction in the rollout, so its progress commentary
-        // is a work step and its answers are replies (for the other agents, prose
-        // in a message with tool calls is a work step and prose without them a reply, #4105).
-        return message.phase === "commentary" ? "work" : "final";
-    }
+    // Standalone Codex assistant messages (including phase: "commentary") stay
+    // outside .work-group via the inherited "final" placement, matching Claude
+    // and Pi (#28879); prose on a message that also carries tool_uses still
+    // folds as a preamble in chat_messages.js.
 
     toolView(tool) {
         const sourceName = tool.name || "Tool";
