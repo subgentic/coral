@@ -1118,7 +1118,6 @@ CREATE TABLE IF NOT EXISTS subagents (
     updated_at         TEXT NOT NULL,
     UNIQUE(session_id, subagent_id)
 );
-CREATE INDEX IF NOT EXISTS idx_subagents_session ON subagents(session_id);
 
 CREATE TABLE IF NOT EXISTS token_usage (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1325,10 +1324,10 @@ CREATE TABLE IF NOT EXISTS browser_sessions (
 CREATE INDEX IF NOT EXISTS idx_browser_sessions_expires ON browser_sessions(expires_at);
 CREATE INDEX IF NOT EXISTS idx_goal_generations_session ON goal_generations(session_id, created_at);
 
-CREATE INDEX IF NOT EXISTS idx_git_snap_session ON git_snapshots(session_id);
 CREATE INDEX IF NOT EXISTS idx_session_tags_tag_id ON session_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_folder_tags_tag_id ON folder_tags(tag_id);
 CREATE INDEX IF NOT EXISTS idx_session_index_first_ts ON session_index(first_timestamp);
+CREATE INDEX IF NOT EXISTS idx_session_index_source_file ON session_index(source_file);
 CREATE INDEX IF NOT EXISTS idx_agent_events_session_time ON agent_events(session_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_agent_events_session_type_time ON agent_events(session_id, event_type, created_at);
 CREATE INDEX IF NOT EXISTS idx_agent_events_agent ON agent_events(agent_name, session_id);

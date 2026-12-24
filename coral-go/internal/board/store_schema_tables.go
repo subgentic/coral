@@ -51,7 +51,6 @@ func (s *Store) createBoardCoreTables(ctx context.Context) error {
 			session_id TEXT NOT NULL,
 			UNIQUE(project, group_id, session_id)
 		);
-		CREATE INDEX IF NOT EXISTS idx_board_groups_project_group ON board_groups(project, group_id);
 	`)
 	if err != nil {
 		return err

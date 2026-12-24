@@ -9,6 +9,9 @@ import (
 
 // ── Session Index ──────────────────────────────────────────────────────
 
+// staleCodexAliasesSQL lists the other session ids recorded for one Codex rollout file (its arguments: the file, the id that stays).
+const staleCodexAliasesSQL = `SELECT session_id FROM session_index WHERE source_type = 'codex' AND source_file = ? AND session_id <> ?`
+
 // UpsertSessionIndex inserts or replaces a session index entry.
 func (s *SessionStore) UpsertSessionIndex(ctx context.Context, idx *SessionIndex) error {
 	now := nowUTC()
@@ -19,18 +22,22 @@ func (s *SessionStore) UpsertSessionIndex(ctx context.Context, idx *SessionIndex
 			if _, err := tx.ExecContext(ctx, `DELETE FROM history_exclusions WHERE source_type = ? AND source_file = ?`, idx.SourceType, idx.SourceFile); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx,
-				`DELETE FROM session_fts WHERE session_id IN
-				 (SELECT session_id FROM session_index WHERE source_type = 'codex'
-				  AND source_file = ? AND session_id <> ?)`,
-				idx.SourceFile, idx.SessionID); err != nil {
+			// The aliases are looked up first, by idx_session_index_source_file, and the deletes run only when there are some: session_fts has no index on session_id, so its delete visits every row of
+			// the search table inside this write transaction, and almost every index of a Codex chat has no alias (task #28922, SQL audit 1.4).
+			var stale []string
+			if err := tx.SelectContext(ctx, &stale, staleCodexAliasesSQL, idx.SourceFile, idx.SessionID); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx,
-				`DELETE FROM session_index WHERE source_type = 'codex'
-				 AND source_file = ? AND session_id <> ?`,
-				idx.SourceFile, idx.SessionID); err != nil {
-				return err
+			if len(stale) > 0 {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM session_fts WHERE session_id IN (`+staleCodexAliasesSQL+`)`, idx.SourceFile, idx.SessionID); err != nil {
+					return err
+				}
+				if _, err := tx.ExecContext(ctx,
+					`DELETE FROM session_index WHERE source_type = 'codex'
+					 AND source_file = ? AND session_id <> ?`,
+					idx.SourceFile, idx.SessionID); err != nil {
+					return err
+				}
 			}
 		}
 
