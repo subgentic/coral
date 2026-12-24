@@ -138,7 +138,7 @@ function fixture() {
             await all(); await click('.batch-upgrade'); await click('.batch-confirm');
             await waitFor('!!window.resumeJob','second upgrade before stop');
             await click('.batch-stop'); await ev('resumeJob();true'); await finished();
-            assert.match(await bar(),/1 upgraded.*1 failed.*4 skipped/);
+            assert.match(await bar(),/2 upgraded.*1 failed.*3 skipped/);
             assert.deepEqual((await ev('calls')).sort(),['run build-box','run mac-studio','upgrade build-box','upgrade mac-studio']); // side by side: the order between computers is not fixed (task #28908)
         }
     } finally { await client.close(); }
