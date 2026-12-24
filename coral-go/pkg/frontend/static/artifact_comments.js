@@ -86,7 +86,7 @@ let panelSeq = 0; // one id per panel (the viewer's and the docked pane's)
 const written = new Map();
 const fileKeyOf = st => JSON.stringify([st.server || '', st.board || '', st.hex]);
 export function attachComments(dialog, body, host, opts = {}) {
-    const ac = new AbortController(), observers = []; // destroy() aborts the page-wide listeners and disconnects these, so a closed diff or goal panel leaves nothing behind (task #28938)
+    const ac = new window.AbortController(), observers = []; // destroy() aborts the page-wide listeners and disconnects these, so a closed diff or goal panel leaves nothing behind (task #28938)
     const track = o => { observers.push(o); return o; };
     const mark = (n, on) => { if (dialog.layoutMark) dialog.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) dialog.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else dialog.removeAttribute(n); } else dialog.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const sourcePolicy = data => opts.readOnly?.() ? { ...data, canComment: false, canLock: false, reason: 'Open this file from its original team to write comments.', comments: data.comments.map(c => ({ ...c, can: { reply: false, edit: false, delete: false, resolve: false } })) } : data;
