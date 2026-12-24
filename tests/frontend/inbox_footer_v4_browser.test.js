@@ -5,6 +5,7 @@
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
+const { openFolded } = require('./helpers/needs_ledger');
 const { removeBoards } = require('./helpers/board_cleanup');
 const { TOUCH_AREA } = require('./helpers/touch_area');
 
@@ -48,6 +49,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
             const ROW = `${T} .nl-row`;
             await waitFor(`document.querySelectorAll('${ROW}').length >= 7 && !!document.querySelector('${T} .inbox-answer') && [...document.querySelectorAll('${ROW}')].some(r=>r.textContent.includes('Footer goal'))`, at + 'the review rows, the questions, the permission and the goal row', 15000);
             await ev(`document.querySelectorAll('${T} .nl-group-toggle[aria-expanded="false"]').forEach(b => b.click()); true`); // a group with no question starts folded (v19): opened, as the person would
+            await openFolded(ev, waitFor); // a closed permission row is one compact line (task #28842): its command and Yes/No show once it is opened
             await ev(framesJs(4));
             await ev(`(() => { const st = document.createElement('style'); st.textContent = '*, *::before, *::after { transition: none !important; }'; document.head.append(st); return true; })()`);
             for (const theme of ['dark', 'light']) {
@@ -118,6 +120,7 @@ const { TOUCH_AREA } = require('./helpers/touch_area');
         await ev(`(() => { const real=window.fetch; window.fetch=(u,o)=>new URL(String(u),location.origin).pathname==='/api/sessions/live/be/chat' ? Promise.resolve(new Response(JSON.stringify({messages:[],total:0,prompt_options:{question:'Proceed?',ask_id:'mail-footer',target:'git status --short',options:[{n:1,label:'Yes',action:'select'},{n:2,label:'No',action:'select'}]}}),{headers:{'Content-Type':'application/json'}})) : new URL(String(u),location.origin).pathname==='/api/sessions/live/qa/chat' ? Promise.resolve(new Response(JSON.stringify({messages:[],total:0,prompt_options:{question:'Pick a color',ask_id:'mail-question',options:[{n:1,label:'Red',action:'select'},{n:2,label:'Blue',action:'select'}]}}),{headers:{'Content-Type':'application/json'}})) : real(u,o);return true;})()`);
         await ev(`(async()=>{const {state}=await import(${S}+'state.js');state.liveSessions=[{name:'be',session_id:'footer-only-agent',display_name:'Backend Dev',agent_type:'claude',server:'local',status:'idle',board_project:'${team}',waiting_for_input:true,waiting_kind:'permission',waiting_summary:'Claude needs your permission',waiting_since:new Date(Date.now()-240000).toISOString()},{name:'qa',session_id:'footer-question-agent',display_name:'Question Agent',agent_type:'claude',server:'local',status:'idle',board_project:'${team}',waiting_for_input:true,waiting_kind:'question',waiting_summary:'Pick a color. '+ 'Consider the contrast against every background and state before choosing. '.repeat(6)+'MAIL-LAST: Keep all these details available.',waiting_since:new Date(Date.now()-180000).toISOString()}];const m=await import(${S}+'inbox_tab.js');m.updateInboxTab();window.switchNavTab('hub-inbox');await m.selectInboxTab('needs');return true;})()`);
         await waitFor(`!!document.querySelector('${T} .nl-row .inbox-answer')`, 'agent-only choices', 10000);
+        await openFolded(ev, waitFor); await ev(framesJs(3)); // the phone's permission row is one compact line until opened (task #28842)
         await ev(framesJs(4));
         // v19: the phone draws the same ledger rows as the desktop (no separate mail renderer): the choices are 44 px targets inside the row, its Dismiss is on the row, and a long question does not scroll the page sideways
         const solo=await ev(`(() => { const rows=[...document.querySelectorAll('${T} .nl-row')], vis=n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden'; return rows.map(r=>{ const rr=r.getBoundingClientRect(), answers=[...r.querySelectorAll('.inbox-answer')].filter(vis).map(b=>b.getBoundingClientRect()); return { label:r.getAttribute('aria-label'), answers:answers.length, big:answers.every(b=>b.width>=43.5&&b.height>=43.5), inside:answers.every(b=>b.left>=rr.left&&b.right<=rr.right+1), dismiss:[...r.querySelectorAll('button')].some(b=>b.textContent.trim()==='Dismiss'), nested:!!r.querySelector('button button') }; }); })()`);

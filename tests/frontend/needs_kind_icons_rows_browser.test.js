@@ -8,6 +8,7 @@ const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
 const { coralReady, framesJs } = require('./helpers/wait');
 const { removeBoards } = require('./helpers/board_cleanup');
+const { openFolded } = require('./helpers/needs_ledger');
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -117,6 +118,7 @@ const { removeBoards } = require('./helpers/board_cleanup');
         await waitFor(`document.querySelector('${T} .nl-row.nl-question') && document.querySelectorAll('${T} .nl-row .inbox-answer').length === 3`, 'the agent question row with its three choices', 15000);
         for (const width of [390, 320]) {
             await Emulation.setDeviceMetricsOverride({ width, height: 900, deviceScaleFactor: 1, mobile: true }); await ev(framesJs(8));
+            await openFolded(ev, waitFor); await ev(framesJs(3)); // a closed question row is one compact line (task #28842): its three choices show once it is opened
             const row = await ev(`(() => { const tr = document.querySelector('${T} .nl-row.nl-question'), i = tr.querySelector('${ICON}').getBoundingClientRect(), t = tr.querySelector('.nl-title'), tb = t.getBoundingClientRect(), ts = getComputedStyle(t), r = { top: tb.top + parseFloat(ts.paddingTop), left: tb.left + parseFloat(ts.paddingLeft) }, own = tr.getBoundingClientRect(), answers = [...tr.querySelectorAll('.inbox-answer')].filter(b => b.getClientRects().length && getComputedStyle(b).visibility === 'visible').map(b => b.getBoundingClientRect()); return { top: Math.abs(i.top - r.top), right: i.right, textLeft: r.left, answers: answers.length, answersIn: answers.every(b => b.left >= i.right + 4 && b.right <= own.right + 1 && b.bottom <= own.bottom + 1), overflow: document.documentElement.scrollWidth > innerWidth }; })()`);
             check(row.top <= 4 && row.textLeft >= row.right + 4 && row.answers === 3 && row.answersIn && !row.overflow, width + 'px: #20203 top-aligned icon keeps its column; the three choices are shown inside the row: ' + JSON.stringify(row));
         }

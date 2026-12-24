@@ -180,7 +180,7 @@ export function inboxRow(o) {
     if (o.actions) side.append(o.actions); // rowOf's hover bar (parts.hoverBar)
     else if (o.hover?.length || o.more) { const a = make('span', 'ir-actions ir-hover'); a.append(...(o.hover || [])); if (o.more) { o.more.classList.add('ir-more'); a.append(o.more); } side.append(a); }
     const choices = main.querySelector(':scope > .ir-choices'), actions = side.querySelector('.ir-actions');
-    if (choices && actions) choices.append(actions); // one action line, including view-owned choices
+    if (choices && actions && !o.foldable) choices.append(actions); /* a foldable row (task #28842) keeps its hover bar in the side column, as a closed row must, whether or not it is open */ // one action line, including view-owned choices
     put(o.fold || make('span'), 'ir-fold');
     row.append(side);
     return { row, main, side };
@@ -292,7 +292,7 @@ export function rowOf(m, x = {}) {
     const actions = (m.actions?.length || m.more?.length || (lite && (m.star || (m.open && !m.fold)))) ? parts.hoverBar(m.actions || [], m.more || [], act, { zone: table ? 185 : 186, phone: lite }) : null;
     let fold = null;
     if (m.fold) { fold = btn('btn btn-small btn-quiet btn-icon', null, 'fold'); fold.append(svg('fold')); fold.setAttribute('aria-expanded', String(!!m.fold.open)); fold.setAttribute('aria-controls', m.fold.controls); fold.setAttribute('aria-label', `${m.fold.open ? 'Collapse' : 'Expand'} ${rowName(m).replace(/^./, c => c.toLowerCase())}`); }
-    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread', m.seen && 'ir-seen'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold });
+    const r = inboxRow({ kind: m.kind, cls: [m.cls, m.unread && 'ir-unread', m.seen && 'ir-seen'].filter(Boolean).join(' ') || undefined, depth: m.depth, sel, icon: parts.kindIcon(m), title, context, body, table, prog, star, team, agent, status, time, actions, fold, foldable: m.foldable });
     const { row, main, side } = r;
     if (refs.childElementCount) row.classList.add('ir-has-refs');
     if (m.fold && x.modes) { row.setAttribute('aria-expanded', String(!!m.fold.open)); row.setAttribute('aria-controls', m.fold.controls); }
