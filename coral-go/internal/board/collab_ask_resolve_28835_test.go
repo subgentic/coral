@@ -57,7 +57,7 @@ func TestAnOrdinaryQuestionIsResolvedOnceByACollaboratorAnswer(t *testing.T) {
 	assert.True(t, got.Ask.Answered)
 }
 
-func TestAQuestionAboutATaskInReviewStaysOpenAfterACollaboratorAnswer(t *testing.T) {
+func TestAQuestionAboutATaskInReviewIsResolvedByACollaboratorAnswer(t *testing.T) {
 	s, ctx := askBoard(t)
 	task, err := s.CreateTask(ctx, "alpha", "Review the app", "", "medium", "Lead", "Dev A")
 	require.NoError(t, err)
@@ -66,11 +66,16 @@ func TestAQuestionAboutATaskInReviewStaysOpenAfterACollaboratorAnswer(t *testing
 	_, err = s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'review_pending' WHERE id = ? AND board_id = 'alpha'`, task.ID)
 	require.NoError(t, err)
 
-	collabAnswer(t, s, q.ID, "approved")
-	assert.Len(t, openOperator(t, s), 1, "an owner-only signoff stays pending in the batched read")
+	reply := collabAnswer(t, s, q.ID, "approved")
+	assert.Empty(t, openOperator(t, s), "task #28860: equal authority, so a collaborator's answer resolves a task in review")
 	got, err := s.GetMessageByID(ctx, "alpha", q.ID)
 	require.NoError(t, err)
-	assert.False(t, got.Ask.Answered, "and in the single read")
+	assert.True(t, got.Ask.Answered, "and in the single read")
+	rm, err := s.GetMessageByID(ctx, "alpha", reply.ID)
+	require.NoError(t, err)
+	require.NotNil(t, rm.OperatorDecision)
+	assert.False(t, rm.OperatorDecision.Verified, "never the Operator's own word")
+	assert.Equal(t, collab28835, rm.OperatorDecision.DecidedBy, "recorded as the collaborator")
 }
 
 func TestAnOwnersAnswerStillResolvesAndAnotherMembersDoesNot(t *testing.T) {
@@ -83,9 +88,9 @@ func TestAnOwnersAnswerStillResolvesAndAnotherMembersDoesNot(t *testing.T) {
 	assert.Empty(t, openOperator(t, s))
 }
 
-// Task #28838: the playbook's operator.approve question (task_operator_asks) is an owner-only signoff whatever the task's status is. A refused completion asks it with no review step, so the task is
-// pending or in progress, never review_pending; and when the owner answers, the task moves on, so a guard on the live status would let an earlier collaborator reply claim the answer after the fact.
-func TestAPlaybookSignOffQuestionIsNeverResolvedByACollaborator(t *testing.T) {
+// Task #28860 (was #28838): the playbook's operator.approve question (task_operator_asks) is signed off by a server collaborator as well, recorded as themselves: the route calls RecordOperatorAnswer for
+// them, and the decision row stays hub_collaborator with verified_operator false.
+func TestAPlaybookSignOffQuestionIsSignedOffByACollaborator(t *testing.T) {
 	s, ctx := askBoard(t)
 	task, err := s.CreateTask(ctx, "alpha", "Ship the app", "", "medium", "Lead", "Dev A")
 	require.NoError(t, err)
@@ -97,14 +102,43 @@ func TestAPlaybookSignOffQuestionIsNeverResolvedByACollaborator(t *testing.T) {
 	require.NotZero(t, q)
 	require.Len(t, openOperator(t, s), 1, "the signoff is listed to start with")
 
-	collabAnswer(t, s, q, "Yes")
-	assert.Len(t, openOperator(t, s), 1, "an in-progress task's signoff stays listed in the batched read after a collaborator's Yes")
+	reply := collabAnswer(t, s, q, "Yes")
+	s.RecordOperatorAnswer(ctx, "alpha", q, "Yes") // what the route does for a collaborator now
+	assert.Empty(t, openOperator(t, s), "a collaborator's Yes resolves it in the batched read")
 	got, err := s.GetMessageByID(ctx, "alpha", q)
 	require.NoError(t, err)
 	require.NotNil(t, got.Ask)
-	assert.False(t, got.Ask.Answered, "and in the single read")
-	assert.Equal(t, "waiting", s.OperatorSignOffAnswer(ctx, "alpha", task.ID), "nothing was signed off")
+	assert.True(t, got.Ask.Answered, "and in the single read")
+	assert.Equal(t, "approved", s.OperatorSignOffAnswer(ctx, "alpha", task.ID))
+	rm, err := s.GetMessageByID(ctx, "alpha", reply.ID)
+	require.NoError(t, err)
+	require.NotNil(t, rm.OperatorDecision)
+	assert.False(t, rm.OperatorDecision.Verified)
+	assert.True(t, rm.OperatorDecision.VerifiedCollaborator)
+	assert.Equal(t, collab28835, rm.OperatorDecision.DecidedBy, "the audit names the collaborator, never the owner")
+}
 
+func TestAPlaybookSignOffStillWaitsForAnAnswerOfNoOne(t *testing.T) {
+	s, ctx := askBoard(t)
+	task, err := s.CreateTask(ctx, "alpha", "Ship the app", "", "medium", "Lead", "Dev A")
+	require.NoError(t, err)
+	s.AskOperatorSignOff(ctx, "alpha", task.ID)
+	var q int64
+	require.NoError(t, s.db.GetContext(ctx, &q, `SELECT message_id FROM task_operator_asks WHERE board_id = 'alpha' AND task_id = ?`, task.ID))
+	askPost(t, s, ctx, "Dev A", "I think yes", false, q) // a member's reply signs nothing off
+	assert.Equal(t, "waiting", s.OperatorSignOffAnswer(ctx, "alpha", task.ID))
+	assert.Len(t, openOperator(t, s), 1)
+}
+
+func TestAnOwnersSignOffAnswerIsStillTheOwners(t *testing.T) {
+	s, ctx := askBoard(t)
+	task, err := s.CreateTask(ctx, "alpha", "Ship the app", "", "medium", "Lead", "Dev A")
+	require.NoError(t, err)
+	_, err = s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'in_progress' WHERE id = ? AND board_id = 'alpha'`, task.ID)
+	require.NoError(t, err)
+	s.AskOperatorSignOff(ctx, "alpha", task.ID)
+	var q int64
+	require.NoError(t, s.db.GetContext(ctx, &q, `SELECT message_id FROM task_operator_asks WHERE board_id = 'alpha' AND task_id = ?`, task.ID))
 	// The owner answers (a person's reply, as the route records it) and the task moves on: the answer is the owner's, not the earlier collaborator reply.
 	own, err := s.PostMessage(ctx, "alpha", "Operator", "Yes", nil)
 	require.NoError(t, err)
@@ -121,7 +155,7 @@ func TestAPlaybookSignOffQuestionIsNeverResolvedByACollaborator(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "approved", s.OperatorSignOffAnswer(ctx, "alpha", task.ID))
 	assert.Empty(t, openOperator(t, s), "the owner's answer resolves it")
-	got, err = s.GetMessageByID(ctx, "alpha", q)
+	got, err := s.GetMessageByID(ctx, "alpha", q)
 	require.NoError(t, err)
 	require.NotNil(t, got.Ask)
 	assert.True(t, got.Ask.Answered)

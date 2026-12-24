@@ -1302,7 +1302,4 @@ func (s *Store) answerOfPre(ctx context.Context, project string, a askRow, membe
 // the task's status is now or becomes, task #28838) and a question about a task in review.
 const askSenderSQL = `(CASE WHEN EXISTS (SELECT 1 FROM operator_decision_messages dm JOIN operator_decisions d ON d.id = dm.decision_id
 			WHERE dm.message_id = m.id AND d.board_id = m.project AND d.kind = 'ask' AND d.provenance = 'hub_collaborator' AND d.subject = CAST(r.reply_to AS TEXT))
-		AND NOT EXISTS (SELECT 1 FROM task_operator_asks toa WHERE toa.board_id = m.project AND toa.message_id = r.reply_to)
-		AND NOT EXISTS (SELECT 1 FROM board_ask_subjects sj JOIN board_tasks t ON t.board_id = sj.project AND t.id = sj.task_id
-			WHERE sj.project = m.project AND sj.message_id = r.reply_to AND t.status = 'review_pending')
 	THEN 'Operator' ELSE m.subscriber_id END)`

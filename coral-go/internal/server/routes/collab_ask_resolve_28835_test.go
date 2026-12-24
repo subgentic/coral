@@ -104,3 +104,48 @@ func TestConcurrentCollaboratorAnswersLeaveTheQuestionResolvedOnce(t *testing.T)
 	assert.True(t, q.Ask.Answered)
 	assert.False(t, q.Ask.OperatorDecision.Verified)
 }
+
+// Task #28860: a server collaborator's answer to a task's operator.approve question signs the task off, recorded as the collaborator and never as the Operator; a revoked or unstamped caller
+// is refused before the handler (identifyCollab and the tunnel's guard), so this test is the sign-off only.
+func TestACollaboratorAnswerSignsOffAPlaybookQuestionAsThemselves(t *testing.T) {
+	c := newClickRig(t)
+	ctx := context.Background()
+	task, err := c.bs.CreateTask(ctx, "clk", "Ship the app", "", "medium", "Lead", "Dev")
+	require.NoError(t, err)
+	c.bs.AskOperatorSignOff(ctx, "clk", task.ID)
+	open := openFor(t, c)
+	require.Len(t, open, 1, "the sign-off question is listed")
+	q := open[0]
+	require.Equal(t, "waiting", c.bs.OperatorSignOffAnswer(ctx, "clk", task.ID))
+
+	w := collabAnswerReq(t, c, q, "Yes")
+	require.Equal(t, 200, w.Code, w.Body.String())
+	assert.Equal(t, "approved", c.bs.OperatorSignOffAnswer(ctx, "clk", task.ID), "the collaborator's Yes signs it off")
+	m, err := c.bs.GetMessageByID(ctx, "clk", q)
+	require.NoError(t, err)
+	require.NotNil(t, m.Ask.OperatorDecision)
+	assert.False(t, m.Ask.OperatorDecision.Verified, "verified_operator stays false: push, deploy and spend still need the Operator")
+	assert.Equal(t, collabOne, m.Ask.OperatorDecision.DecidedBy, "the decision names the collaborator, never the owner")
+}
+
+// Task #28860: an actorless board write of a collaborator (pause, a task's approval...) is served with the Operator's authority by TunnelIdentityGuard and its Operator-actions row names the
+// collaborator (collab:<id>), never the owner's account.
+func TestACollaboratorsOperatorWriteIsRecordedAsTheCollaborator(t *testing.T) {
+	withLabel(t, "hub-user-1234abcd", nil)
+	c := newClickRig(t)
+	served := false
+	handler := TunnelIdentityGuard(c.bs, func(*http.Request) bool { return true })(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		served = hubOperatorUser(r) != ""
+		w.WriteHeader(http.StatusOK)
+	}))
+	r := collabReq(t, "POST", "/api/board/clk/pause", collabOne)
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, r)
+	require.Equal(t, 200, w.Code, w.Body.String())
+	assert.True(t, served, "served with the Operator's authority")
+	rows, err := c.bs.RecentHubOperatorActions(context.Background(), 10)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.Equal(t, "collab:"+collabOne, rows[0].HubUserID, "the row names the collaborator")
+	assert.NotContains(t, rows[0].HubUserID, "hub-user-1234abcd", "never the owner's account")
+}

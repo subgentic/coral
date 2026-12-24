@@ -244,7 +244,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 			// the organisation: hubOwnerRequest) may set them through the settings route, as through the four switch routes, under the same local lock, the same rate limit, a record naming the hub user and a
 			// notice on the board. The table's owner route has refused everyone else already; it is checked again here because these settings decide what Coral types into every agent.
 			hubID = hubOwnerRequest(r)
-			if !hubID.Owner {
+			if !hubID.IsActualOwner() { // a server collaborator changes the health setup only (task #28860): cross-team settings decide what Coral types into every agent and stay the owner's own
 				writeError(w, http.StatusForbidden, "owner_only", "only the owner of this computer can change cross-team settings through Coral Hub")
 				return
 			}
