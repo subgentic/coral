@@ -774,8 +774,10 @@ a GET /api/spend-queues/{name}
 a PUT /api/spend-queues/{name}
 a DELETE /api/spend-queues/{name}
 a POST /api/spend-queues/{name}/spend
+a GET /api/resource-settings
 a GET /api/resources
 a GET /api/resources/{name}
+a POST /api/resource-import
 a POST /api/resources/entries/{id}/move
 a POST /api/resources/{name}/claim
 b POST /api/resources/{name}/cleanup/approve
@@ -785,6 +787,7 @@ a POST /api/resources/{name}/prelude
 a POST /api/resources/{name}/release
 a POST /api/resources/{name}/renew
 a POST /api/resources/{name}/unhealthy
+a PUT /api/resource-settings
 a PUT /api/resources/{name}
 b PUT /api/teams/detail/{name}/daily-knowledge
 b PUT /api/teams/detail/{name}/daily-knowledge/auto-apply

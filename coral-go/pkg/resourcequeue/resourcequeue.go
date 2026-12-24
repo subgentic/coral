@@ -43,9 +43,11 @@ type Resource struct {
 	// Where says where a run through this resource happens (#14354): WhereHere (on the machine the queue lives on) or WhereRemote (on another one, through the Operator's ssh alias for it), set by the Operator or an
 	// Orchestrator when they define it. Empty says nothing: a heavy run on it is refused, never run here by default.
 	Where    string
-	MaxLease time.Duration // a claim is held this long unless renewed (0: DefaultLease)
-	Allowed  []string      // agents that may claim it; empty: everyone
-	Members  []string      // a pool (#13719): the resources whose slots this one hands out, in the order they are tried; a pool has no slots of its own; its Match makes the shell hook claim the pool (a grant on another machine is told to the agent, #13751)
+	MaxLease time.Duration // a claim is held this long unless renewed (0: the queue's default lease, DefaultLease unless its settings say otherwise)
+	// IdleGrace is this resource's own idle grace (task #29236): how long a held hand claim may have nothing running under it before the slot goes back. 0: the queue settings' value. A redefine that leaves it out keeps it.
+	IdleGrace time.Duration
+	Allowed   []string // agents that may claim it; empty: everyone
+	Members   []string // a pool (#13719): the resources whose slots this one hands out, in the order they are tried; a pool has no slots of its own; its Match makes the shell hook claim the pool (a grant on another machine is told to the agent, #13751)
 	// Description is the resource's own how-to (#17560): what it runs, how to reach it and its rules, in a few lines of plain text, set by the Operator or an Orchestrator. A redefine that leaves it out keeps the stored one.
 	Description string
 	// Facts and Weight say what a member can run and how big it is (#17586): Facts are name=value pairs ("os=linux", "go=1.26", "cores=16"), Weight is its share when work is spread (the cores lent to tests; 0 counts as 1).
@@ -130,18 +132,19 @@ type Status struct {
 
 // Config tunes a Queue; the zero value is usable.
 type Config struct {
-	Now         func() time.Time                        // the clock (default time.Now)
-	PidAlive    func(pid int) bool                      // #21800: false: that run's process is gone (nil: every run is alive)
-	Alive       func(agent string) bool                 // false: the agent's session is gone, and its entries are dropped on the next Reap (default: everyone is alive)
-	MaxPerAgent int                                     // entries one agent may have waiting per resource (0: DefaultMaxPerAgent)
-	AgeStep     time.Duration                           // every AgeStep spent waiting is worth one point of priority (0: DefaultAgeStep; negative: no aging)
-	AgeCap      int                                     // aging adds at most this many points (0: DefaultAgeCap)
-	OnCleanup   func(CleanupJob)                        // called, outside the lock, for each cleanup a slot's going back started (task #24838): it runs the line and answers with CleanupDone
-	OnGrant     func(Entry)                             // called, outside the lock, for each entry that is granted by a release, a reap or a reorder (not for a claim answered at once: its Result says so)
-	OnEvent     func(Event)                             // called, outside the lock, for each change (#13671, the analytics' record): a panic in it is dropped, and it must not block (the Manager's history queues and returns)
-	Persist     Persister                               // optional: the state is saved after each change
-	Veto        func(member Resource, claim Entry) bool // #17586, task #28362: claim is the waiting entry the member is judged for (its pool in Resource, its Needs and MinMemMB): true closes a member to new grants through a pool (a stalled box, no memory or disk); it must answer from what is already known and never block
-	WaitStale   time.Duration                           // #14170: a waiting entry nobody has asked about for this long is taken for abandoned (0: never, as before). The server sets WaitStale (30 s) as its waiting CLI asks every 3 s
+	Now          func() time.Time                        // the clock (default time.Now)
+	PidAlive     func(pid int) bool                      // #21800: false: that run's process is gone (nil: every run is alive)
+	Alive        func(agent string) bool                 // false: the agent's session is gone, and its entries are dropped on the next Reap (default: everyone is alive)
+	MaxPerAgent  int                                     // entries one agent may have waiting per resource (0: DefaultMaxPerAgent)
+	AgeStep      time.Duration                           // every AgeStep spent waiting is worth one point of priority (0: DefaultAgeStep; negative: no aging)
+	AgeCap       int                                     // aging adds at most this many points (0: DefaultAgeCap)
+	OnCleanup    func(CleanupJob)                        // called, outside the lock, for each cleanup a slot's going back started (task #24838): it runs the line and answers with CleanupDone
+	OnGrant      func(Entry)                             // called, outside the lock, for each entry that is granted by a release, a reap or a reorder (not for a claim answered at once: its Result says so)
+	OnEvent      func(Event)                             // called, outside the lock, for each change (#13671, the analytics' record): a panic in it is dropped, and it must not block (the Manager's history queues and returns)
+	Persist      Persister                               // optional: the state is saved after each change
+	Veto         func(member Resource, claim Entry) bool // #17586, task #28362: claim is the waiting entry the member is judged for (its pool in Resource, its Needs and MinMemMB): true closes a member to new grants through a pool (a stalled box, no memory or disk); it must answer from what is already known and never block
+	DefaultLease time.Duration                           // task #29236: the lease of a resource that sets none (0: DefaultLease)
+	WaitStale    time.Duration                           // #14170: a waiting entry nobody has asked about for this long is taken for abandoned (0: never, as before). The server sets WaitStale (30 s) as its waiting CLI asks every 3 s
 }
 
 // Event is one change in a queue, for the record of its use (#13671): who, which resource, how long it waited or held. It carries no command and no note.
@@ -221,6 +224,7 @@ const (
 	DefaultLease = 30 * time.Minute
 	// WaitStale is how long a waiting entry may go unasked before it is taken for abandoned (#14170): a stopped `claim --wait` leaves its place, and a slot that came to it was held by nobody. The CLI asks every 3 s.
 	WaitStale          = 30 * time.Second
+	MinIdleGrace       = 10 * time.Second // the shortest idle grace a resource or the settings may name (task #29236)
 	DefaultAwayGrace   = 10 * time.Minute // how long a place is kept for an agent whose wait ended without a turn (#13706)
 	DefaultMaxPerAgent = 3
 	DefaultAgeStep     = 3 * time.Minute // 10 points in about 30 minutes of waiting: one rank step of the board's task priorities (0, 10, 20, 30), so nothing starves behind a steady stream of the next class up
@@ -363,11 +367,45 @@ func (q *Queue) ageCap() int {
 	}
 	return DefaultAgeCap
 }
-func (r *Resource) lease() time.Duration {
+func (r *Resource) lease(def time.Duration) time.Duration {
 	if r.MaxLease > 0 {
 		return r.MaxLease
 	}
+	if def > 0 {
+		return def
+	}
 	return DefaultLease
+}
+
+// DefaultLease is the lease of a resource that sets none: the queue's setting, else the built-in default (task #29236).
+func (q *Queue) DefaultLease() time.Duration {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.defaultLeaseLocked()
+}
+
+func (q *Queue) defaultLeaseLocked() time.Duration {
+	if q.cfg.DefaultLease > 0 {
+		return q.cfg.DefaultLease
+	}
+	return DefaultLease
+}
+
+// Timing is the part of the queue's configuration that can change while it runs (task #29236). Zero values mean the built-in default, except WaitStale (0: a waiting entry is never taken for abandoned) and
+// AgeStep (negative: no aging).
+type Timing struct {
+	DefaultLease time.Duration
+	WaitStale    time.Duration
+	MaxPerAgent  int
+	AgeStep      time.Duration
+	AgeCap       int
+}
+
+// SetTiming changes the queue's timing at once: what is held keeps its lease, the next grant and the next reap use the new values.
+func (q *Queue) SetTiming(t Timing) {
+	q.mu.Lock()
+	q.cfg.DefaultLease, q.cfg.WaitStale, q.cfg.MaxPerAgent, q.cfg.AgeStep, q.cfg.AgeCap = t.DefaultLease, t.WaitStale, t.MaxPerAgent, t.AgeStep, t.AgeCap
+	q.mu.Unlock()
 }
 
 // matchWord is one word of a match: no quote, no space, no control character, nothing a shell would read as more than a word.
@@ -458,6 +496,9 @@ func (q *Queue) Define(r Resource) error {
 	if r.Weight < 0 || r.Weight > 1000 {
 		return ErrBadWeight
 	}
+	if r.IdleGrace != 0 && (r.IdleGrace < MinIdleGrace || r.IdleGrace > 24*time.Hour) {
+		return ErrBadResource
+	}
 	if len(r.OverflowFor) > MaxMembers || slices.Contains(r.OverflowFor, r.Key) || slices.Contains(r.OverflowFor, "") {
 		return ErrBadResource
 	}
@@ -506,6 +547,9 @@ func (q *Queue) Define(r Resource) error {
 		}
 		if r.MaxLease == 0 {
 			cp.MaxLease = old.MaxLease
+		}
+		if r.IdleGrace == 0 {
+			cp.IdleGrace = old.IdleGrace
 		}
 		if len(r.Allowed) == 0 && !clearAllowed {
 			cp.Allowed = append([]string(nil), old.Allowed...)
@@ -1589,10 +1633,10 @@ func (q *Queue) held(key string) int {
 func (q *Queue) leaseOf(e *Entry, r *Resource) time.Duration {
 	if e.Member != "" {
 		if m := q.res[e.Member]; m != nil {
-			return m.lease()
+			return m.lease(q.defaultLeaseLocked())
 		}
 	}
-	return r.lease()
+	return r.lease(q.defaultLeaseLocked())
 }
 
 // before is the order of the waiting: a person's pin, then rank (priority and age), then who came first.

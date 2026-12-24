@@ -266,6 +266,7 @@ GET /api/relayed-grant-notices never
 GET /api/reminders never
 GET /api/reminders/agents never
 GET /api/reminders/{reminderID} never
+GET /api/resource-settings never
 GET /api/resource-spread view
 GET /api/resources view
 GET /api/resources/{name} view
@@ -649,6 +650,7 @@ POST /api/relayed-grant-notices/{id}/revoke never
 POST /api/reminders never
 POST /api/reminders/agents/{sessionID}/switch never
 POST /api/reminders/{reminderID}/done never
+POST /api/resource-import never
 POST /api/resources/entries/{id}/move never
 POST /api/resources/{name}/claim never
 POST /api/resources/{name}/clean never
@@ -815,6 +817,7 @@ PUT /api/live/links/{id}/views never
 PUT /api/people/me/name interact
 PUT /api/people/{key}/name never
 PUT /api/queues/{name} never
+PUT /api/resource-settings never
 PUT /api/resources/{name} never
 PUT /api/scheduled/jobs/{jobID} never
 PUT /api/sessions/history/{sessionID}/notes never

@@ -583,14 +583,15 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Slots     int      `json:"slots"`
-		Drained   *bool    `json:"drained"`
-		Machine   string   `json:"machine"`
-		Where     string   `json:"where"` // here or remote (#14354)
-		MaxLeaseS int      `json:"max_lease_seconds"`
-		Allowed   []string `json:"allowed"`
-		Match     []string `json:"match"`
-		Members   []string `json:"members"` // a pool (#13719)
+		Slots      int      `json:"slots"`
+		Drained    *bool    `json:"drained"`
+		Machine    string   `json:"machine"`
+		Where      string   `json:"where"` // here or remote (#14354)
+		MaxLeaseS  int      `json:"max_lease_seconds"`
+		IdleGraceS int      `json:"idle_grace_seconds"` // task #29236: this resource's own idle grace; 0 keeps the old one, then the queue settings'
+		Allowed    []string `json:"allowed"`
+		Match      []string `json:"match"`
+		Members    []string `json:"members"` // a pool (#13719)
 		// Description is the how-to (#17560): required for a resource that is new, and kept when a redefine leaves it out.
 		Description string                  `json:"description"`
 		Facts       map[string]string       `json:"facts"`        // #17586
@@ -605,8 +606,8 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := chi.URLParam(r, "name")
-	if !resourceNameRe.MatchString(name) || (len(body.Members) == 0 && body.Slots < 1) || body.Slots > 100 || len(body.Members) > resourcequeue.MaxMembers || body.MaxLeaseS < 0 || body.MaxLeaseS > 24*3600 || len(body.Allowed) > 100 {
-		routekit.ErrBadRequest(w, "name: letters, digits, dot, dash and underscore, up to 64; slots 1 to 100 (none for a pool, which lists up to 8 members); a lease up to a day; at most 100 allowed agents")
+	if !resourceNameRe.MatchString(name) || (len(body.Members) == 0 && body.Slots < 1) || body.Slots > 100 || len(body.Members) > resourcequeue.MaxMembers || body.MaxLeaseS < 0 || body.MaxLeaseS > 24*3600 || (body.IdleGraceS != 0 && (body.IdleGraceS < int(resourcequeue.MinIdleGrace.Seconds()) || body.IdleGraceS > 24*3600)) || len(body.Allowed) > 100 {
+		routekit.ErrBadRequest(w, "name: letters, digits, dot, dash and underscore, up to 64; slots 1 to 100 (none for a pool, which lists up to 8 members); a lease up to a day; an idle grace of 10 seconds to a day; at most 100 allowed agents")
 		return
 	}
 	if body.Where != "" && body.Where != resourcequeue.WhereHere && body.Where != resourcequeue.WhereRemote {
@@ -656,7 +657,7 @@ func (h *ResourcesHandler) Define(w http.ResponseWriter, r *http.Request) {
 		routekit.ErrBadRequest(w, "description: a new resource needs one: what it runs, how to reach it (such as ssh epoch) and its rules, in a few lines of plain text (--description)")
 		return
 	}
-	if err := h.M.Queue().Define(resourcequeue.Resource{Drained: drained, Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
+	if err := h.M.Queue().Define(resourcequeue.Resource{Drained: drained, Cleanup: cleanup, Prelude: body.Prelude, Description: desc, Key: name, Slots: body.Slots, Members: cleanMembers(body.Members), Machine: cleanText(body.Machine, 128), Where: body.Where, MaxLease: time.Duration(body.MaxLeaseS) * time.Second, IdleGrace: time.Duration(body.IdleGraceS) * time.Second, Allowed: allowed, Match: body.Match, Facts: body.Facts, Weight: body.Weight, Needs: body.Needs, Handouts: body.Handouts, OverflowFor: cleanMembers(body.OverflowFor)}); err != nil {
 		h.fail(w, err)
 		return
 	}
@@ -1078,6 +1079,9 @@ func (h *ResourcesHandler) Clean(w http.ResponseWriter, r *http.Request) {
 func (h *ResourcesHandler) Register(r chi.Router) {
 	r.Get("/api/resources", h.List)
 	r.Get("/api/resource-spread", h.Spread)
+	r.Get("/api/resource-settings", h.Settings)
+	r.Put("/api/resource-settings", h.SetSettings)
+	r.Post("/api/resource-import", h.Import)
 	r.Get("/api/resources/{name}", h.Get)
 	r.Post("/api/resources/{name}/claim", h.Claim)
 	r.Post("/api/resources/{name}/release", h.Release)
