@@ -724,11 +724,11 @@ func (s *Store) NextPendingTaskForSubscriber(ctx context.Context, project, subsc
 	if err == nil {
 		return &task
 	}
-	// Then unassigned
+	// Then unassigned: never one that waits in a named pool the subscriber is not in (#29022)
 	err = s.db.GetContext(ctx, &task,
 		`SELECT `+taskColumnsGoal+`
-		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
-		 ORDER BY `+priorityOrder+` LIMIT 1`, project)
+		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+poolClosedToSQL+`
+		 ORDER BY `+priorityOrder+` LIMIT 1`, project, subscriberID)
 	if err == nil {
 		return &task
 	}
@@ -850,7 +850,10 @@ func (s *Store) claimCandidates(ctx context.Context, project, subscriberID strin
 			}
 		}
 		var candidateIDs []int64
-		if err := s.db.SelectContext(ctx, &candidateIDs, `SELECT id FROM board_tasks WHERE id = ? AND board_id = ? AND status = 'pending' AND (assigned_to = ? OR assigned_to IS NULL OR assigned_to = '') AND (NOT `+parkedSQL+` OR parked_reason = '`+BacklogReason+`')`, requestedID[0], project, subscriberID); err != nil || len(candidateIDs) == 0 {
+		if err := s.db.SelectContext(ctx, &candidateIDs, `SELECT id FROM board_tasks WHERE id = ? AND board_id = ? AND status = 'pending' AND (assigned_to = ? OR assigned_to IS NULL OR assigned_to = '') AND (NOT `+parkedSQL+` OR parked_reason = '`+BacklogReason+`') AND NOT `+poolClosedToSQL, requestedID[0], project, subscriberID, subscriberID); err != nil || len(candidateIDs) == 0 {
+			if t, gerr := s.GetTask(ctx, project, requestedID[0]); gerr == nil && t != nil && t.Status == "pending" && t.Pool != nil && s.poolClosedTo(ctx, t.ID, subscriberID) {
+				return nil, &NotInPoolError{TaskID: t.ID, Pool: *t.Pool}
+			}
 			if t, gerr := s.GetTask(ctx, project, requestedID[0]); gerr == nil && t != nil && t.Status == "pending" && t.Parked(time.Now()) {
 				return nil, fmt.Errorf("task #%d is parked and cannot be claimed until it is unparked", requestedID[0])
 			}
@@ -862,10 +865,17 @@ func (s *Store) claimCandidates(ctx context.Context, project, subscriberID strin
 	if err := s.db.SelectContext(ctx, &assigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil {
 		return nil, err
 	}
-	if err := s.db.SelectContext(ctx, &unassigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` ORDER BY `+priorityOrder, project); err != nil {
+	if err := s.db.SelectContext(ctx, &unassigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+poolClosedToSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil { // a named pool's task is offered to its members only (#29022)
 		return nil, err
 	}
 	return append(assigned, unassigned...), nil
+}
+
+// poolClosedTo: the task waits in a named pool the subscriber is not a member of.
+func (s *Store) poolClosedTo(ctx context.Context, taskID int64, subscriberID string) bool {
+	var n int
+	err := s.db.GetContext(ctx, &n, `SELECT COUNT(1) FROM board_tasks WHERE id = ? AND `+poolClosedToSQL, taskID, subscriberID)
+	return err == nil && n > 0
 }
 
 // claimOne tries to claim one candidate in a transaction. A candidate whose dependencies are not met is put back to blocked (stale queue metadata) and not claimed; one that was taken meanwhile is not
@@ -892,8 +902,9 @@ func (s *Store) claimOne(ctx context.Context, project, subscriberID string, task
 		`UPDATE board_tasks SET status = 'in_progress', assigned_to = ?, claimed_at = ?, last_activity_at = ?
 		 WHERE id = ? AND board_id = ? AND status = 'pending' AND NOT `+heldSQL+`
 		   AND (assigned_to = ? OR assigned_to IS NULL OR assigned_to = '')
+		   AND NOT `+poolClosedToSQL+`
 		   AND NOT EXISTS (SELECT 1 FROM board_tasks WHERE board_id = ? AND assigned_to = ? AND `+holdsSlotSQL+`)`,
-		subscriberID, now, now, taskID, project, subscriberID, project, subscriberID)
+		subscriberID, now, now, taskID, project, subscriberID, subscriberID, project, subscriberID)
 	if err != nil {
 		tx.Rollback()
 		return false, err

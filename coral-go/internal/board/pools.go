@@ -4,9 +4,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/clitext"
 )
 
 // Task pools (goal #474): the Orchestrator makes named pools of agents and gives a task to a pool instead of a person. A pool has a name and members (subscriber ids, never display names) per board.
@@ -64,6 +67,16 @@ func (s *Store) ensurePoolsSchema(ctx context.Context) error {
 		`CREATE TRIGGER IF NOT EXISTS board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks
 			WHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to <> ''
 			BEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END`,
+		// The named pool a task was in when it got an assignee, so a release puts it back there (#29022), and who released it last. It runs before the trigger above takes the pool off.
+		`CREATE TABLE IF NOT EXISTS board_task_last_pool (
+			task_id INTEGER PRIMARY KEY,
+			pool_id INTEGER NOT NULL,
+			released_by TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TRIGGER IF NOT EXISTS board_task_pools_remember BEFORE UPDATE OF assigned_to ON board_tasks
+			WHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to <> ''
+			BEGIN INSERT OR REPLACE INTO board_task_last_pool(task_id, pool_id, released_by)
+				SELECT tp.task_id, tp.pool_id, '' FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = NEW.id AND p.builtin = 0; END`,
 	} {
 		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
 			return err
@@ -214,6 +227,7 @@ func (s *Store) DeletePool(ctx context.Context, board string, id int64) error {
 	defer tx.Rollback()
 	for _, q := range []string{
 		`DELETE FROM board_task_pools WHERE pool_id = ?`,
+		`DELETE FROM board_task_last_pool WHERE pool_id = ?`,
 		`DELETE FROM board_pool_members WHERE pool_id = ?`,
 		`DELETE FROM board_pools WHERE id = ?`,
 	} {
@@ -267,6 +281,9 @@ func (s *Store) SetTaskPool(ctx context.Context, board string, taskID int64, poo
 		return err
 	}
 	if poolID == nil {
+		if _, err := s.db.ExecContext(ctx, `DELETE FROM board_task_last_pool WHERE task_id = ?`, taskID); err != nil { // taken off its pool on purpose: a later release has no pool to go back to
+			return err
+		}
 		_, err := s.db.ExecContext(ctx, `DELETE FROM board_task_pools WHERE task_id = ?`, taskID)
 		return err
 	}
@@ -275,6 +292,9 @@ func (s *Store) SetTaskPool(ctx context.Context, board string, taskID int64, poo
 	}
 	if assignee.Valid && assignee.String != "" {
 		return ErrPoolAndAssignee
+	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM board_task_last_pool WHERE task_id = ?`, taskID); err != nil { // the pool named now is the task's pool
+		return err
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO board_task_pools(task_id, pool_id) VALUES (?, ?) ON CONFLICT(task_id) DO UPDATE SET pool_id = excluded.pool_id`, taskID, *poolID)
 	return err
@@ -318,4 +338,39 @@ func (s *Store) PoolIDByName(ctx context.Context, board, name string) (int64, er
 		}
 	}
 	return 0, ErrPoolNotFound
+}
+
+// poolClosedToSQL is true for a task that waits in a named pool the subscriber (its one argument) is not a member of: only that pool's members are offered it or may claim it (#29022). The built-in Team pool is
+// every agent of the team, so it closes a task to nobody.
+const poolClosedToSQL = `EXISTS (SELECT 1 FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = board_tasks.id AND p.builtin = 0
+	AND NOT EXISTS (SELECT 1 FROM board_pool_members m WHERE m.pool_id = tp.pool_id AND m.subscriber_id = ? COLLATE NOCASE))`
+
+// NotInPoolError refuses a claim, by its number, of a task that waits in a named pool the claimer is not a member of.
+type NotInPoolError struct {
+	TaskID int64
+	Pool   string
+}
+
+func (e *NotInPoolError) Error() string {
+	return fmt.Sprintf("task #%d waits in pool %s and you are not a member of it: a member of the pool takes it, or the Orchestrator assigns it to you (coral-board task reassign %d --to \"Name\")", e.TaskID, clitext.Clean(e.Pool), e.TaskID)
+}
+
+// LastPoolID is the named pool a task was in when it last got an assignee, when that pool is still a pool of the board: where a release puts it back.
+func (s *Store) LastPoolID(ctx context.Context, board string, taskID int64) (int64, bool) {
+	var id int64
+	err := s.db.GetContext(ctx, &id, `SELECT lp.pool_id FROM board_task_last_pool lp JOIN board_pools p ON p.id = lp.pool_id AND p.board_id = ? WHERE lp.task_id = ?`, board, taskID)
+	return id, err == nil && id > 0
+}
+
+// returnToLastPool puts a task that has just lost its assignee back in the named pool it came from, and notes who gave it up: the next routing pass passes that member over, so a release is not handed
+// straight back. A task that came from no named pool is left as it is.
+func (s *Store) returnToLastPool(ctx context.Context, board string, taskID int64, releasedBy string) error {
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO board_task_pools(task_id, pool_id)
+		SELECT lp.task_id, lp.pool_id FROM board_task_last_pool lp JOIN board_pools p ON p.id = lp.pool_id AND p.board_id = ?
+		WHERE lp.task_id = ? AND EXISTS (SELECT 1 FROM board_tasks t WHERE t.id = lp.task_id AND t.board_id = ? AND COALESCE(t.assigned_to, '') = '')
+		ON CONFLICT(task_id) DO NOTHING`, board, taskID, board); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE board_task_last_pool SET released_by = ? WHERE task_id = ?`, strings.TrimSpace(releasedBy), taskID)
+	return err
 }

@@ -123,6 +123,8 @@ var ErrNotReleasable = errors.New("only an open task that is not under review ca
 // ReleaseTask puts "not now" work back in the queue instead of parking it (#11660): the task goes to pending, its claim and any park are cleared, and it is unassigned unless keepAssigned (then its owner keeps it and
 // claims it again when ready). Who may release is the route's decision.
 func (s *Store) ReleaseTask(ctx context.Context, project string, id int64, keepAssigned bool) (*Task, error) {
+	var was sql.NullString // who gives it up: a task from a named pool goes back there, and is not routed straight back to them (#29022)
+	_ = s.db.GetContext(ctx, &was, `SELECT assigned_to FROM board_tasks WHERE id = ? AND board_id = ?`, id, project)
 	res, err := s.db.ExecContext(ctx, `UPDATE board_tasks
 		SET status = CASE WHEN status = 'blocked' THEN 'blocked' ELSE 'pending' END, assigned_to = CASE WHEN ? THEN assigned_to ELSE NULL END, claimed_at = NULL, session_id = NULL, parked_reason = NULL, parked_until = NULL, parked_at = NULL
 		WHERE id = ? AND board_id = ? AND status IN ('pending', 'in_progress', 'blocked') AND NOT EXISTS (SELECT 1 FROM task_workflows w WHERE w.task_id = board_tasks.id AND json_extract(w.data, '$.completion_review') IS NOT NULL)`,
@@ -138,6 +140,11 @@ func (s *Store) ReleaseTask(ctx context.Context, project string, id int64, keepA
 			return nil, fmt.Errorf("%w: #%d: %s", ErrNotReleasable, id, notHandedOnHint)
 		}
 		return nil, fmt.Errorf("%w: #%d", ErrNotReleasable, id)
+	}
+	if !keepAssigned {
+		if err := s.returnToLastPool(ctx, project, id, was.String); err != nil {
+			return nil, err
+		}
 	}
 	return s.GetTask(ctx, project, id)
 }
