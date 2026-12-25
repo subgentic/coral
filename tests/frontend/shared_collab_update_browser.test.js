@@ -169,7 +169,8 @@ const VIEW_CAP = '44444444-4444-4444-8444-444444444444';
         await c2.ev(`window.showSettingsModal('network'); true`);
         await c2.waitFor(`!!document.getElementById('settings-cloud-hub-relaunch-collab')`, 'hub relaunch disclosure note exists', 8000);
         await c2.waitFor(`!document.getElementById('settings-cloud-more')?.hidden && !document.getElementById('settings-cloud-hub-relaunch-collab')?.hidden`, 'hub relaunch disclosure note shown on non-Windows', 8000);
-        await c2.ev(`(() => { const d = document.getElementById('settings-cloud-more'); if (d) d.open = true; return true; })()`);
+        // A status poll can redraw the section and close the fold again, so open it each time the wait looks (task #29473: failed 1 run in 3 alone).
+        await c2.waitFor(`(() => { const d = document.getElementById('settings-cloud-more'); if (d) d.open = true; const n = document.getElementById('settings-cloud-hub-relaunch-collab'); return !!n && n.getClientRects().length > 0; })()`, 'hub relaunch disclosure note is drawn', 8000);
         const netNote = await c2.ev(`(() => {
             const box = document.getElementById('settings-cloud-hub-relaunch');
             const note = document.getElementById('settings-cloud-hub-relaunch-collab');
