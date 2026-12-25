@@ -1,4 +1,5 @@
 import { responseUpdateError } from './server_base.js';
+import { settlePut, unconfirmedSave, unappliedSave } from './request_json.js';
 // The team page's Settings tab (#7744): the page is a settings_view, so its nav, rows, help, errors and save bar are the component's; this module is what is the team's own: what it loads, the
 // shapes it saves, the presets editor, the Health check and Messaging parts (their own forms and Saves, held by the bar) and the read-only prompt preview.
 import { importOnce } from './import_once.js';
@@ -6,7 +7,6 @@ import { escapeHtml, copyText, showToast } from './utils.js';
 import { splitKey, serverUrl, isCloud, isLocalServer, boardFetch, boardLabel } from './server_base.js';
 import { rebaseChanges } from './settings_diff.js';
 import { loadStyles } from './lazy_styles.js';
-import { settlePut, unconfirmedSave, unappliedSave } from './put_settled.js';
 await loadStyles('team_settings_groups.css'); // the headings, the rail and the search box of this page: not in the start's stylesheet (#15058)
 const { canGovernSharedTeam } = await importOnce('./server_access.js');
 const { searchBox, groupRows } = await importOnce('./settings_search.js');

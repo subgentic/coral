@@ -14,7 +14,7 @@ globalThis.fetch = window.fetch = async (url, init = {}) => {
 const puts = () => calls.filter(c => c.method === 'PUT');
 const bad = () => new Response('<html>bad gateway</html>', { status: 502 });
 
-const { settlePut, unconfirmedSave } = await importUi('put_settled');
+const { settlePut, unconfirmedSave } = await importUi('request_json');
 const { saveSettings } = await importUi('team_settings_page');
 const { createGuideRoster } = await importUi('team_guide_roster');
 
