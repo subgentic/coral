@@ -75,6 +75,7 @@ type sessionsHandlerSessions struct {
 	// agents (sizeSessionCaches) and the entry used longest ago goes first (task #29009).
 	logStatusMu       sync.Mutex
 	logStatusCache    lrucache.Cache[string, cachedLogStatus]
+	cacheFloorTest    atomic.Int64 // when above zero, the floor of the per-agent caches in place of their own (a test only; cacheFloor)
 	cacheAgents       atomic.Int64 // the agent count the per-agent caches were last sized for, plus one (sizeSessionCaches)
 	logWarmMu         sync.Mutex
 	logWarm           map[string]bool

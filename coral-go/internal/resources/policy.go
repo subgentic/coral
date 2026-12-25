@@ -29,24 +29,25 @@ type VetoRules struct {
 	MinMemMB  int `json:"min_mem_mb"`  // free memory every pool needs (default 1024)
 	MinDiskGB int `json:"min_disk_gb"` // free disk every pool needs (default 2)
 	MaxAskMB  int `json:"max_ask_mb"`  // the most one claim may ask for with --min-mem (default 65536)
-	// PoolMinMemMB is the free memory a named pool needs when that is more than MinMemMB (a browser pool needs room for Chrome). A resource can carry its own floors as facts instead: min_mem_mb and min_disk_gb.
+	// PoolMinMemMB is the free memory a named pool needs when that is more than MinMemMB (a browser pool needs room for Chrome); none by default. A pool or a machine can carry its own floors as facts instead: min_mem_mb and min_disk_gb.
 	PoolMinMemMB map[string]int `json:"pool_min_mem_mb"`
 }
 
 // The facts a resource may carry to give its own floors; a member's fact wins over the rules above.
 const (
-	FactMinMemMB  = "min_mem_mb"
+	FactMinMemMB  = resourcequeue.MinMemFact
 	FactMinDiskGB = "min_disk_gb"
 )
 
 // KnownEnforceTypes are the agent types the hook has an adapter for (see docs: resource-queue.md, "The hook contract").
 var KnownEnforceTypes = []string{at.Claude, at.Codex, at.Pi}
 
-// DefaultPolicy is what the queue did before any of this was configurable. The browser pool's 4 GB is task #28362's floor, kept as the default so nothing changes until the Operator edits it.
+// DefaultPolicy is the queue's rules with nothing configured: no pool has a memory floor of its own. A pool that needs one says so itself, as a fact (min_mem_mb on the pool, resourcequeue.MinMemFact): Coral's
+// browser pool's 4 GB (task #28362) is in the example resources.yml, not here (task #29271).
 func DefaultPolicy() Policy {
 	return Policy{
 		Enforce: append([]string(nil), KnownEnforceTypes...),
-		Veto:    VetoRules{MinMemMB: 1024, MinDiskGB: 2, MaxAskMB: 65536, PoolMinMemMB: map[string]int{"cdp-pool": 4096}},
+		Veto:    VetoRules{MinMemMB: 1024, MinDiskGB: 2, MaxAskMB: 65536},
 	}
 }
 

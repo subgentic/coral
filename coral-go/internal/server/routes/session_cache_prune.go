@@ -103,18 +103,19 @@ func (h *SessionsHandler) pruneSessionCaches(ctx context.Context) int {
 // every pass. Sized for the agents, an entry is built once; and a cache that is still too small (agents launched since the last count) drops only the entry used longest ago. The count is every
 // live session, sleeping ones included: an over-count costs a few empty slots.
 func (h *SessionsHandler) sizeSessionCaches(agents int) {
-	if sessionCacheFloorForTest > 0 {
+	h.screens.floorTest.Store(h.cacheFloorTest.Load())
+	if h.cacheFloorTest.Load() > 0 {
 		agents = 0 // a test holds the caches at its floor
 	}
 	if h.cacheAgents.Swap(int64(agents)+1) == int64(agents)+1 { // plus one: zero is "never sized"
 		return
 	}
 	h.logStatusMu.Lock()
-	h.logStatusCache.Configure(cacheFloor(logStatusCacheMax), 1)
+	h.logStatusCache.Configure(cacheFloor(logStatusCacheMax, &h.cacheFloorTest), 1)
 	h.logStatusCache.SizeFor(agents)
 	h.logStatusMu.Unlock()
 	h.captureMu.Lock()
-	h.captureCache.Configure(cacheFloor(captureCacheMax), captureCachePerAgent)
+	h.captureCache.Configure(cacheFloor(captureCacheMax, &h.cacheFloorTest), captureCachePerAgent)
 	h.captureCache.SizeFor(agents)
 	h.captureMu.Unlock()
 	h.screens.sizeFor(agents)
@@ -123,12 +124,11 @@ func (h *SessionsHandler) sizeSessionCaches(agents int) {
 	}
 }
 
-// sessionCacheFloorForTest, when set, is the floor of the per-agent caches in place of their own: a test makes them tiny to see that leaving one costs a read and never an answer.
-var sessionCacheFloorForTest int
-
-func cacheFloor(n int) int {
-	if sessionCacheFloorForTest > 0 {
-		return sessionCacheFloorForTest
+// cacheFloor is the least a per-agent cache holds: n, or the test's floor when one is set on the handler (cacheFloorTest) in its place. A test makes the caches tiny to see that leaving one costs a read and never
+// an answer; the floor is the handler's own, not a package variable (task #29271).
+func cacheFloor(n int, test *atomic.Int64) int {
+	if f := test.Load(); f > 0 {
+		return int(f)
 	}
 	return n
 }

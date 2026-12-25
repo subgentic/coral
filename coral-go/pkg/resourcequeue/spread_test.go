@@ -113,3 +113,31 @@ func TestTheVetoIsToldThePoolAndTheClaim(t *testing.T) {
 	assert.Equal(t, "any", seen[0].Resource, "the pool the claim is in")
 	assert.Equal(t, 6000, seen[0].MinMemMB, "what the claim asked for")
 }
+
+// Task #29271: a pool's own min_mem_mb fact reaches the veto as the claim's ask when it is more than the claim's, so Coral's browser pool's 4 GB is configuration (a fact in the example file), not code.
+func TestAPoolsMemoryFactIsTheClaimsAskForTheVeto(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		pool Resource
+		ask  int
+		want int
+	}{
+		{"the pool's floor", Resource{Key: "p", Members: []string{"box"}, Facts: map[string]string{MinMemFact: "4096"}}, 0, 4096},
+		{"a claim that asks for less", Resource{Key: "p", Members: []string{"box"}, Facts: map[string]string{MinMemFact: "4096"}}, 2000, 4096},
+		{"a claim that asks for more", Resource{Key: "p", Members: []string{"box"}, Facts: map[string]string{MinMemFact: "4096"}}, 6000, 6000},
+		{"a pool with no floor", Resource{Key: "p", Members: []string{"box"}}, 0, 0},
+		{"a floor that is not a number", Resource{Key: "p", Members: []string{"box"}, Facts: map[string]string{MinMemFact: "lots"}}, 0, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var asked []int
+			q, err := New(Config{AgeStep: -1, Veto: func(_ Resource, e Entry) bool { asked = append(asked, e.MinMemMB); return false }})
+			require.NoError(t, err)
+			require.NoError(t, q.Define(Resource{Key: "box", Slots: 1, Machine: "box"}))
+			require.NoError(t, q.Define(c.pool))
+			_, err = q.Claim("p", Claimant{Agent: "a", MinMemMB: c.ask})
+			require.NoError(t, err)
+			require.NotEmpty(t, asked, "the veto was asked")
+			assert.Equal(t, c.want, asked[0])
+		})
+	}
+}

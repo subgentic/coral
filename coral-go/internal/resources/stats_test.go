@@ -177,17 +177,16 @@ func TestMacMemoryAndUnknownMemory(t *testing.T) {
 	assert.Contains(t, statsScript, "vm_stat")
 }
 
-// Task #28362 (P2A): the memory floor depends on the pool and the claim: cdp-pool needs 4 GB free (Chrome), a claim may ask for more with --min-mem, and every other pool keeps 1 GB.
-func TestThePoolsMemoryFloorFollowsThePoolAndTheClaim(t *testing.T) {
+// Task #28362 (P2A, #29271): the memory floor depends on the claim, and on the pool when the pool carries one (a min_mem_mb fact: Coral's browser pool needs 4 GB free for Chrome, set in the example resources.yml,
+// not in code). By the default policy every pool keeps 1 GB and a claim may ask for more with --min-mem.
+func TestThePoolsMemoryFloorFollowsTheClaim(t *testing.T) {
 	assert.Equal(t, 1024, MinMemFloor("go-pool", 0))
-	assert.Equal(t, 1024, MinMemFloor("cloud-pool", 0))
-	assert.Equal(t, 4096, MinMemFloor("cdp-pool", 0), "a browser pool needs room for Chrome")
+	assert.Equal(t, 1024, MinMemFloor("cdp-pool", 0), "no pool is named in code")
 	assert.Equal(t, 6000, MinMemFloor("go-pool", 6000), "a claim's --min-mem raises any pool's floor")
-	assert.Equal(t, 4096, MinMemFloor("cdp-pool", 2000), "a claim cannot lower a pool's own floor")
 	assert.Equal(t, 65536, MinMemFloor("go-pool", 1<<30), "an absurd ask is capped")
 	b := &StatsBoard{cache: map[string]Stats{"remote:mini": {State: "ok", MemoryKnown: true, MemAvailMB: 3000, DiskFreeGB: 50}}}
 	assert.False(t, b.ClosedBelow("mini", "remote", MinMemFloor("go-pool", 0)), "3 GB free is enough for go test")
-	assert.True(t, b.ClosedBelow("mini", "remote", MinMemFloor("cdp-pool", 0)), "3 GB free is not enough for Chrome")
+	assert.True(t, b.ClosedBelow("mini", "remote", MinMemFloor("go-pool", 4096)), "3 GB free is not enough for a claim that asks for 4 GB")
 }
 
 // A machine that has read "ok" once is a Unix box: a later probe that connects but answers empty, unparseable or with a non-zero exit is a failed read, not "no stats on this OS". It closes the machine to pool runs

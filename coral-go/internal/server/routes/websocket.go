@@ -245,7 +245,7 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 				}
 			} else if kickWait == nil {
 				// An ordinary change waits for a gap as long as the last rebuild took, so a stream of them never uses more than half a core (#29007).
-				kickWait, kickWaitPaced = time.After(max(wsKickCoalesce, h.wsList.pacedGap())), true
+				kickWait, kickWaitPaced = time.After(h.pacedKickWait()), true
 			}
 			continue
 		case <-kickWait:

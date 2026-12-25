@@ -31,8 +31,8 @@ var resourceCodeGlobs = []string{
 }
 
 // pendingGenericFiles are files whose names move to configuration in another task of the same plan; each is
-// removed from this list by that task (minmem.go: area 9, task #29237, the veto thresholds).
-var pendingGenericFiles = map[string]bool{"minmem.go": true, "policy.go": true} // policy.go: DefaultPolicy keeps the browser pool's 4 GB floor (task #28362) until the Operator edits the policy; #29234 and #29237 landed in separate branches, so v2.2.3 lists it here until that default moves to configuration
+// removed from this list by that task (minmem.go: area 9, task #29237, the veto thresholds; policy.go left it in task #29271, when the browser pool's 4 GB became a fact of the pool in the example file).
+var pendingGenericFiles = map[string]bool{"minmem.go": true}
 
 func TestNoResourceQueueCodeNamesCoralsOwnMachinesOrPaths(t *testing.T) {
 	var found []string

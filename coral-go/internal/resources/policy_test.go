@@ -20,9 +20,9 @@ func TestTheDefaultPolicyIsWhatTheQueueAlwaysDid(t *testing.T) {
 	assert.False(t, p.Enforces("gemini"), "an agent type with no hook adapter is not held")
 	v := p.Veto
 	assert.Equal(t, 1024, v.MemFloor("any-pool", 0, nil))
-	assert.Equal(t, 4096, v.MemFloor("cdp-pool", 0, nil), "task #28362's browser pool floor")
+	assert.Equal(t, 1024, v.MemFloor("cdp-pool", 0, nil), "no pool has a floor of its own by default: Coral's browser pool says 4 GB in the example resources.yml (task #29271)")
 	assert.Equal(t, 6000, v.MemFloor("any-pool", 6000, nil), "a claim's --min-mem raises it")
-	assert.Equal(t, 4096, v.MemFloor("cdp-pool", 2000, nil), "and cannot lower the pool's own")
+	assert.Equal(t, 2000, v.MemFloor("cdp-pool", 2000, nil), "and nothing else holds it up")
 	assert.Equal(t, 65536, v.MemFloor("any-pool", 1<<30, nil), "an absurd ask is capped")
 	assert.Equal(t, 2, v.DiskFloor(nil))
 	assert.Equal(t, MinMemFloor("cdp-pool", 0), v.MemFloor("cdp-pool", 0, nil), "the old entry point is the default policy")

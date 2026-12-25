@@ -198,7 +198,7 @@ func (h *SessionsHandler) sharedCapture(ctx context.Context, name string, lines 
 	}
 	key := agentType + "\x00" + sessionID + "\x00" + strconv.Itoa(lines)
 	h.captureMu.Lock()
-	h.captureCache.Configure(cacheFloor(captureCacheMax), captureCachePerAgent)
+	h.captureCache.Configure(cacheFloor(captureCacheMax, &h.cacheFloorTest), captureCachePerAgent)
 	c, hit := h.captureCache.Get(key)
 	h.captureMu.Unlock()
 	if hit && c.stamp == stamp && time.Since(c.at) < captureReuseMax {

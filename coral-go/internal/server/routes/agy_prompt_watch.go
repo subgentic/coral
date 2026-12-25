@@ -28,10 +28,10 @@ import (
 // were 1.5, 3 and 5 s, and agy's permission prompts were recorded at the last of them, 4.2 to 4.5 s from the send (#4874).
 var promptWatchDelays = promptLooks(500*time.Millisecond, 6*time.Second)
 
-// promptWatchLate are the looks after the first ones, counted from the pending tool too (a var for the tests): every 2 s up to a minute, then every 5 s for as long as a pending tool is remembered
+// promptWatchLateDefault are the looks after the first ones, counted from the pending tool too (a handler's promptLate holds them; a test gives its own): every 2 s up to a minute, then every 5 s for as long as a pending tool is remembered
 // (task #29249). The watcher used to stop after 6 s, and a prompt agy drew later than that was never recorded: Coral showed the agent as working, and a chat message typed then went into the prompt
 // and approved the command. A tool that finishes still ends its watcher at the next look, so only a tool that really is slow, or waits on a prompt, is looked at this long.
-var promptWatchLate = promptLooksFrom(6*time.Second, 2*time.Second, time.Minute, 5*time.Second, pendingToolTTL)
+var promptWatchLateDefault = promptLooksFrom(6*time.Second, 2*time.Second, time.Minute, 5*time.Second, pendingToolTTL)
 
 // promptLooksFrom are the times after start: every first up to mid, then every then up to end.
 func promptLooksFrom(start, first, mid, then, end time.Duration) []time.Duration {
@@ -71,15 +71,15 @@ func promptLooksFor(active int32) []time.Duration {
 	return promptWatchDelays
 }
 
-// promptLateAfter are the late looks that come after the last of first.
-func promptLateAfter(first []time.Duration) []time.Duration {
+// promptLateAfter are the looks of late that come after the last of first.
+func promptLateAfter(late, first []time.Duration) []time.Duration {
 	var last time.Duration
 	if len(first) > 0 {
 		last = first[len(first)-1]
 	}
-	for i, d := range promptWatchLate {
+	for i, d := range late {
 		if d > last {
-			return promptWatchLate[i:]
+			return late[i:]
 		}
 	}
 	return nil
@@ -133,7 +133,7 @@ func (h *SessionsHandler) watchForPrompt(sessionID, sessionName string, t pendin
 		return
 	}
 	name, agentType, agentName := sessionName, ls.AgentType, ls.AgentName
-	delays := append(append([]time.Duration(nil), promptLooksFor(active)...), promptLateAfter(promptLooksFor(active))...)
+	delays := append(append([]time.Duration(nil), promptLooksFor(active)...), promptLateAfter(h.promptLate, promptLooksFor(active))...)
 	safego.Go("server/routes/agy_prompt_watch", func() {
 		defer promptWatches.Delete(key)
 		defer promptWatchActive.Add(-1)

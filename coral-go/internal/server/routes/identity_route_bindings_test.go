@@ -168,13 +168,17 @@ func routeBindings(t *testing.T) []string {
 	// Every registration, wherever it is made: router.go's, and the routes files' own (agent_ui.go
 	// registers its routes through a method of its handler), each handler resolved by the receiver
 	// of the registering function or by the variable it was made in.
-	all := []*ast.File{router}
-	for _, f := range src.files {
-		all = append(all, f)
+	type regFile struct {
+		f         *ast.File
+		analytics bool // a file of analyticsroutes: its routes are the Operator's reads, all listed (task #29271)
+	}
+	all := []regFile{{f: router}}
+	for name, f := range src.files {
+		all = append(all, regFile{f: f, analytics: strings.HasPrefix(name, "analyticsroutes/")})
 	}
 	var lines []string
-	for _, f := range all {
-		for _, d := range f.Decls {
+	for _, rf := range all {
+		for _, d := range rf.f.Decls {
 			fd, ok := d.(*ast.FuncDecl)
 			if !ok || fd.Body == nil {
 				continue
@@ -242,8 +246,10 @@ func routeBindings(t *testing.T) []string {
 						flags += " | operator-only"
 					}
 				}
+				// The analytics routes (resources/history, the waste card, the outside-calls and limit-waits reads...) are the Operator's alone and bind no session, so they are "unbound | operator-only": listed all the same, so a
+				// route that stops refusing an agent's token, or a new one that never did, shows in the review (Security's follow-up on task #29237, task #29271).
 				listed := strings.HasPrefix(path, "/api/board/") || strings.HasPrefix(path, "/api/agent/") || strings.HasPrefix(path, "/api/sessions/") ||
-					binding == "token-bound" || binding == "token-session"
+					binding == "token-bound" || binding == "token-session" || rf.analytics
 				if listed {
 					lines = append(lines, fmt.Sprintf("%s %s | %s%s", method, path, binding, flags))
 				}

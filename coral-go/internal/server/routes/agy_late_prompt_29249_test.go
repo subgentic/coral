@@ -14,16 +14,30 @@ import (
 // Task #29249 (the Code Quality Auditor's real-agent run, #29243): Antigravity's permission prompt for a command stayed on its screen while Coral showed the agent as working, and a chat message sent
 // then went into the prompt, approved the command and was lost. The watcher of a pending tool looked for 6 s only; a prompt drawn later was never recorded.
 
-// promptWatchLateDefault is the real schedule. The package's other tests run without late looks (set here), so a watcher they start does not outlive them by minutes; the tests below set their own.
-var promptWatchLateDefault = promptWatchLate
+// The package's other tests run without late looks (setupSessionsTestServerWithConfig clears the handler's), so a watcher they start does not outlive them by minutes; the tests below set their own.
 
-func init() { promptWatchLate = nil }
-
-func lateLooks(t *testing.T, first, late []time.Duration) {
+func lateLooks(t *testing.T, h *SessionsHandler, first, late []time.Duration) {
 	t.Helper()
-	oldFirst, oldLate := promptWatchDelays, promptWatchLate
-	promptWatchDelays, promptWatchLate = first, late
-	t.Cleanup(func() { promptWatchDelays, promptWatchLate = oldFirst, oldLate })
+	oldFirst := promptWatchDelays
+	promptWatchDelays = first
+	h.promptLate = late
+	t.Cleanup(func() { promptWatchDelays = oldFirst })
+}
+
+// waitForLooks waits until the watcher has read the agent's screen n times (the mock terminal counts the reads): a count of looks, not a stretch of time.
+func (r *agyWatchRig) waitForLooks(n int) {
+	r.t.Helper()
+	require.Eventually(r.t, func() bool {
+		r.term.mu.Lock()
+		defer r.term.mu.Unlock()
+		looks := 0
+		for _, c := range r.term.captures {
+			if c == r.name {
+				looks++
+			}
+		}
+		return looks >= n
+	}, 10*time.Second, 5*time.Millisecond, "the watcher looks at the screen %d times", n)
 }
 
 func TestThePromptWatchGoesOnForAsLongAsAPendingToolIsRemembered(t *testing.T) {
@@ -40,24 +54,21 @@ func TestThePromptWatchGoesOnForAsLongAsAPendingToolIsRemembered(t *testing.T) {
 		}
 	}
 	// after either pace's first looks, only the later ones are added
-	oldLate := promptWatchLate
-	promptWatchLate = late
-	t.Cleanup(func() { promptWatchLate = oldLate })
-	assert.Equal(t, late, promptLateAfter(promptLooks(500*time.Millisecond, 6*time.Second)))
-	assert.Equal(t, late, promptLateAfter(promptWatchCoarse))
-	assert.Equal(t, late[1:], promptLateAfter([]time.Duration{9 * time.Second}))
-	assert.Empty(t, promptLateAfter([]time.Duration{pendingToolTTL}))
+	assert.Equal(t, late, promptLateAfter(late, promptLooks(500*time.Millisecond, 6*time.Second)))
+	assert.Equal(t, late, promptLateAfter(late, promptWatchCoarse))
+	assert.Equal(t, late[1:], promptLateAfter(late, []time.Duration{9 * time.Second}))
+	assert.Empty(t, promptLateAfter(late, []time.Duration{pendingToolTTL}))
 }
 
 func TestAnAgyPromptDrawnAfterTheFirstLooksIsStillRecorded(t *testing.T) {
 	// the first looks end at 60 ms (the 6 s of production); the late ones go on to 20 s
-	lateLooks(t, promptLooks(10*time.Millisecond, 60*time.Millisecond), promptLooksFrom(60*time.Millisecond, 20*time.Millisecond, 400*time.Millisecond, 50*time.Millisecond, 20*time.Second))
 	r := newAgyWatchRig(t, at.Agy)
+	lateLooks(t, r.h, promptLooks(10*time.Millisecond, 60*time.Millisecond), promptLooksFrom(60*time.Millisecond, 20*time.Millisecond, 400*time.Millisecond, 50*time.Millisecond, 20*time.Second))
 	r.event("prompt_submit", "User submitted prompt", "", "")
 	r.term.setOutput(r.name, "thinking...")
 	tool := r.pendTool("run_command", "agy-step-29249")
 	r.h.watchForPrompt(r.sid, r.name, tool)
-	time.Sleep(250 * time.Millisecond) // sleep-ok: the prompt is drawn well after the first looks are over (60 ms)
+	r.waitForLooks(6 + 2) // the six first looks (to 60 ms) are over and two late ones have seen the screen with no prompt on it
 	require.False(t, r.state().NeedsInput, "no prompt yet: nothing recorded")
 	r.term.setOutput(r.name, agyPermissionScreen)
 	require.Eventually(t, func() bool { return r.state().NeedsInput }, 10*time.Second, 10*time.Millisecond, "a prompt that comes after the first looks is recorded by a later one")
@@ -67,15 +78,15 @@ func TestAnAgyPromptDrawnAfterTheFirstLooksIsStillRecorded(t *testing.T) {
 }
 
 func TestTheLateWatchEndsWhenItsToolFinishes(t *testing.T) {
-	lateLooks(t, []time.Duration{10 * time.Millisecond}, promptLooksFrom(10*time.Millisecond, 20*time.Millisecond, 200*time.Millisecond, 50*time.Millisecond, time.Hour))
 	r := newAgyWatchRig(t, at.Agy)
+	lateLooks(t, r.h, []time.Duration{10 * time.Millisecond}, promptLooksFrom(10*time.Millisecond, 20*time.Millisecond, 200*time.Millisecond, 50*time.Millisecond, time.Hour))
 	r.event("prompt_submit", "User submitted prompt", "", "")
 	r.term.setOutput(r.name, "$ make build\nbuilding...")
 	before := promptWatchActive.Load()
 	tool := r.pendTool("run_command", "agy-step-slow")
 	r.h.watchForPrompt(r.sid, r.name, tool)
 	require.Eventually(t, func() bool { return promptWatchActive.Load() > before }, 10*time.Second, 5*time.Millisecond)
-	time.Sleep(100 * time.Millisecond) // sleep-ok: several late looks at a tool that is only slow
+	r.waitForLooks(1 + 3) // several late looks at a tool that is only slow
 	assert.Greater(t, promptWatchActive.Load(), before, "a slow tool is still watched")
 	assert.False(t, r.state().NeedsInput, "and nothing is recorded for it")
 	r.h.pending.clear(r.sid, "agy-step-slow")

@@ -46,6 +46,7 @@ type SessionsHandler struct {
 	focus      terminalFocus                                        // when a dashboard terminal view of each agent last said it was focused (dialog_timeout.go)
 	bgRoots    func() []string                                      // the folders the background-output route serves Claude files from; nil: Coral's own claude-<uid> folders (a test sets it)
 	opencode   OpencodeRuntime                                      // the opencode servers, one per agent; nil until the server wires it
+	promptLate []time.Duration                                      // the watcher of a pending tool's looks after the first ones (promptWatchLateDefault; a test sets its own, or none, task #29271)
 
 	codexPermissionMu sync.Mutex // orders Codex hook completion with deferred request promotion
 	// artifactNudge reminds an agent that published a claude.ai artifact to make a Coral one (#6583); nil: never.
@@ -311,6 +312,7 @@ func NewSessionsHandler(db *store.DB, cfg *config.Config, backend ptymanager.Ter
 	h := &SessionsHandler{
 		startupScreens:  loginScreens{stampDecides: true},
 		hermesSettle:    3 * time.Second,
+		promptLate:      promptWatchLateDefault,
 		hermesFirstWait: hermesFirstMessageWait,
 		db:              db,
 		ss:              store.NewSessionStore(db),
@@ -371,7 +373,7 @@ func (h *SessionsHandler) cachedLogStatus(path string) map[string]any {
 		return getLogStatus(path)
 	}
 	h.logStatusMu.Lock()
-	h.logStatusCache.Configure(cacheFloor(logStatusCacheMax), 1)
+	h.logStatusCache.Configure(cacheFloor(logStatusCacheMax, &h.cacheFloorTest), 1)
 	if cached, ok := h.logStatusCache.Get(path); ok && cached.info != nil && os.SameFile(cached.info, info) && cached.size == info.Size() && cached.modTime.Equal(info.ModTime()) {
 		value := cloneLogStatus(cached.value)
 		value["staleness_seconds"] = time.Since(info.ModTime()).Seconds()
@@ -745,48 +747,61 @@ const lastMessageMaxChars = 140
 // lastMessageField is a live row's last_message (#11097): {role, text, at}, with the text redacted as an excerpt is and cut at the first 140 characters, or nil when there is no message. The Hub's own
 // redaction still applies on the way out of the tunnel, as it does to first_prompt.
 func lastMessageField(m *lastMessageSource, _ bool) map[string]any {
+	return lastMessageCleaned.field(m)
+}
+
+// field is lastMessageField under this cleaner.
+func (c *lastMessageCleaner) field(m *lastMessageSource) map[string]any {
 	if m == nil || m.Text == "" {
 		return nil
 	}
-	text, ok := lastMessageClean(m.Text)
+	text, ok := c.clean(m.Text)
 	if !ok {
 		return nil // a text that cannot be checked is not passed on
 	}
 	return map[string]any{"role": m.Role, "text": text, "at": m.At}
 }
 
-// lastMessageRulesID names the redaction rules the cache below was filled under: an entry made under other rules is never used (task #29005). Rules are fixed for a process today; a test seam
-// and the key keep it so if they ever are not.
-var lastMessageRulesID = func() string { return secrets.RulesVersion }
-
-// lastMessageScan is the redaction scan of one text; the unit test counts its calls.
-var lastMessageScan = func(text string) ([]byte, error) { return secrets.Redactor().Text([]byte(text)) }
-
 // lastMessageCleanCap bounds the cache: when it is full it starts over (the live agents' last messages are re-read at once, a few hundred microseconds each).
 const lastMessageCleanCap = 8192
 
-var lastMessageCleaned = struct {
-	sync.Mutex
-	m map[[sha256.Size]byte]string
-}{m: map[[sha256.Size]byte]string{}}
+// lastMessageCleaner keeps the redacted text of last messages. rulesID names the redaction rules an entry was made under: an entry made under other rules is never used (task #29005); rules are fixed for a
+// process today, and the key keeps it so if they ever are not. scan is the redaction of one text. The server has one (lastMessageCleaned); a test builds its own with its own rulesID and scan, so no test
+// writes a package variable (task #29271).
+type lastMessageCleaner struct {
+	mu      sync.Mutex
+	m       map[[sha256.Size]byte]string
+	rulesID func() string
+	scan    func(text string) ([]byte, error)
+}
 
-// lastMessageClean is a last message's text as a row carries it: redacted, then cut at the first lastMessageMaxChars characters. The secret scan is the cost of a live list rebuild at many agents (#29005),
+func newLastMessageCleaner() *lastMessageCleaner {
+	return &lastMessageCleaner{
+		m:       map[[sha256.Size]byte]string{},
+		rulesID: func() string { return secrets.RulesVersion },
+		scan:    func(text string) ([]byte, error) { return secrets.Redactor().Text([]byte(text)) },
+	}
+}
+
+var lastMessageCleaned = newLastMessageCleaner()
+
+// clean is a last message's text as a row carries it: redacted, then cut at the first lastMessageMaxChars characters. The secret scan is the cost of a live list rebuild at many agents (#29005),
 // and an agent's last message rarely changes between rebuilds, so the result is kept by a hash of the rules' id and the raw text: an unchanged message is not scanned again, and a change of text or of rules
 // is a different key. A failed scan is not kept (it is tried again, and the text stays out of the row meanwhile).
-func lastMessageClean(raw string) (string, bool) {
+func (c *lastMessageCleaner) clean(raw string) (string, bool) {
 	h := sha256.New()
-	h.Write([]byte(lastMessageRulesID()))
+	h.Write([]byte(c.rulesID()))
 	h.Write([]byte{0})
 	h.Write([]byte(raw))
 	var key [sha256.Size]byte
 	h.Sum(key[:0])
-	lastMessageCleaned.Lock()
-	text, hit := lastMessageCleaned.m[key]
-	lastMessageCleaned.Unlock()
+	c.mu.Lock()
+	text, hit := c.m[key]
+	c.mu.Unlock()
 	if hit {
 		return text, true
 	}
-	out, err := lastMessageScan(raw)
+	out, err := c.scan(raw)
 	if err != nil {
 		return "", false
 	}
@@ -794,12 +809,12 @@ func lastMessageClean(raw string) (string, bool) {
 	if r := []rune(text); len(r) > lastMessageMaxChars {
 		text = string(r[:lastMessageMaxChars])
 	}
-	lastMessageCleaned.Lock()
-	if len(lastMessageCleaned.m) >= lastMessageCleanCap {
-		clear(lastMessageCleaned.m)
+	c.mu.Lock()
+	if len(c.m) >= lastMessageCleanCap {
+		clear(c.m)
 	}
-	lastMessageCleaned.m[key] = text
-	lastMessageCleaned.Unlock()
+	c.m[key] = text
+	c.mu.Unlock()
 	return text, true
 }
 
