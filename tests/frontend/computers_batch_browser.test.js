@@ -87,14 +87,15 @@ function fixture() {
             await shot(width+'-selected');
             await click('.batch-start');
             assert.match(await ev("document.querySelector('dialog[open]').innerText"),/Start Coral on 1 computer\?[\s\S]*lab-linux/);
-            await click('.batch-cancel');
+            // The canceled dialog stays in the DOM until its queued close event.
+            await click('dialog[open] .batch-cancel');
             await click('.batch-upgrade');
             const prompt=await ev("document.querySelector('dialog[open]').innerText");
             for(const word of ['3 computers','build-box','mac-studio','lab-linux','win-desk','gpu-server','office-mini','2.1.48 → 2.1.50']) assert.ok(prompt.includes(word),word);
             assert.ok(prompt.includes('Coral is not running; it will be started'), prompt);
             assert.deepEqual(await ev('calls'),[]);
             await shot(width+'-confirm');
-            await click('.batch-confirm');
+            await click('dialog[open] .batch-confirm');
             await waitFor("document.querySelector('.batch-live')?.textContent.includes('Checking package')",'first step');
             assert.ok(await ev(`(() => {
                 const bar = document.querySelector('.batch-bar'), live = document.querySelector('.batch-live');
@@ -124,18 +125,18 @@ function fixture() {
             await click('#servers-back'); await finished();
             assert.match(await bar(),/2 upgraded.*1 failed.*3 skipped/);
             await ev('window.newKey=true;calls.length=0');
-            await click('.batch-retry'); await click('.batch-confirm'); await finished();
+            await click('.batch-retry'); await click('dialog[open] .batch-confirm'); await finished();
             assert.deepEqual(await ev('calls'),['upgrade mac-studio']);
             assert.match(await ev("document.querySelector('#server-row-mac-studio').innerText"),/Needs you/);
             await click('.batch-dismiss');
             await ev('window.newKey=false;calls.length=0');
-            await all(); await click('.batch-start'); await click('.batch-confirm'); await finished();
+            await all(); await click('.batch-start'); await click('dialog[open] .batch-confirm'); await finished();
             assert.deepEqual(await ev('calls'),['start lab-linux','run lab-linux']);
             await click('.batch-dismiss'); await all(); await click('.batch-reconnect'); await finished();
             assert.match(await bar(),/4 online.*2 still offline/);
             await click('.batch-dismiss');
             await ev('window.resumeJob=null;calls.length=0');
-            await all(); await click('.batch-upgrade'); await click('.batch-confirm');
+            await all(); await click('.batch-upgrade'); await click('dialog[open] .batch-confirm');
             await waitFor('!!window.resumeJob','second upgrade before stop');
             await click('.batch-stop'); await ev('resumeJob();true'); await finished();
             assert.match(await bar(),/2 upgraded.*1 failed.*3 skipped/);
