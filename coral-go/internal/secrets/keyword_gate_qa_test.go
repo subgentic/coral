@@ -79,17 +79,37 @@ const (
 // nothing quadratic is that quick at this size.
 func growthRatio(run func(string), unit string, small, big, reps int) (ratio float64, ok bool) {
 	texts := [2]string{strings.Repeat(unit, small/len(unit)), strings.Repeat(unit, big/len(unit))}
+	// A clock that ticks in a millisecond or more (Windows: #29381) reads a quick small run as nothing. So the small text is run batch times per reading and the reading divided by batch: the same work per call, a
+	// reading far above a tick, and the big text still runs once per reading.
+	batch := 1
+	if start := time.Now(); true {
+		run(texts[0])
+		if d := time.Since(start); d < 2*time.Millisecond {
+			batch = 512 // enough that even a call of 10 µs reads 5 ms; a slower call stops at the first pass below
+			if d > 0 {
+				if b := int(4*time.Millisecond/d) + 1; b < batch {
+					batch = b
+				}
+			}
+		}
+	}
 	var best [2]time.Duration
 	for i := 0; i < reps; i++ {
 		for k, text := range texts {
+			n := 1
+			if k == 0 {
+				n = batch
+			}
 			start := time.Now()
-			run(text)
-			if d := time.Since(start); i == 0 || d < best[k] {
+			for j := 0; j < n; j++ {
+				run(text)
+			}
+			if d := time.Since(start) / time.Duration(n); i == 0 || d < best[k] {
 				best[k] = d
 			}
 		}
 	}
-	if best[0] < time.Millisecond {
+	if best[0]*time.Duration(batch) < time.Millisecond {
 		return 0, false
 	}
 	return float64(best[1]) / float64(best[0]), true
