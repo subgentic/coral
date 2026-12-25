@@ -108,8 +108,8 @@ First frame, two reviews waiting:
 ```json
 {"type": "coral_update", "sessions": [], "active_runs": [],
  "pending_reviews": {"v": 1, "state": "ok", "truncated": false,
-   "items": [{"key": "pr_00000000000000000000000000000001", "at": "2026-12-25T01:02:03Z"},
-             {"key": "pr_00000000000000000000000000000002", "at": "2026-12-25T01:09:40Z"}]}}
+   "items": [{"id": "pr_00000000000000000000000000000001", "at": "2026-12-25T01:02:03Z"},
+             {"id": "pr_00000000000000000000000000000002", "at": "2026-12-25T01:09:40Z"}]}}
 ```
 
 First frame, nothing waiting:
@@ -131,7 +131,7 @@ A diff where only the reviews changed: one of the two was decided, then the last
 ```json
 {"type": "coral_diff",
  "pending_reviews": {"v": 1, "state": "ok", "truncated": false,
-   "items": [{"key": "pr_00000000000000000000000000000002", "at": "2026-12-25T01:09:40Z"}]}}
+   "items": [{"id": "pr_00000000000000000000000000000002", "at": "2026-12-25T01:09:40Z"}]}}
 
 {"type": "coral_diff",
  "pending_reviews": {"v": 1, "state": "ok", "truncated": false, "items": []}}
@@ -141,7 +141,7 @@ A diff where only the reviews changed: one of the two was decided, then the last
 - **`coral_diff`** carries the list only when it differs from the one this connection was last sent, and then all of it, also when nothing else changed. A `coral_diff` without the key means "unchanged". A key that is not in the new list is a review that no longer waits on the owner (approved, denied, sent back for changes, ignored, superseded or its tag taken off); the last one going sends `"items": []`.
 - **`state`** is `ok` or `unavailable`. `unavailable` means Coral could not read the list (`items` is then `[]` and says nothing): keep what you had until a later list replaces it.
 - **`truncated`** is `true` when the list is not all of it. The list holds at most 256 items: when more than 256 reviews wait it holds the 256 sent first and says `truncated`; it never grows past that. It is also `true` when a review waits with no sent time (that one has no item). Treat a truncated list as unavailable.
-- **`key`** is exactly 35 ASCII characters, `pr_` and 32 lowercase hex characters (`^pr_[0-9a-f]{32}$`: the first 16 bytes of the hash); the keys in the examples above are made up): a keyed hash (HMAC-SHA256, with a secret kept in this computer's data folder as `pending_review_key` and never sent) of the team, the file and the time it was sent. It cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new round of review gets a new key. Deleting the secret file changes every key (the next list replaces the old one).
+- **`id`** (the item's key; the member is not named `key` because the connector's secret filter replaces a random value under that name with `[redacted token]` on a View connection) is exactly 35 ASCII characters, `pr_` and 32 lowercase hex characters (`^pr_[0-9a-f]{32}$`: the first 16 bytes of the hash); the keys in the examples above are made up): a keyed hash (HMAC-SHA256, with a secret kept in this computer's data folder as `pending_review_key` and never sent) of the team, the file and the time it was sent. It cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new round of review gets a new key. Deleting the secret file changes every key (the next list replaces the old one).
 - **`at`** is when the file was sent for review, RFC 3339, UTC, to the second. Items are ordered by `at`, then by `key`.
 - **Who gets it.** Two connections, both through this computer's connector, and nobody else:
   1. **The Hub's background feed for the owner** (how a Hub gets the list with nobody signed in). The Hub opens it with `Session.DialOwnerFeed(ctx)` of `pkg/tunnel`: a WebSocket to exactly `/ws/coral?feed=hub` whose stream carries `"hub_owner_feed": true`, a tier (`WithHubTier`; View is enough) and no identity at all (no hub user, role, organisation, guide, collaborator or service stamp). The connector refuses the mark on any other stream (another path or query, a plain request, no tier, or beside any identity) instead of serving it as a plain feed, removes any `X-Coral-Hub-Owner-Feed` header a request carried, and sets `X-Coral-Hub-Owner-Feed: 1` on that one request. Coral then sends the list only on a computer enrolled to a person with an owner label recorded, and only through the Hub the computer is enrolled to: an organisation's computer, a record or label that cannot be read, and an added Hub link (decided by the connector's own record of the link) get no key. This connection is not a person: no owner is recorded as seen, nothing is written to Activity, the rows are an ordinary feed's rows, and every owner route still refuses it.

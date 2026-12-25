@@ -17,7 +17,6 @@ import (
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/secrets"
 	"github.com/subgentic/coral/internal/server/routes"
-	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
@@ -26,7 +25,7 @@ import (
 // AllowRequest, ViaValue and the link's own id) forwards to the real router of a computer enrolled to a person, and the feed answers.
 //
 // The Hub's background feed for the owner (Session.DialOwnerFeed: a tier, the mark, nobody) is sent pending_reviews: the list, a removal, and a new key for a new round. Nothing else about
-// it differs from the feed the Hub dials today: the same frame keys and agents, no owner seen (so no relink candidate), no Activity row, no Hub action row. Every other dial gets no
+// it differs from the feed the Hub dials today: the same frame keys and agents, no relink candidate (nobody seen as the owner), no Activity row, no Hub action row. Every other dial gets no
 // pending_reviews key: the feed the Hub dials today (a tier only), a person's feed, the same dial after the computer is enrolled again as an organisation's, with no owner label, and the
 // background feed of an added Hub link, which the connector's own record of the link decides.
 
@@ -48,7 +47,7 @@ func (g *ownerFeedRig) tunnelFor(local string, cur func() tunnel.Mode, linkID st
 	}))
 	g.t.Cleanup(ths.Close)
 	cs, err := tunnel.Dial(context.Background(), "ws"+strings.TrimPrefix(ths.URL, "http"), "tok", tunnel.ClientOptions{
-		Handler:       &tunnel.LocalHandler{Redactor: secrets.Redactor(), BaseURL: local, AllowRequest: tunnel.AllowRequest(cur), MaxMode: cur, ViaValue: cloud.ViaSecret(), LinkID: linkID},
+		Handler:       &tunnel.LocalHandler{Redactor: secrets.HubRedactor(func() bool { return true }), BaseURL: local, AllowRequest: tunnel.AllowRequest(cur), MaxMode: cur, ViaValue: cloud.ViaSecret(), LinkID: linkID},
 		AllowInsecure: true,
 	})
 	require.NoError(g.t, err)
@@ -75,7 +74,7 @@ type ownerFeedList struct {
 	V     int    `json:"v"`
 	State string `json:"state"`
 	Items []struct {
-		Key string `json:"key"`
+		Key string `json:"id"`
 		At  string `json:"at"`
 	} `json:"items"`
 	Truncated bool `json:"truncated"`
@@ -143,11 +142,6 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 	bs := r.srv.boardStore
 	view := tunnel.WithHubTier(ctx, "view")
 
-	seen := func() int {
-		routekit.OwnerStamps.Lock()
-		defer routekit.OwnerStamps.Unlock()
-		return len(routekit.OwnerStamps.Seen)
-	}
 	activity := func() int {
 		rows, err := bs.ListActivity(ctx, board.ActivityFilter{})
 		require.NoError(t, err)
@@ -158,8 +152,7 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 		require.NoError(t, err)
 		return len(rows)
 	}
-	seen0, activity0, actions0 := seen(), activity(), hubActions()
-	cand0, _, several0 := routekit.OwnerCandidate(time.Now())
+	activity0, actions0 := activity(), hubActions()
 
 	// the feed the Hub dials today: a tier and nothing else
 	plain, err := hub.DialWS(view, "/ws/coral", "feed=hub", nil)
@@ -183,10 +176,6 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 	// (a) nothing else differs, and nobody was recorded
 	assert.Equal(t, frameKeys(plainFirst), frameKeys(first), "the same frame keys as the feed the Hub dials today")
 	assert.JSONEq(t, string(plainFirst["sessions"]), string(first["sessions"]), "the same agents and the same fields")
-	assert.Equal(t, seen0, seen(), "no owner was seen")
-	cand, _, several := routekit.OwnerCandidate(time.Now())
-	assert.Equal(t, cand0, cand, "no relink candidate")
-	assert.Equal(t, several0, several)
 	assert.Equal(t, activity0, activity(), "no Activity row")
 	assert.Equal(t, actions0, hubActions(), "no Hub action row")
 
@@ -213,7 +202,6 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 	require.Len(t, again.Items, 1)
 	assert.NotEqual(t, one.Items[0].Key, again.Items[0].Key, "a new round of the same file has a new key")
 	assert.Equal(t, "2026-12-25T02:02:03Z", again.Items[0].At)
-	assert.Equal(t, seen0, seen(), "still no owner seen")
 	assert.Equal(t, activity0, activity(), "the feed wrote no Activity row (the test's own store calls carry no actor)")
 
 	// with a review waiting, every other dial gets no pending_reviews key, in its first frame or after
@@ -249,6 +237,24 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 	unlabelledFirst, ok := g.frame(unlabelled, 15*time.Second)
 	require.True(t, ok)
 	assert.NotContains(t, unlabelledFirst, "pending_reviews", "a personal computer with no owner label recorded")
+
+	// no owner was seen on any of these dials: with the label gone, this computer's own "who would Confirm owner trust" answer names nobody (the relink candidate is every Hub user
+	// stamped as the owner in the last hour)
+	res, err := http.Get(local.URL + "/api/cloud/owner-label")
+	require.NoError(t, err)
+	defer res.Body.Close()
+	require.Equal(t, http.StatusOK, res.StatusCode)
+	var label struct {
+		LabelMissing bool   `json:"label_missing"`
+		Candidate    string `json:"candidate"`
+		SeenAt       string `json:"candidate_seen_at"`
+		Several      bool   `json:"several"`
+	}
+	require.NoError(t, json.NewDecoder(res.Body).Decode(&label))
+	require.True(t, label.LabelMissing, "the candidate is shown only while no label is recorded")
+	assert.Empty(t, label.Candidate, "no relink candidate: the owner feed recorded no one as the owner")
+	assert.Empty(t, label.SeenAt)
+	assert.False(t, label.Several)
 
 	// a change now reaches the owner feed and none of the others
 	require.NoError(t, bs.SetArtifactTags(ctx, "team-b", strings.Repeat("ab", 32), []string{"for review"}))

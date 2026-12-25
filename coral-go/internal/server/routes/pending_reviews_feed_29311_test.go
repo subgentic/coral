@@ -24,7 +24,7 @@ import (
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
-// Task #29311 (coral-hub #29308): the Hub owner's feed carries pending_reviews, a whole list of {key, at} each time; nobody else's feed carries the key.
+// Task #29311 (coral-hub #29308): the Hub owner's feed carries pending_reviews, a whole list of {id, at} each time; nobody else's feed carries the key.
 
 const prOwner = "hub-user-1234abcd"
 

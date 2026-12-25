@@ -48,6 +48,32 @@ func stampOwnerFeed(out http.Header, h Header) {
 	}
 }
 
+// ownerFeedIdentityHeaders are the local headers that say who a tunnelled request is for: the background feed's request carries none of them.
+var ownerFeedIdentityHeaders = []string{
+	HubUserHeader, HubRoleHeader, HubOrgHeader, HubTeamRoleHeader, HubUserIDHeader,
+	HubGuideBoardHeader, HubGuideLabelHeader, HubGuideSinceHeader,
+	HubServiceHeader, HubAskServerHeader, HubAskBoardHeader,
+	HubServerCollabHeader, HubCollabEpochHeader, ActorHeader,
+}
+
+// OwnerFeedRequest reports whether r carries the connector's mark of the background feed exactly as the connector sets it: HubOwnerFeedHeader once with the value "1", on exactly
+// OwnerFeedPath?OwnerFeedQuery, with no header that names a person, a guide, a collaborator, a service or an actor. A mark twice, or with any other value, is not one. It proves nothing by
+// itself: the caller must first know the request came through its own connector (the connector's secret header), since anyone can send a header to the local port.
+func OwnerFeedRequest(r *http.Request) bool {
+	if marks := r.Header.Values(HubOwnerFeedHeader); len(marks) != 1 || marks[0] != "1" {
+		return false
+	}
+	if r.URL.Path != OwnerFeedPath || r.URL.RawQuery != OwnerFeedQuery {
+		return false
+	}
+	for _, n := range ownerFeedIdentityHeaders {
+		if len(r.Header.Values(n)) != 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // DialOwnerFeed opens the Hub's background feed for the owner of the computer behind s: a WebSocket to OwnerFeedPath?OwnerFeedQuery marked as the owner feed, with the tier of ctx
 // (WithHubTier; none is sent as "view") and no person: a hub user, role, team, guide, collaborator or service in ctx is not sent. It is the only way to send the mark.
 func (s *Session) DialOwnerFeed(ctx context.Context) (*WSConn, error) {

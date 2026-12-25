@@ -24,7 +24,7 @@ import (
 
 // The pending reviews of the Hub owner's feed (task #29311, coral-hub #29308): /ws/coral tells the owner's Hub which reviews wait for them, so the Hub can notify them, as
 //
-//	"pending_reviews": {"v": 1, "state": "ok", "items": [{"key": "pr_…", "at": "2026-12-25T01:02:03Z"}], "truncated": false}
+//	"pending_reviews": {"v": 1, "state": "ok", "items": [{"id": "pr_…", "at": "2026-12-25T01:02:03Z"}], "truncated": false}
 //
 // It is the whole list each time (a snapshot that replaces the last one): in the first frame (coral_update), and in a coral_diff whenever it differs from the one this connection was
 // last sent, also when nothing else changed. A key that is in no later snapshot is a review that no longer waits on the Operator (decided, ignored, superseded, untagged, or sent back for changes). A coral_update without the key is a Coral that does not send it (an
@@ -33,7 +33,7 @@ import (
 // state is "ok", or "unavailable" when the list could not be read (items is then empty and says nothing). truncated says the list is not all of it: more than pendingReviewsMax wait, or
 // one waits with no sent time; the Hub treats that as unavailable.
 //
-// An item is a key and a time, nothing else: no name, text, path, board, sender, file id or link. The key is a keyed hash (HMAC-SHA256 with a secret that never leaves this computer) of
+// An item is a key (its "id") and a time, nothing else: no name, text, path, board, sender, file id or link. The key is a keyed hash (HMAC-SHA256 with a secret that never leaves this computer) of
 // the board, the file and the time it was sent, so it cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new
 // round gets a new one.
 //
@@ -46,7 +46,7 @@ const pendingReviewsMax = 256
 const pendingReviewKeyFile = "pending_review_key"
 
 type pendingReviewItem struct {
-	Key string `json:"key"`
+	Key string `json:"id"` // "id", not "key": the connector's secret filter replaces a random value under a member named key with "[redacted token]" (task #29318)
 	At  string `json:"at"`
 }
 
@@ -72,34 +72,19 @@ func pendingReviewsOwner(r *http.Request) bool {
 	if _, guide := guideOf(r); guide {
 		return false
 	}
-	if marks := r.Header.Values(tunnel.HubOwnerFeedHeader); len(marks) != 0 {
-		return len(marks) == 1 && marks[0] == "1" && pendingReviewsBackgroundFeed(r) // a mark that is not exactly the connector's gets nothing, on either path
+	if len(r.Header.Values(tunnel.HubOwnerFeedHeader)) != 0 {
+		return tunnel.OwnerFeedRequest(r) && pendingReviewsBackgroundFeed(r) // a mark that is not exactly the connector's gets nothing, on either path
 	}
 	id := hubOwnerRequest(r)
 	return id.IsActualOwner() && (!id.Team || id.TeamOwner)
 }
 
-// pendingReviewsIdentityHeaders are the headers that say who a tunnelled request is for: the background feed carries none of them.
-var pendingReviewsIdentityHeaders = []string{
-	tunnel.HubUserHeader, tunnel.HubRoleHeader, tunnel.HubOrgHeader, tunnel.HubTeamRoleHeader, tunnel.HubUserIDHeader,
-	tunnel.HubGuideBoardHeader, tunnel.HubGuideLabelHeader, tunnel.HubGuideSinceHeader,
-	tunnel.HubServiceHeader, tunnel.HubAskServerHeader, tunnel.HubAskBoardHeader,
-	tunnel.HubServerCollabHeader, tunnel.HubCollabEpochHeader, tunnel.ActorHeader,
-}
-
 // pendingReviewsBackgroundFeed reports whether a request the connector marked as the Hub's background feed for the owner (task #29318, pkg/tunnel/hubownerfeed.go) is given the list: exactly
 // /ws/coral?feed=hub, no identity of any kind, through the Hub this computer is enrolled to (not an added link: the connector's own stamp of the link says which), on a personal computer
-// with an owner label recorded. A team's or an organisation's computer, and a record or a label that cannot be read, get nothing. The caller has checked the connector's stamp and the mark.
+// with an owner label recorded. A team's or an organisation's computer, and a record or a label that cannot be read, get nothing. The caller has checked the connector's stamp and the mark
+// (tunnel.OwnerFeedRequest: the mark once, the exact request, no identity header).
 // This is not an owner: nothing else reads the mark, and every owner check (hubOwnerRequest, IsActualOwner) answers no for this connection.
 func pendingReviewsBackgroundFeed(r *http.Request) bool {
-	if r.URL.Path != tunnel.OwnerFeedPath || r.URL.RawQuery != tunnel.OwnerFeedQuery {
-		return false
-	}
-	for _, n := range pendingReviewsIdentityHeaders {
-		if len(r.Header.Values(n)) != 0 {
-			return false
-		}
-	}
 	if routekit.ViaAddedLink(r.Context()) {
 		return false
 	}
