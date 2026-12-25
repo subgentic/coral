@@ -46,6 +46,7 @@ var systemPostAllowed = map[string]struct {
 	"background/health_held.go heldNotice":              {1, "cleaned names and minutes"},
 	"background/health_nudges.go postLines":             {2, "cleaned names; a budget number"},
 	"background/health_remind.go RunOnce":               {1, "a task number, a time and a target name"},
+	"background/task_schedule.go runSchedule":         {2, "a task number, a time and a target name: the start window and the missed handoff deadline (task #29401)"},
 }
 
 func TestEveryServerPostThatQuotesStoredTextIsDefused(t *testing.T) {
