@@ -149,7 +149,7 @@ func TestTeamDeletionThroughTheHubNeedsTheOwnerOrTheCollaboratorAndTheConfirmati
 }
 
 // Task #28585 (Security, QA2): a collaborator's launch body is an allowlist. terminal, an unknown type and an empty type are refused for a single launch and for each team member; the folder is never
-// made, no skills, backend, resume, worktree task, new or renamed team, workers, presets, custom instructions, base branch or reminders; the plain default is allowed.
+// made, no backend, resume, worktree task, new_board, workers, presets, custom instructions or reminders; the plain default is allowed.
 func TestACollaboratorsLaunchBodyIsAnAllowlist(t *testing.T) {
 	type single struct {
 		WorkingDir      string   `json:"working_dir"`
@@ -168,6 +168,9 @@ func TestACollaboratorsLaunchBodyIsAnAllowlist(t *testing.T) {
 	}
 	ok := single{WorkingDir: "/w", AgentType: "claude", DisplayName: "dev", Prompt: "hi"}
 	assert.Empty(t, collabUnlisted(ok, collabLaunchAllowed, true), "the plain default")
+	ws := ok
+	ws.Skills, ws.RenameOldBoard = []string{"x"}, true
+	assert.Empty(t, collabUnlisted(ws, collabLaunchAllowed, true), "server_collab_workspace/1: skills by id and relabelling an old team (#29436)")
 	for name, b := range map[string]single{
 		"terminal":      {AgentType: "terminal"},
 		"Terminal case": {AgentType: " Terminal "},
@@ -175,12 +178,10 @@ func TestACollaboratorsLaunchBodyIsAnAllowlist(t *testing.T) {
 		"empty type":    {},
 		"create_dir":    {AgentType: "claude", CreateDir: true},
 		"new folder":    {AgentType: "claude", CreateNewFolder: true},
-		"skills":        {AgentType: "claude", Skills: []string{"x"}},
 		"backend":       {AgentType: "claude", Backend: "x"},
 		"resume":        {AgentType: "claude", ResumeSessionID: "s"},
 		"worktree task": {AgentType: "claude", WorktreeTask: 4},
 		"new board":     {AgentType: "claude", NewBoard: true},
-		"rename board":  {AgentType: "claude", RenameOldBoard: true},
 		"future field":  {AgentType: "claude", FutureField: "x"},
 	} {
 		assert.NotEmpty(t, collabUnlisted(b, collabLaunchAllowed, true), name)
@@ -200,11 +201,9 @@ func TestACollaboratorsLaunchBodyIsAnAllowlist(t *testing.T) {
 		"member terminal":  func(r *launchTeamRequest) { r.Agents[0].AgentType = "terminal" },
 		"member unknown":   func(r *launchTeamRequest) { r.Agents[0].AgentType = "x" },
 		"member empty":     func(r *launchTeamRequest) { r.Agents[0].AgentType = "" },
-		"member skills":    func(r *launchTeamRequest) { r.Agents[0].Skills = []string{"s"} },
 		"member reminders": func(r *launchTeamRequest) { r.Agents[0].Reminders = []templateReminder{{}} },
 		"create_dir":       func(r *launchTeamRequest) { r.CreateDir = true },
 		"backend":          func(r *launchTeamRequest) { r.Backend = "x" },
-		"base branch":      func(r *launchTeamRequest) { r.BaseBranch = "main" },
 		"new board":        func(r *launchTeamRequest) { r.NewBoard = true },
 		"top terminal":     func(r *launchTeamRequest) { r.AgentType = "terminal" },
 		"presets": func(r *launchTeamRequest) {

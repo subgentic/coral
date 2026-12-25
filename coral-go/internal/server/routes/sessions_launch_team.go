@@ -123,6 +123,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
+	r, collabF := withCollabFacts(r) // what a server collaborator's launch makes is told in its Activity row (#29436)
 	if refuseCollabOverrides(w, r, collabTeamOverrides(body)) {
 		return // a server collaborator's team is the computer's default and nothing more (#28585)
 	}
@@ -229,6 +230,18 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 		if err := gitutil.ValidRef(body.BaseBranch); err != nil {
 			errBadRequest(w, "base_branch: "+err.Error())
 			return
+		}
+	}
+	if body.Worktree && h.refuseCollabWorktree(w, r, body.WorkingDir, body.BaseBranch) { // a server collaborator's team worktree: an existing branch as its base, under the cap (#29436)
+		return
+	}
+	if collabF != nil {
+		collabF.skills = len(body.Skills)
+		for _, a := range body.Agents {
+			collabF.skills += len(a.Skills)
+		}
+		if body.Worktree {
+			collabF.worktree = "team"
 		}
 	}
 	boardCreated := false // this request made the board (and so takes it back if nobody starts)
@@ -477,7 +490,7 @@ func (h *SessionsHandler) LaunchTeam(w http.ResponseWriter, r *http.Request) {
 			h.collabRecordLaunch(r, "session", sid)
 		}
 	}
-	noteCollabAction("launch_team", body.BoardName, body.BoardName, body.BoardName, "", r)
+	noteCollabLaunch("launch_team", body.BoardName, body.BoardName, body.BoardName, r)
 	h.addLaunchNotice(ctx, resp)
 	if teamID > 0 {
 		resp["team_id"] = teamID

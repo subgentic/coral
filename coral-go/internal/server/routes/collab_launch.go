@@ -66,6 +66,8 @@ var collabLaunchAllowed = map[string]bool{
 	"name": true, "knowledge": true, "health_monitor": true, "working_mode": true, "agents": true,
 	"flags": true, "tools": true, "capabilities": true, "mcpServers": true, "hooks": true, "keep_full_access": true, "trust_folder": true, "confirm_home_folder": true, "confirm_checkout": true,
 	"new_worktree": true, "checkout_branch": true, "worktree": true, // the named overrides above refuse these with their own words
+	// "server_collab_workspace/1" (task #29436): approved skills by id, relabelling an old team to free a name, and a team worktree's base branch (checked as an existing branch by refuseCollabWorktree).
+	"skills": true, "rename_old_board": true, "base_branch": true,
 }
 
 // collabAgentTypes are the agent types a collaborator may start: the ones the computer's default permission mode applies to. terminal, an unknown type and an empty type (single launch and each team
@@ -155,7 +157,7 @@ func noteCollabAction(kind, item, team, title, creator string, r *http.Request) 
 func collabTeamOverrides(b launchTeamRequest) map[string]bool {
 	over := collabLaunchOverrides(b.Flags, nil, false, false, false, "", false, b.TrustFolder, b.ConfirmHomeFolder, false, b.BoardServer, false, "", b, true)
 	over["workers"] = len(b.Workers) > 0 || b.RolesOnly
-	over["worktree"] = b.Worktree
+	over["worktree"] = b.Worktree && strings.TrimSpace(b.BaseBranch) == "" // a team worktree names its base branch; refuseCollabWorktree checks it is one
 	over["working_mode.custom_instructions"] = b.WorkingMode != nil && b.WorkingMode.CustomInstructions != ""
 	for _, a := range b.Agents {
 		for k, v := range collabLaunchOverrides(a.Flags, a.Tools, a.Capabilities != nil, a.Hooks != nil, mcpGiven(a.MCPServers), a.PermissionMode, false, false, false, false, "", false, "", nil, true) {

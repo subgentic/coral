@@ -104,6 +104,9 @@ func (h *SessionsHandler) placeLaunchOnBranch(w http.ResponseWriter, r *http.Req
 		}
 		return workingDir, true
 	}
+	if h.refuseCollabWorktree(w, r, workingDir, nw.Base) { // a server collaborator's worktree: an existing branch as its base, under the cap (#29436)
+		return "", false
+	}
 	st, err := h.ss.GetSettings(ctx)
 	if err != nil {
 		errInternalServer(w, err.Error())
@@ -138,6 +141,10 @@ func (h *SessionsHandler) placeLaunchOnBranch(w http.ResponseWriter, r *http.Req
 			_ = os.Remove(filepath.Dir(path)) // empty: a refused launch leaves nothing behind
 		}
 		return refuse("new_worktree", err.Error())
+	}
+	if f := collabFactsOf(r); f != nil {
+		f.worktree = name
+		h.collabRecordWorktree(r, path) // the row this collaborator's cap counts (#29436)
 	}
 	return path, true
 }
