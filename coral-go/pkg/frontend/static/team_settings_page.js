@@ -27,6 +27,18 @@ const { jsonError, presetNameText, presetInstructionsText, presetLabel, renderIn
 // A refused save through Coral Hub (403: the caller is not the owner or a Launch collaborator for this setting) says so in our words, from owner_refusal.js; any other answer keeps the server's own reason (task #29362)
 const saveRefusal = async (response, fallback) => (isCloud() && response.status === 403 ? await refusalOf(response.clone(), false) : jsonError(response, fallback));
 
+// The settings only the actual owner of a computer changes through Coral Hub (the computer refuses a Launch collaborator, 403 owner_only, #28860): the goal rule, the approval name that sets it, and the two cross-team switches.
+const OWNER_ONLY_KEYS = ['require_goal', 'planning_approval', 'cross_team_messaging', 'cross_team_artifacts'];
+/** Whether this computer is one the signed-in person was given (a shared row of the ordinary computer list, never the owner's own). A failed read says no: the computer still decides on every save. */
+async function isSharedGrantee(server) {
+    if (!isCloud() || !server) return false;
+    try {
+        const response = await fetch('/api/servers', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        const row = response.ok ? ((await response.json()).servers || []).find(x => x && x.id === server) : null;
+        return Boolean(row && row.shared === true && !row.owner);
+    } catch { return false; }
+}
+
 let _lastSection = 'workflow'; // the group the tab shows, kept when the page is drawn again (Cancel)
 const MODE_KEYS = ['mode', 'dependency_guidance', 'asks_are_tasks', 'custom_instructions'];
 const DEFAULT_MODES = [{ value: 'none', label: 'None' }, { value: 'shared_checkout', label: 'Shared checkout' }, { value: 'worktrees', label: 'Worktrees' }, { value: 'task_queue', label: 'Task queue' }];
@@ -113,6 +125,7 @@ function settingsViewOptions(st) {
         mode: 'settings', 
         label: 'Team settings sections', groupLabel: 'Team settings group',
         lead: isCloud() ? 'Only the owner of this computer, or someone it gave Launch access, can change these.' : 'Only the Operator on this computer can change these.', // through Coral Hub the owner and a Launch server collaborator save here too (task #29362): the computer answers each save, and says in words when it refuses one
+        readOnly: key => (st.collab && OWNER_ONLY_KEYS.includes(key) ? 'Only the owner of this computer can change this.' : false), // a collaborator's save never carries a field the computer would refuse whole (a read-only field is left out of the changes)
         group: st.options.section || _lastSection,
         onGroup: id => { _lastSection = id; },
         words: { failed: 'Could not save: ' },
@@ -181,6 +194,7 @@ function settingsGroups(st) {
 
 function loadSettings(st) {
     return async () => {
+        st.collab = await isSharedGrantee(st.teamServer);
         const [modeResponse, presetsResponse, settingsResponse, inspectionResponse, boardSettingsResponse] = await st.dataReady;
         const update = (await Promise.all([modeResponse, presetsResponse, inspectionResponse, boardSettingsResponse].filter(Boolean).map(r => responseUpdateError(r, st.teamServer)))).find(Boolean);
         if (update) throw update;
