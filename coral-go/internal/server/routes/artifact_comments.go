@@ -185,8 +185,9 @@ type commentCan struct {
 // commentOwnerLabel is how the owner is named to anyone who is not the owner, and commentYouLabel to the owner themselves: never the operating-system user name or the install's owner id (the subject
 // shown for an owner is the fixed word "owner"). When the signed-in Coral Hub account name turns on as the owner's name, it goes where "Owner" is.
 const (
-	commentOwnerLabel = "Owner"
-	commentYouLabel   = "You"
+	commentOwnerLabel  = "Owner"
+	commentYouLabel    = "You"
+	commentCollabLabel = "Collaborator"
 )
 
 // viewAuthor is an author as a given viewer may see it. The owner's real subject (the install id) never leaves the server: it is only compared, for mine.
@@ -202,6 +203,16 @@ func viewAuthor(viewer commentCaller, kind, issuer, subject, name string) commen
 			label = commentYouLabel
 		}
 		return commentAuthor{Kind: kind, Issuer: commentTeamIssuerShown, Subject: "owner", Name: label}
+	}
+	if kind == commentCallerOwner && isCommentCollabIssuer(issuer) { // a server collaborator (task #29413): the label they were shown by, "You" to themselves, never "Owner"; their id is only compared
+		label := name
+		if label == "" {
+			label = commentCollabLabel
+		}
+		if viewer.Kind == commentCallerOwner && viewer.Issuer == issuer && viewer.Subject == subject && subject != "" {
+			label = commentYouLabel
+		}
+		return commentAuthor{Kind: kind, Issuer: commentCollabIssuer, Subject: "collaborator", Name: label}
 	}
 	if kind == commentCallerOwner {
 		label := commentOwnerLabel
@@ -226,6 +237,9 @@ func (h *SessionsHandler) commentView(c commentCaller, t store.ArtifactComment, 
 		who := commentAuthor{Issuer: *t.ResolvedIssuer, Subject: *t.ResolvedSubject}
 		if who.Issuer == "local" { // the owner: only ever by the fixed word
 			who.Subject = "owner"
+		}
+		if isCommentCollabIssuer(who.Issuer) { // a server collaborator: their id does not leave the server
+			who.Subject = "collaborator"
 		}
 		if isCommentTeamIssuer(who.Issuer) { // a person on a team's machine: neither the organisation's id nor the person's stable id leaves the server
 			who.Issuer, who.Subject = commentTeamIssuerShown, "owner"
@@ -788,7 +802,7 @@ func (h *SessionsHandler) createArtifactComment(w http.ResponseWriter, r *http.R
 		}
 		h.recordCommentActivity(r, caller, id, in.Board, body)
 		if caller.Kind == commentCallerOwner && h.bs != nil { // a person wrote it: who, for the byline (task #25368)
-			_ = h.bs.NoteActor(r.Context(), "", board.ActorArtifactComment, strconv.FormatInt(c.ID, 10), "", board.OperatorName)
+			_ = h.bs.NoteActor(r.Context(), "", board.ActorArtifactComment, strconv.FormatInt(c.ID, 10), "", commentActorName(caller))
 		}
 		if caller.Kind == commentCallerOwner { // the Operator wrote in a thread: the agents in it have all their replies again, whatever becomes of the delivery below (task #22931)
 			root := c.ID

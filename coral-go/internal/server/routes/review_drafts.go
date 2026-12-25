@@ -74,7 +74,9 @@ func (h *SessionsHandler) reviewDraftOwner(w http.ResponseWriter, r *http.Reques
 			commentRefuse(w, http.StatusForbidden, "comments_forbidden", "only the person at this computer can keep review drafts")
 			return "", caller, false
 		}
-		if id.Team {
+		if c, collab := collabCommentCaller(id); collab { // a server collaborator's drafts are theirs, apart from the owner's (task #29413)
+			caller = c
+		} else if id.Team {
 			caller = commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.Org), Subject: id.HubUserID, Name: cleanCommentName(id.Pseudo), ViaHub: true, TeamOwner: id.TeamOwner}
 		} else {
 			issuer, subject, name := h.ownerIdentity(r)
