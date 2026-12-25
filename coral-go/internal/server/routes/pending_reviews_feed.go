@@ -73,7 +73,7 @@ func pendingReviewsOwner(r *http.Request) bool {
 		return false
 	}
 	if len(r.Header.Values(tunnel.HubOwnerFeedHeader)) != 0 {
-		return tunnel.OwnerFeedRequest(r) && pendingReviewsBackgroundFeed(r) // a mark that is not exactly the connector's gets nothing, on either path
+		return tunnel.OwnerFeedRequest(r) && pendingReviewsBackgroundFeed(r, routekit.ViaAddedLink) // a mark that is not exactly the connector's gets nothing, on either path
 	}
 	id := hubOwnerRequest(r)
 	return id.IsActualOwner() && (!id.Team || id.TeamOwner)
@@ -83,9 +83,10 @@ func pendingReviewsOwner(r *http.Request) bool {
 // /ws/coral?feed=hub, no identity of any kind, through the Hub this computer is enrolled to (not an added link: the connector's own stamp of the link says which), on a personal computer
 // with an owner label recorded. A team's or an organisation's computer, and a record or a label that cannot be read, get nothing. The caller has checked the connector's stamp and the mark
 // (tunnel.OwnerFeedRequest: the mark once, the exact request, no identity header).
+// viaAddedLink is routekit.ViaAddedLink, passed in so a test need not change what the whole package shares.
 // This is not an owner: nothing else reads the mark, and every owner check (hubOwnerRequest, IsActualOwner) answers no for this connection.
-func pendingReviewsBackgroundFeed(r *http.Request) bool {
-	if routekit.ViaAddedLink(r.Context()) {
+func pendingReviewsBackgroundFeed(r *http.Request, viaAddedLink func(context.Context) bool) bool {
+	if viaAddedLink(r.Context()) {
 		return false
 	}
 	if routekit.MachineIsTeam(r.Context(), routekit.HubOwnerRecord) {
