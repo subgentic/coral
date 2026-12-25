@@ -66,6 +66,15 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
                         if (path === '/api/skills') return json({ skills: [{ id: 's1', name: 'deploy-helper', description: 'Shared skill', status: 'approved', version: '1.0.0' }] });
                         if (path === '/api/resources') return json({ resources: [{ name: 'mini', slots: 2, active: [], queue: [] }] });
                         if (path === '/api/scheduled/jobs') return json({ jobs: [{ id: 'j1', name: 'Nightly build', cron_expr: '0 2 * * *', enabled: true }] });
+                        if (path === '/api/team-artifacts' && window.__sharedArtifactsOwnerOnly && srv === GRANT_ID) {
+                            return Promise.resolve(Response.json({ error: 'owner_only', code: 'owner_only' }, { status: 403 }));
+                        }
+                        if (path === '/api/operator-asks' && srv === GRANT_ID && window.__sharedAsk) {
+                            return json([window.__sharedAsk]);
+                        }
+                        if (path === '/api/proposals' && srv === GRANT_ID) return json({ proposals: [] });
+                        if (path === '/api/board/shared-team/status' && srv === GRANT_ID) return json({ agents: [] });
+                        if (path === '/api/board/shared-team/goals' && srv === GRANT_ID) return json({ goals: [] });
                         if (/^\\/api\\/(launch-disclosure|device-keys|update)/.test(path)) {
                             window.__sharedForbiddenCalls.push(srv + path);
                         }
@@ -201,6 +210,33 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
             const inboxOnly = await ev(`import(${S} + 'inbox_servers.js').then(m => m.inboxSources())`);
             assert.deepEqual(inboxOnly, [GRANT_ID, VIEW_ID], 'recipient-only: Inbox sources include shared computers without any owned computer');
+
+            // Slice A (#29396): zero-owned-computers shared collaborator remove-wait, ask buttons, and team Needs you parity
+            const sliceACheck = await ev(`Promise.all([import(${S} + 'dismiss_wait.js'), import(${S} + 'inbox_servers.js'), import(${S} + 'operator_asks.js')]).then(async ([DW, IS, OA]) => {
+                const base = { name: 'shared-1', session_id: 'shared-1', agent_type: 'claude', waiting_for_input: true, wait_ignored: true, waiting_kind: 'permission', waiting_since: '2026-11-08T00:00:00Z' };
+                const canRemoveInteract = DW.canRemoveWait({ ...base, server: ${JSON.stringify(GRANT_ID)} });
+                const canRemoveView = DW.canRemoveWait({ ...base, server: ${JSON.stringify(VIEW_ID)} });
+                window.__sharedArtifactsOwnerOnly = true;
+                window.__sharedAsk = { kind: 'ask', id: 77, board: 'shared-team', board_label: 'Shared team', asker: 'Lead', text: 'Ship Slice A?', at: '2026-11-08T01:00:00Z', buttons: [{ id: 1, label: 'Yes', action: 'reply', state: 'pending' }, { id: 2, label: 'No', action: 'reply', state: 'pending' }] };
+                await IS.readInboxArtifacts(new URLSearchParams({ limit: '10' }), {});
+                const artifactsOwnerOnly = IS.ownerOnlyAt(${JSON.stringify(GRANT_ID)});
+                const offeredCount = OA.buttonsOffered({ ...window.__sharedAsk, server: ${JSON.stringify(GRANT_ID)} }).length;
+                return { canRemoveInteract, canRemoveView, artifactsOwnerOnly, offeredCount };
+            })`);
+            assert.deepEqual(sliceACheck, { canRemoveInteract: true, canRemoveView: false, artifactsOwnerOnly: true, offeredCount: 2 }, 'recipient-only: shared Interact allows remove-wait and artifacts owner_only does not hide ask buttons');
+
+            await ev(`window.openTeamPage(${JSON.stringify('@' + GRANT_ID + '/shared-team')}, { tab: 'needs' }); true`);
+            await waitFor(`document.querySelector('#team-panel-needs')?.textContent.includes('Ship Slice A?')`, 'recipient-only: team Needs you shows collaborator ask even when artifacts read returned owner_only', 10000);
+            const teamNeedsCheck = await ev(`({
+                text: document.querySelector('#team-panel-needs')?.textContent || '',
+                count: document.querySelector('#team-tab-needs .team-tab-count')?.textContent?.trim() || '',
+                roNote: document.querySelector('#team-panel-needs .team-needs-reviews-owner-only')?.textContent?.trim() || '',
+            })`);
+            assert.equal(teamNeedsCheck.text.includes("Only this computer's owner sees this."), false, 'recipient-only: team Needs you is not blanked out by artifacts owner_only');
+            assert.equal(teamNeedsCheck.roNote, 'Files in review on this computer are only shown to its owner.', 'recipient-only: scoped notice explains review files are owner-only');
+            assert.equal(teamNeedsCheck.count, '1', 'recipient-only: team Needs you count reflects accessible items');
+            await ev(`window.__sharedArtifactsOwnerOnly = false; window.__sharedAsk = null; true`);
+
             assert.deepEqual(await ev(`window.__sharedForbiddenCalls`), [], 'recipient-only: zero owner-only API calls');
             assert.deepEqual(await ev(`window.__cspViolations`), [], 'recipient-only: zero CSP violations');
             for (const [status, queueArea] of [[404, 'resources'], [403, 'resources'], [403, 'queues']]) {

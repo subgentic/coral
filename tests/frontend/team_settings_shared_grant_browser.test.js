@@ -41,6 +41,8 @@ const { coralReady } = require('./helpers/wait');
         await ev(`window.__puts = []; { const w = window.fetch; const prefix = '/api/remote/${GRANT}'; window.fetch = (u, o = {}) => { let url = String(u);
             if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: true, owner: false, online: true, effective_mode: 'launch' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
             if (url.startsWith(prefix)) url = url.slice(prefix.length);
+            if ((o.method || 'GET') === 'GET' && /\\/api\\/board\\/[^/]+\\/(orchestrator-grant|guide-roster)$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ error: 'owner_only', code: 'owner_only' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
+            if ((o.method || 'GET') === 'GET' && /\\/api\\/board\\/[^/]+\\/review-size$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ error: 'settings_unavailable', code: 'settings_unavailable' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
             if ((o.method || 'GET') === 'PUT' && /\\/api\\/board\\/[^/]+\\/settings$/.test(url)) { window.__puts.push(JSON.parse(o.body)); return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
             return w(url, o); }; } true`);
         await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
@@ -51,6 +53,21 @@ const { coralReady } = require('./helpers/wait');
         assert.match(await ev(`document.getElementById('team-settings-workspace').textContent`), /Only the owner of this computer can change this\./);
         ok('shared computer: the goal rule reads as the owner\'s, the other switches are open');
 
+        // Slice A (#29396): Orchestrator access, Review size guard, and Guides stay visible with clear unavailable copy on refused reads (not silently hidden).
+        for (const [section, expected] of [
+            ['orchestrator', 'Orchestrator access: Only the account this computer is linked to can do that through Coral Hub.'],
+            ['review-size', 'Review size guard: These settings are not available through Coral Hub.'],
+            ['guides', 'Guides: Only the account this computer is linked to can do that through Coral Hub.'],
+        ]) {
+            await ev(`document.querySelector('#team-settings-workspace .settings-tab[data-section=${JSON.stringify(section)}]').click(); true`);
+            const info = await ev(`(() => { const p = document.querySelector('#team-settings-workspace .settings-pane[data-section=${JSON.stringify(section)}]'); return { hidden: p?.hidden, note: p?.querySelector('.ts-group-unavailable')?.textContent?.trim() || '', inputs: p ? p.querySelectorAll('input, select, textarea').length : -1 }; })()`);
+            assert.equal(info.hidden, false, `${section} pane opens when clicked`);
+            assert.equal(info.note, expected, `${section} shows clear non-silent refusal copy`);
+            assert.equal(info.inputs, 0, `${section} renders no editable inputs on refused read`);
+        }
+        await ev(`document.querySelector('#team-settings-workspace .settings-tab[data-section=workflow]').click(); true`);
+        ok('shared computer: refused Orchestrator access, Review size guard, and Guides groups stay visible with clear copy');
+
         // A real edit to the open-goals limit: one PUT carrying that field (and the subscriber), taken cleanly.
         await ev(`(() => { const e = document.querySelector('#team-settings-workspace #tsr-max-goals'); e.focus(); e.value = '7'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })(); true`);
         await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`);
@@ -58,7 +75,8 @@ const { coralReady } = require('./helpers/wait');
         const puts = await ev(`window.__puts`);
         assert.deepEqual(puts, [{ subscriber_id: 'Operator', max_open_goals: 7 }], 'only the changed, permitted field is sent');
         await waitFor(`/Saved/.test(document.querySelector('#team-settings-workspace .sv-status')?.textContent || '')`, 'the save to be said', 10000);
-        assert.doesNotMatch(await ev(`document.getElementById('team-settings-workspace').textContent`), /linked to can do that|Could not save/);
+        assert.doesNotMatch(await ev(`document.querySelector('#team-settings-workspace .sv-status')?.textContent || ''`), /linked to can do that|Could not save/);
+        assert.doesNotMatch(await ev(`document.getElementById('team-settings-workspace').innerText`), /linked to can do that|Could not save/);
         ok('shared computer: editing the open-goals limit sends only that field and is saved');
     } catch (e) {
         console.error(e);
