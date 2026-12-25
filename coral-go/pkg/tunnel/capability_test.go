@@ -24,12 +24,13 @@ func TestHelloAdvertisesTheAllowlistCapabilityAndReadingIsStrict(t *testing.T) {
 	assert.False(t, HasCapability([]string{"CROSS_TEAM_ALLOWLIST/1"}, CapCrossTeamAllowlist), "case matters")
 	assert.False(t, HasCapability([]string{CapCrossTeamAllowlist, "bad one!"}, CapCrossTeamAllowlist), "any malformed entry voids the list")
 	assert.False(t, HasCapability([]string{CapCrossTeamAllowlist, ""}, CapCrossTeamAllowlist))
-	many := make([]string, 17)
+	many := make([]string, 33) // the bound is 32 since #29491 (16 before)
 	for i := range many {
 		many[i] = "x/" + strings.Repeat("1", 1)
 	}
 	many[0] = CapCrossTeamAllowlist
 	assert.False(t, HasCapability(many, CapCrossTeamAllowlist), "too many entries")
+	assert.True(t, HasCapability(many[:32], CapCrossTeamAllowlist), "32 is the most")
 	assert.True(t, HasCapability([]string{"other/1", CapCrossTeamAllowlist}, CapCrossTeamAllowlist))
 }
 

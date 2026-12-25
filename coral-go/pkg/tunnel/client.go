@@ -285,14 +285,15 @@ func Dial(ctx context.Context, rawURL, token string, o ClientOptions) (*ClientSe
 		return nil, err
 	}
 	c.SetReadLimit(maxHandshakeBytes)
-	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole, CapServerCollab, CapServerCollabControls, CapServerCollabAreas, CapServerCollabWSActor, CapServerCollabUpdate, CapServerCollabGovernance, CapServerCollabPeople, CapServerCollabWorkspace, CapServerCollabPresets}
+	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole, CapServerCollab, CapServerCollabControls, CapServerCollabAreas, CapServerCollabWSActor, CapServerCollabUpdate, CapServerCollabGovernance, CapServerCollabPeople}
+	extra := []string{CapServerCollabWorkspace, CapServerCollabPresets} // beyond the 16 a Hub of v2.2.0 and older reads from Capabilities (#29491); the next capability is appended here
 	if o.DeviceKey != nil && o.DeviceKey() {
 		caps = append(caps, CapDeviceKey) // only when this Coral has a device key AND the steps that use it are built (the Hub's ruling, #16726)
 		if o.OwnerCert != nil && o.OwnerCert() {
 			caps = append(caps, CapOwnerCert)
 		}
 	}
-	hello, _ := json.Marshal(Hello{ProtocolVersion: ProtocolVersion, ServerToken: token, CoralVersion: o.CoralVersion, LocalMode: currentMode(o.LocalMode).String(), Capabilities: caps, OwnerKind: currentOwnerKind(o.OwnerKind), BootID: thisBoot.id, StartedAt: thisBoot.at.Format(time.RFC3339)})
+	hello, _ := json.Marshal(Hello{ProtocolVersion: ProtocolVersion, ServerToken: token, CoralVersion: o.CoralVersion, LocalMode: currentMode(o.LocalMode).String(), Capabilities: caps, ExtraCapabilities: extra, OwnerKind: currentOwnerKind(o.OwnerKind), BootID: thisBoot.id, StartedAt: thisBoot.at.Format(time.RFC3339)})
 	if err := c.Write(hctx, websocket.MessageBinary, hello); err != nil {
 		_ = c.Close(websocket.StatusInternalError, "")
 		return nil, err
