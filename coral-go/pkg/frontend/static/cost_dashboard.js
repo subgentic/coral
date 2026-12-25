@@ -436,6 +436,7 @@ function _ownerOnly(on) {
 /** Coral Hub's own page (cloud, #19569): every number is one computer's, so the header has the Computer picker, and with no computer linked the page says so and reads nothing. True when there is nothing to read. */
 let waitingInventory = false;
 document.addEventListener('coral:servers-updated', () => { if (waitingInventory && !machineInventoryPending()) { waitingInventory = false; if (document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); } });
+document.addEventListener('coral:shared-computers', () => { if (document.getElementById('cost-dashboard-view')?.getClientRects().length) _refreshCostDashboard(); });
 document.addEventListener('cost-eff-group-change', _syncComputerBar);
 // Tab follows the bar as it is drawn (task #27392): with the Computer control a phone draws Computer and Team on the first row and Period and Group under them, so Period
 // comes after Team; a Custom range's From and To are drawn under the controls at every width, so they come last. With one computer the bar keeps its first order.

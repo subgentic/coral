@@ -44,5 +44,5 @@ export function startOn(id, kind) {
 export function computerStart(s, el, { view, since, interact }) {
     const online = s.online === true;
     const reason = !online ? `Offline${since ? ` since ${since}` : ''}. It can't start things until it is back.` : view ? 'Hub access is View, so it cannot start things.' : '';
-    return startCell(s.id, s.label || 'this computer', el, { reason, change: online && view ? { label: 'Change to Interact', run: interact } : null });
+    return startCell(s.id, s.label || 'this computer', el, { reason, change: online && view && interact ? { label: 'Change to Interact', run: interact } : null });
 }

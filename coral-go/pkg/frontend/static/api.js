@@ -1,3 +1,4 @@
+import { withShares } from './shared_computers.js';
 import { importOnce } from './import_once.js';
 /* REST API fetch functions */
 
@@ -91,14 +92,15 @@ async function _loadLiveSessions(onFailure) {
         // With remotes registered the list may arrive as {sessions, servers}.
         const sessions = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.sessions) ? raw.sessions : null);
         if (!sessions) throw new SyntaxError('Invalid live session list');
-        state.servers = (state.hub && raw && !Array.isArray(raw) && Array.isArray(raw.servers)) ? raw.servers : [];
+        const inventory = withShares(state.hub && Array.isArray(raw?.servers) ? raw.servers : [], sessions);
+        state.servers = inventory.servers;
         state.serversKnown = true;
         updateServersTabVisibility();
-        state.liveSessions = sessions;
+        state.liveSessions = inventory.sessions;
         syncSigninLine(); // the sign-in line is about Claude agents: it follows the list (#6407)
         updateInboxTab(); // the waiting number follows the list (#4718)
         // Drafts of sessions that have ended (and were left a day) go (#3681), at most hourly.
-        const kept = ageOutStored({ liveIds: new Set(sessions.map(s => s && s.session_id).filter(Boolean)) });
+        const kept = ageOutStored({ liveIds: new Set(inventory.sessions.map(s => s && s.session_id).filter(Boolean)) });
         if (kept) loadSessionDrafts(kept);
         rendering = true;
         renderLiveSessions(state.liveSessions, true);

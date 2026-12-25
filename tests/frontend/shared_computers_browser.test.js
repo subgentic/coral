@@ -1,0 +1,202 @@
+// Shared computers on Coral Hub (#28854 / #29334): one registry, ordinary /api/remote/{id}/ URLs,
+// shared:true on GET /api/servers, sharedComputers:true in cloud boot. Verifies Agents sidebar merge,
+// nested-remote filtering, Computers list & machine page without owner controls or owner API calls,
+// personalInboxAllowed boundaries, and zero CSP violations.
+const assert = require('node:assert/strict');
+const { connect } = require('./agent_view_harness');
+const { setupHubWorld, BASE } = require('./helpers/hub_world');
+const { coralReady } = require('./helpers/wait');
+
+const GRANT_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor } = await connect();
+    const S = `(window.__coralStatic || '/static/')`;
+    try {
+        await setupHubWorld({
+            client, Page, Emulation,
+            width: 1280, height: 800, mobile: false,
+            inbox: 'native', needs: true, hubFeed: true,
+            bootExtra: '"sharedComputers":true',
+        });
+        await Page.addScriptToEvaluateOnNewDocument({
+            source: `(() => {
+                const GRANT_ID = ${JSON.stringify(GRANT_ID)};
+                const VIEW_ID = ${JSON.stringify(VIEW_ID)};
+                const sharedRows = [
+                    { id: GRANT_ID, label: 'Shared Mac', shared: true, online: true, access_mode: 'interact', effective_mode: 'interact', coral_version: '2.2.0', update: 'available', latest_version: '2.2.4' },
+                    { id: VIEW_ID, label: 'Viewer Box', shared: true, online: true, access_mode: 'view', effective_mode: 'view' },
+                ];
+                window.__sharedForbiddenCalls = [];
+                window.__sharedRemotePaths = [];
+                const prev = window.fetch;
+                const json = x => Promise.resolve(new Response(JSON.stringify(x), { headers: { 'content-type': 'application/json' } }));
+                window.fetch = (u, o = {}) => {
+                    const p = new URL(String(u), location.href);
+                    if (p.pathname === '/api/servers') {
+                        return json({ servers: (window.__noComputers ? [] : (window.__computers || [])).concat(sharedRows) });
+                    }
+                    const m = p.pathname.match(/^\\/api\\/remote\\/([^/]+)(\\/api\\/.*)$/);
+                    if (m && (m[1] === GRANT_ID || m[1] === VIEW_ID)) {
+                        const [, srv, path] = m;
+                        window.__sharedRemotePaths.push({ srv, path });
+                        if (path === '/api/sessions/live') {
+                            if (srv === GRANT_ID) {
+                                return json({
+                                    sessions: [
+                                        { session_id: 'shared-1', name: 'shared-1', display_name: 'Shared Agent', agent_type: 'claude', working_directory: '/tmp/shared-1', server: 'local', sleeping: false, archived: false, status: 'idle' },
+                                        { session_id: 'nested-1', name: 'nested-1', display_name: 'Nested Remote', agent_type: 'claude', working_directory: '/tmp/nested-1', server: 'other-box', sleeping: false, archived: false, status: 'idle' },
+                                    ],
+                                });
+                            }
+                            return json({ sessions: [] });
+                        }
+                        if (path === '/api/skills') return json({ skills: [{ id: 's1', name: 'deploy-helper', description: 'Shared skill', status: 'approved', version: '1.0.0' }] });
+                        if (path === '/api/resources') return json({ resources: [{ name: 'mini', slots: 2, active: [], queue: [] }] });
+                        if (path === '/api/scheduled/jobs') return json({ jobs: [{ id: 'j1', name: 'Nightly build', cron_expr: '0 2 * * *', enabled: true }] });
+                        if (/^\\/api\\/(launch-disclosure|device-keys|update)/.test(path)) {
+                            window.__sharedForbiddenCalls.push(srv + path);
+                        }
+                    }
+                    return prev(u, o);
+                };
+            })();`,
+        });
+
+        await Page.navigate({ url: BASE + '/' });
+        await Page.loadEventFired();
+        await coralReady(ev, 'startup', 'settings');
+
+        // watchShares fetches /api/servers and /api/remote/{id}/api/sessions/live, merging shared sessions into the sidebar.
+        await waitFor(`document.body.textContent.includes('Shared Agent')`, 'shared computer agent appears in Agents sidebar', 15000);
+        assert.equal(await ev(`document.body.textContent.includes('Nested Remote')`), false, 'nested remote sessions from a shared hub are filtered out');
+
+        const stateCheck = await ev(`Promise.all([import(${S} + 'server_base.js'), import(${S} + 'server_access.js'), import(${S} + 'state.js')]).then(async ([B, A, St]) => {
+            const shared = (St.state.servers || []).find(s => s.id === ${JSON.stringify(GRANT_ID)});
+            const access = await A.serverAccess(${JSON.stringify(GRANT_ID)});
+            return {
+                owner: shared?.owner,
+                shared: shared?.shared,
+                online: shared?.online,
+                interactRead: B.personalInboxAllowed(${JSON.stringify(GRANT_ID)}, false),
+                interactWrite: B.personalInboxAllowed(${JSON.stringify(GRANT_ID)}, true),
+                viewRead: B.personalInboxAllowed(${JSON.stringify(VIEW_ID)}, false),
+                viewWrite: B.personalInboxAllowed(${JSON.stringify(VIEW_ID)}, true),
+                mayInteract: access?.mayInteract,
+                mayLaunch: access?.mayLaunch,
+            };
+        })`);
+        assert.deepEqual(stateCheck, {
+            owner: false,
+            shared: true,
+            online: true,
+            interactRead: true,
+            interactWrite: true,
+            viewRead: true,
+            viewWrite: false,
+            mayInteract: true,
+            mayLaunch: false,
+        }, 'shared computer inventory, access, and personalInboxAllowed flags match grant');
+
+        // Open Computers tab and verify shared row & machine page omit owner-only controls and fetches.
+        await ev(`window.switchNavTab('servers'); true`);
+        await waitFor(`!!document.getElementById('server-row-${GRANT_ID}')`, 'shared computer row renders in Computers table', 10000);
+        const rowInfo = await ev(`(() => {
+            const tr = document.getElementById('server-row-${GRANT_ID}');
+            return {
+                text: tr.textContent,
+                signed: tr.querySelector('.cs-col-signed')?.textContent?.trim(),
+                hasSelect: !!tr.querySelector('select'),
+            };
+        })()`);
+        assert.match(rowInfo.text, /Shared Mac/);
+        assert.match(rowInfo.text, /Shared · Interact/);
+        assert.equal(rowInfo.signed, '—', 'signed devices cell shows em dash for shared computer');
+        assert.equal(rowInfo.hasSelect, false, 'shared computer row has no Hub access select');
+
+        await ev(`document.querySelector('#server-row-${GRANT_ID} .cs-open').click(); true`);
+        await waitFor(`!!document.querySelector('#server-row-${GRANT_ID}.cs-page')`, 'shared computer page opens', 10000);
+        const pageInfo = await ev(`(() => {
+            const p = document.querySelector('#server-row-${GRANT_ID}.cs-page');
+            return {
+                text: p.textContent,
+                rename: !!p.querySelector('.cs-rename-btn'),
+                more: !!p.querySelector('.cs-more-btn'),
+                select: !!p.querySelector('select'),
+                updateBtn: !!p.querySelector('button.server-update-badge'),
+                guidance: !!p.querySelector('[data-hub-join-guidance]'),
+                disclosure: !!p.querySelector('.cs-launch-disclosure'),
+            };
+        })()`);
+        assert.match(pageInfo.text, /Shared Mac/);
+        assert.match(pageInfo.text, /Shared · Interact/);
+        assert.equal(pageInfo.rename, false, 'shared page has no Rename button');
+        assert.equal(pageInfo.more, false, 'shared page has no More/Revoke menu');
+        assert.equal(pageInfo.select, false, 'shared page has no Hub access picker');
+        assert.equal(pageInfo.updateBtn, false, 'shared page has no interactive owner Update button');
+        assert.equal(pageInfo.guidance, false, 'shared page omits owner join guidance');
+        assert.equal(pageInfo.disclosure, false, 'shared page omits owner launch disclosure');
+
+        // Navigate back and open the View-mode shared computer page: no Change to Interact button.
+        await ev(`document.getElementById('servers-back').click(); true`);
+        await waitFor(`!!document.querySelector('#server-row-${VIEW_ID} .cs-open')`, 'back to Computers list', 10000);
+        await ev(`document.querySelector('#server-row-${VIEW_ID} .cs-open').click(); true`);
+        await waitFor(`!!document.querySelector('#server-row-${VIEW_ID}.cs-page')`, 'View-mode shared computer page opens', 10000);
+        const viewPage = await ev(`(() => {
+            const p = document.querySelector('#server-row-${VIEW_ID}.cs-page');
+            const btns = [...p.querySelectorAll('.computer-start-btn')];
+            return {
+                text: p.textContent,
+                allDisabled: btns.length === 3 && btns.every(b => b.disabled),
+                hasChangeBtn: !!p.querySelector('.computer-start-change'),
+            };
+        })()`);
+        assert.match(viewPage.text, /Shared · View/);
+        assert.equal(viewPage.allDisabled, true, 'View-mode shared computer disables start buttons');
+        assert.equal(viewPage.hasChangeBtn, false, 'View-mode shared computer omits Change to Interact button');
+
+        assert.deepEqual(await ev(`window.__sharedForbiddenCalls`), [], 'no owner-only launch-disclosure, device-keys, or update calls sent for shared computers');
+        assert.deepEqual(await ev(`window.__cspViolations`), [], 'zero CSP violations');
+
+        // Part 2: Recipient-only parity (ZERO owned computers — only shared:true rows from /api/servers).
+        const { identifier } = await Page.addScriptToEvaluateOnNewDocument({ source: `window.__noComputers = true;` });
+        try {
+            await Page.navigate({ url: BASE + '/' });
+            await Page.loadEventFired();
+            await coralReady(ev, 'startup', 'settings');
+
+            await waitFor(`document.body.textContent.includes('Shared Agent')`, 'recipient-only: shared agent appears in Agents sidebar', 15000);
+            assert.equal(await ev(`document.body.classList.contains('hub-no-machine')`), false, 'recipient-only: no hub-no-machine empty-state dead-end');
+
+            await ev(`window.switchNavTab('servers'); true`);
+            await waitFor(`!!document.getElementById('server-row-${GRANT_ID}')`, 'recipient-only: shared computer appears in Computers list', 10000);
+            assert.equal(await ev(`document.getElementById('servers-tab-body').textContent.includes('No computers connected yet')`), false, 'recipient-only: Computers list has no empty-state dead-end');
+            assert.equal(await ev(`!!document.querySelector('#cs-add-machine.cs-enroll-closed')`), true, 'recipient-only: enroll panel stays collapsed');
+
+            await ev(`window.switchNavTab('skills'); true`);
+            await waitFor(`window.__sharedRemotePaths.some(r => r.srv === ${JSON.stringify(GRANT_ID)} && r.path === '/api/skills')`, 'recipient-only: Skills reads via ordinary /api/remote/{id}/api/skills', 10000);
+            await waitFor(`document.getElementById('skills-view').textContent.includes('deploy-helper')`, 'recipient-only: Skills renders shared computer skill', 10000);
+
+            await ev(`window.switchNavTab('queue'); true`);
+            await waitFor(`window.__sharedRemotePaths.some(r => r.srv === ${JSON.stringify(GRANT_ID)} && r.path === '/api/resources')`, 'recipient-only: Queues reads via ordinary /api/remote/{id}/api/resources', 10000);
+
+            await ev(`window.switchNavTab('automations'); true`);
+            await waitFor(`window.__sharedRemotePaths.some(r => r.srv === ${JSON.stringify(GRANT_ID)} && r.path === '/api/scheduled/jobs')`, 'recipient-only: Automations reads via ordinary /api/remote/{id}/api/scheduled/jobs', 10000);
+            await waitFor(`document.getElementById('scheduler-detail').textContent.includes('Nightly build')`, 'recipient-only: Automations renders shared computer job', 10000);
+
+            await ev(`window.switchNavTab('tokens'); true`);
+            await waitFor(`window.__sharedRemotePaths.some(r => r.srv === ${JSON.stringify(GRANT_ID)} && (r.path === '/api/token-usage' || r.path.startsWith('/api/token-usage/')))`, 'recipient-only: Analytics reads via ordinary /api/remote/{id}/api/token-usage*', 10000);
+
+            const inboxOnly = await ev(`import(${S} + 'inbox_servers.js').then(m => m.inboxSources())`);
+            assert.deepEqual(inboxOnly, [GRANT_ID, VIEW_ID], 'recipient-only: Inbox sources include shared computers without any owned computer');
+            assert.deepEqual(await ev(`window.__sharedForbiddenCalls`), [], 'recipient-only: zero owner-only API calls');
+            assert.deepEqual(await ev(`window.__cspViolations`), [], 'recipient-only: zero CSP violations');
+        } finally {
+            await Page.removeScriptToEvaluateOnNewDocument({ identifier });
+        }
+        console.log('PASS shared_computers_browser: mixed and recipient-only (0 owned computers) shared-computer flows pass with zero CSP violations');
+    } finally {
+        await client.close();
+    }
+})().catch(e => { console.error(e); process.exit(1); });

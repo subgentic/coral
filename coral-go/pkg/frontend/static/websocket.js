@@ -1,3 +1,5 @@
+import { watchShares, withShares } from './shared_computers.js';
+import { sharedComputersOn } from './server_base.js';
 import { publishArtifactsRev } from './artifacts_feed.js';
 import { needsInputAttention } from './display_activity_hint.js';
 import { refreshNeedsInputCard } from './needs_input_card.js';
@@ -119,8 +121,14 @@ async function recheckSignIn() {
 
 export function connectCoralWs() {
     dbg('connectCoralWs: establishing connection');
-    // The hub's own feed carries every server's sessions, tagged with `server`
-    // (remote feeds are bridged by the hub), so one socket is enough.
+    if (sharedComputersOn()) watchShares(() => {
+        const data = withShares(state.servers || [], state.liveSessions || []);
+        state.servers = data.servers;
+        updateServersTabVisibility();
+        _publishSessions(data);
+        _syncViewedSession(data);
+        document.dispatchEvent(new CustomEvent('coral:shared-computers'));
+    });
     // A dashboard served by this Coral asks for field-level diffs (#3281): a changed agent
     // arrives as only what changed. The Coral Hub's own feed keeps whole rows.
     const url = `${serverWsBase('local')}/ws/coral${isCloud() ? '' : '?diff=fields'}`;
@@ -501,7 +509,9 @@ export function handleCoralMessage(data) {
 
         if (data.type === "coral_update") {
             // Per-server status ([{id,label,status}]) is only sent when remotes exist.
-            state.servers = (state.hub && Array.isArray(data.servers)) ? data.servers : [];
+            const inventory = withShares(state.hub && Array.isArray(data.servers) ? data.servers : [], data.sessions);
+            state.servers = inventory.servers;
+            data.sessions = inventory.sessions;
             state.serversKnown = true;
             updateServersTabVisibility();
             _toastNewlyWaiting(data);
