@@ -9,7 +9,7 @@ import { historyLabel, hitWithoutTitle } from './history_label.js';
 import { menuMove } from './menu_keys.js';
 import { importOnce } from './import_once.js';
 import { searchAllChats, showShortcuts } from './shortcuts.js';
-import { sessionServer, serverFetch, sessionTeamKey, keyLabel, isCloud, boardTeamKey } from './server_base.js';
+import { sessionServer, apiRead, sessionTeamKey, keyLabel, isCloud, boardTeamKey } from './server_base.js';
 import { debounce } from './debounce.js';
 import { whenText } from './when_text.js';
 
@@ -130,7 +130,7 @@ async function search() {
     if (tab !== 'all') { // one kind, as a longer list (up to 30) and a way to its own page
         if (!keep) { matches = []; current = -1; draw(!words.length); }
         if (!words.length) { $('jump-status').textContent = `Type to search ${TABS.find(t => t[0] === tab)[1].toLowerCase()}`; return; }
-        const work = isCloud() ? null : await serverFetch('', `/api/jump-search?${new URLSearchParams({ q: text, kind: tab })}`).then(r => r.ok ? r.json() : null).catch(() => null);
+        const work = isCloud() ? null : await apiRead(`/api/jump-search?${new URLSearchParams({ q: text, kind: tab })}`, { server: '' });
         if (mine !== seq) return;
         const hits = (work && work.groups && work.groups[tab]) || [], kind = KIND_OF[tab];
         matches = hits.map(resultRow(kind, text, duplicateNames(hits)));
@@ -141,8 +141,8 @@ async function search() {
     if (!keep) { matches = local; current = matches.length ? 0 : -1; draw(!words.length); }
     if (!words.length) return;
     const [work, chats] = await Promise.all([ // goals, tasks, files and messages of every team (task #26571): one read of this computer, the chats the History list's own search
-        isCloud() ? null : serverFetch('', `/api/jump-search?${new URLSearchParams({ q: text })}`).then(r => r.ok ? r.json() : null).catch(() => null),
-        serverFetch('', `/api/sessions/history?${new URLSearchParams({ q: text, page_size: '6' })}`).then(r => r.json()).catch(() => null),
+        isCloud() ? null : apiRead(`/api/jump-search?${new URLSearchParams({ q: text })}`, { server: '' }),
+        apiRead(`/api/sessions/history?${new URLSearchParams({ q: text, page_size: '6' })}`, { server: '' }),
     ]);
     if (mine !== seq) return;
     const g = (work && work.groups) || {};

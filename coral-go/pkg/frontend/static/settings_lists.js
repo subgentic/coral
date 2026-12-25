@@ -1,3 +1,4 @@
+import { apiFetch, apiRead } from './server_base.js';
 /* Settings that are one JSON list in a single setting: saved personas, saved team templates and macros (#4423).
  *
  * They used to be saved as the page's whole copy of the list, loaded at start: a persona, template or macro another tab
@@ -38,19 +39,16 @@ export function removeFirst(list, match) {
  * did. It resolves to { list, raw } (raw is the stored JSON) and throws when the save is refused.
  */
 export async function updateSettingList(key, change, { fallback = [], local = null } = {}) {
-    let list = null;
-    try {
-        const res = await fetch('/api/settings');
-        if (res.ok) list = parseList(((await res.json()).settings || {})[key], fallback);
-    } catch { /* use this page's copy */ }
+    const cur = await apiRead('/api/settings');
+    let list = cur ? parseList((cur.settings || {})[key], fallback) : null;
     if (!list) list = Array.isArray(local) ? [...local] : [...fallback];
     const next = change(list);
     const raw = JSON.stringify(next);
-    const res = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [key]: raw }),
-    });
-    if (!res.ok) throw new Error(`saving ${key} failed (${res.status})`);
+    try {
+        await apiFetch('/api/settings', { method: 'PUT', json: { [key]: raw } });
+    } catch (e) {
+        if (e && e.status) throw new Error(`saving ${key} failed (${e.status})`);
+        throw e;
+    }
     return { list: next, raw };
 }

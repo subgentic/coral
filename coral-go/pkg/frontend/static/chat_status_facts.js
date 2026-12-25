@@ -2,7 +2,7 @@
  * "N shells" (the agent's running background shells; none, nothing; a tap lists them with a link to the Info tab) and "Waiting · <what>" while the agent is parked on a wait. Quiet text at rest.
  * Every word from the agent is a text node; the popover is one small dialog under the bar's own button, closed by Escape, a tap outside, or the same button. */
 import { state } from './state.js';
-import { serverFetch, sessionServer } from './server_base.js';
+import { apiRead, sessionServer } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { modelName } from './model_labels.js';
 import { getCachedAgentAvailability } from './team_availability.js';
@@ -109,7 +109,7 @@ export function syncFacts(bar, session) {
         if (!bar.isConnected || bar._shellKey !== key || document.hidden) return;
         busy = true;
         try {
-            const r = await serverFetch(server, `/api/sessions/live/${encodeURIComponent(name)}/background-jobs?session_id=${encodeURIComponent(sid)}`), answer = r.ok ? await r.json() : null;
+            const answer = await apiRead(`/api/sessions/live/${encodeURIComponent(name)}/background-jobs?session_id=${encodeURIComponent(sid)}`, { server });
             if (bar._shellKey !== key || !Array.isArray(answer?.jobs)) return;
             bar._jobs = answer.jobs.filter(j => Number.isSafeInteger(j.id) && j.id > 0);
             const btn = bar.querySelector('.chat-status-shells'), live = bar._jobs.filter(running), ids = live.map(j => j.id).join();
@@ -130,9 +130,7 @@ export function syncFacts(bar, session) {
 async function loadTokenBreakdown(target, session) {
     const sid = session.session_id;
     if (!sid) return;
-    const read = async path => {
-        try { const r = await serverFetch(sessionServer(session), path); return r.ok ? await r.json() : null; } catch { return null; }
-    };
+    const read = path => apiRead(path, { server: sessionServer(session) });
     const id = encodeURIComponent(sid);
     const [usage, recent] = await Promise.all([
         read(`/api/token-usage?session_id=${id}`),

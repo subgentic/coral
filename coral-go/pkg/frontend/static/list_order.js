@@ -3,6 +3,7 @@ import { redrawLiveList, liveListEl } from './list_hooks.js';
 import { state } from './state.js';
 import { getListComparator } from './agent_filter.js';
 import { importOnce } from './import_once.js';
+import { apiFetch } from './server_base.js';
 
 /** The board whose chat the panel currently shows (or null). */
    // older messages not loaded yet
@@ -75,11 +76,7 @@ export async function _saveSessionOrder(orderedIds) {
     state.settings.session_order = JSON.stringify(orderedIds);
     _savingOrder++;
     try {
-        await fetch("/api/settings", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ session_order: state.settings.session_order }),
-        });
+        await apiFetch("/api/settings", { method: "PUT", json: { session_order: state.settings.session_order } });
     } catch (e) {
         console.error("Failed to save session order:", e);
     } finally {

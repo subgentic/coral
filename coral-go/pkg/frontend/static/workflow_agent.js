@@ -1,7 +1,7 @@
 /* Workflows: Build with agent and Edit with agent (moved out of workflows.js, #8360; no behaviour change). */
 
 import { showToast } from './utils.js';
-import { apiFetch, loadLiveSessions } from './api.js';
+import { apiFetch, loadLiveSessions, LOCAL_SERVER } from './api.js';
 import { selectLiveSession } from './sessions.js';
 
 // ── Build with agent ──────────────────────────────────────────────────
@@ -29,19 +29,16 @@ export async function launchWorkflowAgent() {
             return;
         }
 
-        const resp = await fetch('/api/sessions/launch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+        const result = await apiFetch('/api/sessions/launch', {
+            server: LOCAL_SERVER,
+            json: {
                 working_dir: workingDir,
                 agent_type: 'claude',
                 display_name: 'Workflow Builder',
                 prompt: doc.content,
                 capabilities: { allow: ['Read', 'Edit', 'Write', 'Bash', 'Glob', 'Grep'] },
-            }),
+            },
         });
-
-        const result = await resp.json();
         if (result.error) {
             showToast(result.error, true);
             return;
@@ -96,19 +93,16 @@ ${wfJSON}
 4. Offer to trigger a test run and help debug if anything fails
 5. To update the workflow, use PUT (not POST) since it already exists`;
 
-        const resp = await fetch('/api/sessions/launch', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
+        const result = await apiFetch('/api/sessions/launch', {
+            server: LOCAL_SERVER,
+            json: {
                 working_dir: wfResp.repo_path || workingDir,
                 agent_type: 'claude',
                 display_name: `Edit: ${wfResp.name}`,
                 prompt: editPrompt,
                 capabilities: { allow: ['Read', 'Edit', 'Write', 'Bash', 'Glob', 'Grep'] },
-            }),
+            },
         });
-
-        const result = await resp.json();
         if (result.error) { showToast(result.error, true); return; }
 
         showToast(`Launched: Edit ${wfResp.name}`);

@@ -34,10 +34,17 @@ export async function httpError(resp, server) {
         if (update) { update.body = await resp.text().catch(() => ''); return update; }
     }
     const text = await resp.text().catch(() => '');
-    let reason = '';
-    try { const body = JSON.parse(text); if (body && typeof body.error === 'string') reason = body.error; } catch { /* not JSON */ }
+    let reason = '', data = {};
+    try {
+        const body = JSON.parse(text);
+        if (body && typeof body === 'object') {
+            data = body;
+            if (typeof body.error === 'string') reason = body.error;
+        }
+    } catch { /* not JSON */ }
     const error = new Error(reason || `${resp.status}: ${text || resp.statusText}`);
     error.status = resp.status;
     error.body = text;
+    error.data = data;
     return error;
 }

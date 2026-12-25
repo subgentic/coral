@@ -1,7 +1,7 @@
 /* How far an agent's chat search reaches (#11048, #11053): the level is on the agent's team member row (GET /api/teams/detail/{team} members[].search_reach; every member starts at "own") and only the Operator raises it
  * (PUT /api/team-members/{id}/search-access, never through the Hub: there the dialog shows the level and says where to change it). "own" shows nothing, so a chip means the agent reads beyond its own board. The top level
  * asks again in the same dialog (focus on Back) before it is saved. The dialog is a native <dialog> like the Remind dialog: Escape closes it, the focus goes back to the button that opened it. */
-import { teamFetch, serverFetch, splitKey, isCloud, isHub } from './server_base.js';
+import { teamFetch, serverFetch, apiRead, splitKey, isCloud, isHub } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { whenText } from './when_text.js';
 import { el as mk } from './dom_el.js';
@@ -38,8 +38,7 @@ export async function readBoardLevels(team) {
     const out = new Map();
     try {
         const { server, name } = splitKey(team);
-        const r = await serverFetch(server, `/api/board-search-access?board=${encodeURIComponent(name)}`);
-        const d = r.ok ? await r.json() : null;
+        const d = await apiRead(`/api/board-search-access?board=${encodeURIComponent(name)}`, { server });
         for (const a of (d && d.agents) || []) if (a && a.session_id) out.set(a.session_id, a.level || 'own');
     } catch { /* no levels: they are shown as own */ }
     return out;
@@ -68,7 +67,7 @@ function mountAccessLog(host, member) {
     const head = mk('p', 'search-access-note search-access-log-head', 'Recent access'), list = mk('ul', 'search-access-log-list');
     const all = mk('button', 'btn btn-small search-access-log-all', 'Show all'); all.type = 'button';
     box.append(head, list, all); host.append(box);
-    serverFetch(splitKey(member.team).server, '/api/search-access/log?limit=100').then(r => r.ok ? r.json() : null).then(d => {
+    apiRead('/api/search-access/log?limit=100', { server: splitKey(member.team).server }).then(d => {
         if (!d || !Array.isArray(d.rows) || !box.isConnected) return;
         const mine = d.rows.filter(r => r.agent === member.name && (!member.team || r.team === splitKey(member.team).name)); // this member of this team: another team's agent of the same name is not shown here
         const draw = every => {

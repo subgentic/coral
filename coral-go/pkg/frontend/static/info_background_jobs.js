@@ -1,7 +1,7 @@
 /* Background jobs in the lazy Info tab (#26351). Only discovered job ids reach the output route;
  * commands and output are text nodes. One opened tail, bounded to 4 KB, on the visible tab's slow beat. */
 import { state } from './state.js';
-import { serverFetch, currentServer, isCloud, isLocalServer } from './server_base.js';
+import { apiRead, currentServer, isCloud, isLocalServer } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { copyText } from './utils.js';
 import { importOnce } from './import_once.js';
@@ -101,8 +101,7 @@ async function readTail() {
     if (!v || !j?.has_output || tailBusy || !visible() || !expanded) return;
     tailBusy = true;
     try {
-        const r = await serverFetch(v.server, `${v.base}/${encodeURIComponent(id)}/output?session_id=${encodeURIComponent(v.sid)}&tail=4096`);
-        const answer = r.ok ? await r.json() : null;
+        const answer = await apiRead(`${v.base}/${encodeURIComponent(id)}/output?session_id=${encodeURIComponent(v.sid)}&tail=4096`, { server: v.server });
         if (gen !== generation || opened !== id || !visible()) return;
         j._tail = answer ? String(answer.output ?? '') : 'The output could not be read.';
         const pre = document.querySelector(`#info-bg-detail-${id} .info-bg-tail`); if (pre && pre.textContent !== j._tail) pre.textContent = j._tail;
@@ -113,7 +112,7 @@ async function refresh() {
     if (!visible() || busy || Date.now() - lastRead < 5000) return;
     const v = view, gen = generation; busy = true; lastRead = Date.now();
     try {
-        const r = await serverFetch(v.server, `${v.base}?session_id=${encodeURIComponent(v.sid)}`), answer = r.ok ? await r.json() : null;
+        const answer = await apiRead(`${v.base}?session_id=${encodeURIComponent(v.sid)}`, { server: v.server });
         if (gen !== generation || !visible()) return;
         if (!answer || !Array.isArray(answer.jobs)) { drawn = ''; section.hidden = false; body.replaceChildren(el('p', 'info-bg-note', 'Background jobs could not be read.')); count.textContent = ''; return; }
         view.quality = answer.quality;

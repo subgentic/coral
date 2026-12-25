@@ -1,5 +1,6 @@
 /* The Settings dialog's "Trust Coral's hooks in Codex" row (moved out of settings_dialog.js, #8374; no behaviour change). */
 import { showToast } from './utils.js';
+import { apiFetch } from './server_base.js';
 import { importOnce } from './import_once.js';
 const { renderPublisherSettings } = await importOnce('./codex_publisher_trust.js');
 
@@ -37,13 +38,7 @@ export async function loadCodexTrustHooks() {
     box.dataset.wired = '1';
     box.addEventListener('change', async () => {
         try {
-            const r = await fetch('/api/system/codex-trust-hooks', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ trust: box.checked }),
-            });
-            if (!r.ok) throw new Error(String(r.status));
-            show(await r.json());
+            show(await apiFetch('/api/system/codex-trust-hooks', { method: 'PUT', json: { trust: box.checked } }));
         } catch {
             box.checked = !box.checked;
             showToast("Couldn't change whether Coral trusts its hooks in Codex", 'error');

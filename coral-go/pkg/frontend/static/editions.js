@@ -15,7 +15,7 @@
    Neither appears in the Coral Hub itself or in an agent popout. */
 
 import { state } from './state.js';
-import { isCloud, isHub } from './server_base.js';
+import { isCloud, isHub, apiRead, apiFetch } from './server_base.js';
 import { isPopout } from './popout.js';
 import { escapeAttr, escapeHtml, showToast } from './utils.js';
 import { switchRow } from './switch_row.js';
@@ -38,7 +38,7 @@ const _pending = () => String((state.settings || {}).welcome_pending) === 'True'
 async function _saveSettings(values) {
     Object.assign(state.settings || (state.settings = {}), values);
     try {
-        await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) });
+        await apiFetch('/api/settings', { method: 'PUT', json: values });
     } catch { /* kept for this page; the server asks again next launch */ }
 }
 
@@ -59,8 +59,7 @@ async function offerAtLaunch() {
     try {
         // The connector may still be loading its stored enrollment (#3285): ask again briefly.
         for (let i = 0; i < LOADING_TRIES; i++) {
-            const r = await fetch('/api/cloud/status', { cache: 'no-store' }); // a poll waiting for a change asks fresh: a shared read (fetch_share.js) would answer within a second with the one before
-            st = r.ok ? await r.json() : null;
+            st = await apiRead('/api/cloud/status', { cache: 'no-store' }); // a poll waiting for a change asks fresh: a shared read (fetch_share.js) would answer within a second with the one before
             if (!st || !st.loading) break;
             await new Promise(res => setTimeout(res, loadingWaitMs()));
         }

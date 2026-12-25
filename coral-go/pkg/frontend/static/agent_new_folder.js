@@ -1,6 +1,6 @@
 /* A new folder typed at step 1 of New agent (#16351). The server makes one new folder inside one that exists (create_new_folder, #12833: createChosenFolder), and the team dialog already checks for it at its step 1
  * (_checkNewTeamFolder); this is the same check for the agent dialog, which sent create_dir for its own suggestion only and so answered a typed new folder with "directory not found" at Launch. */
-import { serverFetch, LOCAL_SERVER } from './server_base.js';
+import { serverFetch, apiRead, LOCAL_SERVER } from './server_base.js';
 import { importOnce } from './import_once.js';
 const { usesSuggestion, fitsCoralFolder, offerCreateFolder } = await importOnce('./folder_suggestion.js');
 
@@ -27,9 +27,7 @@ export async function checkNewAgentFolder({ input, line, server, validate = fals
         if (response.ok) { const data = await response.json(); if (!still()) return false; if (data.missing) missing = true; else { if (data.error) return refuse('The folder cannot be read. Choose an accessible folder.'); clear(); return true; } }
         if (!missing) { clear(); return true; } // could not be checked here: the launch checks it, as it always did
         if (!canCreate) return refuse('Folder not found. Pick one with Browse, or type a new folder inside one that exists.');
-        const parentResponse = await serverFetch(server, `/api/filesystem/list?path=${encodeURIComponent(parent)}&check=1`);
-        if (!still()) return false;
-        const parentData = parentResponse.ok ? await parentResponse.json() : null;
+        const parentData = await apiRead(`/api/filesystem/list?path=${encodeURIComponent(parent)}&check=1`, { server });
         if (!still()) return false;
         if (!parentData || parentData.missing) { // <home>/Coral/<name> with no Coral folder yet: the one shape the server makes whole (create_dir), so the same Create this folder offer as after a failed launch
             const offered = refuse('Folder not found, and neither is the folder it would be made in. Pick one with Browse.');

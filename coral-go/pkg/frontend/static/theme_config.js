@@ -5,7 +5,7 @@ import { state } from './state.js';
 import { escapeHtml, escapeAttr, showToast } from './utils.js';
 import { registerActions } from './actions.js';
 import { updateTerminalTheme } from './xterm_renderer.js';
-import { isCloud } from './server_base.js';
+import { isCloud, apiFetch } from './server_base.js';
 import { applyTheme, applyThemeData, clearCustomThemeVars } from './settings_core.js';
 const { withAccent } = await importOnce('./theme_accent.js');
 import { browserLocal } from './safe_storage.js';
@@ -237,11 +237,7 @@ function resetThemeToDefaults() {
         }
 
         // Save the active theme name in settings
-        await fetch('/api/settings', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ custom_theme: name }),
-        });
+        await apiFetch('/api/settings', { method: 'PUT', json: { custom_theme: name } });
         state.settings.custom_theme = name; activeName = name;
 
         document.documentElement.setAttribute('data-theme', base === 'light' ? 'light' : 'dark');
@@ -283,8 +279,7 @@ async function useTheme(name, theme, base) {
     if (name) { if (!applyThemeData(theme)) { back(); showToast('Could not use that theme: it has no colours', true); return false; } } else applyTheme(base);
     try {
         const body = name ? { custom_theme: name } : { theme: base, custom_theme: '' };
-        const resp = await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-        if (!resp.ok) throw new Error('settings');
+        await apiFetch('/api/settings', { method: 'PUT', json: body });
         Object.assign(state.settings, body);
         activeName = name;
         if (!pageBefore) { clearCustomThemeVars(); if (name) applyThemeData(theme); else applyTheme(base); updateTerminalTheme(); } // the editor was closed (Cancel, Escape) while the save was on its way: Cancel put the page back to what it was, and the theme is saved now, so the page shows it (#16466)
@@ -345,11 +340,7 @@ function deleteSelectedTheme() {
         await fetch(`/api/themes/${encodeURIComponent(name)}`, { method: 'DELETE' });
         // If active theme is being deleted, clear the setting
         if (state.settings.custom_theme === name) {
-            await fetch('/api/settings', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ custom_theme: '' }),
-            });
+            await apiFetch('/api/settings', { method: 'PUT', json: { custom_theme: '' } });
             state.settings.custom_theme = ''; activeName = '';
         }
         // Refresh theme list
