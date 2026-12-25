@@ -6,7 +6,7 @@ import { importOnce } from './import_once.js';
 import { isCloud, serverFetch } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { whenText } from './when_text.js';
-const { poolKey, idleCount, plural } = await importOnce('./task_pools_data.js');
+const { poolKey, idleCount, plural, liveCount, poolTitle } = await importOnce('./task_pools_data.js');
 const V = await importOnce('./analytics_viz.js');
 const { agentLink } = await importOnce('./agent_link.js');
 const { el } = V;
@@ -69,13 +69,13 @@ export function createTaskPoolsView() {
     function tile(label, value) { const t = el('div', 'queue-pool-tile'); t.append(el('b', null, String(value)), el('span', null, label)); return t; }
 
     function header(host, p) {
-        host.append(el('h2', 'queue-tab-title', words(p.name)));
+        host.append(el('h2', 'queue-tab-title', words(poolTitle(p))));
         const desc = el('p', 'queue-tab-desc'); desc.append('Task pools · ', link(words(p.board), () => openTeam(p.board), `Open the team ${words(p.board)}`));
         if (p.builtin) desc.append(' · everyone on the team');
         if (p.auto_launch || p.launch_template) desc.append(' ', el('span', 'chip queue-pool-chip', p.auto_launch ? `Launches agents${p.launch_template ? ` from ${words(p.launch_template)}` : ''}` : `Template: ${words(p.launch_template)}`));
         host.append(desc);
         const tiles = el('div', 'queue-pool-tiles'); tiles.setAttribute('role', 'list'); tiles.setAttribute('aria-label', 'Summary');
-        for (const [label, value] of [['Members', (p.members || []).length], ['Idle', idleCount(p)], ['Waiting', p.queued_count || 0], ['Parked', p.parked_count || 0]]) { const t = tile(label, value); t.setAttribute('role', 'listitem'); tiles.append(t); }
+        for (const [label, value] of [['Agents', liveCount(p)], ['Idle', idleCount(p)], ['Waiting', p.queued_count || 0], ['Parked', p.parked_count || 0]]) { const t = tile(label, value); t.setAttribute('role', 'listitem'); tiles.append(t); }
         host.append(tiles);
     }
 

@@ -110,6 +110,7 @@ function shownSpend() {
 /** The Task pool shown: the one picked while it is listed, else the first. */
 function shownPool() { return poolPick && poolsView?.has(poolPick) ? poolPick : poolsView?.first() || poolPick; }
 const OTHER = '/other'; // the group of the resources in no pool: a key no resource name can be (names are letters, digits, dot, dash and underscore)
+const POOLS_QUIET = 'pools-quiet'; // the fold of the Task pools nobody is at work in (task #29339)
 let resGroup = ''; const folds = new Map(); // the group the open resource was picked from (a computer in two pools is listed under each); a group folded or unfolded by hand: its key and whether it is open
 /** The sidebar's groups (task #24956): each pool with the resources that are its computers, then Other for every resource in no pool; null when no resource is a pool (the list stays flat). */
 function resourceGroups(list) {
@@ -131,6 +132,15 @@ const childKey = (name, group) => `resource:${name}${group && group !== OTHER &&
 const currentKey = () => { if (view === 'pools') return `pool:${shownPool()}`; if (view === 'deploy') return `deploy:${shownDeploy()}`; if (view === 'spend') return `spend:${shownSpend()}`; const name = shownResource(); return childKey(name, shownGroup(resourceGroups(AQ.queueResources()), name)); };
 const waitingIn = rs => new Set(rs.flatMap(r => (r.queue || []).map(e => e.id))).size; // each entry once: it is on the line of every name that shares its slots (task #29014)
 const resItem = (r, key = `resource:${r.name}`, more = {}) => { const waiting = (r.queue || []).length; return { key, label: r.name, sub: resourceKind(r), icon: (r.members || []).length ? 'device_hub' : 'queue', ...(waiting ? { count: `${waiting} waiting`, words: `${resourceKind(r)}, ${waiting} waiting` } : { words: resourceKind(r) }), ...more }; };
+/** The Task pools rows (task #29339): the pools in use, then a "Quiet pools" head that folds the ones nobody is at work in (it opens by itself when the shown pool is one of them). */
+const quietPoolsOpen = quiet => (folds.has(POOLS_QUIET) ? folds.get(POOLS_QUIET) : quiet.some(r => r.key === currentKey()));
+function poolRows(pools) {
+    const quiet = pools.filter(r => r.quiet);
+    if (!quiet.length) return pools;
+    const open = quietPoolsOpen(quiet);
+    const sub = `${quiet.length} with no agent at work`;
+    return [...pools.filter(r => !r.quiet), { key: `group:${POOLS_QUIET}`, label: 'Quiet pools', sub, icon: 'folder', fold: open ? 'open' : 'shut', foldKey: POOLS_QUIET, words: sub }, ...(open ? quiet.map(r => ({ ...r, level: 1 })) : [])];
+}
 const otherItem = (g, fold) => { const waiting = waitingIn(g.kids), sub = `${plural(g.kids.length, 'resource')}, in no pool`; return { key: `group:${OTHER}`, label: 'Other', sub, icon: 'folder', fold, foldKey: OTHER, ...(waiting ? { count: `${waiting} waiting`, words: `${sub}, ${waiting} waiting` } : { words: sub }) }; };
 /** The sidebar: Resources (All resources, then each pool folded with its computers under it, then Other; task #24956) Deploys (each merge queue) and Spend (each spend queue, task #24844; the section is there once a budget exists). */
 function navSpec() {
@@ -149,7 +159,7 @@ function navSpec() {
         : [{ key: 'deploy:', label: 'Merges', icon: 'commit' }]; // no merge queue yet, or the Hub: its view says why
     const pools = poolsView ? poolsView.navItems(poolsView.list()) : []; // Task pools sit under Deploys (task #29055)
     const spend = spendView ? spendView.navItems(spendView.list()) : [];
-    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : []), ...(pools.length ? [{ title: 'Task pools', items: pools }] : []), ...(spend.length ? [{ title: 'Spend', items: spend }] : [])], current: currentKey(), rail: [all, ...list.map(r => resItem(r)), ...dep, ...pools, ...spend], groups, here, dep, pools, spend };
+    return { sections: [{ title: 'Resources', items: res }, ...(dep.length ? [{ title: 'Deploys', items: dep }] : []), ...(pools.length ? [{ title: 'Task pools', items: poolRows(pools) }] : []), ...(spend.length ? [{ title: 'Spend', items: spend }] : [])], current: currentKey(), rail: [all, ...list.map(r => resItem(r)), ...dep, ...pools, ...spend], groups, here, dep, pools, spend };
 }
 /** The phone's strips (task #24956): the groups in the first, and the open group's computers in a second under it ("Whole pool" first). */
 function phoneStrips(spec) {
@@ -167,6 +177,7 @@ function phoneStrips(spec) {
 function foldGroup(key, open) { folds.set(key, open); drawNav(); }
 function pickView(key) {
     const [kind, ...rest] = String(key).split(':'), name = rest.join(':');
+    if (kind === 'group' && name === POOLS_QUIET) { foldGroup(POOLS_QUIET, !quietPoolsOpen(poolsView ? poolsView.navItems(poolsView.list()).filter(r => r.quiet) : [])); return; }
     if (kind === 'group') { // Other: the column folds it; the phone's chip opens its first resource
         const groups = resourceGroups(AQ.queueResources()), g = groups?.find(x => x.key === name);
         if (!isPhoneLayout()) { foldGroup(name, !groupOpen(name, shownGroup(groups, shownResource()))); return; }

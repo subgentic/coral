@@ -19,10 +19,20 @@ export function keyOfQuery(value) {
 }
 export const idleCount = p => (p.members || []).filter(m => m.state === 'idle').length;
 
-/** The sidebar's rows for the Task pools section: the pool, its team and how many agents, and how many ready tasks wait in it. */
+/** Agents that are there: a member whose session is archived or ended ("offline") is a seat, not an agent at work (task #29339). */
+export const liveCount = p => (p.members || []).filter(m => m.state !== 'offline').length;
+/** What a row is called: the built-in pool is every agent of its team, so it is named for the team, not "Team" (task #29339); a pool the team made keeps its own name. */
+export const poolTitle = p => (p.builtin ? p.board : p.name);
+/** "5 agents", and how many seats are offline when some are. */
+export function agentsWords(p) { const off = (p.members || []).length - liveCount(p); return `${plural(liveCount(p), 'agent')}${off ? ` · ${off} offline` : ''}`; }
+/** A pool nobody is at work in: no agent that is there, nothing waiting, parked or in progress. The sidebar folds these away (task #29339). */
+export const isQuiet = p => !liveCount(p) && !(p.queued_count || 0) && !(p.parked_count || 0) && !(p.in_progress_count || 0);
+
+/** The sidebar's rows for the Task pools section: the pool (the team's name for its built-in pool), the team and how many agents, and how many ready tasks wait in it. Pools in use come first, the quiet ones after (quiet: true). */
 export function poolNavItems(list) {
-    return (list || []).map(p => {
-        const n = (p.members || []).length, waiting = p.queued_count || 0, sub = `${words(p.board)} · ${plural(n, 'agent')}`;
-        return { key: `pool:${poolKey(p)}`, label: words(p.name), sub, icon: 'groups', ...(waiting ? { count: `${waiting} waiting`, words: `${words(p.name)}, ${sub}, ${waiting} waiting` } : { words: `${words(p.name)}, ${sub}` }) };
+    const rows = (list || []).map(p => {
+        const sub = `${p.builtin ? 'Everyone on the team' : words(p.board)} · ${agentsWords(p)}`, waiting = p.queued_count || 0, label = words(poolTitle(p)), spoken = `${label}, ${sub}`;
+        return { key: `pool:${poolKey(p)}`, label, sub, icon: 'groups', quiet: isQuiet(p), ...(waiting ? { count: `${waiting} waiting`, words: `${spoken}, ${waiting} waiting` } : { words: spoken }) };
     });
+    return [...rows.filter(r => !r.quiet), ...rows.filter(r => r.quiet)];
 }

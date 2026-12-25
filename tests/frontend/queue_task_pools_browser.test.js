@@ -52,20 +52,27 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             await Emulation.setDeviceMetricsOverride({ width: w, height: 900, deviceScaleFactor: 1, mobile });
             const nav = mobile ? '#queue-tab-body > .view-list' : '#queue-nav-list';
             await open('/queue');
-            await waitFor(`document.querySelectorAll('${nav} button[data-key^="pool:"]').length === 3`, w + ': the three pools listed', 10000);
+            // task #29339: the pool nobody is at work in (Web app, no agent) is folded under "Quiet pools" in the column; the phone's strip lists it last
+            await waitFor(`document.querySelectorAll('${nav} button[data-key^="pool:"]').length === ${mobile ? 3 : 2}`, w + ': the pools listed', 10000);
             assert.deepEqual(await ev(`[...document.querySelectorAll('${nav} button[data-key]')].map(b => b.dataset.key)`),
-                ['resource:', 'resource:heavy', 'deploy:1', 'pool:coral-go-team@0', 'pool:coral-go-team@3', 'pool:Web%20app@9'], w + ': Task pools follow Deploys');
+                ['resource:', 'resource:heavy', 'deploy:1', 'pool:coral-go-team@0', 'pool:coral-go-team@3', ...(mobile ? ['pool:Web%20app@9'] : ['group:pools-quiet'])], w + ': Task pools follow Deploys');
+            const quietOpen = async () => { if (mobile) return; if ((await ev(`document.querySelector('#queue-nav-list button[data-key="group:pools-quiet"]')?.getAttribute('aria-expanded')`)) !== 'true') { await ev(`document.querySelector('#queue-nav-list .view-list-fold-row:has(button[data-key="group:pools-quiet"]) .view-list-fold').click(); true`); await waitFor(`!!document.querySelector('#queue-nav-list button[data-key="pool:Web%20app@9"]')`, 'the quiet pools unfold', 10000); } };
             if (!mobile) {
                 assert.deepEqual(await texts('#queue-nav-list .view-list-title'), ['Resources', 'Deploys', 'Task pools'], 'a Task pools section under Deploys');
-                assert.deepEqual(await texts('#queue-nav-list button[data-key^="pool:"] .view-list-sub'), ['coral-go-team · 3 agents', 'coral-go-team · 4 agents', 'Web app · 0 agents'], 'team and how many agents');
-                assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key^="pool:"] .view-list-icon')].map(i => i.dataset.icon)`), ['groups', 'groups', 'groups']);
+                assert.deepEqual(await texts('#queue-nav-list button[data-key^="pool:"] .view-list-name'), ['coral-go-team', 'Backend'], 'the team pool is named for its team, not "Team" on every row');
+                assert.deepEqual(await texts('#queue-nav-list button[data-key^="pool:"] .view-list-sub'), ['Everyone on the team · 3 agents', 'coral-go-team · 3 agents · 1 offline'], 'what it is and how many agents are there (an offline seat is not one)');
+                assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key^="pool:"] .view-list-icon')].map(i => i.dataset.icon)`), ['groups', 'groups']);
+                assert.equal(await ev(`document.querySelector('#queue-nav-list button[data-key="group:pools-quiet"]').getAttribute('aria-expanded')`), 'false', 'the quiet pools are folded');
+                assert.match(await text('#queue-nav-list button[data-key="group:pools-quiet"]'), /Quiet pools.*1 with no agent at work/);
+                await quietOpen();
+                assert.deepEqual(await texts('#queue-nav-list button[data-key="pool:Web%20app@9"] .view-list-name, #queue-nav-list button[data-key="pool:Web%20app@9"] .view-list-sub'), ['Frontend', 'Web app · 0 agents'], 'a pool of the folded teams, with its team');
                 assert.match(await text('#queue-nav-list button[data-key="pool:coral-go-team@3"]'), /3 waiting/, 'the badge: ready tasks waiting');
                 assert.doesNotMatch(await text('#queue-nav-list button[data-key="pool:coral-go-team@0"]'), /waiting/, 'no badge when nothing waits');
             }
             await ev(`document.querySelector('${nav} button[data-key="pool:coral-go-team@3"]').click(); true`);
             await waitFor(`location.search === '?task_pool=coral-go-team/3' && document.querySelector('#queue-tab-body h2')?.textContent === 'Backend' && document.querySelectorAll('#queue-tab-body .queue-pool-member').length === 4`, w + ': the Backend pool', 10000);
             assert.equal(await text('#queue-tab-body > .queue-tab-desc'), 'Task pools · coral-go-team Launches agents from Backend Dev', 'the team and the auto-launch template');
-            assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['4Members', '1Idle', '3Waiting', '2Parked'], 'the counts');
+            assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['3Agents', '1Idle', '3Waiting', '2Parked'], 'the counts');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-member')].map(li => [li.dataset.member, li.querySelector('.queue-pool-state').textContent, li.querySelector('.queue-pool-doing')?.textContent.replace(/\\s+/g, ' ').trim() || ''])`),
                 [['Dev A', 'Working', '#41 Pool routing'], ['Dev B', 'Idle', ''], ['Dev C', 'Sleeping', ''], ['Dev D', 'Offline', '']], 'each member, its state, and the task a busy one is on');
             assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-tab-body .queue-pool-waiting')].map(tr => [...tr.children].slice(0, 3).map(c => c.textContent.replace(/\\s+/g, ' ').trim()))`),
@@ -93,7 +100,7 @@ const STUB = `(() => { const real = window.fetch.bind(window);
             await ev(`document.querySelector('#queue-tab-body .queue-pool-member[data-member="Dev B"] .queue-pool-remove').click(); true`);
             await waitFor(`document.querySelectorAll('#queue-tab-body .queue-pool-member').length === 4 && !document.querySelector('#queue-tab-body .queue-pool-member[data-member="Dev B"]')`, 'Dev B leaves', 10000);
             assert.deepEqual(await ev(`window.__memberCalls.at(-1)`), ['DELETE', '/api/board/coral-go-team/pools/3/members/Dev B', '']);
-            assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['4Members', '1Idle', '3Waiting', '2Parked'], 'Dev E is idle, Dev B left: one idle');
+            assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['3Agents', '1Idle', '3Waiting', '2Parked'], 'Dev E is idle, Dev B left: one idle');
 
             // a task's number opens the task on its team's page
             await ev(`document.querySelector('#queue-tab-body .queue-pool-waiting .queue-pool-link').click(); true`);
@@ -103,15 +110,16 @@ const STUB = `(() => { const real = window.fetch.bind(window);
 
             // the built-in Team pool: everyone, nothing to add or remove
             await ev(`document.querySelector('${nav} button[data-key="pool:coral-go-team@0"]').click(); true`);
-            await waitFor(`location.search === '?task_pool=coral-go-team/0' && document.querySelector('#queue-tab-body h2')?.textContent === 'Team'`, 'the Team pool', 10000);
+            await waitFor(`location.search === '?task_pool=coral-go-team/0' && document.querySelector('#queue-tab-body h2')?.textContent === 'coral-go-team'`, 'the team\'s pool, named for the team', 10000);
             assert.equal(await ev(`document.querySelectorAll('#queue-tab-body .queue-pool-remove, #queue-pool-add-select').length`), 0, 'no Add or Remove for the built-in pool');
             assert.match(await text('#queue-tab-body > .queue-tab-desc'), /everyone on the team/);
             assert.match(await text('#queue-tab-body .queue-pool-section'), /This pool is everyone on the team/);
 
             // a pool with nobody and nothing waiting says so
+            await quietOpen();
             await ev(`document.querySelector('${nav} button[data-key="pool:Web%20app@9"]').click(); true`);
             await waitFor(`location.search === '?task_pool=Web%20app/9' && document.querySelector('#queue-tab-body h2')?.textContent === 'Frontend'`, 'the empty pool', 10000);
-            assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['0Members', '0Idle', '0Waiting', '0Parked']);
+            assert.deepEqual(await texts('#queue-tab-body .queue-pool-tile'), ['0Agents', '0Idle', '0Waiting', '0Parked']);
             assert.match(await text('#queue-tab-body'), /No agent is in this pool yet\..*No ready task is waiting in this pool\./);
             await waitFor(`document.querySelector('#queue-pool-add-select option')?.textContent === 'No other agent on the team to add'`, 'a team with no agents to add says so', 10000);
 
