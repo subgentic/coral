@@ -285,6 +285,49 @@ func (s *Store) CreateBoard(ctx context.Context, label, createdBy string) (*Boar
 	return nil, fmt.Errorf("could not allocate a board id")
 }
 
+// ErrBoardLimit: CreateBoardCapped found the cap of boards already reached.
+var ErrBoardLimit = errors.New("board: the limit of boards on this computer is reached")
+
+// CreateBoardCapped is CreateBoard that makes the board only while the boards table holds fewer than max rows, counted by the insert itself (task #29436): a server collaborator's team is made through it,
+// so the cap is read from the rows and two launches at once cannot both take the last place. It returns ErrBoardLimit at the cap.
+func (s *Store) CreateBoardCapped(ctx context.Context, label, createdBy string, max int) (*Board, error) {
+	for attempt := 0; attempt < 8; attempt++ {
+		id, err := newBoardID()
+		if err != nil {
+			return nil, err
+		}
+		var taken int
+		if err := s.db.GetContext(ctx, &taken, `SELECT
+			(SELECT COUNT(*) FROM boards WHERE id = ?1 OR label = ?1) +
+			(SELECT COUNT(*) FROM board_subscribers WHERE project = ?1) +
+			(SELECT COUNT(*) FROM board_messages WHERE project = ?1) +
+			(SELECT COUNT(*) FROM board_tasks WHERE board_id = ?1)`, id); err != nil {
+			return nil, err
+		}
+		if taken > 0 {
+			continue
+		}
+		uid := uuid.NewString()
+		b := Board{ID: id, Label: label, CreatedAt: nowUTC(), CreatedBy: createdBy, UID: &uid}
+		res, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO boards (id, label, created_at, created_by, board_uid)
+			SELECT ?, ?, ?, ?, ? WHERE (SELECT COUNT(*) FROM boards) < ?`, b.ID, b.Label, b.CreatedAt, b.CreatedBy, uid, max)
+		if err != nil {
+			return nil, err
+		}
+		if n, _ := res.RowsAffected(); n == 1 {
+			return &b, nil
+		}
+		var rows int
+		if err := s.db.GetContext(ctx, &rows, `SELECT COUNT(*) FROM boards`); err != nil {
+			return nil, err
+		}
+		if rows >= max {
+			return nil, ErrBoardLimit
+		}
+	}
+	return nil, fmt.Errorf("could not allocate a board id")
+}
+
 // RenameBoard changes a board's label (its id, and everything keyed by it, stays).
 func (s *Store) RenameBoard(ctx context.Context, id, label string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE boards SET label = ? WHERE id = ?`, label, id)

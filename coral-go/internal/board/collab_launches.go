@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -12,7 +13,7 @@ const collabLaunchKind = "collab_launch"
 
 // RecordCollabLaunch notes that collaborator id started (kind, subject). An empty id or subject is not recorded.
 func (s *Store) RecordCollabLaunch(ctx context.Context, id, kind, subject string) error {
-	if id == "" || subject == "" || (kind != "session" && kind != "team") {
+	if id == "" || subject == "" || (kind != "session" && kind != "team" && kind != "worktree") {
 		return nil
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO operator_decisions(board_id,kind,subject,round,asked_by,provenance,channel,value,answer,at,decided_by) VALUES('',?,?,'','','hub_collaborator','launch','','',?,?)`,
@@ -31,4 +32,17 @@ func (s *Store) CollabLaunchedBy(ctx context.Context, kind, subject string) (str
 		return "", nil
 	}
 	return ids[0], nil
+}
+
+// CollabLaunchSubjects are the subjects of kind ("team" or "worktree") that collaborator id started, oldest first: the rows a per-person cap (task #29436) counts, which the caller then checks against the
+// disk, so a row of something since removed is not counted.
+func (s *Store) CollabLaunchSubjects(ctx context.Context, id, kind string) ([]string, error) {
+	var subjects []string
+	if err := s.reader().SelectContext(ctx, &subjects, `SELECT DISTINCT subject FROM operator_decisions WHERE kind=? AND decided_by=? AND subject LIKE ? ORDER BY subject`, collabLaunchKind, id, kind+":%"); err != nil {
+		return nil, err
+	}
+	for i := range subjects {
+		subjects[i] = strings.TrimPrefix(subjects[i], kind+":")
+	}
+	return subjects, nil
 }

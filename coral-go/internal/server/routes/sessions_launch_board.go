@@ -5,6 +5,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"log/slog"
@@ -276,6 +277,9 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 				"message": "An agent started on the team \"" + boardName + "\" while it was being renamed, so it was not: stop it first, or use another name"})
 			return "", false, false
 		}
+		if f := collabFactsOf(r); f != nil {
+			f.renamedFrom, f.renamedTo = old.Label, dated
+		}
 		existing = nil
 	}
 	if len(existing) > 0 && !newBoard {
@@ -308,7 +312,20 @@ func (h *SessionsHandler) launchBoardWith(w http.ResponseWriter, r *http.Request
 		writeErrorWith(w, http.StatusForbidden, "forbidden_for_agent", map[string]any{"code": "forbidden_for_agent", "message": "This agent's team could not be established"})
 		return "", false, false
 	}
-	b, err := h.bs.CreateBoard(ctx, boardName, owner.creator())
+	var b *board.Board
+	var err error
+	if f := collabFactsOf(r); f != nil { // a server collaborator's team: made only while the boards table is under its cap (#29436)
+		b, err = h.bs.CreateBoardCapped(ctx, boardName, owner.creator(), collabMaxBoards)
+		if errors.Is(err, board.ErrBoardLimit) {
+			writeError(w, http.StatusForbidden, "collab_board_limit", "this computer already has "+strconv.Itoa(collabMaxBoards)+" teams: remove one before making another")
+			return "", false, false
+		}
+		if err == nil {
+			f.createdTeam = true
+		}
+	} else {
+		b, err = h.bs.CreateBoard(ctx, boardName, owner.creator())
+	}
 	if err != nil {
 		errInternalServer(w, err.Error())
 		return "", false, false

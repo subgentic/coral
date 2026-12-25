@@ -222,6 +222,16 @@ A Coral that lists `server_collab_people/1` in `Hello.Capabilities` serves a ser
 - A collaborator whose epoch is stale or revoked gets nothing from these reads (the stream is closed, or the request is refused 403 as for every collaborator route). A request that is not stamped as a collaborator keeps the scope of its member grants: a View-only person reads the people and actors of their boards only, and a person whose grants have all ended is refused.
 - A Coral without this capability answers a collaborator by their grants, as before; offer the full People list to a collaborator only where it is listed.
 
+### People invited to a server: teams, worktrees and skills at launch (`server_collab_workspace/1`)
+
+A Coral that lists `server_collab_workspace/1` in `Hello.Capabilities` lets a server collaborator's launch (`POST /api/sessions/launch`, `/launch-team`) do three things more than the computer's defaults. It inherits the Launch grant: there is no switch of its own. Without the capability these fields are refused as before (`403 collab_launch_override`), so offer them only where it is listed. The list of `/1` never changes: a later addition gets its own capability.
+
+- **Make a team, relabel an old one.** A launch that names a new board makes it, while the computer has fewer than **20** teams (counted from its boards, in the insert itself); the 21st answers `403 collab_board_limit`. `rename_old_board` relabels the old team of that name to `<name>-YYYY-MM-DD` and is refused (`409 board_has_running_agents`) while it has live agents. `new_board` (a second board with a taken name) stays refused.
+- **Start in a managed worktree.** `new_worktree` for one agent (`{"name","base"}`), `worktree` + `base_branch` for a team. `base` must be an existing local branch of the repository (`git for-each-ref`; a name starting with `-`, holding `..`, a glob character, a space or a control character never reaches git): else `403 collab_worktree_base`. The folder is Coral's own pick, so a `path` in the body is refused. At most **5** worktrees stand for each collaborator (their launch rows, each still a registered worktree, plus the teams they started that run in one): the 6th answers `403 collab_worktree_limit`. `checkout_branch` stays refused.
+- **Name approved skills by id** (`skills`, on the launch and on each team member). Only skills already installed and approved; an unknown one is `400` with `field: skills`, before anything is made. Nothing is uploaded or installed.
+
+Every limit of `collab_launch_override` stays: no flags, tools, hooks, MCP servers, permission mode, Full access, trust or confirm flags, folder creation, another computer, or custom path. The launch is a row of the Operator's Activity under `collab:<id>`; its note says what the launch made: `workspace:created_team,renamed_team:<old>-><new>,worktree:<name>,skills:<n>`.
+
 ### Versions and archived agents
 
 `version` in `/api/health` (and in the Coral Hub tunnel Hello) is the release version, or for a `make dev` / `make build` build `<next patch>-dev+<commit>[.dirty]`; a plain `go build` reports `0.0.0-dev+<commit>`, which hubs treat as very old.

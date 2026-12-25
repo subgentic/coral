@@ -35,6 +35,12 @@ const CapServerCollabControls = "server_collab_controls/1"
 // opens nothing else: the cross-team links and switches, the Orchestrator's access, the guide roster, "keep full access", private files and locked comments stay the owner's own.
 const CapServerCollabGovernance = "server_collab_governance/1"
 
+// CapServerCollabWorkspace is the capability "server_collab_workspace/1" in Hello.Capabilities (task #29436, Hub #29389 Slice F1): on this Coral a server collaborator's launch may also make a team (up to 20
+// teams on the computer) and relabel an old one to free its name, start in a managed git worktree on an existing branch (up to 5 for each person), and name approved skills by id. It inherits the Launch
+// grant and has no switch of its own; every limit of collab_launch_override stays (no flags, tools, hooks, MCP, permission mode, Full access, trust or confirm flags, folder creation, checkout, or custom
+// path). A Coral without it refuses those fields as before, so the Hub offers them only where it reads this. The list of /1 never changes: a later addition gets its own capability.
+const CapServerCollabWorkspace = "server_collab_workspace/1"
+
 // ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
 // the connection, nothing of the Hub's or of any collaborator.
 func (c *ClientSession) ServerCollab() bool { return c.advertised(CapServerCollab) }
