@@ -45,7 +45,7 @@ func (h *BoardHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 	// Text-only edits are versioned and may correct a task under open review.
 	if (edit.Title != nil || edit.Priority != nil || edit.RestoreVersion > 0) && edit.AssignedTo == nil && len(edit.BlockedBy) == 0 && !edit.removesBlockers() {
 		before, _ := h.bs.GetTask(r.Context(), project, taskID)
-		task, err := h.bs.EditTaskText(r.Context(), project, taskID, edit.SubscriberID, edit.Title, edit.Priority, edit.RestoreVersion, edit.BaseVersion)
+		task, err := h.bs.EditTaskText(withCollabAuthor(r), project, taskID, edit.SubscriberID, edit.Title, edit.Priority, edit.RestoreVersion, edit.BaseVersion)
 		if err != nil {
 			if strings.Contains(err.Error(), "changed to v") || strings.Contains(err.Error(), "cannot be edited") {
 				errConflict(w, err.Error())
@@ -280,7 +280,7 @@ func (h *BoardHandler) AmendTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	beforeTextTask, _ := h.bs.GetTask(r.Context(), project, taskID)
-	task, err := h.bs.AmendTask(r.Context(), project, taskID, body.SubscriberID, body.BaseRevision, body.Reason, body.Changes)
+	task, err := h.bs.AmendTask(withCollabAuthor(r), project, taskID, body.SubscriberID, body.BaseRevision, body.Reason, body.Changes)
 	if err != nil {
 		if strings.Contains(err.Error(), "revision") {
 			errConflict(w, err.Error())
@@ -363,8 +363,8 @@ func (h *BoardHandler) ReassignTask(w http.ResponseWriter, r *http.Request) {
 	if refused {
 		return
 	}
-	lastPool, _ := h.bs.LastPoolID(r.Context(), project, taskID)                                     // the named pool it came from: an unassign with no pool named puts it back there, not in Team (#29022)
-	task, err := h.bs.ReassignTaskBy(r.Context(), project, taskID, body.Assignee, body.SubscriberID) // who did it, for the task's steps (#25366)
+	lastPool, _ := h.bs.LastPoolID(r.Context(), project, taskID)                                             // the named pool it came from: an unassign with no pool named puts it back there, not in Team (#29022)
+	task, err := h.bs.ReassignTaskBy(withCollabAuthor(r), project, taskID, body.Assignee, body.SubscriberID) // who did it, for the task's steps (#25366)
 	if err != nil {
 		if errors.Is(err, board.ErrTaskReassignRefused) {
 			errConflict(w, err.Error()) // a state that cannot move this way: the reason says what does (#12869)

@@ -135,7 +135,7 @@ func (h *BoardHandler) CompleteTaskByID(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	vetted := h.vetTaskArtifacts(r, project, body.Artifacts)
-	task, err := h.bs.CompleteTaskWithArtifactsAtRevisionAndCandidate(r.Context(), project, taskID, body.SubscriberID, body.Message, body.Outcome, body.Artifacts, body.ExpectedRevision, body.CandidateRevision)
+	task, err := h.bs.CompleteTaskWithArtifactsAtRevisionAndCandidate(withCollabAuthor(r), project, taskID, body.SubscriberID, body.Message, body.Outcome, body.Artifacts, body.ExpectedRevision, body.CandidateRevision)
 	if err != nil {
 		if strings.Contains(err.Error(), "revision") {
 			errConflict(w, err.Error())
@@ -285,7 +285,7 @@ func (h *BoardHandler) CancelTaskByID(w http.ResponseWriter, r *http.Request) {
 	if h.refuseShortArtifactRefs(w, r, body.Message) { // #9841
 		return
 	}
-	task, err := h.bs.CancelTask(r.Context(), project, taskID, body.SubscriberID, body.Message)
+	task, err := h.bs.CancelTask(withCollabAuthor(r), project, taskID, body.SubscriberID, body.Message)
 	if err != nil {
 		errBadRequest(w, err.Error())
 		return

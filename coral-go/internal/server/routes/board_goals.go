@@ -184,7 +184,7 @@ func (h *BoardHandler) CreateGoal(w http.ResponseWriter, r *http.Request) {
 		h.proposeAnswer(w, r, board.ProposalInput{Board: project, Kind: board.ProposalGoal, Title: body.Title, Payload: payload, Proposer: actor})
 		return
 	}
-	g, err := h.bs.CreateGoal(r.Context(), project, board.GoalInput{Title: body.Title, Outcome: body.Outcome, DoneWhen: body.DoneWhen, State: body.State, Driver: body.Driver, CreatedBy: actor})
+	g, err := h.bs.CreateGoal(r.Context(), project, board.GoalInput{Title: body.Title, Outcome: body.Outcome, DoneWhen: body.DoneWhen, State: body.State, Driver: body.Driver, CreatedBy: collabAuthor(r, actor)}) // a server collaborator's goal is theirs (task #29403)
 	if err != nil {
 		if !goalError(w, err) {
 			errInternalServer(w, err.Error())
@@ -631,7 +631,7 @@ func (h *BoardHandler) CloseGoal(w http.ResponseWriter, r *http.Request) {
 	if cur, err := h.bs.GetGoal(r.Context(), project, id); err == nil {
 		wasBacklog = cur.State == board.GoalProposed
 	}
-	g, open, err := h.bs.CloseGoalBy(r.Context(), project, id, reason, body.State, actor)
+	g, open, err := h.bs.CloseGoalBy(r.Context(), project, id, reason, body.State, collabAuthor(r, actor))
 	if err != nil {
 		if !goalError(w, err) {
 			errInternalServer(w, err.Error())

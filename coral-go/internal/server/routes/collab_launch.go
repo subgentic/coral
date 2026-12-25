@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"context"
 	"net/http"
 	"reflect"
 	"sort"
@@ -22,6 +23,22 @@ import (
 func collabCaller(r *http.Request) (string, bool) {
 	id := hubOwnerRequest(r)
 	return id.HubUserID, id.Collab && id.HubUserID != ""
+}
+
+// withCollabAuthor is the request's context, carrying the collaborator's stored name (task #29403) so a task or goal write records "collab:<id>" instead of "Operator". Everyone else's context is unchanged.
+func withCollabAuthor(r *http.Request) context.Context {
+	if id, ok := collabCaller(r); ok {
+		return board.WithStoredActor(r.Context(), "collab:"+id)
+	}
+	return r.Context()
+}
+
+// collabAuthor is the name a goal write stores for who: the collaborator's when the caller is one and who is the Operator, else who.
+func collabAuthor(r *http.Request, who string) string {
+	if id, ok := collabCaller(r); ok && board.IsOperatorName(who) {
+		return "collab:" + id
+	}
+	return who
 }
 
 // refuseCollabOverrides answers 403 collab_launch_override, naming the fields, when a collaborator's launch asks for more than the default. over maps a field's name to whether the body set it.

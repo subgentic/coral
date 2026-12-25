@@ -780,8 +780,9 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if !ready {
 		return nil, fmt.Errorf("task dependencies are not satisfied")
 	}
+	stored := storedActor(ctx, subscriberID) // every check above saw the Operator; the row names a server collaborator (task #29403)
 	res, err := tx.ExecContext(ctx, `UPDATE board_tasks SET status = 'completed', completed_by = ?, completion_message = ?, completed_at = ?
-	 WHERE id = ? AND board_id = ? AND status IN ('pending', 'in_progress', 'review_pending')`, subscriberID, message, nowUTC(), taskID, project)
+	 WHERE id = ? AND board_id = ? AND status IN ('pending', 'in_progress', 'review_pending')`, stored, message, nowUTC(), taskID, project)
 	if err != nil {
 		return nil, err
 	}
@@ -789,7 +790,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if n != 1 {
 		return nil, fmt.Errorf("task #%d cannot be completed (already finished, blocked, or not found)", taskID)
 	}
-	if err := noteStep(ctx, tx, project, taskID, StepCompleted, subscriberID, "", ""); err != nil { // who finished it (#25366); the message stays the completion's
+	if err := noteStep(ctx, tx, project, taskID, StepCompleted, stored, "", ""); err != nil { // who finished it (#25366); the message stays the completion's
 		return nil, err
 	}
 	w.Outcome, w.Artifacts, w.Inputs = outcome, artifacts, inputs
@@ -797,7 +798,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if err := saveWorkflow(ctx, tx, taskID, w); err != nil {
 		return nil, err
 	}
-	if err := closeReviewTasks(ctx, tx, project, taskID, w, subscriberID, "completed"); err != nil {
+	if err := closeReviewTasks(ctx, tx, project, taskID, w, stored, "completed"); err != nil {
 		return nil, err
 	}
 	if err := resolveCompletedTask(ctx, tx, taskID); err != nil {
