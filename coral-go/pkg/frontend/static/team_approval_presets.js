@@ -12,6 +12,16 @@ export const APPROVAL_PRESETS = [
 ];
 const CUSTOM = { id: 'custom', label: 'Custom', help: 'The switches below do not match one of the three choices.' };
 export const NEW_TEAM_APPROVAL = 'auto'; // what a new team starts on (#14997, the Operator: new goals need approval only where someone chose it; it was 'goals', #11589)
+export const APPROVAL_PRESET_KEYS = ['goals_need_approval', 'tasks_need_approval', 'require_goal'];
+
+/** A planning_approval preset writes every key in APPROVAL_PRESET_KEYS, so it stays locked whenever any underlying key is locked for the caller (#29486). */
+export function approvalPresetLock(lockOf) {
+    for (const k of APPROVAL_PRESET_KEYS) {
+        const reason = lockOf(k);
+        if (reason) return reason;
+    }
+    return false;
+}
 
 /** The preset the flags match: 'tasks', 'goals', 'auto', or 'custom'. Fully autonomous does not care about require_goal (it keeps whatever the team has). */
 export function presetOf(v) {
@@ -37,13 +47,14 @@ export function approvalField({ custom = true, id } = {}) {
 
 /** Keeps the row and the flags in step on `view` (a settings view) inside `host`: a choice sets the flags it names, a flag changed by hand moves the row to the name it now matches, and the sentence under the row follows the
  * choice. `flagKeys` are the view's own switches (the New team step has no approval switches: only require_goal, which it holds on while a choice needs it, and `follow: false` because its flags come from the choice alone; `autoClearsRequireGoal`: a new team that picks Fully autonomous is not left with the goal rule the default set). */
-export function wireApproval(view, host, { flagKeys = ['goals_need_approval', 'tasks_need_approval', 'require_goal'], follow = true, autoClearsRequireGoal = false } = {}) {
+export function wireApproval(view, host, { flagKeys = APPROVAL_PRESET_KEYS, follow = true, autoClearsRequireGoal = false } = {}) {
     const row = () => host.querySelector('.sv-row[data-key="planning_approval"]');
-    const say = id => view.retext('planning_approval', { help: helpOf(id) });
+    const say = id => { view.retext('planning_approval', { help: helpOf(id) }); view.refresh?.(); };
     if (view.ready && view.ready.then) view.ready.then(() => say(view.values().planning_approval)).catch(() => {}); // the sentence under the row is the one for what the team has, from the first draw
     host.addEventListener('change', e => {
         const r = row(); if (!r) return;
         if (r.contains(e.target)) {
+            if (e.target.disabled || r.hasAttribute('data-disabled')) return;
             const flags = presetFlags(view.values().planning_approval);
             if (flags) for (const [k, val] of Object.entries(flags)) if (flagKeys.includes(k)) view.set(k, val);
             if (autoClearsRequireGoal && view.values().planning_approval === 'auto' && flagKeys.includes('require_goal')) view.set('require_goal', false); // a new team that chooses Fully autonomous starts as teams did before
