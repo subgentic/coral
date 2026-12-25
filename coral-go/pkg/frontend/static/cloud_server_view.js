@@ -134,9 +134,11 @@ async function call(id, method, body) {
 /** A computer's Update button was pressed (#13258): its own status says what can be done. An update that is staged and verified opens the confirmation (what restarts); a computer that has not checked is asked to (it fetches and verifies by itself) and
  *  looked at again; anything missing is said in words. Nothing the computer sent is shown, and nothing is installed without the confirmation. */
 async function startUpdate(id, button) {
-    const A = await importOnce('./update_api.js'), { showToast } = await importOnce('./utils.js');
+    if (updating.has(id)) return;
+    updating.add(id);
     button.disabled = true;
     try {
+        const A = await importOnce('./update_api.js'), { showToast } = await importOnce('./utils.js');
         let s = await A.fetchUpdateStatusOf(id), act = A.hubUpdateAction(s);
         if (act.kind === 'check') {
             const r = await A.requestHubCheck(id);
@@ -149,7 +151,7 @@ async function startUpdate(id, button) {
             if (act.kind === 'check') act = { kind: 'hint', text: 'That computer found no update to install.' };
         }
         if (act.kind === 'dialog') { const D = await importOnce('./update_dialog.js'); D.openUpdateDialog(s, { server: id }); } else showToast(act.text);
-    } finally { button.disabled = false; }
+    } finally { updating.delete(id); button.disabled = false; }
 }
 
 /** The row's update badge: a button that updates that computer from here (id given, #13258), else a link to the releases page, or null. */
@@ -158,17 +160,27 @@ function updateBadge(e, id) {
     if (!n) return null;
     if (id) {
         const b = h('button', { type: 'button', className: `chip server-update-badge server-update-${n.level}`, title: `${n.text}. Update this computer from here.`, 'aria-label': `${n.text}. Update this computer`, text: n.label });
-        b.addEventListener('click', () => { startUpdate(id, b).catch(() => {}); });
+        b.addEventListener('click', event => {
+            event.stopPropagation();
+            startUpdate(id, b).catch(() => importOnce('./utils.js').then(m => m.showToast('Could not start the update. Try again.')).catch(() => {}));
+        });
         return b;
     }
     return h('a', { className: `chip server-update-badge server-update-${n.level}`, href: RELEASES_URL, target: '_blank', rel: 'noopener noreferrer',
         title: n.text, 'aria-label': n.text, text: n.label });
 }
 
-/** The table's version cell mark: "Update available" as plain text, not a button (a row has one action, opening the computer's page, where the Update button stays; #13258). */
+const updating = new Set();
+function listUpdate(s, live) {
+    if (s.shared || s.owner === false || live?.owner === false || s.online !== true || effectiveOf(s) !== 'launch') return updateMark(live);
+    const button = updateBadge(live, s.id);
+    if (button && s.label) button.setAttribute('aria-label', button.getAttribute('aria-label') + ' (' + s.label + ')');
+    return button;
+}
+
 function updateMark(e) {
     const n = updateNotice(e);
-    return n ? h('span', { className: `chip server-update-badge server-update-${n.level}`, title: n.text, text: n.level === 'available' ? 'Update available' : n.label }) : null; // in words: the chip's own short 'Update' is for the page's button
+    return n ? h('span', { className: `chip server-update-badge server-update-${n.level}`, title: n.text, text: n.level === 'available' ? 'Update available' : n.label }) : null;
 }
 
 /** Change a server's hub access (view | interact | launch; launch is "up to what the computer allows"). Immediate, no dialog. Focus stays on the select. */
@@ -345,7 +357,7 @@ const startFor = s => computerStart(s, (tag, cls, text) => h(tag, { className: c
 function machinePage(s) {
     const live = liveOf(s), online = s.online === true, isBusy = busy.has(s.id);
     const helpId = `${rowId(s.id)}-access-help`;
-    const upd = s.shared ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
+    const upd = (s.shared || s.owner === false || live?.owner === false) ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
     const n = needsCount(s);
     const fact = (label, ...value) => [h('dt', { text: label }), h('dd', {}, ...value)];
     const page = h('section', { className: 'servers-page cs-page', id: rowId(s.id), tabindex: '-1', 'data-id': s.id, 'aria-labelledby': 'cs-page-name' },
@@ -377,7 +389,7 @@ function serversTable(shown) {
         name: s => nameCell(s, live(s), s.online === true),
         // The dot beside the name is the computer's health (#3446): when it is not fine the words say so here, beside Online, not only in the dot's tooltip (#12878: an amber dot was unexplained).
         status: s => { if (s.online !== true) return 'Offline'; const hl = live(s).machine_health; return hl && (hl.status === 'busy' || hl.status === 'stalled') ? `Online, ${healthStatusText(hl)}` : 'Online'; },
-        version: s => { const v = serverVersion(live(s)), upd = updateMark(live(s)), f = document.createDocumentFragment(); f.append(h('span', { text: v ? v : '—' })); if (upd) f.append(' ', upd); return f; },
+        version: s => { const v = serverVersion(live(s)), upd = listUpdate(s, live(s)), f = document.createDocumentFragment(); f.append(h('span', { text: v ? v : '—' })); if (upd) f.append(' ', upd); return f; },
         agents: s => String(serverAgentCount(live(s))),
         needs: s => { const n = needsCount(s); if (!n) return ''; const e = h('span', { className: 'cs-needs', text: String(n) }); e.title = `${n} agent${n === 1 ? '' : 's'} waiting for you`; return e; },
         seen: s => seenWords(s),
