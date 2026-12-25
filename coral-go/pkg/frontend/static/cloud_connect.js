@@ -96,7 +96,7 @@ class CloudPanel {
         const t = this.part('hub-relaunch-state');
         if (!t || !box) return;
         t.textContent = this.hubRelaunchNeedsHere ? HUB_RELAUNCH_WINDOWS : box.checked ? (this.hubRelaunchAtLaunch ? HUB_RELAUNCH_AT_LAUNCH : HUB_RELAUNCH_ON) : (this.hubRelaunchAtLaunch ? HUB_RELAUNCH_OFF_AT_LAUNCH : HUB_RELAUNCH_OFF); // Windows: Coral Hub cannot install, whatever the switch says (#7338)
-        box.setAttribute('aria-describedby', 'settings-cloud-hub-relaunch-desc settings-cloud-hub-relaunch-state');
+        box.setAttribute('aria-describedby', this.hubRelaunchNeedsHere ? 'settings-cloud-hub-relaunch-desc settings-cloud-hub-relaunch-state' : 'settings-cloud-hub-relaunch-desc settings-cloud-hub-relaunch-state settings-cloud-hub-relaunch-collab');
     }
 
     say(text) {
@@ -277,7 +277,7 @@ class CloudPanel {
         this.hubRelaunchNeedsHere = st.hub_relaunch_needs_here === true;
         this.hubRelaunchAtLaunch = st.hub_relaunch_updates_at_launch === true; // this Coral was started with --allow-hub-update / CORAL_ALLOW_HUB_UPDATE (#13258): "On (set at launch)", and an off lasts only until the next start
         // Coral Hub's relaunch exists only in a build that has the feature (#7343): without it the switch does nothing, so neither the switch nor its sentence is drawn
-        for (const id of ['settings-cloud-hub-relaunch-row', 'settings-cloud-hub-relaunch-state']) { const el = this.root.querySelector('#' + id); if (el) el.hidden = st.hub_relaunch_available !== true; }
+        for (const id of ['settings-cloud-hub-relaunch-row', 'settings-cloud-hub-relaunch-state', 'settings-cloud-hub-relaunch-collab']) { const el = this.root.querySelector('#' + id); if (el) el.hidden = st.hub_relaunch_available !== true || (id === 'settings-cloud-hub-relaunch-collab' && st.hub_relaunch_needs_here === true); }
         this.hubRelaunchWords(hubRelaunch);
         // Require a trusted device for Hub actions (#21883): off until the person here turns it on; set by the environment it cannot be turned off here.
         const reqDev = this.part('hub-require-device');

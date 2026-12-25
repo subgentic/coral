@@ -9,7 +9,7 @@
  *     checked_at?, install_kind? (homebrew|unsupported), upgrade_command?, auto? }
  * The fields marked ? are not in the design yet; the UI treats each as absent when it is not sent. */
 
-import { serverBase, isLocalServer, apiRead, apiFetch } from './server_base.js';
+import { serverBase, isLocalServer, apiFetch } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { setUpdatesEnabled } from './update_flag.js';
 const { noteRelaunchSent } = await importOnce('./relaunch_badge.js'); // lazy modules load the others they need through importOnce
@@ -109,7 +109,7 @@ function normalizeRelaunch(r) {
 /** What a reason says to the person, for the status's `relaunch.reason` and the refusals of a relaunch (the machine's own and Coral Hub's). A reason this build does not know says that Coral did not say why (UNKNOWN_REASON_TEXT): never the server's word, which may be anything. */
 const REASON_TEXT = {
     max_mode: 'This Coral is not allowed to restart agents from here.',
-    owner_only: 'Only the owner can relaunch this Coral.',
+    owner_only: 'Only this computer\'s owner can relaunch it from Coral Hub (collaborators need Launch access on a Coral that supports collaborator updates).',
     hub_relaunch_off: 'Relaunching from Coral Hub is switched off on this computer. Change it in Settings > Coral Hub and remote access.',
     relink_needed: 'This computer was linked to Coral Hub before it recorded its owner. Link it to Coral Hub again to update it from here.',
     switch_off: 'Relaunching from Coral Hub is switched off on this computer. Change it in Settings > Coral Hub and remote access.',
@@ -126,6 +126,10 @@ const REASON_TEXT = {
     too_soon: 'Try again in a few minutes.',
     label_missing: 'This computer is not set up for relaunching from Coral Hub.',
     reauth_required: 'Sign in again to relaunch this Coral.',
+    revoked: 'Your access to update this computer was revoked or is no longer allowed. Nothing was changed.',
+    collab_revoked: 'Your access to update this computer was revoked or is no longer allowed. Nothing was changed.',
+    access_revoked: 'Your access to update this computer was revoked or is no longer allowed. Nothing was changed.',
+    stale_ack: 'Your update confirmation expired or your access changed. Close this dialog and try again.',
     no_run_record: 'Coral could not be restarted automatically on this computer, so it cannot relaunch itself here.', // #5419
     local_approval_needed: 'Installing an update on Windows needs someone at this computer to approve it: use Install update in Settings there.', // #166: Coral Hub cannot do it
     // the refusals of POST /api/system/update/install (#7338)
@@ -201,6 +205,15 @@ export async function fetchUpdateStatus() {
     } catch { return null; }
 }
 
+/** Closed refusal code from a non-OK Hub/computer update reply: reads `code` or `reason`, never raw error text; falls back on 401/403 when neither is sent. */
+function closedUpdateCode(status, body) {
+    const code = str(body?.code) || str(body?.reason);
+    if (code) return code;
+    if (status === 403) return 'access_revoked';
+    if (status === 401) return 'reauth_required';
+    return '';
+}
+
 /** Relaunch to install the staged update, acknowledging the agents the user saw. Resolves { ok, status, code, error, relaunch }: relaunch is the server's current list when it answered 409 stale_ack. */
 export async function requestRelaunch(ack, { server = '' } = {}) {
     try {
@@ -209,7 +222,7 @@ export async function requestRelaunch(ack, { server = '' } = {}) {
         let body = {};
         try { body = await resp.json(); } catch { /* an empty body */ }
         // the hub says why in `reason` (reauth_required, mode_too_low), the machine in `code`; error text is never shown (a reason this build does not know says that Coral did not say why)
-        return { ok: resp.ok, status: resp.status, code: str(body.code) || str(body.reason), signInUrl: safePath(body.sign_in_url), relaunch: body.relaunch && typeof body.relaunch === 'object' ? normalizeRelaunch(body.relaunch) : null };
+        return { ok: resp.ok, status: resp.status, code: resp.ok ? '' : closedUpdateCode(resp.status, body), signInUrl: safePath(body.sign_in_url), relaunch: body.relaunch && typeof body.relaunch === 'object' ? normalizeRelaunch(body.relaunch) : null };
     } catch (e) { return { ok: false, status: 0, code: 'network', signInUrl: '', relaunch: null }; }
 }
 
@@ -295,11 +308,16 @@ export async function saveChannel(channel) {
 /** How long an update has been ready, as the three states of the control. */
 export const ageTier = (days) => (days >= 7 ? 'stale' : days >= 2 ? 'warm' : 'fresh');
 
-/** A computer's update status through Coral Hub (its own proxy), or null when it did not answer. Never touches this page's own updates-enabled flag. */
-export async function fetchUpdateStatusOf(server) {
-    if (isLocalServer(server)) return fetchUpdateStatus();
-    const data = await apiRead(ROUTES.status, { server, headers: { Accept: 'application/json' } });
-    return data ? normalizeStatus(data) : null;
+/** A computer's update status through Coral Hub with its closed refusal code on 401/403. Never touches this page's own updates-enabled flag. */
+export async function fetchUpdateStatusChecked(server) {
+    if (isLocalServer(server)) return { status: await fetchUpdateStatus(), code: '', httpStatus: 0 };
+    try {
+        const resp = await fetch(serverBase(server) + ROUTES.status, { headers: { Accept: 'application/json' } });
+        let body = null;
+        try { body = await resp.json(); } catch { /* empty or non-JSON */ }
+        if (!resp.ok) return { status: null, code: closedUpdateCode(resp.status, body), httpStatus: resp.status };
+        return { status: normalizeStatus(body), code: '', httpStatus: resp.status };
+    } catch { return { status: null, code: 'network', httpStatus: 0 }; }
 }
 
 /** Ask a computer behind the hub to check for an update and stage it (POST /api/system/update/check-hub, no body: the computer's own updater decides what to fetch, #13258). Resolves { ok, status, code }. */
@@ -308,7 +326,7 @@ export async function requestHubCheck(server) {
         const resp = await fetch(serverBase(server) + '/api/system/update/check-hub', { method: 'POST' });
         let body = {};
         try { body = await resp.json(); } catch { /* an empty body */ }
-        return { ok: resp.ok, status: resp.status, code: str(body.code) };
+        return { ok: resp.ok, status: resp.status, code: resp.ok ? '' : closedUpdateCode(resp.status, body) };
     } catch { return { ok: false, status: 0, code: 'network' }; }
 }
 
