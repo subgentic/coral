@@ -274,7 +274,7 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		h.proposeAnswer(w, r, board.ProposalInput{Board: project, Kind: board.ProposalTask, Title: body.Title, Payload: payload, Proposer: createdBy, GoalProposalID: body.GoalProposalID})
 		return
 	}
-	task, err := h.makeTask(r.Context(), project, taskCreation{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: createdBy, AssignedTo: body.AssignedTo, Opts: opts, RemindAt: remindAt, Later: body.Later, SkipAnnounce: true})
+	task, err := h.makeTask(withCollabAuthor(r), project, taskCreation{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: createdBy, AssignedTo: body.AssignedTo, Opts: opts, RemindAt: remindAt, Later: body.Later, SkipAnnounce: true})
 	if err != nil {
 		if task == nil {
 			if !goalError(w, err) {

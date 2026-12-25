@@ -27,6 +27,7 @@ type TaskAmendment struct {
 // Authorization is enforced by the HTTP layer using the registered planner
 // identity; the store enforces status, revision, and patch invariants.
 func (s *Store) AmendTask(ctx context.Context, project string, taskID int64, actor string, baseRevision int, reason string, changes map[string]interface{}) (*Task, error) {
+	actor = storedActor(ctx, actor) // task #29403
 	if baseRevision <= 0 {
 		return nil, fmt.Errorf("base_revision must be positive")
 	}
