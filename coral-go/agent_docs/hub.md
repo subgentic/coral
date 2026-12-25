@@ -101,6 +101,26 @@ The `/ws/coral` feed tags updates with `server` and sends `removed_remote` when 
 
 Remote-agent tracking runs only in hub mode. For each remote the hub holds a `/ws/coral?feed=hub` socket (a machine feed: it does not consume the remote's UI notifications). While that feed is live, the ~5s background poll only calls `GET /api/health` (returning `status`, `version`, `hub`, `instance_id`, and runtime/Hub fields). The full `GET /api/sessions/live` list is polled again when the feed drops, or when no feed message (including `coral_heartbeat`, sent after 15s of silence) arrived for 30s. A remote whose `/api/health` answers 404 is always list-polled. The merged view is cached and rebuilt once per change.
 
+**Pending reviews on the owner's feed (`pending_reviews`, version 1).** Through the connector, the Hub owner's own `/ws/coral` connection is told which reviews wait for them, so the Hub can notify them. It is the whole list each time (a snapshot that replaces the last one), and each item is a key and a time, nothing else: no name, text, path, team, sender, file id or link.
+
+```json
+{"type": "coral_update", "sessions": [], "active_runs": [],
+ "pending_reviews": {"v": 1, "state": "ok", "truncated": false,
+   "items": [{"key": "pr_5f0c9a1e7b3d4c2a8e6f1b0d9c3a7e15", "at": "2026-12-25T01:02:03Z"}]}}
+
+{"type": "coral_diff",
+ "pending_reviews": {"v": 1, "state": "ok", "truncated": false, "items": []}}
+```
+
+- **`coral_update`** (the first frame) carries the list, also when it is empty. A `coral_update` without the key means this Coral does not send it: an older Coral, or a connection that is not the owner's.
+- **`coral_diff`** carries the list only when it differs from the one this connection was last sent, and then all of it, also when nothing else changed. A `coral_diff` without the key means "unchanged". A key that is not in the new list is a review that no longer waits (decided, ignored, superseded or its tag taken off); the last one going sends `"items": []`.
+- **`state`** is `ok` or `unavailable`. `unavailable` means Coral could not read the list (`items` is then `[]` and says nothing): keep what you had until a later list replaces it.
+- **`truncated`** is `true` when the list is not all of it: more than 256 reviews wait (the list holds the 256 sent first), or one waits with no sent time. Treat a truncated list as unavailable.
+- **`key`** is `pr_` and 32 hex characters: a keyed hash (HMAC-SHA256, with a secret kept in this computer's data folder as `pending_review_key` and never sent) of the team, the file and the time it was sent. It cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new round of review gets a new key. Deleting the secret file changes every key (the next list replaces the old one).
+- **`at`** is when the file was sent for review, RFC 3339, UTC, to the second. Items are ordered by `at`, then by `key`.
+- **Who gets it.** The owner alone, on a connection that came through this computer's connector with the owner's stamp. A server collaborator, a guide, any other Hub user, a `?feed=hub` connection that did not come through the tunnel, a dashboard and an agent get no `pending_reviews` key at all, and so does a connection whose owner cannot be told (no owner label recorded at enrolment; on an organisation's computer, anyone but the organisation's owner).
+
+
 ### Versions and archived agents
 
 `version` in `/api/health` (and in the Coral Hub tunnel Hello) is the release version, or for a `make dev` / `make build` build `<next patch>-dev+<commit>[.dirty]`; a plain `go build` reports `0.0.0-dev+<commit>`, which hubs treat as very old.

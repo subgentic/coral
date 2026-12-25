@@ -144,6 +144,8 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 	if _, agent := VerifiedSession(r.Context()); !agent && h.bs != nil && (cloud.Tunneled(r) || r.URL.Query().Get("feed") == "hub") {
 		feed.reviewOn, feed.reviewSeq = true, h.bs.ForReviewSeq()
 	}
+	// The pending reviews (task #29311): the Hub owner's own feed through the connector, and no other.
+	feed.pendingOn = h.bs != nil && pendingReviewsOwner(r)
 	// backlog: notifications no dashboard had received when this one
 	// connected; they go out with the first message.
 	var notifCursor int64
@@ -300,6 +302,9 @@ func (h *SessionsHandler) WSCoral(w http.ResponseWriter, r *http.Request) {
 		if feed.reviewOn {
 			feed.reviewEvents, feed.reviewNow, feed.reviewGap = h.bs.ForReviewEventsSince(feed.reviewSeq)
 		}
+		if feed.pendingOn {
+			feed.pendingNow, feed.pendingJSON = h.pendingReviewsNow(ctx)
+		}
 		msg, kind := feed.frame(tick, pending, healthDelta, healthNow, time.Now(), h.heartbeatInterval())
 		if msg == nil {
 			continue
@@ -330,11 +335,16 @@ type coralFeed struct {
 	prevInboxJSON     string
 	prevMsgsJSON      string // the board message counters it last sent (task #25540)
 	// the for-review events (#15996): on for a Hub's feed; the counter this connection has been told up to, and what the frame being built carries
-	reviewOn        bool
-	reviewSeq       int64
-	reviewEvents    []board.ForReviewEvent
-	reviewNow       int64
-	reviewGap       bool
+	reviewOn     bool
+	reviewSeq    int64
+	reviewEvents []board.ForReviewEvent
+	reviewNow    int64
+	reviewGap    bool
+	// the pending reviews (task #29311, pending_reviews_feed.go): on for the Hub owner's feed alone; the snapshot the frame being built carries, and the one this connection was last sent
+	pendingOn       bool
+	pendingNow      pendingReviews
+	pendingJSON     string
+	prevPendingJSON string
 	prevGoalsJSON   string            // the goals brief as last sent (#7116)
 	prevGoalSeqs    map[string]int64  // each board's goals counter as last sent: the goal events a frame carries are the ones above it (#7355)
 	prevHealth      map[string]string // machine_health: each top-level field as last sent (#3444)
@@ -388,6 +398,9 @@ func (f *coralFeed) frame(tick *wsTick, pending []Notification, healthDelta map[
 				msg["for_review_gap"] = true
 			}
 		}
+		if f.pendingOn { // the whole list, also when it is empty: a first frame without the key is a Coral that does not send it (task #29311)
+			msg["pending_reviews"] = f.pendingNow
+		}
 		if len(tick.goals) > 0 { // each board's open goals and change counter, and the totals: no text (#7116)
 			msg["goals_brief"], msg["goals_open"], msg["goals_seq"] = tick.goals, tick.goalsOpen, tick.goalsSeq
 		}
@@ -428,10 +441,14 @@ func (f *coralFeed) frame(tick *wsTick, pending []Notification, healthDelta map[
 	}
 	reviewChanged := len(reviewEvents) > 0 || reviewGap
 	goalsChanged := tick.goalsJSON != f.prevGoalsJSON
+	pendingChanged := f.pendingOn && f.pendingJSON != f.prevPendingJSON
 	hasNotifications := len(pending) > 0
 	healthChanged := len(healthDelta) > 0
-	if len(changed) > 0 || len(removed) > 0 || len(removedRemote) > 0 || serversChanged || runsChanged || goalsChanged || artifactsChanged || inboxChanged || msgsChanged || reviewChanged || hasNotifications || healthChanged {
+	if len(changed) > 0 || len(removed) > 0 || len(removedRemote) > 0 || serversChanged || runsChanged || goalsChanged || artifactsChanged || inboxChanged || msgsChanged || reviewChanged || pendingChanged || hasNotifications || healthChanged {
 		payload := map[string]any{"type": "coral_diff"}
+		if pendingChanged { // the whole list again, in place of the last one (task #29311)
+			payload["pending_reviews"] = f.pendingNow
+		}
 		if len(reviewEvents) > 0 { // artifact id and tagged only (#15996)
 			payload["for_review_events"] = reviewEvents
 		}
@@ -514,6 +531,9 @@ func (f *coralFeed) sent(kind coralFrame, tick *wsTick, healthDelta map[string]a
 	f.prevMsgsJSON = tick.msgsJSON
 	if f.reviewOn { // told everything up to the counter the frame was built at (a gap says the rest was missed)
 		f.reviewSeq = f.reviewNow
+	}
+	if f.pendingOn {
+		f.prevPendingJSON = f.pendingJSON
 	}
 	f.prevGoalsJSON = tick.goalsJSON
 	f.prevGoalSeqs = make(map[string]int64, len(tick.goals))

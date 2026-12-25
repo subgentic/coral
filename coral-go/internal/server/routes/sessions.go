@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -69,6 +70,7 @@ type SessionsHandler struct {
 	bs                *board.Store
 	touches           *operatortouch.Recorder // the Operator's touches of agents, counted for the Analytics tab (#11225); nil: not recorded
 	cfg               *config.Config
+	pendingKey        atomic.Pointer[[]byte] // the secret of the pending review keys, once read (pending_reviews_feed.go)
 	terminal          ptymanager.SessionTerminal
 	jsonl             *jsonl.SessionReader
 	backend           ptymanager.TerminalBackend // nil = use tmux directly
