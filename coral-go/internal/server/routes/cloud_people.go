@@ -106,7 +106,18 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := time.Now()
-	ps, err := h.bs.HubPeopleAll(ctx, time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UTC().Format(time.RFC3339))
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UTC().Format(time.RFC3339)
+	scope, readable := h.callerScopeOf(r) // task #29404: a person who holds grants on some teams reads the people of those teams only (and their own key), never the whole computer's
+	if !readable {
+		errInternalServer(w, "could not read the names")
+		return
+	}
+	var ps []board.HubPerson
+	if scope.all {
+		ps, err = h.bs.HubPeopleAll(ctx, today)
+	} else {
+		ps, err = h.bs.HubPeopleOnBoards(ctx, today, scope.list())
+	}
 	if err != nil {
 		errInternalServer(w, "could not read the names")
 		return
@@ -157,7 +168,22 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 	for _, v := range out {
 		hub = append(hub, hubPersonView{Key: v.Key, Name: v.Name, From: v.From, Kind: v.Kind, N: v.N})
 	}
+	if !scope.all && !hasPersonKey(hub, me) { // the caller's own key stays, so the dashboard can say who "me" is, even before they have done anything on a team of the grant
+		if l, ok := links[viewer.LinkID]; ok {
+			from, kind := linkFrom(l)
+			hub = append(hub, hubPersonView{Key: me, From: from, Kind: kind, N: perLink[viewer.LinkID] + 1})
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"me": me, "people": hub})
+}
+
+func hasPersonKey(ps []hubPersonView, key string) bool {
+	for _, p := range ps {
+		if p.Key == key {
+			return true
+		}
+	}
+	return false
 }
 
 // SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone, a Coral Hub person too (in place of the email); "" forgets the name.
