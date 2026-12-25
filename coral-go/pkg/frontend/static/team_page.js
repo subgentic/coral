@@ -227,7 +227,15 @@ function buildMore() {
 const BOARD_ACTIONS = ['mb-export-btn', 'mb-pause-btn', 'mb-select-btn', 'mb-delete-btn'];
 function adoptBoardActions() {
     const menu = $('team-page-more-menu'); if (!menu) return;
-    for (const id of BOARD_ACTIONS) { const b = $(id); if (b && b.parentElement !== menu) { b.dataset.home = b.parentElement ? b.parentElement.id : ''; menu.append(b); } }
+    // Keep the Stop group immediately before Delete so the next status read
+    // doesn't have to rebuild unchanged actions to put them back in order.
+    const stop = menu.querySelector('.team-more-stop-sep');
+    for (const id of BOARD_ACTIONS) {
+        const b = $(id);
+        if (!b || b.parentElement === menu) continue;
+        b.dataset.home = b.parentElement ? b.parentElement.id : '';
+        menu.insertBefore(b, id === 'mb-delete-btn' ? null : stop);
+    }
     const pause = $('mb-pause-btn'); if (pause) { const asleepWord = /^Wake/.test(pause.textContent); pause.hidden = asleepWord; const pn = $('mb-pause-note'); if (pn) pn.hidden = asleepWord; } // while the team sleeps its Sleep item is the Wake team (#16394)
     // what Pause board does, in words under it (Mobile tester, #10008): a title is no help on a phone
     if (pause && !$('mb-pause-note')) { const n = el('span', 'menu-note', /^Resume/.test(pause.textContent) ? 'Agents get messages again when you resume.' : 'Agents stop receiving new messages until you resume.'); n.id = 'mb-pause-note'; pause.after(n); pause.setAttribute('aria-describedby', 'mb-pause-note'); }

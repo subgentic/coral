@@ -90,12 +90,21 @@ const S = "(window.__coralStatic || '/static/')";
             await ev(`document.getElementById('churn-rows').remove(); document.getElementById('agentic-panel-board').hidden = true; document.getElementById('agentic-panel-board').style.display = 'none'; true`);
 
             // 3. the team page's header, whose status is read again
-            await ev(`window.openTeamPage('${B}', { tab: 'agents' }); true`);
+            // A fast first status read can repair the order before the idle snapshot.
+            // Track the Stop button from the first draw through board action adoption.
+            await ev(`window.__removedStops = 0;
+                window.__stopObserver = new MutationObserver(records => {
+                    for (const r of records) for (const node of r.removedNodes)
+                        if (node.dataset?.stop === 'kill') window.__removedStops++;
+                });
+                window.__stopObserver.observe(document.getElementById('team-page-view'), { childList: true, subtree: true });
+                window.openTeamPage('${B}', { tab: 'agents' }); true`);
             await waitFor(`!!document.querySelector('#team-page-more-menu [data-stop="kill"]') && document.getElementById('team-page-status')?.textContent !== undefined`, `${w}: the team page`, 10000);
             await waitFor(`(() => { const n = document.querySelectorAll('#team-page-head *').length, same = window.__headN === n; window.__headN = n; return same; })()`, `${w}: the header is drawn`, 5000);
             await count('#team-page-more-menu');
             for (let i = 0; i < 6; i++) await ev(`document.dispatchEvent(new CustomEvent('coral:team-archived-changed')); new Promise(r => setTimeout(() => r(true), 60))`);
             const menu = await counted();
+            check(await ev('window.__stopObserver.disconnect(); window.__removedStops === 0'), `${w} More menu: attaching board actions keeps the original Stop button`);
             console.log(`MEASURE ${w} More menu: ${menu.n} records for 6 reads of the status ${JSON.stringify(menu.by)}`);
             check(menu.n === 0, `${w} More menu: the same items are not built again (${menu.n} records)`);
         }

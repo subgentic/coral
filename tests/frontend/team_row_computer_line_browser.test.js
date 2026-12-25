@@ -43,6 +43,10 @@ const SERVERS = [
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev, 'startup', 'liveList', 'settings');
             await ev(`document.documentElement.setAttribute('data-theme', '${theme}'); localStorage.clear(); true`);
             await scene(false);
+            // The lazy awake count takes width from the team name. Measure both
+            // layouts with the counts present so the long name wraps the same way.
+            await waitFor(`[...document.querySelectorAll('.desktop-team-row .desktop-team-count')].filter(n => n.getClientRects().length).length === 3`, tag + ' awake counts');
+            await ev('document.fonts.ready.then(() => true)');
             const off = await rows();
             check(`${tag}: Show computer off: no computer line`, off.length === 3 && off.every(r => !r.hasLine), JSON.stringify(off));
             await scene(true);
