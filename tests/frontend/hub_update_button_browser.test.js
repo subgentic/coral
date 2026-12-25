@@ -16,7 +16,13 @@ const { coralReady } = require('./helpers/wait');
         await ev(`(() => { const R = window.fetch; window.__calls = []; window.__reply = {}; window.__after = {}; window.__checked = {}; window.__sent = [];
             const json = (b, s = 200) => Promise.resolve(new Response(JSON.stringify(b), { status: s, headers: { 'content-type': 'application/json' } }));
             window.fetch = (u, o = {}) => { const url = new URL(String(u), location.origin), p = url.pathname, method = (o.method || 'GET').toUpperCase();
-                if (p === '/api/servers') return json({ servers: [{ id: 'm1', label: 'Alpha', online: true, access_mode: 'launch', local_mode: 'launch', created_at: '2026-10-01T00:00:00Z', last_seen: '2026-10-20T08:00:00Z' }] });
+                if (p === '/api/servers') return json({ servers: [
+                    { id: 'm1', label: 'Alpha', online: true, access_mode: 'launch', local_mode: 'launch', created_at: '2026-10-01T00:00:00Z', last_seen: '2026-10-20T08:00:00Z' },
+                    { id: 'm2', label: 'Shared Box', online: true, shared: true, owner: false, effective_mode: 'launch', created_at: '2026-10-01T00:00:00Z', last_seen: '2026-10-20T08:00:00Z' },
+                    { id: 'm3', label: 'Interact Box', online: true, access_mode: 'interact', local_mode: 'launch', created_at: '2026-10-01T00:00:00Z', last_seen: '2026-10-20T08:00:00Z' },
+                    { id: 'm4', label: 'Offline Box', online: false, access_mode: 'launch', local_mode: 'launch', created_at: '2026-10-01T00:00:00Z', last_seen: '2026-10-20T08:00:00Z' },
+                    { id: 'm5', label: 'Org Box', online: true, owner: false, access_mode: 'launch', local_mode: 'launch', effective_mode: 'launch', created_at: '2026-10-01T00:00:00Z', last_seen: '2026-10-20T08:00:00Z' },
+                ] });
                 let m = /^\\/api\\/remote\\/([^/]+)\\/api\\/system\\/update$/.exec(p);
                 if (m) { window.__calls.push('STATUS ' + m[1]); const r = (window.__checked[m[1]] && window.__after[m[1]]) || window.__reply[m[1]]; return r ? json(r, 200) : json({}, 404); }
                 m = /^\\/api\\/remote\\/([^/]+)\\/api\\/system\\/update\\/check-hub$/.exec(p);
@@ -25,12 +31,70 @@ const { coralReady } = require('./helpers/wait');
                 if (m) { window.__calls.push('RELAUNCH ' + m[1]); return json({ ok: true, operation: 'op' }, 202); }
                 return R(u, o); };
             const host = document.createElement('div'); host.id = 'ub-host'; document.body.appendChild(host); return true; })()`);
-        await ev(`import(${S} + 'state.js').then(m => { m.state.hub = true; m.state.servers = [{ id: 'm1', status: 'online', update: 'available', latest_coral: '1.4.131', coral_version: '1.4.100' }]; return true; })`);
+        await ev(`import(${S} + 'state.js').then(m => { m.state.hub = true; m.state.servers = [
+            { id: 'm1', status: 'online', update: 'available', latest_coral: '1.4.131', coral_version: '1.4.100' },
+            { id: 'm2', status: 'online', owner: false, shared: true, effective_mode: 'launch', update: 'available', latest_coral: '1.4.131', coral_version: '1.4.100' },
+            { id: 'm3', status: 'online', update: 'available', latest_coral: '1.4.131', coral_version: '1.4.100' },
+            { id: 'm4', status: 'offline', update: 'available', latest_coral: '1.4.131', coral_version: '1.4.100' },
+            { id: 'm5', status: 'online', owner: false, effective_mode: 'launch', update: 'available', latest_coral: '1.4.131', coral_version: '1.4.100' },
+        ]; return true; })`);
         await ev(`import(${S} + 'servers.js').then(m => m.renderServersInto(document.getElementById('ub-host'), { source: 'cloud' }))`);
-        // the table's version cell shows a plain mark (a row has one action: it opens the page); the Update button is on the computer's page
-        await waitFor(`!!document.querySelector('#ub-host .server-update-badge')`, 'the update mark is on the row', 8000);
-        assert.equal(await ev(`document.querySelector('#ub-host tr.cs-row .server-update-badge').tagName`), 'SPAN', 'the row shows a mark, not a second button');
-        await ev(`document.querySelector('#ub-host .cs-toggle').click(); true`);
+        const rowUpdate = '#ub-host tr.cs-row[data-id="m1"] button.server-update-badge';
+        await waitFor(`!!document.querySelector('${rowUpdate}')`, 'Update is actionable on the online Launch owner row', 8000);
+        // Desktop gating: only online Launch owner gets a button; shared/owner:false/Interact/offline rows stay plain SPAN marks
+        const tags = await ev(`Object.fromEntries(['m1', 'm2', 'm3', 'm4', 'm5'].map(id => { const el = document.querySelector('#ub-host tr.cs-row[data-id="' + id + '"] .server-update-badge'); return [id, { tag: el?.tagName || null, aria: el?.getAttribute('aria-label') || '' }]; }))`);
+        assert.equal(tags.m1.tag, 'BUTTON', 'm1 (online Launch owner) has Update button in list');
+        assert.equal(tags.m1.aria, 'Update available: 1.4.131. Update this computer (Alpha)', 'm1 list Update button aria-label carries the notice and accessible computer name');
+        assert.equal(tags.m2.tag, 'SPAN', 'm2 (shared Launch non-owner) stays a read-only mark');
+        assert.equal(tags.m3.tag, 'SPAN', 'm3 (online Interact owner) stays a read-only mark');
+        assert.equal(tags.m4.tag, 'SPAN', 'm4 (offline Launch owner) stays a read-only mark');
+        assert.equal(tags.m5.tag, 'SPAN', 'm5 (explicit owner:false Launch team/org row) stays a read-only mark');
+        const desktopBox = await ev(`(() => { const b = document.querySelector('${rowUpdate}'), r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right), vw: innerWidth, over: document.documentElement.scrollWidth - innerWidth }; })()`);
+        assert.ok(desktopBox.w > 0 && desktopBox.h > 0 && desktopBox.right <= desktopBox.vw && desktopBox.over <= 0, 'desktop row Update button fits without overflow: ' + JSON.stringify(desktopBox));
+        await ev(`window.__reply.m1 = { enabled: true, installed: '1.4.100', state: 'staged', hub_state: 'staged', staged: { version: '1.4.131', verified: true, staged_at: '2026-11-04T08:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'ack-1', restarts: [{ session_id: 's1', name: 'Dev', state: 'working' }] } }; true`);
+        await ev(`document.querySelector('${rowUpdate}').click(); true`);
+        await waitFor(`document.getElementById('update-confirm-modal')?.checkVisibility()`, 'desktop row opens the confirmation', 6000);
+        assert.ok(await ev(`window.__calls.includes('STATUS m1') && window.__calls.every(c => c === 'STATUS m1')`), 'only check this computer before confirmation');
+        assert.ok(await ev(`!!document.querySelector('${rowUpdate}')`), 'row click leaves the list in place');
+        await ev(`document.getElementById('update-confirm-modal').style.display = 'none'; window.__calls.length = 0; true`);
+
+        // Keyboard activation on the row Update button (Enter and Space) opens the confirmation without leaving the list
+        for (const [key, code, text] of [['Enter', 'Enter', '\r'], [' ', 'Space', ' ']]) {
+            await ev(`document.querySelector('${rowUpdate}').focus(); true`);
+            assert.equal(await ev(`document.activeElement === document.querySelector('${rowUpdate}')`), true, `${code}: focus is on row Update button`);
+            await client.Input.dispatchKeyEvent({ type: 'keyDown', key, code, text });
+            await client.Input.dispatchKeyEvent({ type: 'keyUp', key, code });
+            await waitFor(`document.getElementById('update-confirm-modal')?.checkVisibility()`, `${code} on row opens the confirmation`, 6000);
+            assert.ok(await ev(`window.__calls.includes('STATUS m1') && window.__calls.every(c => c === 'STATUS m1')`), `${code} only checks status before confirmation`);
+            assert.ok(await ev(`!!document.querySelector('${rowUpdate}')`), `${code} leaves the list in place`);
+            await ev(`document.getElementById('update-confirm-modal').style.display = 'none'; window.__calls.length = 0; true`);
+        }
+
+        // Explicit owner:false Launch team/org row (m5) also keeps Update passive on its machine page
+        await ev(`document.querySelector('#ub-host tr.cs-row[data-id="m5"] .cs-toggle').click(); true`);
+        await waitFor(`!!document.querySelector('#ub-host .servers-page[data-id="m5"] .server-update-badge')`, 'm5 machine page shows passive mark', 6000);
+        assert.equal(await ev(`document.querySelector('#ub-host .servers-page[data-id="m5"] .server-update-badge').tagName`), 'SPAN', 'm5 page keeps Update passive for explicit owner:false');
+        await ev(`document.getElementById('servers-back').click(); true`);
+        await waitFor(`!!document.querySelector('${rowUpdate}')`, 'back to Computers list from m5', 6000);
+
+        // 390px mobile viewport: touch-sized Update button on row, no overflow, click opens confirmation without leaving list
+        await Emulation.setDeviceMetricsOverride({ width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await Emulation.setTouchEmulationEnabled({ enabled: true, maxTouchPoints: 5 });
+        await ev(`import(${S} + 'cloud_server_view.js').then(m => { m.serverView.render(); return true; })`);
+        await waitFor(`!!document.querySelector('${rowUpdate}')`, '390px row Update button renders', 6000);
+        const mobileBox = await ev(`(() => { const b = document.querySelector('${rowUpdate}'), r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right), vw: innerWidth, over: document.documentElement.scrollWidth - innerWidth }; })()`);
+        assert.ok(mobileBox.h >= 44 && mobileBox.w >= 44, '390px row Update button meets 44px touch target: ' + JSON.stringify(mobileBox));
+        assert.ok(mobileBox.left >= 0 && mobileBox.right <= mobileBox.vw && mobileBox.over <= 0, '390px row Update button fits inside viewport with no overflow: ' + JSON.stringify(mobileBox));
+        await ev(`document.querySelector('${rowUpdate}').click(); true`);
+        await waitFor(`document.getElementById('update-confirm-modal')?.checkVisibility()`, '390px row opens the confirmation', 6000);
+        assert.ok(await ev(`window.__calls.includes('STATUS m1') && window.__calls.every(c => c === 'STATUS m1')`), '390px only checks status before confirmation');
+        assert.ok(await ev(`!!document.querySelector('${rowUpdate}')`), '390px row click leaves the list in place');
+        await ev(`document.getElementById('update-confirm-modal').style.display = 'none'; window.__calls.length = 0; true`);
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Emulation.setTouchEmulationEnabled({ enabled: false });
+        await ev(`import(${S} + 'cloud_server_view.js').then(m => { m.serverView.render(); return true; })`);
+        await waitFor(`!!document.querySelector('#ub-host tr.cs-row[data-id="m1"] .cs-toggle')`, 'back to desktop list', 6000);
+        await ev(`document.querySelector('#ub-host tr.cs-row[data-id="m1"] .cs-toggle').click(); true`);
         await waitFor(`!!document.querySelector('#ub-host .servers-page button.server-update-badge')`, 'the Update button is on the computer page', 8000);
         assert.equal(await ev(`document.querySelector('#ub-host .servers-page .server-update-badge').tagName`), 'BUTTON', 'the badge is a button, not a link');
         const press = () => ev(`document.querySelector('#ub-host .servers-page .server-update-badge').click(); true`);

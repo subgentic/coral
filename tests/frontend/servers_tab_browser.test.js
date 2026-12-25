@@ -227,14 +227,14 @@ const contrast = (a, b) => {
         assert.match(rowInfo.m3.meta, /\bago$/, `m3: offline shows when it was last seen in its facts (${rowInfo.m3.meta})`); assert.equal(rowInfo.m3.said, 1, 'under the one word Last seen, once, not again under the facts (#9798)'); assert.equal(rowInfo.m1.said, 1, 'online or not, the same one fact');
         assert.deepEqual([rowInfo.m4.version, rowInfo.m4.agents], ['—', '2'], 'm4: a dash when the version is unknown');
         const notice = { m1: 'Update required: this Coral (1.4.2) is too old for some Coral Hub features. Update to 1.5.0.', m2: 'Update available: 1.5.0' };
-        for (const [id, level] of [['m1', 'required'], ['m2', 'available']]) {
+        for (const [id, level, actionable] of [['m1', 'required', true], ['m2', 'available', false]]) {
             assert.equal(rowInfo[id].badges.length, 1, `${id}: one update badge`);
             const b = rowInfo[id].badges[0];
             assert.equal(b.cls, `chip server-update-badge server-update-${level}`);
-            // the table's version cell shows the notice as a plain mark (a row has one action, opening the computer's page, where the Update button is; #13258, the Orchestrator's decision)
-            assert.equal(b.tag, 'SPAN', `${id}: a plain mark, not a link or a button`);
-            assert.ok(!b.href && !b.interactive, `${id}: the mark is not an action`);
-            assert.equal(b.title, notice[id], `${id}: the tip is the notice`);
+            // Online Launch owners (m1 after picking Launch) get an actionable Update button in the list; View/Interact/offline/shared rows stay a plain mark (#29361).
+            assert.equal(b.tag, actionable ? 'BUTTON' : 'SPAN', `${id}: ${actionable ? 'actionable Update button for online Launch owner' : 'plain mark for View row'}`);
+            assert.ok(!b.href && b.interactive === actionable, `${id}: interactive=${actionable}`);
+            assert.equal(b.title, actionable ? `${notice[id]}. Update this computer from here.` : notice[id], `${id}: the tip is the notice`);
             assert.match(b.text, level === 'required' ? /^Update required/ : /^Update available/, `${id}: the mark says it in words`);
             assert.ok(b.inVersion, `${id}: badge sits in the Coral column`);
         }
