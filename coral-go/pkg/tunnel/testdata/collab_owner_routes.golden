@@ -168,7 +168,7 @@ D owner-only GET /api/artifacts/{hex64}/private
 D owner-only GET /api/artifacts/{hex64}/trust-preview
 D owner-only GET /api/away
 D owner-only GET /api/board/{project}/guide-roster
-D owner-only GET /api/board/{project}/lifecycle-log
+A owner-only GET /api/board/{project}/lifecycle-log
 D owner-only GET /api/board/{project}/orchestrator-grant
 D owner-only GET /api/chief
 D owner-only GET /api/custom-models

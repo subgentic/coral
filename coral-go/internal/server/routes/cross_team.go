@@ -244,7 +244,12 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 			// the organisation: hubOwnerRequest) may set them through the settings route, as through the four switch routes, under the same local lock, the same rate limit, a record naming the hub user and a
 			// notice on the board. The table's owner route has refused everyone else already; it is checked again here because these settings decide what Coral types into every agent.
 			hubID = hubOwnerRequest(r)
-			if !hubID.IsActualOwner() { // a server collaborator changes the board's other settings (health, roles_only, goals_need_approval, tasks_need_approval, max_open_goals, goals_remind_min; task #28860): cross_team_*, require_goal and goal_requests decide what Coral types into every agent and who may ask this team for work, and stay the owner's own
+			// A server collaborator changes the board's other settings (health, roles_only, goals_need_approval, tasks_need_approval, max_open_goals, goals_remind_min; task #28860) and, since
+			// "server_collab_governance/1" (task #29428), its two goal rules: require_goal and goal_requests, under the same local lock, the same rate limit and a record, an Activity row and a notice
+			// that name them as collab:<id>. A body that names any cross_team_* setting is refused whole: the links between teams and accounts are the owner's own.
+			touchesLinks := body.CrossTeamMessaging != nil || body.CrossTeamServers != nil || body.CrossTeamArtifacts != nil || body.CrossTeamAllowed != nil
+			collabRules := hubID.Owner && hubID.Collab && hubID.HubUserID != "" && !touchesLinks
+			if !hubID.IsActualOwner() && !collabRules {
 				writeError(w, http.StatusForbidden, "owner_only", "only the owner of this computer can change cross-team settings through Coral Hub")
 				return
 			}
@@ -852,7 +857,15 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 		edits = append(edits, board.HubSettingsEdit{Field: "cross_team_servers", Old: strings.Join(before.CrossTeamServers, ","), New: strings.Join(after.CrossTeamServers, ",")})
 	}
 	ctx := context.WithoutCancel(r.Context())
-	if err := h.bs.RecordHubSettingsChange(ctx, project, id.Pseudo, id.HubUserID, r.Method, r.URL.Path, hubOperatorUser(r) == "", switches, edits); err != nil {
+	who, whoID := id.Pseudo, id.HubUserID
+	if id.Collab { // a server collaborator's change (require_goal, goal_requests: task #29428) is recorded as theirs, by their own id, in the Operator-actions row and in the board's settings log
+		whoID = "collab:" + id.HubUserID
+		who = whoID
+		for i := range edits {
+			edits[i].Actor = whoID
+		}
+	}
+	if err := h.bs.RecordHubSettingsChange(ctx, project, id.Pseudo, whoID, r.Method, r.URL.Path, hubOperatorUser(r) == "", switches, edits); err != nil {
 		slog.Warn("[cloud] Coral Hub's change of cross-team settings was not recorded and is undone", "board", project, "error", err)
 		undo := board.BoardSettingsUpdate{}
 		if u.CrossTeamMessaging != nil {
@@ -898,7 +911,14 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 		case "goal_requests":
 			what = "whether other teams may ask it to create a task for a goal"
 		}
+		if id.Collab {
+			notices = append(notices, textCollabSettingsNotice(id.HubUserID, what))
+			continue
+		}
 		notices = append(notices, textHubSettingsNotice(id.Pseudo, what))
+	}
+	if id.Collab && len(edits) > 0 { // and a row of the Operator's Activity under their own id, as their other writes have (task #28999); nothing for the owner
+		noteCollabAction("team_rules", project, project, "Team rules", "", r)
 	}
 	for _, n := range notices {
 		if _, err := h.bs.PostHubNotice(ctx, project, n); err != nil {
@@ -908,7 +928,7 @@ func (h *BoardHandler) recordHubSettings(w http.ResponseWriter, r *http.Request,
 	if len(notices) > 0 && h.notifyFn != nil {
 		h.notifyFn(project)
 	}
-	slog.Info("[cloud] Coral Hub's owner changed cross-team settings", "board", project, "switches", len(switches), "edits", len(edits), "hub_user", id.Pseudo)
+	slog.Info("[cloud] cross-team settings or goal rules were changed through Coral Hub", "board", project, "switches", len(switches), "edits", len(edits), "by", who)
 	return true
 }
 

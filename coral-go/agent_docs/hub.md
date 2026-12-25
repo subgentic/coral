@@ -149,6 +149,19 @@ A diff where only the reviews changed: one of the two was decided, then the last
 - A server collaborator, a guide, any other Hub user, a feed with only a tier, a `?feed=hub` connection that did not come through the tunnel, a dashboard and an agent get no `pending_reviews` key at all. A connector older than this ignores `hub_owner_feed` and serves an ordinary feed, so its first frame has no key ("unsupported").
 
 
+### People invited to a server: goal rules and the lifecycle log (`server_collab_governance/1`)
+
+A Coral that lists `server_collab_governance/1` in `Hello.Capabilities` serves a server collaborator (the stream's `server_collab_id` and `collab_epoch`) on two more things. A Coral without it answers both `403 owner_only`, so offer them to a collaborator only where the capability is listed. There is no switch of its own on the computer: a collaborator the owner gave Launch has them, under the limits the computer already has.
+
+1. **The two goal rules.** `PUT /api/board/{project}/settings` with `require_goal` or `goal_requests` (Launch). The body may also carry the settings a collaborator could already change. A body that names any `cross_team_*` setting is refused whole, `403 owner_only`.
+   - The computer's own lock applies as it does to the owner through the Hub: `403 hub_changes_off` when "Coral Hub may change cross-team settings" is off or cannot be read, and `429 hub_switch_rate_limited` over the limit.
+   - The change is recorded as the collaborator's: `collab:<id>` in the team's settings log and in the Operator-actions row, a `collab_action` row (`team_rules`) in the owner's Activity, and a notice on the team's board that says a server collaborator, not the Operator, made it.
+2. **The lifecycle log.** `GET /api/board/{project}/lifecycle-log` (Launch): what agents did to the team's agents. A collaborator gets every row without its `note`, no row that names the owner's Chief team, and `403 owner_only` for the Chief team's own log. When the computer cannot read which team is Chief's, a collaborator gets `403 owner_only`.
+
+What stays the owner's own, with this capability too: the four `/cross-team/` switch routes, `/orchestrator-grant`, `/guide-roster`, `/keep-full-access`, a file's `/private` and `/comments/lock`, and writing a working-mode preset (a preset is text for agents and has no author yet).
+
+Revocation is the stream's: a request with an epoch below the collaborator's floor never reaches the computer.
+
 ### People invited to a server: Analytics, Resources, Queues, Automations (`server_collab_areas/1`)
 
 A Coral that lists `server_collab_areas/1` in `Hello.Capabilities` serves a server collaborator (a person the owner invited, sent as the stream's `server_collab_id` and `collab_epoch`) on the routes below, and on no other route of these four areas. A Coral without it answers a collaborator `403 owner_only` on the reads, as before, so offer these tabs to a collaborator only where the capability is listed. The list of `/1` never changes: a later addition gets its own capability.

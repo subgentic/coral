@@ -147,7 +147,8 @@ func (s *Store) LastSwitchChanges(ctx context.Context, project string) (map[stri
 }
 
 // HubSettingsEdit is one edit of a board setting that is not a switch (the list of who may message the board, the servers it accepts), as the settings log shows it.
-type HubSettingsEdit struct{ Field, Old, New string }
+// Actor, when set, is who the edit's log row names instead of the hub user: a server collaborator's "collab:<id>" (task #29428).
+type HubSettingsEdit struct{ Field, Old, New, Actor string }
 
 // RecordHubSettingsChange records a change of cross-team settings that Coral Hub's owner made through the settings route (#7329), in ONE transaction: the Operator-actions row when recordAction (hub user, method, path,
 // board), a switch log row for each switch that moved, and an edit log row for each edit, the hub user named in them all. If any of it cannot be written nothing is, and the caller undoes the change.
@@ -169,8 +170,12 @@ func (s *Store) RecordHubSettingsChange(ctx context.Context, project, hubUser, h
 			}
 		}
 		for _, e := range edits {
+			actor := hubUser
+			if e.Actor != "" {
+				actor = e.Actor
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO board_settings_log (board_id, at, kind, actor, field, old_value, new_value) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				project, nowUTC(), LogEdit, hubUser, e.Field, e.Old, e.New); err != nil {
+				project, nowUTC(), LogEdit, actor, e.Field, e.Old, e.New); err != nil {
 				return err
 			}
 		}

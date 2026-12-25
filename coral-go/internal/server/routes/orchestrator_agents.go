@@ -240,6 +240,26 @@ func (h *SessionsHandler) LifecycleLog(w http.ResponseWriter, r *http.Request) {
 	if !operatorWrites(w, r, "read what agents did to a board's agents") {
 		return
 	}
+	// A server collaborator reads the log too ("server_collab_governance/1", task #29428), less what is not theirs to read (lifecycle_log_collab.go).
+	collabID, collab := collabCaller(r)
+	chief := ""
+	if collab {
+		settings, serr := h.ss.GetSettings(r.Context())
+		var refused bool
+		if chief, refused = collabLifecycleScope(settings, serr, chi.URLParam(r, "project"), func(id string) (string, error) {
+			b, err := h.bs.GetBoard(r.Context(), id)
+			if errors.Is(err, board.ErrBoardNotFound) || (err == nil && b == nil) {
+				return "", nil // a team with no label of its own: its id is its name
+			}
+			if err != nil {
+				return "", err
+			}
+			return b.Label, nil
+		}); refused {
+			writeError(w, http.StatusForbidden, "owner_only", "only the owner of this computer reads this team's log")
+			return
+		}
+	}
 	rows, err := h.bs.LifecycleLog(r.Context(), chi.URLParam(r, "project"), 100)
 	if err != nil {
 		errInternalServer(w, "could not read the log")
@@ -247,6 +267,10 @@ func (h *SessionsHandler) LifecycleLog(w http.ResponseWriter, r *http.Request) {
 	}
 	if rows == nil {
 		rows = []board.LifecycleEntry{}
+	}
+	if collab {
+		rows = collabLifecycleRows(rows, chief)
+		slog.Info("[cloud] a server collaborator read a team's lifecycle log", "board", chi.URLParam(r, "project"), "by", "collab:"+collabID, "rows", len(rows))
 	}
 	for i := range rows { // the session id a finished launch row keeps for the live cap is bookkeeping, never a sentence for a person (#13903)
 		if strings.HasPrefix(rows[i].Note, board.LaunchedSessionNotePrefix) {
