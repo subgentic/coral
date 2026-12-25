@@ -318,7 +318,8 @@ func (h *BoardHandler) artifactOnBoard(ctx context.Context, digest, project stri
 
 // GuideRoster: GET and PUT /api/board/{project}/guide-roster. Which name goes with which guide, in the text agents read: the Operator's or, through Coral Hub, the owner's; a server collaborator's too
 // ("server_collab_governance/1", task #29451), under the same checks of the list, told to the team and recorded under their own id. The roster gives nobody access: a guide reaches a team by their own Hub grant.
-// PUT body: {"roster": {"hub-user-<8 hex>": "Name"}} (the whole roster; at most 20; no @, link or address in a name).
+// PUT body: {"roster": {"hub-user-<8 hex>": "Name"}} (the whole roster; at most 20; no @, link or address in a name). If-Match names the revision the save replaces: a server collaborator's save
+// must carry it (428 precondition_required without, task #29484); a stale one is 412 stale_revision, a malformed one 400.
 func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) {
 		return
@@ -336,17 +337,30 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 		writeGuideRoster(w, roster)
 		return
 	}
+	revisions, ok := ifMatchRevision(r)
+	if !ok {
+		errBadRequest(w, `If-Match must be one revision as the roster's read answered it: 64 lowercase hex digits, in quotes or not`)
+		return
+	}
+	// A server collaborator's save always names the roster it replaces (task #29484, Hub #380020): without If-Match it is refused before the body is read, with the current revision and no name,
+	// so their write can never overwrite a change they did not see. The Operator's and the owner's save without one stays as before revisions existed.
+	if _, collab := collabCaller(r); collab && len(revisions) == 0 {
+		current, err := h.bs.GetGuideRoster(r.Context(), project)
+		if err != nil {
+			errInternalServer(w, "could not read the roster")
+			return
+		}
+		rev := board.GuideRosterRevision(current)
+		w.Header().Set("ETag", `"`+rev+`"`)
+		writeErrorWith(w, http.StatusPreconditionRequired, "precondition_required", map[string]any{"revision": rev})
+		return
+	}
 	var in struct {
 		Roster map[string]string `json:"roster"`
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGuideBody)
 	if err := decodeJSONStrict(r, &in); err != nil || in.Roster == nil {
 		errBadRequest(w, `send {"roster": {"hub-user-<8 hex>": "Name"}}`)
-		return
-	}
-	revisions, ok := ifMatchRevision(r)
-	if !ok {
-		errBadRequest(w, `If-Match must be one revision as the roster's read answered it: 64 lowercase hex digits, in quotes or not`)
 		return
 	}
 	// priorRoster is what the Orchestrator is told changed (#13221): the roster this write replaced, read with the write.
@@ -380,7 +394,7 @@ func writeGuideRoster(w http.ResponseWriter, roster map[string]string) {
 
 var guideRevisionRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
-// ifMatchRevision is the revision a PUT's If-Match names, without its quotes or weak mark: none when the header is absent (the write is then unconditional, as before revisions existed).
+// ifMatchRevision is the revision a PUT's If-Match names, without its quotes or weak mark: none when the header is absent (the Operator's or the owner's write is then unconditional, as before revisions existed; a server collaborator's is refused 428 by the handler).
 // ok is false for anything that is not one revision of the exact form: several values, "*", another length or alphabet.
 func ifMatchRevision(r *http.Request) (revisions []string, ok bool) {
 	lines := r.Header.Values("If-Match")

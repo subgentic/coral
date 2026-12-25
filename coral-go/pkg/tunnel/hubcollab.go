@@ -31,8 +31,10 @@ const CapServerCollabControls = "server_collab_controls/1"
 
 // CapServerCollabGovernance is the capability "server_collab_governance/1" in Hello.Capabilities (task #29428): on this Coral a server collaborator at Launch changes a team's two goal rules
 // (require_goal, goal_requests) through PUT /api/board/{project}/settings, recorded under collab:<id> in the board's settings log, the Operator's Activity and a notice on the board, and reads a
-// team's lifecycle log (GET /api/board/{project}/lifecycle-log) without its notes and without the Operator's own Chief team. A Coral without it answers both 403 owner_only to a collaborator. It
-// opens nothing else: the cross-team links and switches, the Orchestrator's access, the guide roster, "keep full access", private files and locked comments stay the owner's own.
+// team's lifecycle log (GET /api/board/{project}/lifecycle-log) without its notes and without the Operator's own Chief team, and reads and changes the names a team's agents read for its guides
+// (GET and PUT /api/board/{project}/guide-roster, task #29451), recorded the same way; that PUT must carry If-Match with the revision the read answered (428 precondition_required without it, 412
+// stale_revision when the roster changed since, task #29484). A Coral without it answers all of these 403 owner_only to a collaborator. It opens nothing else: the cross-team links and switches, the
+// Orchestrator's access, "keep full access", private files and locked comments stay the owner's own.
 const CapServerCollabGovernance = "server_collab_governance/1"
 
 // CapServerCollabWorkspace is the capability "server_collab_workspace/1" in Hello.Capabilities (task #29436, Hub #29389 Slice F1): on this Coral a server collaborator's launch may also make a team (up to 20
@@ -108,7 +110,7 @@ var collabDeniedPrefixes = []string{
 
 // "/lifecycle-log" is NOT here since "server_collab_governance/1" (task #29428): a read, stamped so that the handler can leave out what is not a collaborator's to read.
 // "/guide-roster" is NOT here either (task #29451, same capability): the names a team's agents read for its guides grant nobody anything, and a collaborator's change of them is told and
-// recorded under their own id.
+// recorded under their own id. Their PUT must name the revision it replaces in If-Match (task #29484).
 var collabDeniedParts = []string{"/orchestrator-grant", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
 	// "/working-mode/presets" is NOT here (task #29372, Security's #29370 finding 6): a preset is instruction text for agents with no author on it, the owner's alone, and the handler says so. The one preset
 	// route a guest reaches is POST at Interact (an OwnerSees route); a collaborator on it is stamped so that refuseCollabInstructions answers 403 owner_only. Unstamped, a collaborator was downgraded to an

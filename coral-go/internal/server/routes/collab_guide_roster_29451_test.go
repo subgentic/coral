@@ -43,6 +43,16 @@ func rosterEnv(t *testing.T) (*BoardHandler, http.Handler) {
 	return h, r
 }
 
+// collabPut is a stamped collaborator's PUT of the roster that names the revision the roster has now (task #29484: their save must carry If-Match).
+func collabPut(t *testing.T, h *BoardHandler) *http.Request {
+	t.Helper()
+	current, err := h.bs.GetGuideRoster(context.Background(), "gr")
+	require.NoError(t, err)
+	r := collabReq(t, "PUT", rosterPath, collabOne)
+	r.Header.Set("If-Match", `"`+board.GuideRosterRevision(current)+`"`)
+	return r
+}
+
 func rosterOf(t *testing.T, body []byte) map[string]string {
 	t.Helper()
 	var out struct {
@@ -65,7 +75,7 @@ func TestACollaboratorChangesTheGuidesNamesAndIsNamedForIt(t *testing.T) {
 	assert.Equal(t, map[string]string{"hub-user-aaaa1111": "Ada"}, rosterOf(t, w.Body.Bytes()))
 	assert.Empty(t, collabActivityRows(t, h.bs), "a read is no row")
 
-	w = hubCall(t, router, collabReq(t, "PUT", rosterPath, collabOne), `{"roster":{"hub-user-aaaa1111":"Grace","hub-user-bbbb2222":"Linus"}}`)
+	w = hubCall(t, router, collabPut(t, h), `{"roster":{"hub-user-aaaa1111":"Grace","hub-user-bbbb2222":"Linus"}}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	stored, err := h.bs.GetGuideRoster(ctx, "gr")
 	require.NoError(t, err)
@@ -130,7 +140,7 @@ func TestACollaboratorsRosterWriteIsCheckedAndOthersAreRefused(t *testing.T) {
 		"no roster":           `{}`,
 		"an unknown field":    `{"roster":{},"cross_team_messaging":true}`,
 	} {
-		w := hubCall(t, router, collabReq(t, "PUT", rosterPath, collabOne), body)
+		w := hubCall(t, router, collabPut(t, h), body)
 		assert.Equal(t, http.StatusBadRequest, w.Code, name+": "+w.Body.String())
 		unchanged(name)
 	}
@@ -246,8 +256,8 @@ func TestAStaleRosterSaveIsRefusedWithTheCurrentRevisionAndNoRecord(t *testing.T
 	}
 	require.Len(t, collabActivityRows(t, h.bs), 1)
 
-	// no If-Match: saved whatever the roster is, as before
-	code, body, _ = put(collabReq(t, "PUT", rosterPath, collabOne), "", `{"roster":{}}`)
+	// no If-Match from the owner: saved whatever the roster is, as before (the collaborator's is TestACollaboratorsRosterSaveMustNameTheRevision)
+	code, body, _ = put(hubReq(t, "PUT", rosterPath, "owner", "hub-user-1234abcd"), "", `{"roster":{}}`)
 	require.Equal(t, http.StatusOK, code, string(body))
 	assert.Equal(t, board.GuideRosterRevision(nil), revOf(body))
 	assert.Regexp(t, `^[0-9a-f]{64}$`, revOf(body))
