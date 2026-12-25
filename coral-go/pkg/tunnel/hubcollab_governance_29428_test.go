@@ -32,8 +32,7 @@ func TestGovernanceStampsTwoRoutesAndNothingOfTheOwnersOwn(t *testing.T) {
 	for _, c := range []struct{ m, p string }{
 		{"POST", "/api/board/b/cross-team/enable"}, {"POST", "/api/board/b/cross-team/disable"}, {"POST", "/api/board/b/cross-team/files/enable"}, {"POST", "/api/board/b/cross-team/files/disable"},
 		{"GET", "/api/board/b/orchestrator-grant"}, {"PUT", "/api/board/b/orchestrator-grant"},
-		{"POST", "/api/sessions/live/a/keep-full-access"}, {"PUT", "/api/artifacts/" + hex64Sample + "/private"}, {"GET", "/api/artifacts/" + hex64Sample + "/private"}, {"PUT", "/api/artifacts/" + hex64Sample + "/comments/lock"},
-		{"PUT", "/api/board/b/working-mode/presets/p"}, {"POST", "/api/board/b/working-mode/presets/p/reset"},
+		{"POST", "/api/sessions/live/a/keep-full-access"}, {"PUT", "/api/artifacts/" + hex64Sample + "/private"}, {"GET", "/api/artifacts/" + hex64Sample + "/private"}, {"PUT", "/api/artifacts/" + hex64Sample + "/comments/lock"}, // the preset PUT and reset left this list with task #29462: they are stamped on purpose
 	} {
 		assert.False(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
 	}
