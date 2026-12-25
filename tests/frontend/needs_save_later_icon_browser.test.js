@@ -2,7 +2,7 @@
 // "Save for later", named for its file) in the row's hover actions, shown on hover and on keyboard focus in place of the agent's icon and the time; a click sends the existing save decision (POST .../review
 // {decision:'save'}, #11641), the row leaves for Saved, and the keyboard lands on the next row’s Open control. On a phone (390, touch) the row draws no icon: "Save for later" is words in the row's ⋯ menu and sends the same
 // write. No row changes height on hover or focus; on a phone the right side is two lines (New, the agent and the ⋯, then the time). Three invented files on a stubbed team (one a version 2 with a question
-// line); Group by None so the rows are on screen. Shots: light and dark at both widths, keyboard focus, and the filled bookmark while the save is held open.
+// line); Group by None so the rows are on screen. Shots: light and dark at both widths, keyboard focus, and the list right after Save leaves while the request is held open (#28607).
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const BASE = require('./test_base').BASE;
@@ -79,11 +79,11 @@ const team = 'savelater-' + Date.now().toString(36);
                 assert.equal(await ev(`document.activeElement?.classList.contains('nl-save-later')`), true, `${at}the button takes the keyboard`);
                 await ev(`window.__hold = new Promise(r => { window.__release = r; }); true`);
                 await Input.dispatchKeyEvent({ type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await Input.dispatchKeyEvent({ type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
-                await waitFor(`(() => { const b = ${rows}[0]?.querySelector('.nl-save-later'); return !!b && b.getAttribute('aria-disabled') === 'true' && b.querySelector('svg')?.getAttribute('fill') === 'currentColor' && !!b.getClientRects().length && document.activeElement === b; })()`, `${at}while it saves the button is the filled bookmark, still shown and still holding the keyboard`, 5000);
-                await Input.dispatchMouseEvent({ type: 'mousePressed', x: 5, y: 5, button: 'left', clickCount: 1 }); await Input.dispatchMouseEvent({ type: 'mouseReleased', x: 5, y: 5, button: 'left', clickCount: 1 });
-                assert.ok(await ev(`(() => { const b = ${rows}[0]?.querySelector('.nl-save-later'); return !!b?.getClientRects().length && b.querySelector('svg')?.getAttribute('fill') === 'currentColor'; })()`), `${at}the filled bookmark stays until the row goes, with the pointer and the keyboard elsewhere`);
-                assert.deepEqual(await ev(`${rows}.map(r => r.getBoundingClientRect().height)`), restH, `${at}no row changes height while it saves`);
-                await ev(`${rows}[0].querySelector('.nl-save-later').focus(); true`); await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'drawn', 5000);
+                // Task #28607: Save leaves Needs you as soon as it is sent (leaveNow before POST .../review answers), so the row clears while held and the remaining rows keep their height.
+                await waitFor(`${rows}.length === 2 && /Pricing notes/.test(${rows}[0].textContent)`, `${at}the saved file leaves Needs you as soon as Save is sent`, 8000);
+                assert.deepEqual(await ev(`${rows}.map(r => r.getBoundingClientRect().height)`), restH.slice(1), `${at}the remaining rows keep their height when the saved row leaves`);
+                await waitFor(`window.__saves.length === 1`, `${at}one save request in flight while held`, 8000);
+                await waitFor(`document.getAnimations().every(a => a.playState !== 'running')`, 'drawn', 5000);
                 await shot('needs-save-later-1280-pressed-light'); await ev(`window.__hold = null; window.__release(); true`);
             } else {
                 const s = await ev(look);
