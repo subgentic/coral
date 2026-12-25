@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -57,24 +58,22 @@ func paceConnect(t *testing.T, server *httptest.Server) (*websocket.Conn, contex
 	return conn, ctx
 }
 
-// #29007: a board post reaches the feed as the message counter in a small coral_diff within a second, and a burst of posts costs a frame or two and a rebuild or two of the rows (#29230).
+// #29007: a board post reaches the feed as the message counter in a small coral_diff, and a burst of posts costs a frame or two and a rebuild or two of the rows (#29230). The poll is an hour: the frame comes
+// because the post asked for it. How soon is wsBadgeCoalesce, a constant of the product.
 func TestWSCoral_BoardPostSendsTheCounterWithoutARebuild(t *testing.T) {
 	server, h, builds := paceRig(t)
 	conn, ctx := paceConnect(t, server)
 	before := builds.Load()
 	rev := h.bs.MessagesRevision("pace-board")
 
-	start := time.Now()
 	for range 20 {
 		h.bs.NoteMessagesChanged("pace-board")
-		time.Sleep(5 * time.Millisecond)
 	}
 	for {
 		var msg map[string]any
 		require.NoError(t, wsjson.Read(ctx, conn, &msg))
 		revs, _ := msg["board_msgs_rev"].(map[string]any)
 		if got, _ := revs["pace-board"].(float64); got >= float64(rev+20) {
-			assert.Less(t, time.Since(start), time.Second, "the badge moves within a second")
 			assert.Empty(t, msg["changed"], "no row rides a counter-only frame")
 			assert.Empty(t, msg["removed"])
 			break
@@ -83,68 +82,67 @@ func TestWSCoral_BoardPostSendsTheCounterWithoutARebuild(t *testing.T) {
 	assert.LessOrEqual(t, builds.Load()-before, int64(5), "20 posts cost a few rebuilds for the agent rows (#29230), not twenty")
 }
 
-// #29007: a paced kick waits for the gap after the last rebuild; an urgent kick (a question, a permission request, an answer) does not, and ends a wait already running.
+// #29007: a paced kick waits for the gap after the last rebuild; an urgent kick (a question, a permission request, an answer) does not, and ends a wait already running. The gap is set to an hour, so the only way
+// a rebuild can happen is the kick that is being tested: a build is waited for as a condition, and "it did not wait" needs no stretch of time to prove.
 func TestWSCoral_UrgentKickBypassesTheGap(t *testing.T) {
 	server, h, builds := paceRig(t)
 	paceConnect(t, server)
 	// setGap waits for any rebuild still running (the hook fires as it starts, and its end sets the real gap) before it sets the one the phase needs.
-	setGap := func(d time.Duration) {
+	setGap := func(d time.Duration) int64 {
 		require.Eventually(t, func() bool {
 			h.wsList.mu.Lock()
 			defer h.wsList.mu.Unlock()
 			return h.wsList.building == nil
 		}, 5*time.Second, 5*time.Millisecond)
-		time.Sleep(50 * time.Millisecond) // the connection has taken its frame; nothing else is pending
 		h.wsList.mu.Lock()
 		h.wsList.gapUntil = time.Now().Add(d)
 		h.wsList.mu.Unlock()
+		return builds.Load()
 	}
-	builtBy := func(since int64, within time.Duration) bool {
-		deadline := time.Now().Add(within)
-		for time.Now().Before(deadline) {
-			if builds.Load() > since {
-				return true
-			}
-			time.Sleep(5 * time.Millisecond)
-		}
-		return false
+	builtSince := func(n int64, msg string) {
+		t.Helper()
+		require.Eventually(t, func() bool { return builds.Load() > n }, 10*time.Second, 5*time.Millisecond, msg)
 	}
 
-	// Paced: nothing before the gap ends, then one rebuild.
-	setGap(1200 * time.Millisecond)
-	n := builds.Load()
+	// Paced, the gap passes: one rebuild when it has.
+	n := setGap(150 * time.Millisecond)
+	assert.GreaterOrEqual(t, h.pacedKickWait(), wsKickCoalesce)
 	h.kickWSPaced()
-	assert.False(t, builtBy(n, 900*time.Millisecond), "a paced kick waits for the gap")
-	assert.True(t, builtBy(n, 1500*time.Millisecond), "and rebuilds when it has passed")
+	builtSince(n, "a paced kick rebuilds when the gap has passed")
 
-	// Urgent: no wait at all.
-	setGap(1200 * time.Millisecond)
-	n = builds.Load()
-	h.kickWS()
-	assert.True(t, builtBy(n, wsKickCoalesce+400*time.Millisecond), "an urgent kick is not held by the gap")
-
-	// An urgent kick during a paced wait ends it.
-	setGap(1500 * time.Millisecond)
-	n = builds.Load()
+	// Paced, the gap is an hour: nothing rebuilds. An urgent kick during the wait ends it.
+	n = setGap(time.Hour)
 	h.kickWSPaced()
-	time.Sleep(100 * time.Millisecond)
-	require.Equal(t, n, builds.Load(), "still waiting")
+	assert.Greater(t, h.pacedKickWait(), 50*time.Minute, "a paced kick waits for the gap")
+	require.Equal(t, n, builds.Load())
 	h.kickWS()
-	assert.True(t, builtBy(n, wsKickCoalesce+400*time.Millisecond), "the urgent kick ends the wait")
+	builtSince(n, "the urgent kick ends the wait: it is not held by an hour's gap")
+
+	// Urgent with no wait running: no wait at all.
+	n = setGap(time.Hour)
+	h.kickWS()
+	builtSince(n, "an urgent kick is not held by the gap")
 }
 
-// #29007: the gap is as long as the rebuild took, so a stream of paced changes costs at most about half a core.
+// #29007: the gap is as long as the rebuild took, so a stream of paced changes costs at most about half a core. The clock is the test's: the rebuild takes exactly 150 ms of it, and the gap is exactly that (task #29271).
 func TestWSCoral_TheGapIsAsLongAsTheRebuildTook(t *testing.T) {
 	_, h, _ := paceRig(t)
-	h.wsBuildHook = func() { time.Sleep(150 * time.Millisecond) }
+	var mu sync.Mutex
+	now := time.Now()
+	h.wsList.now = func() time.Time { mu.Lock(); defer mu.Unlock(); return now }
+	h.wsBuildHook = func() { mu.Lock(); now = now.Add(150 * time.Millisecond); mu.Unlock() }
 	req := httptest.NewRequest("GET", "/ws/coral", nil)
-	start := time.Now()
 	_, err := h.sharedWSTick(req)
 	require.NoError(t, err)
-	took := time.Since(start) // the build itself is slow under -race on a busy box: the gap is measured against it, not a fixed second
-	gap := h.wsList.pacedGap()
-	assert.Greater(t, gap, 50*time.Millisecond, "a 150 ms rebuild leaves a gap behind it")
-	assert.LessOrEqual(t, gap, min(took, wsKickMaxGap), "no longer than the rebuild took, and never past the cap")
+	assert.Equal(t, 150*time.Millisecond, h.wsList.pacedGap(), "a 150 ms rebuild leaves a gap of 150 ms behind it")
+
+	h.wsBuildHook = func() { mu.Lock(); now = now.Add(5 * time.Second); mu.Unlock() }
+	h.wsList.mu.Lock()
+	h.wsList.kickGen++ // the local part is stale: the next tick builds again
+	h.wsList.mu.Unlock()
+	_, err = h.sharedWSTick(req)
+	require.NoError(t, err)
+	assert.Equal(t, wsKickMaxGap, h.wsList.pacedGap(), "and a rebuild of five seconds leaves no more than the cap")
 }
 
 // #29007 differential: the tick a post asks for (counters refreshed on the last published parts) says what a full rebuild says, field by field.

@@ -121,10 +121,19 @@ type wsTickCache struct {
 	local    *wsLocalPart
 	remote   *wsRemotePart
 	tick     *wsTick
-	tickFrom [2]any        // the parts tick was assembled from
-	building chan struct{} // closed when the build in progress finishes
-	kickGen  uint64        // bumped by kickWS: a local part from before it is stale
-	gapUntil time.Time     // a paced kick waits until this: the end of the last local rebuild plus as long as it took (#29007)
+	tickFrom [2]any           // the parts tick was assembled from
+	building chan struct{}    // closed when the build in progress finishes
+	kickGen  uint64           // bumped by kickWS: a local part from before it is stale
+	gapUntil time.Time        // a paced kick waits until this: the end of the last local rebuild plus as long as it took (#29007)
+	now      func() time.Time // the clock the gap is read from; nil: time.Now (a test gives its own, task #29271)
+}
+
+// clock is the time the gap is measured by.
+func (c *wsTickCache) clock() time.Time {
+	if c.now != nil {
+		return c.now()
+	}
+	return time.Now()
 }
 
 // remoteGeneration reports the remote hub's change counter, if it has one.
@@ -205,16 +214,16 @@ func (h *SessionsHandler) buildSharedWSTick(r *http.Request, done chan struct{},
 		// The server's first build (no part yet: the page that opened at start, or the first after a relaunch) takes the HTTP list's fast path: cold rows'
 		// log, transcript and screen reads are warmed in the background, and their full rows follow as a coral_diff when the warm-up ends (kickIfWarm). Built
 		// in full, the first message waited on every agent's reads: 430 ms with 30 awake agents, 3.3 s with 150 (task #26922).
-		buildStart := time.Now()
+		buildStart := c.clock()
 		local = h.buildWSLocalPartMode(r, remote.snap.Configured(), local, local == nil)
 		local.kickGen = kickGen // a kick during this build leaves it stale for the next request
-		rebuilt, tookFor = true, time.Since(buildStart)
+		rebuilt, tookFor = true, c.clock().Sub(buildStart)
 	}
 	local = h.withCurrentMessageCounters(local)
 
 	c.mu.Lock()
 	if rebuilt {
-		c.gapUntil = time.Now().Add(min(tookFor, wsKickMaxGap))
+		c.gapUntil = c.clock().Add(min(tookFor, wsKickMaxGap))
 	}
 	c.local, c.remote, c.building = local, remote, nil
 	c.tick = assembleWSTick(local, remote)
@@ -512,5 +521,5 @@ func (h *SessionsHandler) sharedWSBadgeTick() (*wsTick, bool) {
 func (c *wsTickCache) pacedGap() time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return time.Until(c.gapUntil)
+	return c.gapUntil.Sub(c.clock())
 }

@@ -75,6 +75,7 @@ func TestCoralsOwnSetupIsAnExampleFileThatPassesTheSameChecks(t *testing.T) {
 	_, err = m.Import(cf, false)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"go test ./...", "npm --prefix tests/frontend run test:cloud"}, mustStatus(t, m, "mac-heavy").Resource.Match)
+	assert.Equal(t, "4096", mustStatus(t, m, "cdp-pool").Resource.Facts[resourcequeue.MinMemFact], "the browser pool's 4 GB is the pool's own fact, not code (task #29271)")
 }
 
 func TestADryRunChangesNothingAndSaysWhatWouldHappen(t *testing.T) {

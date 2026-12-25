@@ -13,3 +13,8 @@ resources:
     where: remote
     match: ["node run_cdp_suites.mjs"]
     description: "The Mac mini: claim it, then run over ssh mini."
+  - name: cdp-pool
+    members: [mac-heavy, mini]
+    description: "The browser suites: whichever of the two is free."
+    facts:
+      min_mem_mb: "4096"  # Chrome needs room: a box with less than 4 GB free takes no run through this pool (task #28362)

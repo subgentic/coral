@@ -259,16 +259,18 @@ func flat(t *testing.T, raw []byte) map[string]string {
 func settled(t *testing.T, read func() []byte) map[string]string {
 	t.Helper()
 	prev := flat(t, read())
-	for i := 0; i < 100; i++ {
-		time.Sleep(30 * time.Millisecond)
+	same := 0
+	require.Eventually(t, func() bool {
 		cur := flat(t, read())
-		if reflect.DeepEqual(prev, cur) && i >= 3 {
-			return cur
+		if reflect.DeepEqual(prev, cur) {
+			same++
+		} else {
+			same = 0
 		}
 		prev = cur
-	}
-	t.Fatal("the answer never settled")
-	return nil
+		return same >= 3 // the same answer four reads in a row
+	}, 10*time.Second, 30*time.Millisecond, "the answer never settled")
+	return prev
 }
 
 func diffFlat(a, b map[string]string) []string {
@@ -305,14 +307,14 @@ func TestTheListAndTeamStatusAreTheSameAfterTheCachesDropTheirEntries(t *testing
 	}
 
 	// every cache down to one entry, then sized for the agents again: all but one entry of each is gone
-	sessionCacheFloorForTest = 1
+	h.cacheFloorTest.Store(1)
 	restore := jsonl.SetSessionCacheFloorForTest(1)
 	h.sizeSessionCaches(1)
 	h.jsonl.SizeFor(0)
 	h.logStatusMu.Lock()
 	leftLogs := h.logStatusCache.Len()
 	h.logStatusMu.Unlock()
-	sessionCacheFloorForTest = 0
+	h.cacheFloorTest.Store(0)
 	restore()
 	require.LessOrEqual(t, leftLogs, 1)
 	h.sizeSessionCaches(16)

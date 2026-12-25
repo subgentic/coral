@@ -43,6 +43,15 @@ GET /api/agent/tasks/{taskID} | token-bound
 GET /api/agent/ui | token-bound
 GET /api/agent/ui/{id}/content | token-bound
 GET /api/agent/ui/{id}/events | token-bound
+GET /api/analytics/activity | unbound | operator-only
+GET /api/analytics/efficiency | unbound | operator-only
+GET /api/analytics/inbox-vs-chat | unbound | operator-only
+GET /api/analytics/limit-waits | unbound | operator-only
+GET /api/analytics/outside-calls | unbound | operator-only
+GET /api/analytics/resource-queue | unbound | operator-only
+GET /api/analytics/task-costs | unbound | operator-only
+GET /api/analytics/tasks | unbound | operator-only
+GET /api/analytics/waste | unbound | operator-only
 GET /api/artifacts/resolve | token-session | operator-only
 GET /api/artifacts/series/{series_id} | token-session
 GET /api/artifacts/series/{series_id}/versions | token-session
@@ -133,6 +142,7 @@ GET /api/board/{project}/workers | board-claims
 GET /api/board/{project}/workers/{name} | board-claims
 GET /api/board/{project}/working-mode | board-claims
 GET /api/board/{project}/working-mode/presets | board-claims
+GET /api/call-metrics/summary | unbound | operator-only
 GET /api/filesystem/is-git | token-session | operator-only
 GET /api/filesystem/list | token-session | operator-only
 GET /api/filesystem/trust-probe | token-session | operator-only
@@ -146,6 +156,7 @@ GET /api/operator-asks | token-session | operator-only
 GET /api/reminders | token-session
 GET /api/reminders/{reminderID} | token-session
 GET /api/resources | token-session
+GET /api/resources/history | unbound | operator-only
 GET /api/resources/{name} | token-session
 GET /api/review-drafts/counts | token-session
 GET /api/session-artifacts | token-session
@@ -200,8 +211,13 @@ GET /api/sessions/{sessionID}/changes | token-session
 GET /api/sessions/{sessionID}/changes.diff | token-session
 GET /api/sessions/{sessionID}/resolve | token-session
 GET /api/sessions/{sessionID}/status | unbound
+GET /api/system/telemetry | unbound | operator-only
 GET /api/team-artifacts | token-session | operator-only
 GET /api/teams/detail/{name}/daily-knowledge | token-session | operator-only
+GET /api/token-usage | unbound | operator-only
+GET /api/token-usage/by-branch | unbound | operator-only
+GET /api/token-usage/by-team | unbound | operator-only
+GET /api/token-usage/session/{sessionID}/turns | unbound
 GET /api/token-usage/summary | token-session | operator-only
 GET /api/token-usage/timeseries | token-session | operator-only
 GET /api/token-usage/turns | token-session | operator-only
@@ -334,6 +350,7 @@ POST /api/board/{project}/workers | board-claims | operator-only
 POST /api/board/{project}/workers/{name}/launch | board-claims +token-session
 POST /api/board/{project}/working-mode/presets | board-claims | operator-only
 POST /api/board/{project}/working-mode/presets/{presetID}/reset | board-claims | operator-only
+POST /api/call-metrics | unbound | operator-only
 POST /api/chief/triggers/{triggerID}/state | token-session
 POST /api/launch-disclosure/ack | token-session | operator-only
 POST /api/notifications | token-bound
@@ -395,8 +412,10 @@ POST /api/sessions/live/{sessionID}/sleep | unbound | operator-only
 POST /api/sessions/live/{sessionID}/unarchive | unbound | operator-only
 POST /api/sessions/live/{sessionID}/wake | token-session | operator-only
 POST /api/sessions/record-agents | unbound | operator-only
+POST /api/system/telemetry/acknowledge | unbound | operator-only
 POST /api/teams/detail/{name}/daily-knowledge/accept | token-session | operator-only
 POST /api/teams/detail/{name}/daily-knowledge/revert | token-session | operator-only
+POST /api/tracking/event | unbound | operator-only
 PUT /api/agent/ui/{id} | token-bound
 PUT /api/board/{project}/artifacts/{id}/review | board-claims | operator-only
 PUT /api/board/{project}/artifacts/{id}/tags | board-claims | operator-only

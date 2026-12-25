@@ -16,6 +16,10 @@ import (
 // RunnerFact is the fact the Operator sets (runner=yes) on a box that may take runs the shell hook sends there by itself; without it only the agent's own explicit claim reaches the box.
 const RunnerFact = "runner"
 
+// MinMemFact is the fact a pool may carry for the free memory (MB) a box must have to take a run through it (a browser pool needs room for Chrome): the veto is asked with it as the claim's own ask when it is
+// more than the claim's (task #29271, which moved Coral's 4 GB for its browser pool out of code and into its example resources.yml).
+const MinMemFact = "min_mem_mb"
+
 // ErrBadFacts and ErrBadNeeds say what a fact or a need must look like.
 var (
 	ErrBadFacts   = errors.New("resourcequeue: a fact is name=value (letters, digits and . _ - : /), at most 16 of them")
@@ -200,10 +204,21 @@ func (q *Queue) ineligibleWhy(x *Entry, m string) string {
 	if x.Via == "hook" && mr.Where != WhereHere && mr.Facts[RunnerFact] != "yes" { // fail closed (Security, task #24196): the shell hook sends a run in the agent's place only to a box the Operator marked runner=yes; a remote one that is not, or does not say where it is, is never chosen
 		return m + " is not marked runner=yes"
 	}
-	if q.cfg.Veto != nil && q.cfg.Veto(*mr, *x) {
+	if q.cfg.Veto != nil && q.cfg.Veto(*mr, q.vetoClaim(x)) {
 		return m + " is closed to new pool claims (low memory or disk)"
 	}
 	return ""
+}
+
+// vetoClaim is the entry the veto judges a member for: x, with the pool's own memory floor (its min_mem_mb fact) as the claim's ask when that is more.
+func (q *Queue) vetoClaim(x *Entry) Entry {
+	c := *x
+	if pr := q.res[x.Resource]; pr != nil {
+		if n, err := strconv.Atoi(strings.TrimSpace(pr.Facts[MinMemFact])); err == nil && n > c.MinMemMB {
+			c.MinMemMB = n
+		}
+	}
+	return c
 }
 
 // missingFacts are the needs a member's facts do not meet (the words a Needs entry is written in).

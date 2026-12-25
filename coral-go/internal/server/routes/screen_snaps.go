@@ -4,6 +4,7 @@ import (
 	"context"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/subgentic/coral/internal/lrucache"
@@ -16,8 +17,9 @@ import (
 // polling an agent captured it separately. Only read-only pollers opt in. Prompt answers,
 // pastes and auto-accept read the screen fresh, because they act on what it shows.
 type screenSnaps struct {
-	mu sync.Mutex
-	m  lrucache.Cache[string, *screenSnap] // in the order the captures started: the oldest is the first to go
+	mu        sync.Mutex
+	m         lrucache.Cache[string, *screenSnap] // in the order the captures started: the oldest is the first to go
+	floorTest atomic.Int64                        // the handler's test floor (sizeSessionCaches copies it here)
 }
 
 // screenSnapTTL is how long one capture answers the read-only pollers (a var for tests): the
@@ -39,7 +41,7 @@ const (
 func (c *screenSnaps) sizeFor(agents int) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.m.Configure(cacheFloor(screenSnapsMax), screenSnapsPerAgent)
+	c.m.Configure(cacheFloor(screenSnapsMax, &c.floorTest), screenSnapsPerAgent)
 	c.m.SizeFor(agents)
 }
 
@@ -61,7 +63,7 @@ type screenSnap struct {
 func (c *screenSnaps) capture(ctx context.Context, name string, lines int, now time.Time, fetch func(context.Context) (string, error)) (string, time.Time, error) {
 	key := name + "\x00" + strconv.Itoa(lines)
 	c.mu.Lock()
-	c.m.Configure(cacheFloor(screenSnapsMax), screenSnapsPerAgent)
+	c.m.Configure(cacheFloor(screenSnapsMax, &c.floorTest), screenSnapsPerAgent)
 	e, ok := c.m.Peek(key)
 	if !ok || now.Sub(e.at) >= screenSnapTTL {
 		c.m.Delete(key) // its new capture is the newest

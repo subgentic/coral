@@ -111,6 +111,11 @@ func (h *SessionsHandler) kickWSPaced() {
 	h.wsKick.kick(false)
 }
 
+// pacedKickWait is how long a paced kick waits before its rebuild: what is left of the gap after the last rebuild, and never less than the coalescing window.
+func (h *SessionsHandler) pacedKickWait() time.Duration {
+	return max(wsKickCoalesce, h.wsList.pacedGap())
+}
+
 // kickWSBadges is for a board post: the message counters move on the feed within wsBadgeCoalesce and no row of the list is rebuilt (#29007).
 func (h *SessionsHandler) kickWSBadges() {
 	h.wsKick.kickBadges()

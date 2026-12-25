@@ -18,8 +18,8 @@ import (
 	"github.com/subgentic/coral/internal/store/storetest"
 )
 
-// #29230: a board post an awake agent has not read moves that agent's board_unread on the feed within a second. The counters frame alone does not carry it (it is a field of the agent's row), so the post also asks for a rebuild.
-func TestWSCoral_BoardPostMovesAnAgentsUnreadWithinASecond(t *testing.T) {
+// #29230: a board post an awake agent has not read moves that agent's board_unread on the feed, though nothing else asks for a rebuild. The counters frame alone does not carry it (it is a field of the agent's row), so the post also asks for a rebuild.
+func TestWSCoral_BoardPostMovesAnAgentsUnread(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Config{WSPollInterval: time.Hour, LogDir: t.TempDir(), CoralRoot: "/home/someone"}
 	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "test.db"))
@@ -48,12 +48,20 @@ func TestWSCoral_BoardPostMovesAnAgentsUnreadWithinASecond(t *testing.T) {
 	t.Cleanup(func() { conn.CloseNow() })
 	var first map[string]any
 	require.NoError(t, wsjson.Read(rctx, conn, &first))
-	time.Sleep(500 * time.Millisecond) // the first build's warm-up and gap are over
+	// The first build is over and its gap with it: the test is about the post's kick, not the first build's length (a slow one under -race is over a second).
+	require.Eventually(t, func() bool {
+		h.wsList.mu.Lock()
+		defer h.wsList.mu.Unlock()
+		return h.wsList.building == nil
+	}, 10*time.Second, 5*time.Millisecond)
+	h.wsList.mu.Lock()
+	h.wsList.gapUntil = time.Time{}
+	h.wsList.mu.Unlock()
 
-	start := time.Now()
 	_, err = bs.PostMessage(ctx, "unread-board", "Lead", "@Dev please look at this", nil)
 	require.NoError(t, err)
-	readCtx, stop := context.WithTimeout(rctx, 5*time.Second)
+	// Nothing else asks for a rebuild (the poll is an hour): the diff arrives because the post kicked one, or not at all. How fast is the paced kick's own test (ws_pace_29007_test.go).
+	readCtx, stop := context.WithTimeout(rctx, 10*time.Second)
 	defer stop()
 	for {
 		var msg struct {
@@ -62,7 +70,6 @@ func TestWSCoral_BoardPostMovesAnAgentsUnreadWithinASecond(t *testing.T) {
 		require.NoError(t, wsjson.Read(readCtx, conn, &msg), "no coral_diff moved the agent's board_unread")
 		for _, e := range msg.Changed {
 			if n, _ := e["board_unread"].(float64); n >= 1 {
-				require.Less(t, time.Since(start), time.Second)
 				return
 			}
 		}

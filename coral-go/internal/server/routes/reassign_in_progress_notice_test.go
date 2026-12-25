@@ -46,10 +46,10 @@ func TestReassignOfAPendingTaskOrToTheSameOwnerDoesNotTellAnyone(t *testing.T) {
 	// An in-progress task "moves" to its own owner: they are not told it was taken.
 	postJSON(t, base+"/tasks/2/reassign", map[string]string{"subscriber_id": "Orchestrator", "assignee": "Backend Dev"}).Body.Close()
 
-	// Wait for the reassign's own background notice (Backend Dev is busy, so it is the deferred line), then check no "taken from you" line exists.
+	// Both requests are answered: wait until the notices they started in the background are all posted (no stretch of time to guess), then check no "taken from you" line exists.
+	h.WaitBackground()
 	const deferred = "[Task #1 reassigned to Backend Dev — notification deferred while they have an active task] Waiting task"
-	require.Eventually(t, func() bool { return containsMessage(t, base, deferred) }, 10*time.Second, 25*time.Millisecond)
-	time.Sleep(300 * time.Millisecond)
+	require.True(t, containsMessage(t, base, deferred), "the reassign's own notice is there (Backend Dev is busy, so it is the deferred line)")
 	assert.False(t, messageStartingWith(t, base, "@Frontend Dev Task #1 was taken from you"), "a pending task was not started")
 	assert.False(t, messageStartingWith(t, base, "@Backend Dev Task #2 was taken from you"), "the same owner is not told")
 }
