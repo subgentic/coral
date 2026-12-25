@@ -135,6 +135,7 @@ func (s *Store) CreateTask(ctx context.Context, project, title, body, priority, 
 
 // CreateTaskWithOpts inserts a task with optional dependency configuration.
 func (s *Store) CreateTaskWithOpts(ctx context.Context, project, title, body, priority, createdBy string, opts *CreateTaskOpts, assignedTo ...string) (*Task, error) {
+	createdBy = recordedAs(ctx, createdBy) // a collaborator is stored as themselves (task #29403)
 	if priority == "" {
 		priority = "medium"
 	}
@@ -1024,6 +1025,7 @@ func (s *Store) ReassignTask(ctx context.Context, project string, taskID int64, 
 
 // ReassignTaskBy is ReassignTask with who did it, for the task's steps (#25366): "" when the caller does not say.
 func (s *Store) ReassignTaskBy(ctx context.Context, project string, taskID int64, assignee, actor string) (*Task, error) {
+	actor = recordedAs(ctx, actor)
 	// A review task's reviewer is a place in the reviewed task's round: it moves together with the round's name for it, so it has its own path (#14866; it was refused before, #5191).
 	if w, err := loadWorkflow(ctx, s.db, taskID); err == nil && w.ReviewOf > 0 {
 		return s.reassignReviewTask(ctx, project, taskID, w.ReviewOf, assignee)
@@ -1219,6 +1221,7 @@ func (s *Store) PublishTask(ctx context.Context, project string, taskID int64) (
 
 // CancelTask marks a task as skipped. Can cancel pending, in_progress, or blocked tasks.
 func (s *Store) CancelTask(ctx context.Context, project string, taskID int64, subscriberID string, message *string) (*Task, error) {
+	subscriberID = recordedAs(ctx, subscriberID)
 	now := nowUTC()
 	tx, err := s.db.BeginTxx(ctx, nil)
 	if err != nil {

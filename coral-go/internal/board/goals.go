@@ -195,6 +195,7 @@ func (s *Store) CreateGoal(ctx context.Context, board string, in GoalInput) (*Go
 
 // createGoalUnchecked is CreateGoal without the cap: the checks of the text and the driver, and the insert. The cap is checked by CreateGoal, and by CreateGoalApproved with the proposal's own place in it.
 func (s *Store) createGoalUnchecked(ctx context.Context, board string, in GoalInput) (*Goal, error) {
+	in.CreatedBy = recordedAs(ctx, in.CreatedBy)
 	if board == "" {
 		return nil, errors.New("a goal needs a board")
 	}
@@ -525,6 +526,7 @@ func closedByOf(g Goal) string {
 
 // CloseGoalBy is CloseGoal that keeps who closed the goal (by, "" when unknown), so the person can tell a goal an agent closed from one they closed (#15244).
 func (s *Store) CloseGoalBy(ctx context.Context, board string, id int64, reason, state, by string) (g *Goal, openTasks int, err error) {
+	by = recordedAs(ctx, by)
 	if state == "" {
 		state = GoalDone
 	}

@@ -696,6 +696,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 		return nil, err
 	}
 	reviewerErr := s.RequireTaskReviewer(ctx, project, subscriberID)
+	recorded := recordedAs(ctx, subscriberID) // who the completion is stored as: a collaborator, not the owner (task #29403); the checks above and below keep reading subscriberID
 	// On a team with no orchestrator nobody can review a candidate: its author completes it
 	// (#3725, submit-review there completes the task).
 	_, orchErr := s.TeamOrchestrator(ctx, project)
@@ -781,7 +782,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 		return nil, fmt.Errorf("task dependencies are not satisfied")
 	}
 	res, err := tx.ExecContext(ctx, `UPDATE board_tasks SET status = 'completed', completed_by = ?, completion_message = ?, completed_at = ?
-	 WHERE id = ? AND board_id = ? AND status IN ('pending', 'in_progress', 'review_pending')`, subscriberID, message, nowUTC(), taskID, project)
+	 WHERE id = ? AND board_id = ? AND status IN ('pending', 'in_progress', 'review_pending')`, recorded, message, nowUTC(), taskID, project)
 	if err != nil {
 		return nil, err
 	}
@@ -789,7 +790,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if n != 1 {
 		return nil, fmt.Errorf("task #%d cannot be completed (already finished, blocked, or not found)", taskID)
 	}
-	if err := noteStep(ctx, tx, project, taskID, StepCompleted, subscriberID, "", ""); err != nil { // who finished it (#25366); the message stays the completion's
+	if err := noteStep(ctx, tx, project, taskID, StepCompleted, recorded, "", ""); err != nil { // who finished it (#25366); the message stays the completion's
 		return nil, err
 	}
 	w.Outcome, w.Artifacts, w.Inputs = outcome, artifacts, inputs
@@ -797,7 +798,7 @@ func (s *Store) completeTaskWithArtifacts(ctx context.Context, project string, t
 	if err := saveWorkflow(ctx, tx, taskID, w); err != nil {
 		return nil, err
 	}
-	if err := closeReviewTasks(ctx, tx, project, taskID, w, subscriberID, "completed"); err != nil {
+	if err := closeReviewTasks(ctx, tx, project, taskID, w, recorded, "completed"); err != nil {
 		return nil, err
 	}
 	if err := resolveCompletedTask(ctx, tx, taskID); err != nil {

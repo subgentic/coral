@@ -213,6 +213,15 @@ func tunnelOtherIdentities(r *http.Request, bs *board.Store, project string, val
 	return nil
 }
 
+// withCollabRecordedActor makes a server collaborator's task and goal writes stored under collab:<id> and not Operator (task #29403): the board store reads it where it writes an author, closer or actor, and
+// every permission check still sees the Operator's identity. A request that is not a collaborator's is returned unchanged.
+func withCollabRecordedActor(r *http.Request) *http.Request {
+	if id, ok := collabCaller(r); ok {
+		return r.WithContext(board.WithRecordedActor(r.Context(), "collab:"+id))
+	}
+	return r
+}
+
 // serveAsHubOperator serves a write made as the Operator, with its Coral Hub user (refused without a valid one),
 // and records it with the status the handler answered.
 func serveAsHubOperator(w http.ResponseWriter, r *http.Request, next http.Handler, bs *board.Store, project string) {
@@ -226,7 +235,7 @@ func serveAsHubOperator(w http.ResponseWriter, r *http.Request, next http.Handle
 		return
 	}
 	rec := &statusRecorder{ResponseWriter: w}
-	next.ServeHTTP(rec, withHubOperator(r, user))
+	next.ServeHTTP(rec, withCollabRecordedActor(withHubOperator(r, user)))
 	if rec.status == 0 {
 		rec.status = http.StatusOK
 	}
