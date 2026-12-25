@@ -345,9 +345,9 @@ func NewSessionsHandler(db *store.DB, cfg *config.Config, backend ptymanager.Ter
 	if bs != nil { // a file another team just shared moves the Inbox count now, not at the feed's next 5 s tick (#15645)
 		bs.OnArtifactsChanged(h.kickWSPaced) // an ordinary change: it may wait for the gap after a rebuild (#29007)
 		bs.OnInboxChanged(h.kickWS)          // a question, an Operator wait or a proposal: the feed carries the Inbox's new signatures now (task #24634)
-		// A post or a delete: an open Board panel reads its board within 100 ms (the counters alone, no row rebuilt), and the agent rows' board_unread follows with the next
-		// rebuild, which an ordinary change may hold for the gap after the last one (tasks #25540, #29007, #29230).
-		bs.OnMessagesChanged(func() { h.kickWSBadges(); h.kickWSPaced() })
+		// A post or a delete: an open Board panel reads its board within 100 ms (the counters), and the agent rows' board_unread follows in the same small frame, from one read
+		// of the unread counts: no row is rebuilt, so an urgent kick never waits behind a rebuild a post started (tasks #25540, #29007, #29230, #29265).
+		bs.OnMessagesChanged(h.kickWSBadges)
 	}
 	return h
 }

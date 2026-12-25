@@ -18,8 +18,8 @@ import (
 	"github.com/subgentic/coral/internal/store/storetest"
 )
 
-// #29230: a board post an awake agent has not read moves that agent's board_unread on the feed, though nothing else asks for a rebuild. The counters frame alone does not carry it (it is a field of the agent's row), so the post also asks for a rebuild.
-func TestWSCoral_BoardPostMovesAnAgentsUnread(t *testing.T) {
+// #29230: a board post an awake agent has not read moves that agent's board_unread on the feed within a second. It is a field of the agent's row: the small counters frame carries it from one read of the counts, with no rebuild (#29265).
+func TestWSCoral_BoardPostMovesAnAgentsUnreadWithinASecond(t *testing.T) {
 	ctx := context.Background()
 	cfg := &config.Config{WSPollInterval: time.Hour, LogDir: t.TempDir(), CoralRoot: "/home/someone"}
 	db, err := storetest.Open(t, filepath.Join(t.TempDir(), "test.db"))
