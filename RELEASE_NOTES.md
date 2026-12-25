@@ -1,5 +1,22 @@
 # Release Notes
 
+## v2.2.4 — The Hub owner feed, the two held settings changes, and a quieter test suite
+
+Task numbers in brackets. Built on v2.2.3. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **The Hub owner's background feed** (#29318, #29311, #29324): the Hub gets the owner's list of waiting reviews as opaque keys and times (`pending_reviews` v1) over a new owner-only `hub_owner_feed` stream. A file sent back for changes no longer counts as waiting on the Operator, and the connector's capability says whether the feed is offered.
+- **Settings save and error messages, back from v2.2.3's hold** (#28950, #29285, #29079, #29286): the legacy Settings combined-save and the dead Board sidebar project read are removed, `settings_lists` keeps its save error format, and every dashboard read goes through the shared JSON reader so tainted values such as tag colours still show. Both were held out of v2.2.3 because each broke a browser suite; the suites are fixed.
+- **Board posts move the unread count without a rebuild** (#29265): a post an agent has not read moves its `board_unread` in the small counters frame from one read of the counts, with no full rebuild of the list.
+
+#### Windows and tests
+
+- **Windows** (#29292, #29294): four Windows Go test failures and three Windows browser suites (recent folders, the Computers confirmation and the Teams retry) are fixed.
+- **Tests wait on conditions, not sleeps** (#29271, #29324, #29325, #29290, #29327): the temporary `go_test_waits` and `routes_test_shared_vars` baseline raises from v2.2.3 are undone, the approve-row, received-cap and save-later-icon browser races are fixed, and the `cdp-pool` memory floor now lives in the pool's `min_mem_mb` fact; the route-binding golden also reads `analyticsroutes`.
+
 ## v2.2.3 — Resource queue config, the held v2.2.2 fixes, a backend and frontend audit, and Codex and Antigravity updates
 
 Task numbers in brackets. Built on v2.2.2. A prerelease until the Operator promotes it.
