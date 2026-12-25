@@ -21,19 +21,20 @@ const { createReviewSize, RS_KEYS } = await importOnce('./team_review_size.js');
 const { createTeamReminders } = await importOnce('./team_reminders.js'); // the agents' reminders group (#19288)
 const { createGuideRoster, GR_KEYS } = await importOnce('./team_guide_roster.js');
 const { healthFields, healthToValues, saveHealth, HEALTH_KEYS } = await importOnce('./team_health_fields.js');
-const { approvalField, presetOf, wireApproval } = await importOnce('./team_approval_presets.js'); // how much the Operator approves: three names for the flags below (#11657)
+const { approvalField, presetOf, wireApproval, APPROVAL_PRESET_KEYS, approvalPresetLock } = await importOnce('./team_approval_presets.js'); // how much the Operator approves: three names for the flags below (#11657)
 const { mountFieldPictures, savedWords } = await importOnce('./field_pictures.js');
 const { HEALTH_DEFAULTS } = await importOnce('./team_health_settings.js');
 const { jsonError, presetNameText, presetInstructionsText, presetLabel, renderInspection } = await importOnce('./team_working_mode.js');
 // A refused save through Coral Hub (403: the caller is not the owner or a Launch collaborator for this setting) says so in our words, from owner_refusal.js; any other answer keeps the server's own reason (task #29362)
 const saveRefusal = async (response, fallback) => (isCloud() && response.status === 403 ? await refusalOf(response.clone(), false) : jsonError(response, fallback));
 
-const GOVERNANCE_KEYS = ['require_goal', 'goal_requests', 'planning_approval', ...GR_KEYS];
-const OWNER_KEYS = [...XT_KEYS, ...OG_KEYS, ...RS_KEYS];
+const GOVERNANCE_KEYS = ['require_goal', 'goal_requests', ...GR_KEYS];
+const OWNER_KEYS = [...XT_KEYS, ...OG_KEYS, ...RS_KEYS, 'goals_need_approval', 'tasks_need_approval'];
 const ownerReason = 'Only the owner of this computer can change this.';
 
 function settingLock(st, key) {
     if (st.owner) return false;
+    if (key === 'planning_approval') return approvalPresetLock(k => settingLock(st, k));
     if (OWNER_KEYS.includes(key)) return ownerReason;
     if (!st.governance && GOVERNANCE_KEYS.includes(key)) return 'Shared access requires Launch permission and a computer that supports team governance.';
     return false;
@@ -319,11 +320,13 @@ function saveSettings(st) {
         if (GR_KEYS.some(k => k in changes)) {
             try { const kept = await st.gr.save(); st.view.set('gr_roster', kept); saved.push(...GR_KEYS); } catch (error) { failures.push(error.message); }
         }
-        if ('planning_approval' in changes && ['require_goal', ...PLAN_KEYS].every(k => !(k in changes) || saved.includes(k))) saved.push('planning_approval'); // the row is a name for those switches: it is saved when they are
+        const approvalSynced = APPROVAL_PRESET_KEYS.every(k => !(k in changes) || saved.includes(k));
+        if ('planning_approval' in changes && approvalSynced) saved.push('planning_approval'); // the row is a name for those switches: it is saved when they are
+        const approvalRebase = approvalSynced && APPROVAL_PRESET_KEYS.some(k => saved.includes(k)) ? ['planning_approval'] : [];
         if (failures.length) throw Object.assign(new Error(failures[0]), { saved, fields: fieldErrors });
         // the note names what was saved: the working mode takes effect on first claim, the instructions at each agent's next task (an agent mid-task, or answering a chat request, keeps the ones it was given; #17675)
         const saidNow = [['mode', 'dependency_guidance', 'asks_are_tasks'].some(k => k in changes) && 'Working mode applies to tasks agents claim from now on; tasks already claimed keep how they were set.', 'custom_instructions' in changes && "Additional instructions reach each agent with the next task it claims."].filter(Boolean);
-        return { note: saidNow.length ? 'Saved. ' + saidNow.join(' ') : null, rebase: saved.filter(k => HEALTH_KEYS.includes(k) || XT_KEYS.includes(k) || OG_KEYS.includes(k) || RS_KEYS.includes(k) || GR_KEYS.includes(k)) };
+        return { note: saidNow.length ? 'Saved. ' + saidNow.join(' ') : null, rebase: [...saved.filter(k => HEALTH_KEYS.includes(k) || XT_KEYS.includes(k) || OG_KEYS.includes(k) || RS_KEYS.includes(k) || GR_KEYS.includes(k)), ...approvalRebase] };
     };
 }
 

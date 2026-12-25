@@ -37,10 +37,10 @@ const { coralReady } = require('./helpers/wait');
         });
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`), 'cloud');
-        await ev(`window.__puts = []; { const w = window.fetch; const prefix = '/api/remote/${GRANT}'; window.fetch = (u, o = {}) => { let url = String(u);
-            if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: true, owner: false, online: true, effective_mode: window.__mode || 'launch', capabilities: window.__caps }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        await ev(`window.__puts = []; window.__shared = true; window.__owner = false; { const w = window.fetch; const prefix = '/api/remote/${GRANT}'; window.fetch = (u, o = {}) => { let url = String(u);
+            if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: window.__shared, owner: window.__owner, online: true, effective_mode: window.__mode || 'launch', capabilities: window.__caps }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
             if (url.startsWith(prefix)) url = url.slice(prefix.length);
-            if (window.__caps && url.endsWith('/guide-roster')) {
+            if ((window.__owner || window.__caps) && url.endsWith('/guide-roster')) {
                 if (o.method === 'PUT') window.__puts.push(JSON.parse(o.body));
                 return Promise.resolve(Response.json(o.body ? JSON.parse(o.body) : { roster: { 'hub-user-12345678': 'Guide' } }));
             }
@@ -52,9 +52,12 @@ const { coralReady } = require('./helpers/wait');
             return w(url, o); }; } true`);
         await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
         await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the settings page to load', 15000);
-        const locked = n => ev(`(() => { const e = document.querySelector('#team-settings-workspace input[name=${n}]'); return e ? (e.disabled || e.readOnly || e.getAttribute('aria-disabled') === 'true') : null; })()`);
+        const locked = n => ev(`(() => { const e = document.querySelector('#team-settings-workspace [name=' + ${JSON.stringify(n)} + ']'); return e ? (e.disabled || e.readOnly || e.getAttribute('aria-disabled') === 'true') : null; })()`);
         assert.equal(await locked('require_goal'), true, 'the goal rule is the owner\'s: read-only on a given computer');
         assert.equal(await locked('goal_requests'), true);
+        assert.equal(await locked('planning_approval'), true, 'planning_approval is owner-only on a shared computer');
+        assert.equal(await locked('goals_need_approval'), true, 'goals_need_approval is owner-only on a shared computer');
+        assert.equal(await locked('tasks_need_approval'), true, 'tasks_need_approval is owner-only on a shared computer');
         assert.equal(await locked('roles_only'), false, 'the workers-only switch is open to a Launch collaborator');
         assert.match(await ev(`document.getElementById('team-settings-workspace').textContent`), /Shared access requires Launch permission/);
         ok('shared computer: the goal rule reads as the owner\'s, the other switches are open');
@@ -85,12 +88,23 @@ const { coralReady } = require('./helpers/wait');
         assert.doesNotMatch(await ev(`document.getElementById('team-settings-workspace').innerText`), /linked to can do that|Could not save/);
         ok('shared computer: editing the open-goals limit sends only that field and is saved');
         for (const mode of ['view', 'interact', 'launch']) {
-            await ev(`document.querySelector('#qa-ts-host').remove(); window.__puts = []; window.__mode = '${mode}'; window.__caps = ['server_collab_governance/1']; true`);
+            await ev(`document.querySelector('#qa-ts-host').remove(); window.__puts = []; window.__shared = true; window.__owner = false; window.__mode = '${mode}'; window.__caps = ['server_collab_governance/1']; true`);
             await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
             await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the settings page to load', 15000);
-            for (const key of ['require_goal', 'goal_requests']) assert.equal(await locked(key), mode !== 'launch', mode + key);
+            for (const key of ['require_goal', 'goal_requests']) assert.equal(await locked(key), mode !== 'launch', mode + ' ' + key);
+            for (const key of ['planning_approval', 'goals_need_approval', 'tasks_need_approval']) assert.equal(await locked(key), true, mode + ' ' + key + ' stays owner-only under server_collab_governance/1');
             assert.equal(await ev(`!!document.querySelector('#team-settings-guides .gr-name')`), mode === 'launch', mode + ' roster');
         }
+        assert.match(await ev(`document.querySelector('#team-settings-workspace .sv-row[data-key=planning_approval] .sv-help')?.textContent || ''`), /Only the owner of this computer can change this/, 'planning_approval shows owner-only lock reason for Launch collaborator');
+        // Even a synthetic change event on the locked planning_approval select cannot flip owner-only approval flags or send them on save (#29486).
+        await ev(`(() => {
+            const root = document.querySelector('#team-settings-workspace');
+            const pa = root.querySelector('select[name=planning_approval]');
+            pa.value = 'tasks';
+            pa.dispatchEvent(new Event('change', { bubbles: true }));
+        })(); true`);
+        assert.equal(await ev(`document.querySelector('#team-settings-workspace input[name=goals_need_approval]').checked`), false, 'locked planning_approval change cannot flip goals_need_approval');
+        assert.equal(await ev(`document.querySelector('#team-settings-workspace input[name=tasks_need_approval]').checked`), false, 'locked planning_approval change cannot flip tasks_need_approval');
         await ev(`(() => {
             const root = document.querySelector('#team-settings-workspace');
             for (const key of ['require_goal', 'goal_requests']) root.querySelector('input[name=' + key + ']').click();
@@ -106,10 +120,36 @@ const { coralReady } = require('./helpers/wait');
             { roster: { 'hub-user-12345678': 'Updated' } },
         ]);
         await waitFor(`/Saved/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'saved governance');
+        assert.equal(await ev(`document.querySelector('#team-settings-workspace .sv').dataset.dirty || ''`), '', 'form goes clean after collaborator governance save');
+        ok('shared Launch collaborator with server_collab_governance/1: edits require_goal, goal_requests, and Guides while planning_approval stays owner-only');
+
         await ev(`window.__deny = 'hub_changes_off'; document.querySelector('#team-settings-workspace input[name=goal_requests]').click(); document.querySelector('#team-settings-workspace .sv-save').click(); true`);
         await waitFor(`/turned off on this computer/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'changes disabled');
         await ev(`window.__deny = 'owner_only'; document.querySelector('#team-settings-workspace .sv-save').click(); true`);
         await waitFor(`/linked to can do that/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'access revoked');
+
+        // Cloud owner preserves full planning_approval control (#29486).
+        await ev(`document.querySelector('#qa-ts-host').remove(); window.__deny = null; window.__puts = []; window.__shared = false; window.__owner = true; window.__mode = 'launch'; window.__caps = []; true`);
+        await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
+        await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'owner settings page to load', 15000);
+        for (const key of ['planning_approval', 'goals_need_approval', 'tasks_need_approval', 'require_goal', 'goal_requests']) {
+            assert.equal(await locked(key), false, 'owner unlocks ' + key);
+        }
+        await ev(`(() => {
+            const root = document.querySelector('#team-settings-workspace');
+            const pa = root.querySelector('select[name=planning_approval]');
+            pa.value = 'tasks';
+            pa.dispatchEvent(new Event('input', { bubbles: true }));
+            pa.dispatchEvent(new Event('change', { bubbles: true }));
+            root.querySelector('.sv-save').click();
+        })(); true`);
+        await waitFor(`window.__puts.length >= 2`, 'owner planning_approval save');
+        assert.deepEqual(await ev('window.__puts'), [
+            { subscriber_id: 'Operator', require_goal: true },
+            { subscriber_id: 'Operator', goals_need_approval: true, tasks_need_approval: true },
+        ], 'owner planning_approval preset saves require_goal and both approval flags');
+        await waitFor(`/Saved/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'owner planning_approval saved');
+        ok('cloud owner: full planning_approval preset control preserved');
     } catch (e) {
         console.error(e);
         process.exitCode = 1;
