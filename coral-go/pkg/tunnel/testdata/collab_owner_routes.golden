@@ -146,6 +146,7 @@ A owner-sees POST /api/board/{project}/tasks/{id}/complete
 A owner-sees POST /api/board/{project}/tasks/{id}/nudge
 A owner-sees POST /api/board/{project}/tasks/{id}/publish
 A owner-sees POST /api/board/{project}/tasks/{id}/reminder
+A owner-sees POST /api/board/{project}/working-mode/presets
 A owner-sees POST /api/pinned-folders
 A owner-sees POST /api/sessions/launch
 A owner-sees POST /api/sessions/launch-team
@@ -204,7 +205,6 @@ D owner-only-hub POST /api/dropbox/prepare
 D owner-only-hub POST /api/dropbox/push
 D owner-only-hub POST /api/dropbox/shared
 D owner-only-hub POST /api/hub-auto-accept
-D owner-sees POST /api/board/{project}/working-mode/presets
 D owner-sees POST /api/scheduled/runs/{id}/seen
 D owner-sees POST /api/workflows/runs/{id}/seen
 D owner-update GET /api/system/update

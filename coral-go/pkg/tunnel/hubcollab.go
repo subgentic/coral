@@ -25,6 +25,8 @@ const CapServerCollab = "server_collab/1"
 // CapServerCollabControls is the capability "server_collab_controls/1" in Hello.Capabilities (task #28999): on this Coral a server collaborator is stamped on a team's working mode and its presets,
 // on a goal's driver and on attaching an approved skill to a running agent, each recorded under collab:<id>. A Coral without it answers those three 403 owner_only to a collaborator, so the Hub
 // offers them only where it reads this. It changes nothing else: a collaborator's launch still takes the computer's defaults only (collab_launch_override).
+// It also covers the collaborator team-settings writes of task #28860 (a Coral that advertises it since v2.2.2 has them): no capability string of their own was added, so the Hub reads these
+// the same word for both. (A preset's text stays the owner's: a stamped collaborator gets 403 owner_only, task #29372.)
 const CapServerCollabControls = "server_collab_controls/1"
 
 // ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
@@ -91,7 +93,10 @@ var collabDeniedPrefixes = []string{
 	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
 	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
 }
-var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/", "/working-mode/presets", // a preset is instruction text for agents with no author on it: the owner's alone (task #28999, Security)
+var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
+	// "/working-mode/presets" is NOT here (task #29372, Security's #29370 finding 6): a preset is instruction text for agents with no author on it, the owner's alone, and the handler says so. The one preset
+	// route a guest reaches is POST at Interact (an OwnerSees route); a collaborator on it is stamped so that refuseCollabInstructions answers 403 owner_only. Unstamped, a collaborator was downgraded to an
+	// ordinary Hub guest and that refusal never ran. The other preset routes (the PUT and the reset) are never for a guest, so they are not stamped whatever is listed here.
 	// Routes that speak or decide in the Operator's name (task #28710, Security): each stays denied until its own commit gives it a true collab:<id> attribution and tests.
 	// Opened so, each by its own commit (task #28999): /working-mode (the settings notice and the Activity row name the collaborator),
 	// /goals/{id}/driver (the board line names the collaborator; the Activity row is theirs), /sessions/live/{name}/skills (the skills access log and the Activity row name the collaborator).
