@@ -42,7 +42,11 @@ module.exports = async function makeProbe({ client, ev, waitFor, B, api }) {
             const opened = await ev(`(() => { const m = window.__ap; return { dialogs: m.dialogs.slice(), shapes: m.shapes.length }; })()`);
             if (mode === 'viewer') await ev(`(() => { const m = window.__ap; m.dialogs = []; m.serverAt = 0; m.approveAt = performance.now(); document.querySelector('#artifact-viewer .artifact-review-approve').click(); return true; })()`);
             else {
-                await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`); await sleep(400);
+                // the viewer must be gone before the row is pressed: a close click made while it is still opening is lost, and the press then lands on the viewer
+                for (let attempt = 1; ; attempt++) {
+                    await ev(`document.querySelector('#artifact-viewer:not([hidden]) .artifact-viewer-close')?.click(); true`);
+                    try { await waitFor(`!document.querySelector('#artifact-viewer:not([hidden])')`, 'the viewer closed', 1500); break; } catch (e) { if (attempt >= 4) throw e; }
+                }
                 await waitFor(`!!(${row})`, 'row back', 8000);
                 const more = `(${row}).querySelector('.ir-more')`;
                 if (mode === 'row-on') {
