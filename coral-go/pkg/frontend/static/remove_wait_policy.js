@@ -1,13 +1,21 @@
 /* Hub removal is on since coral-hub's batch-128 was DEPLOYED (owner:true on the live HTTP/WS server rows and /api/servers, and the Hub half of remove:true on dismiss-wait) and Security read it (#14634).
- * Owner metadata must come from the Hub's live HTTP/WS server rows, never inferred from access; the computer (v2.0.60 and later) still decides what may be removed. */
+ * Owner or shared-computer metadata must come from the Hub's live HTTP/WS server rows (or shared_computers.js), never inferred from access alone; the computer still decides what may be removed (#29396). */
 import { compareVersions, serverVersion, shortVersion } from './server_status.js';
+import { sharedComputersOn } from './server_base.js';
 
 export const HUB_REMOVE_WAIT_DEPLOYED = true;
-export function remoteRemoveWaitAllowed(serverId, servers, { cloud, deployed = HUB_REMOVE_WAIT_DEPLOYED } = {}) {
+export function remoteRemoveWaitAllowed(serverId, servers, { cloud, deployed = HUB_REMOVE_WAIT_DEPLOYED, sharedOn = sharedComputersOn() } = {}) {
     if (cloud !== true || deployed !== true || !serverId || serverId === 'local' || !Array.isArray(servers)) return false;
     const server = servers.find(row => row?.id === serverId);
-    if (server?.owner !== true || server.status !== 'online') return false;
-    const order = compareVersions(shortVersion(serverVersion(server)), '2.0.60');
+    if (!server || server.status !== 'online') return false;
+    if (server.owner === true) {
+        const order = compareVersions(shortVersion(serverVersion(server)), '2.0.60');
+        return order === 0 || order === 1;
+    }
+    if (sharedOn !== true || server.shared !== true || server.owner || !['interact', 'launch'].includes(server.effective_mode)) return false;
+    const version = serverVersion(server);
+    if (!version) return true; // shared registry rows may omit coral_version; the computer remains authoritative
+    const order = compareVersions(shortVersion(version), '2.2.0');
     return order === 0 || order === 1;
 }
 

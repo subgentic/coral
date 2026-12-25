@@ -1743,7 +1743,9 @@ export function teamNeedsCount(team) {
     const unreadFiles = completeList ? files.filter(needsReviewAttention) : null;
     const source = splitKey(team).server;
     const incomplete = readGaps().some(gap => gap.source === source);
-    return { value: nonReview + (unreadFiles?.length ?? review?.value ?? 0), complete: !!review?.complete && !incomplete, ownerOnly: !!review?.ownerOnly, firstReviewName: unreadFiles ? unreadFiles[0]?.name || '' : review?.complete ? review.firstReviewName || '' : '' };
+    const reviewsOwnerOnly = !!review?.ownerOnly;
+    const ownerOnly = reviewsOwnerOnly && !personalInboxAllowed(source);
+    return { value: nonReview + (unreadFiles?.length ?? review?.value ?? 0), complete: !!review?.complete && !incomplete, ownerOnly, reviewsOwnerOnly, firstReviewName: unreadFiles ? unreadFiles[0]?.name || '' : review?.complete ? review.firstReviewName || '' : '' };
 }
 export function refreshTeamNeedsCount(team, force = false) {
     const previous = teamReviewTotals.get(team);
@@ -1806,14 +1808,16 @@ export function showTeamNeeds(host, team, { onCount = () => {} } = {}) {
             const count = teamNeedsCount(team);
             (teamNeedsMount?.onCount || onCount)(count.ownerOnly ? '' : count.complete ? count.value : count.value ? `${count.value}+` : '…');
             if (count.ownerOnly) { toolbarHost.replaceChildren(); body.replaceChildren(DT.el('p', 'goals-note', "Only this computer's owner sees this.")); signature = ''; return; }
-            if (spec.signature === signature && host.contains(toolbar.node)) { refreshAges(body); return; } // same rows: only the age words move on, in place
-            signature = spec.signature;
+            const sig = `${spec.signature}|${count.reviewsOwnerOnly ? 'ro' : ''}`;
+            if (sig === signature && host.contains(toolbar.node)) { refreshAges(body); return; } // same rows: only the age words move on, in place
+            signature = sig;
             if (!toolbarHost.contains(toolbar.node)) toolbarHost.replaceChildren(toolbar.node);
             const restoreFocus = rememberFocus(body);
             const focused = document.activeElement, href = focused?.getAttribute('href'), key = focused?.closest('tr')?.dataset.key;
             const list = !spec.rows?.length && spec.empty ? (() => { const box = DT.el('div', spec.empty.card ? 'empty-state empty-state-card' : 'empty-state'); if (spec.empty.card && spec.empty.icon) box.dataset.emptyIcon = spec.empty.icon; /* a list with nothing in it at all is Needs you's card; loading or a search's miss stays a line (task #24555) */ box.append(DT.el('p', 'empty-state-line', spec.empty.line)); if (spec.empty.hint) box.append(DT.el('p', 'empty-state-hint', spec.empty.hint)); return box; })() : spec.node(); // nothing waiting: a sentence, as the Inbox says it (#15239, walk 10 M15), not a bare header
             body.replaceChildren(list);
             if (spec.status && !(spec.empty && !spec.rows?.length)) { const st = DT.el('p', 'item-meta group-table-status', spec.status); st.setAttribute('role', 'status'); body.prepend(st); } // the line that says how many are unread and how many are listed, as the Inbox's list does (#20018)
+            if (count.reviewsOwnerOnly) { const ro = DT.el('p', 'item-meta team-needs-reviews-owner-only', "Files in review on this computer are only shown to its owner."); ro.setAttribute('role', 'status'); body.prepend(ro); }
             const foot = spec.foot?.(); if (foot) body.append(foot);
             if (href) [...body.querySelectorAll('a[href]')].find(link => link.getAttribute('href') === href && link.closest('tr')?.dataset.key === key)?.focus({ preventScroll: true });
             else restoreFocus();

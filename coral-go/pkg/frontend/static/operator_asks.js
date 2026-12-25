@@ -10,7 +10,7 @@ import { isHiddenAsk, prepareAskReviews } from './ask_filter.js';
 import { importOnce } from './import_once.js';
 import { showToast } from './notifications.js';
 import { isCloud, isLocalServer, serverFetch, LOCAL_SERVER, normServer, decisionNeedsPerson } from './server_base.js';
-import { inboxSources, ownerOnlyAt } from './inbox_servers.js';
+import { inboxSources } from './inbox_servers.js';
 
 const FRESH_MS = 15000, LINE_MAX = 140;
 let asks = [], pending = null, lastRead = 0, reads = 0;
@@ -142,9 +142,9 @@ export const fromAnotherComputer = a => isCloud() || (!!a && typeof a.server ===
 const refusedByOwner = new Set(); // computers that answered a claim owner_only: this person is not their owner (#14396)
 /** Remember that `server` refuses this person's button clicks as a grantee's, so the next dialog does not offer them. */
 export const noteButtonsOwnerOnly = server => { refusedByOwner.add(normServer(server)); };
-/** The buttons the dialog offers for `a`: all it declared, where this person may use them. A question of another computer (or the Hub's page) has them only for the computer's owner: not where the hub cannot sign the person's
- *  decision (decisionNeedsPerson), not where a grantee was already refused (the artifacts read or an owner_only answer to a click). */
-export const buttonsOffered = a => (fromAnotherComputer(a) && (decisionNeedsPerson(a.server) || ownerOnlyAt(normServer(a.server)) || refusedByOwner.has(normServer(a.server)))) ? [] : buttonsOf(a);
+/** The buttons the dialog offers for `a`: all it declared, where this person may use them. On another computer (or the Hub's page), hide buttons only when the hub cannot sign the person's
+ *  decision (decisionNeedsPerson) or a button claim on that computer already answered owner_only (refusedByOwner); an artifacts-only refusal does not hide permitted ask buttons (#29396). */
+export const buttonsOffered = a => (fromAnotherComputer(a) && (decisionNeedsPerson(a.server) || refusedByOwner.has(normServer(a.server)))) ? [] : buttonsOf(a);
 
 /** The buttons of a question that can still be used: only a question (not a wait) has them, and a used one is gone. */
 export const buttonsOf = a => (a && a.kind === 'agent' ? (Array.isArray(a.options) ? a.options.filter(o => typeof o === 'string' && o.trim()).slice(0, 3).map((label, i) => ({ id: i + 1, label, action: 'reply', state: 'pending' })) : []) : a && a.kind === 'ask' && Array.isArray(a.buttons) ? a.buttons.filter(b => b && b.state === 'pending' && Number.isFinite(Number(b.id)) && typeof b.label === 'string' && typeof b.action === 'string') : []);

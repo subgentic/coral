@@ -192,6 +192,18 @@ function settingsGroups(st) {
     ];
 }
 
+function showGroupRefusal(st, id, label, refusal) {
+    const pane = st.page.querySelector(`.settings-pane[data-section="${id}"]`);
+    if (!pane) return;
+    st.view.removeFields([...pane.querySelectorAll('.sv-row[data-key]')].map(r => r.dataset.key));
+    pane.querySelectorAll('.ts-group-unavailable').forEach(e => e.remove());
+    const p = document.createElement('p');
+    p.className = 'sv-help ts-group-unavailable';
+    p.setAttribute('role', 'status');
+    p.textContent = `${label}: ${refusal || 'Unavailable'}`;
+    pane.append(p);
+}
+
 function loadSettings(st) {
     return async () => {
         st.collab = await isSharedGrantee(st.teamServer);
@@ -220,13 +232,23 @@ function loadSettings(st) {
             // The board settings could not be loaded: through Coral Hub the owner-only settings can be refused (#5323): the Messaging group says why, in our words (and the Health check is not drawn).
             xtValues = await st.xt.load({ refusal: boardSettingsResponse ? await refusalOf(boardSettingsResponse, answeredLocally(st.team)) : '' });
         }
-        const orch = await st.og.load().catch(() => ({ values: null })); // the Operator's switch for the Orchestrator: not given to a page that may not read it (the group is then not drawn)
-        if (!orch.values) st.view.removeGroup('orchestrator');
+        const remote = !answeredLocally(st.team);
+        const orch = await st.og.load().catch(() => ({ values: null, refusal: 'Unavailable' }));
+        if (!orch.values) {
+            if (remote) showGroupRefusal(st, 'orchestrator', 'Orchestrator access', orch.refusal);
+            else st.view.removeGroup('orchestrator');
+        }
         if (!(await st.rem.load().catch(() => false))) st.view.removeGroup('reminders'); // the person's own: not served through Coral Hub (the group is then not drawn)
-        const size = await st.rs.load().catch(() => ({ values: null })); // the owner's setting: not given to a page that may not read it, or through Coral Hub (the group is then not drawn)
-        if (!size.values) st.view.removeGroup('review-size');
-        const guides = await st.gr.load().catch(() => ({ values: null })); // the owner's roster: not given to a page that may not read it (the group is then not drawn)
-        if (!guides.values) st.view.removeGroup('guides');
+        const size = await st.rs.load().catch(() => ({ values: null, refusal: 'Unavailable' }));
+        if (!size.values) {
+            if (remote) showGroupRefusal(st, 'review-size', 'Review size guard', size.refusal && size.refusal !== 'Unavailable' ? size.refusal : 'These settings are not available through Coral Hub.');
+            else st.view.removeGroup('review-size');
+        }
+        const guides = await st.gr.load().catch(() => ({ values: null, refusal: 'Unavailable' }));
+        if (!guides.values) {
+            if (remote) showGroupRefusal(st, 'guides', 'Guides', guides.refusal);
+            else st.view.removeGroup('guides');
+        }
         st.q('.prompt-inspection-content').innerHTML = inspectionResponse.ok ? renderInspection(await inspectionResponse.json(), st.workingMode, { id: splitKey(st.team).name, name: boardLabel(st.team) }) : `<p class="sv-help">Prompt inspection: ${escapeHtml(await refusalOf(inspectionResponse, answeredLocally(st.team)))}</p>`;
         return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', require_goal: Boolean(boardSettings?.require_goal), roles_only: Boolean(boardSettings?.roles_only), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
     };
