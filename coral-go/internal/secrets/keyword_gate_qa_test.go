@@ -81,16 +81,15 @@ func growthRatio(run func(string), unit string, small, big, reps int) (ratio flo
 	texts := [2]string{strings.Repeat(unit, small/len(unit)), strings.Repeat(unit, big/len(unit))}
 	// A clock that ticks in a millisecond or more (Windows: #29381) reads a quick small run as nothing. So the small text is run batch times per reading and the reading divided by batch: the same work per call, a
 	// reading far above a tick, and the big text still runs once per reading.
+	// batch doubles until a reading of it takes 20 ms by the clock itself, so a clock that reads a quick call as 0 only costs a few more doublings, never a guess that is far too long.
 	batch := 1
-	if start := time.Now(); true {
-		run(texts[0])
-		if d := time.Since(start); d < 20*time.Millisecond {
-			batch = 2048 // enough that even a call of 10 µs reads 20 ms; a slower call needs fewer, below
-			if d > 0 {
-				if b := int(40*time.Millisecond/d) + 1; b < batch {
-					batch = b
-				}
-			}
+	for ; batch < 4096; batch *= 2 {
+		start := time.Now()
+		for j := 0; j < batch; j++ {
+			run(texts[0])
+		}
+		if time.Since(start) >= 20*time.Millisecond {
+			break
 		}
 	}
 	var best [2]time.Duration
