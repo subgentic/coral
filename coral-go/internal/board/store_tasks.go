@@ -409,7 +409,7 @@ func (s *Store) ListOpenTasks(ctx context.Context, project string) ([]Task, erro
 // the wide rows were megabytes of text they never read (#9114).
 func (s *Store) ListOpenTaskStates(ctx context.Context, project string) ([]Task, error) {
 	rows, err := s.reader().QueryContext(ctx,
-		`SELECT id, revision, board_id, title, status, priority, created_by, assigned_to, created_at, claimed_at, parked_reason, parked_until, remind_at, goal_id, `+updatedAtSQL+` AS updated_at FROM board_tasks
+		`SELECT id, revision, board_id, title, status, priority, created_by, assigned_to, created_at, claimed_at, parked_reason, parked_until, remind_at, not_before, goal_id, `+updatedAtSQL+` AS updated_at FROM board_tasks
 		 WHERE board_id = ? AND status IN ('pending', 'in_progress', 'blocked', 'draft') AND NOT `+heldSQL+` ORDER BY id`,
 		project)
 	if err != nil {
@@ -420,7 +420,7 @@ func (s *Store) ListOpenTaskStates(ctx context.Context, project string) ([]Task,
 	var tasks []Task
 	for rows.Next() {
 		var t Task
-		if err := rows.Scan(&t.ID, &t.Revision, &t.BoardID, &t.Title, &t.Status, &t.Priority, &t.CreatedBy, &t.AssignedTo, &t.CreatedAt, &t.ClaimedAt, &t.ParkedReason, &t.ParkedUntil, &t.RemindAt, &t.GoalID, &t.UpdatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.Revision, &t.BoardID, &t.Title, &t.Status, &t.Priority, &t.CreatedBy, &t.AssignedTo, &t.CreatedAt, &t.ClaimedAt, &t.ParkedReason, &t.ParkedUntil, &t.RemindAt, &t.NotBefore, &t.GoalID, &t.UpdatedAt); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, t)

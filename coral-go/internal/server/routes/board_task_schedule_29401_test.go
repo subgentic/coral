@@ -45,8 +45,8 @@ func TestATaskCanBeMadeForLaterAndABadScheduleCreatesNothing(t *testing.T) {
 	for _, tk := range page.Tasks {
 		if int64(tk["id"].(float64)) == id {
 			found = true
-			assert.Equal(t, start.Format(time.RFC3339), tk["not_before"], "the list says when it starts")
-			assert.Equal(t, due.Format(time.RFC3339), tk["handoff_deadline"])
+			assert.WithinDuration(t, start, mustTime(t, tk["not_before"]), time.Second, "the list says when it starts")
+			assert.WithinDuration(t, due, mustTime(t, tk["handoff_deadline"]), time.Second)
 		}
 	}
 	assert.True(t, found)
@@ -74,4 +74,12 @@ func TestATaskCanBeMadeForLaterAndABadScheduleCreatesNothing(t *testing.T) {
 	}
 	require.NoError(t, json.NewDecoder(r2.Body).Decode(&page2))
 	assert.Len(t, page2.Tasks, 1, "the refused requests created nothing")
+}
+
+func mustTime(t *testing.T, v any) time.Time {
+	t.Helper()
+	str, _ := v.(string)
+	at, err := time.Parse(time.RFC3339, str)
+	require.NoError(t, err, "a time in the list: %v", v)
+	return at
 }
