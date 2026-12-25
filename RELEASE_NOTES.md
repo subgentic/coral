@@ -1,5 +1,21 @@
 # Release Notes
 
+## v2.2.6 — Shared computers hold steady, Update on the Computers list, and Team Settings on remote computers
+
+Task numbers in brackets. Built on v2.2.5. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Shared computers stay put** (#29360): a shared computer's agents are kept through a short registry failure, computer polls are reconciled, and a withdrawn share goes away at once.
+- **Update on the Computers list** (#29361): an online computer you launched shows an Update button, and shared computers and rows you do not own show a passive Update note. It works at 390 px and on desktop, by keyboard, and with labels for screen readers.
+- **Team Settings on remote and shared computers** (#29362, #29374): the page is no longer locked to this computer when you reach it through Coral Hub as the owner or a Launch collaborator, and fields only the owner may change are read-only on a shared computer, so they are never sent in a collaborator's save.
+
+#### Security
+
+- **Collaborator preset refusal** (#29372): a collaborator who posts a working-mode preset is stamped and refused with 403 `owner_only`, the team settings health read is pinned for stamped collaborators, and `server_collab_controls/1` is documented.
+
 ## v2.2.5 — Shared computers, collaborator areas, and two fixes you will see in Queues and Needs you
 
 Task numbers in brackets. Built on v2.2.4. A prerelease until the Operator promotes it.
