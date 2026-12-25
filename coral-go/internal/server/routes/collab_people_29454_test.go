@@ -5,6 +5,9 @@ import (
 	"database/sql"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,4 +156,119 @@ func TestAnOrdinaryGuestIsNotMadeWiderByTheCollaboratorScope(t *testing.T) {
 	r.Header.Set("X-Coral-Hub-Collab-Epoch", "3")
 	_, out = p.do(t, r)
 	require.False(t, peopleKeys(t, out)[keyB], "a header any process can send does not widen the scope")
+}
+
+// Coral Hub's contract for these reads (G5): a Hub person's query is closed, GET /api/people/me has exactly five fields, a typed input's text is never in a Hub reply, and no name comes from an email.
+func TestAHubPersonsPeopleReadsTakeAClosedQuery(t *testing.T) {
+	withLabel(t, collabUser, nil)
+	p := grantedTeamsRig(t)
+	get := func(path string) int {
+		code, _ := p.do(t, asCollab(t, p, path))
+		return code
+	}
+	for _, path := range []string{"/api/people", "/api/people/me"} {
+		require.Equal(t, http.StatusOK, get(path), path)
+		require.Equal(t, http.StatusBadRequest, get(path+"?x=1"), path+" takes no query")
+		require.Equal(t, http.StatusBadRequest, get(path+"?"+"a"), path+" takes no query, even a bare key")
+	}
+	ok := []string{
+		"kind=artifact_decision&ref=digest-1&board=team1",
+		"kind=artifact_decision&refs=digest-1,digest-2&board=team1",
+		"kind=artifact_version&ref=digest-1&board=team1",
+		"kind=terminal_input&ref=session-1",
+		"kind=terminal_input&refs=session-1,session-2",
+		"kind=artifact_comment&ref=digest-1",
+	}
+	for _, q := range ok {
+		require.Equal(t, http.StatusOK, get("/api/record-actors?"+q), q)
+	}
+	bad := map[string]string{
+		"both ref and refs":              "kind=terminal_input&ref=session-1&refs=session-2",
+		"neither ref nor refs":           "kind=terminal_input",
+		"no kind":                        "ref=session-1",
+		"unknown kind":                   "kind=nope&ref=a",
+		"an unknown key":                 "kind=terminal_input&ref=session-1&x=1",
+		"ref repeated":                   "kind=terminal_input&ref=session-1&ref=session-2",
+		"kind repeated":                  "kind=terminal_input&kind=terminal_input&ref=session-1",
+		"board repeated":                 "kind=artifact_decision&ref=a&board=team1&board=team2",
+		"board for terminal_input":       "kind=terminal_input&ref=session-1&board=team1",
+		"board for artifact_comment":     "kind=artifact_comment&ref=digest-1&board=team1",
+		"no board for artifact_decision": "kind=artifact_decision&ref=digest-1",
+		"no board for artifact_version":  "kind=artifact_version&ref=digest-1",
+		"empty ref":                      "kind=terminal_input&ref=",
+		"a space in ref":                 "kind=terminal_input&ref=a%20b",
+		"a control character in ref":     "kind=terminal_input&ref=a%01b",
+		"ref over 200":                   "kind=terminal_input&ref=" + strings.Repeat("a", 201),
+		"an empty value in refs":         "kind=terminal_input&refs=a,,b",
+		"a repeated value in refs":       "kind=terminal_input&refs=a,a",
+		"a space in board":               "kind=artifact_decision&ref=a&board=te%20am",
+		"more than 100 refs":             "kind=terminal_input&refs=" + strings.Join(manyRefs(101), ","),
+	}
+	for name, q := range bad {
+		require.Equal(t, http.StatusBadRequest, get("/api/record-actors?"+q), name)
+	}
+	require.Equal(t, http.StatusOK, get("/api/record-actors?kind=terminal_input&refs="+strings.Join(manyRefs(100), ",")), "exactly 100 is allowed")
+	// This computer's own dashboard keeps its looser query.
+	code, _ := p.do(t, dashboardRequest(httptest.NewRequest(http.MethodGet, "/api/record-actors?kind=terminal_input&ref=session-1&board=team1", nil)))
+	require.Equal(t, http.StatusOK, code)
+}
+
+func manyRefs(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "session-" + strconv.Itoa(i)
+	}
+	return out
+}
+
+func TestPeopleMeHasExactlyFiveFields(t *testing.T) {
+	withLabel(t, collabUser, nil)
+	p := grantedTeamsRig(t)
+	for name, req := range map[string]*http.Request{"collaborator": asCollab(t, p, "/api/people/me"), "guest": asStaleCollab(t, "/api/people/me")} {
+		code, out := p.do(t, req)
+		require.Equal(t, http.StatusOK, code, name)
+		keys := []string{}
+		for k := range out {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		require.Equal(t, []string{"computer", "from", "kind", "max", "name"}, keys, name+": exactly these, and no key")
+	}
+}
+
+func TestATypedInputsTextIsNotInAHubReply(t *testing.T) {
+	withLabel(t, collabUser, nil)
+	p := grantedTeamsRig(t)
+	// The dashboard reads the detail (so the test is not vacuous); a Hub person's reply, single ref or several, has none.
+	_, dash := p.do(t, dashboardRequest(httptest.NewRequest(http.MethodGet, "/api/record-actors?kind=terminal_input&ref=session-1", nil)))
+	rows := dash["actors"].([]any)
+	require.NotEmpty(t, rows)
+	require.Contains(t, rows[0].(map[string]any), "detail", "the dashboard's reply still carries it")
+	for _, path := range []string{"/api/record-actors?kind=terminal_input&ref=session-1", "/api/record-actors?kind=terminal_input&refs=session-1,session-2"} {
+		for name, req := range map[string]*http.Request{"collaborator": asCollab(t, p, path), "guest": asStaleCollab(t, path)} {
+			w := httptest.NewRecorder()
+			p.r.ServeHTTP(w, req)
+			if name == "guest" && w.Code != http.StatusOK {
+				continue // a guest of team1 is refused session-2: nothing to read
+			}
+			require.Equal(t, http.StatusOK, w.Code, name+" "+path)
+			require.NotContains(t, w.Body.String(), `"detail"`, name+" "+path)
+			require.Contains(t, w.Body.String(), `"person"`, "who typed it stays")
+		}
+	}
+}
+
+func TestACoralHubPersonsNameIsNotShownToAHubCaller(t *testing.T) {
+	withLabel(t, collabUser, nil)
+	p := grantedTeamsRig(t)
+	ctx := context.Background()
+	// A name that came from the Hub account (not typed at this computer) is an email on a Coral Hub link: it is blanked, never shown.
+	require.NoError(t, p.bs.SetHubPersonName(ctx, managedLink, "hub-user-0000000c", "someone@example.test", board.NameSetBySelf))
+	_, err := p.bs.PostHubMessage(board.WithActionVia(ctx, board.ActionVia{LinkID: managedLink, HubUser: "hub-user-0000000c"}), "team1", "hub-user-0000000c", "hi", nil, true)
+	require.NoError(t, err)
+	w := httptest.NewRecorder()
+	p.r.ServeHTTP(w, asCollab(t, p, "/api/people"))
+	require.Equal(t, http.StatusOK, w.Code)
+	require.NotContains(t, w.Body.String(), "someone@example.test")
+	require.NotContains(t, w.Body.String(), "@")
 }

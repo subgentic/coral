@@ -95,6 +95,10 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 	if !stamped && h.refuseCloud(w, r, allowDashboard) {
 		return
 	}
+	if stamped && r.URL.RawQuery != "" { // task #29454 (coral-hub G5): a Hub person's read takes no query
+		errBadRequest(w, "this read takes no query")
+		return
+	}
 	if h.bs == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": []personView{}})
 		return
@@ -284,6 +288,10 @@ func (h *CloudHandler) MyPerson(w http.ResponseWriter, r *http.Request) {
 	l, v, ok := h.stampedPerson(r)
 	if !ok || h.bs == nil {
 		errForbidden(w, "Only a person who opened Coral through a Coral Hub link has a name here")
+		return
+	}
+	if r.URL.RawQuery != "" { // task #29454 (coral-hub G5)
+		errBadRequest(w, "this read takes no query")
 		return
 	}
 	from, kind := linkFrom(l)
