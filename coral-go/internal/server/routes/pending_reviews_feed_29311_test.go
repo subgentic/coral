@@ -40,7 +40,7 @@ func prHandler(t *testing.T) (*SessionsHandler, *board.Store) {
 }
 
 func prFeed(on bool, first bool) *coralFeed {
-	return &coralFeed{prevSessions: map[string]string{}, prevByKey: map[string]map[string]any{}, prevRunsJSON: "[]", prevServersJSON: "null", firstMessage: first, pendingOn: on}
+	return &coralFeed{prevSessions: map[string]string{}, prevByKey: map[string]map[string]any{}, prevRunsJSON: "[]", prevServersJSON: "null", firstMessage: first, pendingOn: on, lastSent: time.Now()}
 }
 
 // prFrame builds the connection's next frame from the handler's list now, as the feed's loop does, and records it as sent.
@@ -266,7 +266,7 @@ func TestAKeyIsOpaqueStableAndNewForEachRound(t *testing.T) {
 	assert.NotEqual(t, key, prList(t, prFrame(t, other, prFeed(true, true))).Items[0].Key)
 
 	// sent again for a new round: a new key
-	_, _, err = bs.DecideArtifactReview(ctx, boardID, file, board.ReviewChangesRequested, t0.Add(time.Minute))
+	_, _, err = bs.DecideArtifactReview(ctx, boardID, file, board.ReviewDenied, t0.Add(time.Minute))
 	require.NoError(t, err)
 	_, _, err = bs.StartArtifactReview(ctx, boardID, file, t0.Add(time.Hour))
 	require.NoError(t, err)

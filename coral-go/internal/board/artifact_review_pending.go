@@ -10,15 +10,16 @@ type PendingReviewRow struct {
 	At    string `db:"at"`
 }
 
-// PendingReviewRows are the files that carry "for review" on any board, oldest sent first, at most limit of them; more says there are others. A decision, an ignore and a supersede take the
-// tag off (artifact_reviews.go), so a file that carries it is one that still waits.
+// PendingReviewRows are the files that wait on the Operator on any board, oldest sent first, at most limit of them; more says there are others. A file waits when it carries "for review" and
+// not "changes requested": an approval, a denial, an ignore and a supersede take "for review" off, and a request for changes keeps it but the file then waits on the agent (artifact_reviews.go).
 func (s *Store) PendingReviewRows(ctx context.Context, limit int) (rows []PendingReviewRow, more bool, err error) {
 	if limit < 0 {
 		limit = 0
 	}
 	err = s.reader().SelectContext(ctx, &rows, `SELECT t.board_id AS board_id, t.hex AS hex, IFNULL(r.at, '') AS at FROM artifact_tags t
 		LEFT JOIN artifact_review_sent r ON r.board_id = t.board_id AND r.hex = t.hex
-		WHERE t.tag = ? ORDER BY IFNULL(r.at, ''), t.board_id, t.hex LIMIT ?`, tagForReview, limit+1)
+		WHERE t.tag = ? AND NOT EXISTS (SELECT 1 FROM artifact_tags c WHERE c.board_id = t.board_id AND c.hex = t.hex AND c.tag = ?)
+		ORDER BY IFNULL(r.at, ''), t.board_id, t.hex LIMIT ?`, tagForReview, ReviewChangesRequested, limit+1)
 	if err != nil {
 		return nil, false, err
 	}

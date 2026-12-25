@@ -37,6 +37,14 @@ func TestPendingReviewRowsAreTheFilesThatStillWait(t *testing.T) {
 	require.Len(t, rows, 1, "a decided file no longer waits")
 	assert.Equal(t, evHex(2), rows[0].Hex)
 
+	require.NoError(t, s.SetArtifactTags(ctx, "gamma", evHex(4), []string{"for review"}))
+	_, _, err = s.DecideArtifactReview(ctx, "gamma", evHex(4), ReviewChangesRequested, time.Now())
+	require.NoError(t, err)
+	rows, _, err = s.PendingReviewRows(ctx, 10)
+	require.NoError(t, err)
+	require.Len(t, rows, 1, "a file sent back for changes waits on the agent, not on the Operator")
+	assert.Equal(t, evHex(2), rows[0].Hex)
+
 	_, _, err = s.IgnoreArtifactReview(ctx, "beta", evHex(2), true)
 	require.NoError(t, err)
 	rows, _, err = s.PendingReviewRows(ctx, 10)
@@ -69,7 +77,7 @@ func TestAFileSentAgainForANewRoundHasANewSentTime(t *testing.T) {
 	first, _, err := s.PendingReviewRows(ctx, 10)
 	require.NoError(t, err)
 	require.Len(t, first, 1)
-	_, _, err = s.DecideArtifactReview(ctx, "alpha", evHex(1), ReviewChangesRequested, t0.Add(time.Minute))
+	_, _, err = s.DecideArtifactReview(ctx, "alpha", evHex(1), ReviewDenied, t0.Add(time.Minute))
 	require.NoError(t, err)
 	_, _, err = s.StartArtifactReview(ctx, "alpha", evHex(1), t0.Add(time.Hour))
 	require.NoError(t, err)

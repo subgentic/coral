@@ -108,8 +108,8 @@ First frame, two reviews waiting:
 ```json
 {"type": "coral_update", "sessions": [], "active_runs": [],
  "pending_reviews": {"v": 1, "state": "ok", "truncated": false,
-   "items": [{"key": "pr_5f0c9a1e7b3d4c2a8e6f1b0d9c3a7e15", "at": "2026-12-25T01:02:03Z"},
-             {"key": "pr_0b7d2e94c1a85f3e6d0c4b9a8e7f2a61", "at": "2026-12-25T01:09:40Z"}]}}
+   "items": [{"key": "pr_00000000000000000000000000000001", "at": "2026-12-25T01:02:03Z"},
+             {"key": "pr_00000000000000000000000000000002", "at": "2026-12-25T01:09:40Z"}]}}
 ```
 
 First frame, nothing waiting:
@@ -131,17 +131,17 @@ A diff where only the reviews changed: one of the two was decided, then the last
 ```json
 {"type": "coral_diff",
  "pending_reviews": {"v": 1, "state": "ok", "truncated": false,
-   "items": [{"key": "pr_0b7d2e94c1a85f3e6d0c4b9a8e7f2a61", "at": "2026-12-25T01:09:40Z"}]}}
+   "items": [{"key": "pr_00000000000000000000000000000002", "at": "2026-12-25T01:09:40Z"}]}}
 
 {"type": "coral_diff",
  "pending_reviews": {"v": 1, "state": "ok", "truncated": false, "items": []}}
 ```
 
 - **`coral_update`** (the first frame) carries the list, also when it is empty. A `coral_update` without the key means this Coral does not send it: an older Coral, or a connection that is not the owner's.
-- **`coral_diff`** carries the list only when it differs from the one this connection was last sent, and then all of it, also when nothing else changed. A `coral_diff` without the key means "unchanged". A key that is not in the new list is a review that no longer waits (decided, ignored, superseded or its tag taken off); the last one going sends `"items": []`.
+- **`coral_diff`** carries the list only when it differs from the one this connection was last sent, and then all of it, also when nothing else changed. A `coral_diff` without the key means "unchanged". A key that is not in the new list is a review that no longer waits on the owner (approved, denied, sent back for changes, ignored, superseded or its tag taken off); the last one going sends `"items": []`.
 - **`state`** is `ok` or `unavailable`. `unavailable` means Coral could not read the list (`items` is then `[]` and says nothing): keep what you had until a later list replaces it.
 - **`truncated`** is `true` when the list is not all of it. The list holds at most 256 items: when more than 256 reviews wait it holds the 256 sent first and says `truncated`; it never grows past that. It is also `true` when a review waits with no sent time (that one has no item). Treat a truncated list as unavailable.
-- **`key`** is exactly 35 ASCII characters, `pr_` and 32 lowercase hex characters (`^pr_[0-9a-f]{32}$`: the first 16 bytes of the hash): a keyed hash (HMAC-SHA256, with a secret kept in this computer's data folder as `pending_review_key` and never sent) of the team, the file and the time it was sent. It cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new round of review gets a new key. Deleting the secret file changes every key (the next list replaces the old one).
+- **`key`** is exactly 35 ASCII characters, `pr_` and 32 lowercase hex characters (`^pr_[0-9a-f]{32}$`: the first 16 bytes of the hash); the keys in the examples above are made up): a keyed hash (HMAC-SHA256, with a secret kept in this computer's data folder as `pending_review_key` and never sent) of the team, the file and the time it was sent. It cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new round of review gets a new key. Deleting the secret file changes every key (the next list replaces the old one).
 - **`at`** is when the file was sent for review, RFC 3339, UTC, to the second. Items are ordered by `at`, then by `key`.
 - **Who gets it.** The owner alone, on a connection that came through this computer's connector with the owner's stamp. A server collaborator, a guide, any other Hub user, a `?feed=hub` connection that did not come through the tunnel, a dashboard and an agent get no `pending_reviews` key at all, and so does a connection whose owner cannot be told (no owner label recorded at enrolment; on an organisation's computer, anyone but the organisation's owner).
 

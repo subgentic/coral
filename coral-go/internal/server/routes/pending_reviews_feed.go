@@ -11,12 +11,12 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"sort"
 	"time"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/safefs"
 	"github.com/subgentic/coral/internal/timefmt"
 )
 
@@ -25,7 +25,7 @@ import (
 //	"pending_reviews": {"v": 1, "state": "ok", "items": [{"key": "pr_…", "at": "2026-12-25T01:02:03Z"}], "truncated": false}
 //
 // It is the whole list each time (a snapshot that replaces the last one): in the first frame (coral_update), and in a coral_diff whenever it differs from the one this connection was
-// last sent, also when nothing else changed. A key that is in no later snapshot is a review that no longer waits. A coral_update without the key is a Coral that does not send it (an
+// last sent, also when nothing else changed. A key that is in no later snapshot is a review that no longer waits on the Operator (decided, ignored, superseded, untagged, or sent back for changes). A coral_update without the key is a Coral that does not send it (an
 // older one, or a connection that is not the owner's); a coral_diff without it says nothing changed.
 //
 // state is "ok", or "unavailable" when the list could not be read (items is then empty and says nothing). truncated says the list is not all of it: more than pendingReviewsMax wait, or
@@ -106,14 +106,18 @@ func pendingReviewsOf(secret []byte, rows []board.PendingReviewRow, more bool) p
 	return out
 }
 
-// pendingReviewSecret reads the key's secret from the data folder, making it the first time (32 random bytes, readable by Coral's user only).
+// pendingReviewSecret reads the key's secret from the data folder, making it the first time (32 random bytes, readable by Coral's user only). The file is opened inside the folder, never through a link.
 func pendingReviewSecret(dir string) ([]byte, error) {
 	if dir == "" {
 		return nil, errors.New("no data folder")
 	}
-	path := filepath.Join(dir, pendingReviewKeyFile)
+	root, err := safefs.OpenRoot(dir)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
 	for range 2 {
-		if b, err := os.ReadFile(path); err == nil {
+		if b, err := root.ReadFile(pendingReviewKeyFile, 32); err == nil {
 			if len(b) != 32 {
 				return nil, errors.New("the pending review key is not 32 bytes")
 			}
@@ -125,7 +129,7 @@ func pendingReviewSecret(dir string) ([]byte, error) {
 		if _, err := rand.Read(b); err != nil {
 			return nil, err
 		}
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		f, err := root.CreateNew(pendingReviewKeyFile, 0o600)
 		if errors.Is(err, os.ErrExist) {
 			continue // another connection made it: read theirs
 		}
@@ -137,7 +141,7 @@ func pendingReviewSecret(dir string) ([]byte, error) {
 			werr = cerr
 		}
 		if werr != nil {
-			os.Remove(path)
+			root.Remove(pendingReviewKeyFile)
 			return nil, werr
 		}
 		return b, nil
