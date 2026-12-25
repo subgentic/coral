@@ -34,6 +34,16 @@ const { coralReady } = require('./helpers/wait');
                 seen.length = 0; reply = res(200, '{}'); await api.sendJson('DELETE', '/d'); r.del = seen[0];
                 reply = res(200, '{"k":1}'); r.post2 = await api.postJson('/p', { b: 2 });
                 r.same = pw.sendJson === api.sendJson && pw.postJson === api.postJson;
+                seen.length = 0; reply = res(200, '{"saved":1}'); r.af = await api.apiFetch('/api/x', { server: 's1', json: { a: 1 } }); r.afInit = seen[0];
+                const origJson = Response.prototype.json; let protoJsonHits = 0;
+                Response.prototype.json = function () { protoJsonHits++; return origJson.call(this); };
+                try {
+                    reply = res(200, '{"color":"#336699"}'); r.afGet = await api.apiFetch('/api/folder-tags');
+                    reply = res(200, ''); r.afEmptyPut = await api.apiFetch('/api/x', { method: 'PUT', json: { a: 1 } });
+                } finally { Response.prototype.json = origJson; }
+                r.protoJsonHits = protoJsonHits;
+                seen.length = 0; reply = res(200, '{"ok":1}'); r.ar = await api.apiRead('/api/x', { server: 's1' }); r.arInit = seen[0];
+                reply = res(404, '{"error":"nope"}'); r.ar404 = await api.apiRead('/api/x', { server: 's1' });
             } finally { window.fetch = real; }
             return r; })()`);
         assert.deepEqual(out.get, { a: 1 }); assert.equal(out.getInit.method, 'GET'); assert.equal(out.getInit.body, undefined); assert.equal(out.getInit.headers, undefined);
@@ -46,7 +56,10 @@ const { coralReady } = require('./helpers/wait');
         assert.deepEqual(out.send429, { ok: false, status: 429, data: { error: 'slow down' }, retryAfter: '7' }); assert.deepEqual(out.sendBad, { ok: true, status: 200, data: {}, retryAfter: null });
         assert.equal(out.del.method, 'DELETE'); assert.equal(out.del.body, undefined); assert.deepEqual(out.post2, { ok: true, status: 200, data: { k: 1 }, retryAfter: null });
         assert.equal(out.same, true);
-        ok('sendJson never throws for a refusal, reads a bad body as {}, carries Retry-After, sends a DELETE bare; password_ui re-exports the same functions');
+        assert.deepEqual(out.af, { saved: 1 }); assert.equal(out.afInit.url, '/api/remote/s1/api/x'); assert.equal(out.afInit.method, 'POST'); assert.deepEqual(out.afInit.headers, { 'Content-Type': 'application/json' }); assert.equal(out.afInit.body, '{"a":1}');
+        assert.deepEqual(out.afGet, { color: '#336699' }); assert.deepEqual(out.afEmptyPut, {}); assert.equal(out.protoJsonHits, 2);
+        assert.deepEqual(out.ar, { ok: 1 }); assert.equal(out.arInit.url, '/api/remote/s1/api/x'); assert.equal(out.arInit.method, undefined); assert.equal(out.ar404, null);
+        ok('sendJson never throws for a refusal, reads a bad body as {}, carries Retry-After, sends a DELETE bare; apiFetch({server,json}) and apiRead({server}) route and parse');
         console.log('request_json: ok');
         await client.close(); process.exit(0);
     } catch (e) { console.error('FAIL', e && e.stack || e); await client.close().catch(() => {}); process.exit(1); }

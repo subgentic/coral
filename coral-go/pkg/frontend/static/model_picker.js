@@ -2,7 +2,7 @@
  * "Other…" last (which shows the free-text box). The list comes from GET /api/agents/models?type=… for the form's server; the last
  * answer is cached per server and type so the picker shows at once, then updates. With no list the plain text box stays. The text box
  * (.acf-model) remains the form's value: the picker writes it and reads it, so everything that reads the form is unchanged. */
-import { serverFetch } from './server_base.js';
+import { serverFetch, apiRead } from './server_base.js';
 import { showToast, escapeAttr, escapeHtml } from './utils.js';
 import { readModelsCache, writeModelsCache, clearModelsCache, modelName } from './model_labels.js';
 import { familyOf, addCustomModel, addModelForm, probeCanAdd, peekCanAdd } from './custom_model_add.js';
@@ -185,7 +185,7 @@ function applyAnswer(container, agentType, got) {
 export async function modelListFor(server, agentType) {
     let data = null;
     for (let i = 0; i <= POLL_MAX; i++) {
-        try { const r = await serverFetch(server, `/api/agents/models?type=${encodeURIComponent(agentType)}`); data = r.ok ? await r.json().catch(() => null) : null; } catch { data = null; }
+        data = await apiRead(`/api/agents/models?type=${encodeURIComponent(agentType)}`, { server });
         if (!data || !Array.isArray(data.models)) return readModelsCache(server, agentType) || null;
         if (data.models.length) writeModelsCache(server, agentType, data);
         if (!data.refreshing) break;

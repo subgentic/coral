@@ -3,6 +3,7 @@
 import { go } from './nav.js';
 import { el } from './dom_el.js';
 import { loadStyles } from './lazy_styles.js';
+import { apiRead, LOCAL_SERVER } from './server_base.js';
 await loadStyles('goal_from_ask.css');
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -12,7 +13,7 @@ const reads = new Map(); // the goal page is drawn again for each change (a tab,
 const readAsk = (board, goalId) => {
     const key = `${board}|${goalId}`, had = reads.get(key);
     if (had && Date.now() - had.at < 30000) return had.p;
-    const p = fetch(`/api/intakes?board=${encodeURIComponent(board)}&goal=${encodeURIComponent(goalId)}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    const p = apiRead(`/api/intakes?board=${encodeURIComponent(board)}&goal=${encodeURIComponent(goalId)}`, { server: LOCAL_SERVER });
     reads.set(key, { at: Date.now(), p });
     return p;
 };

@@ -1,6 +1,6 @@
 /* Moved out of modals.js as it was (#3836): no behaviour change. */
 import { importOnce } from './import_once.js';
-import { serverFetch, currentServer, isHub, isCloud, normServer, LOCAL_SERVER } from './server_base.js';
+import { serverFetch, apiRead, currentServer, isHub, isCloud, normServer, LOCAL_SERVER } from './server_base.js';
 import { escapeAttr } from './utils.js';
 const { launch } = await importOnce('./launch_state.js');
 import { state } from './state.js';
@@ -54,9 +54,7 @@ export function _acfServer(container) {
 export function _getAgentModels(server = LOCAL_SERVER) {
     const id = normServer(server);
     if (!_agentModelsByServer.has(id)) {
-        _agentModelsByServer.set(id, serverFetch(id, '/api/agent-models')
-            .then(r => r.ok ? r.json() : {})
-            .catch(() => ({})));
+        _agentModelsByServer.set(id, apiRead('/api/agent-models', { server: id }).then(d => d || {}));
     }
     return _agentModelsByServer.get(id);
 }
@@ -99,9 +97,7 @@ export function _getDefaultModels(server = LOCAL_SERVER) {
     const id = normServer(server);
     if (!_defaultModelsByServer.has(id)) {
         const p = id === LOCAL_SERVER
-            ? fetch('/api/settings')
-                .then(r => r.ok ? r.json() : { settings: {} })
-                .then(data => _modelDefaultsFrom(data.settings || {}))
+            ? apiRead('/api/settings').then(data => _modelDefaultsFrom(data?.settings || {}))
             : _loadServerSettings(id).then(_modelDefaultsFrom);
         _defaultModelsByServer.set(id, p.catch(() => {
             _defaultModelsByServer.delete(id);

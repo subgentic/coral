@@ -1,7 +1,7 @@
 import { emptyState } from './dom_write.js';
 /* Template Browser — browse and import agent/command templates from aitmpl.com */
 
-import { contextServer, serverFetch } from './server_base.js';
+import { contextServer, apiFetch } from './server_base.js';
 import { escapeHtml, escapeAttr, showToast } from './utils.js';
 import { registerActions } from './actions.js';
 import { registerDialog, closeDialog } from './modal_chrome.js';
@@ -13,9 +13,7 @@ async function fetchCategories(type, server) {
     const key = JSON.stringify([server, type]);
     if (_categoriesCache[key]) return _categoriesCache[key];
     try {
-        const resp = await serverFetch(server, `/api/templates/${type}`);
-        if (!resp.ok) throw resp; // a 502 body is an error object, not the list
-        const data = await resp.json();
+        const data = await apiFetch(`/api/templates/${type}`, { server }); // a 502 body is an error object, not the list
         _categoriesCache[key] = data;
         return data;
     } catch (e) {
@@ -26,9 +24,7 @@ async function fetchCategories(type, server) {
 
 async function fetchTemplatesInCategory(type, category, server) {
     try {
-        const resp = await serverFetch(server, `/api/templates/${type}/${encodeURIComponent(category)}`);
-        if (!resp.ok) throw resp;
-        return await resp.json();
+        return await apiFetch(`/api/templates/${type}/${encodeURIComponent(category)}`, { server });
     } catch (e) {
         showToast('Failed to load templates', true);
         return [];
@@ -37,9 +33,7 @@ async function fetchTemplatesInCategory(type, category, server) {
 
 async function fetchTemplate(type, category, name, server) {
     try {
-        const resp = await serverFetch(server, `/api/templates/${type}/${encodeURIComponent(category)}/${encodeURIComponent(name)}`);
-        if (!resp.ok) throw resp;
-        return await resp.json();
+        return await apiFetch(`/api/templates/${type}/${encodeURIComponent(category)}/${encodeURIComponent(name)}`, { server });
     } catch (e) {
         showToast('Failed to load template', true);
         return null;

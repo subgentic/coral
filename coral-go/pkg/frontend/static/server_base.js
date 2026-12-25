@@ -113,6 +113,60 @@ export function serverFetch(server, url, options) {
     return fetch(target, options);
 }
 
+function apiTargetInit(url, options) {
+    let target = url, init = options, server;
+    if (options && ('server' in options || 'json' in options)) {
+        const { server: s, json, ...rest } = options;
+        server = s;
+        if (s !== undefined) target = serverUrl(url, s);
+        if (json !== undefined) {
+            const hdr = rest.headers instanceof Headers ? Object.fromEntries(rest.headers) : (rest.headers || {});
+            init = { method: 'POST', ...rest, headers: { 'Content-Type': 'application/json', ...hdr }, body: JSON.stringify(json) };
+        } else {
+            init = Object.keys(rest).length ? rest : undefined;
+        }
+    }
+    return { target, init, server };
+}
+
+/** Thin wrapper around fetch that checks resp.ok and parses JSON. Throws on non-2xx.
+ *  `options.server` routes through the hub proxy; `options.json` sets Content-Type, JSON body, and defaults method to POST. */
+export async function apiFetch(url, options) {
+    const { target, init, server } = apiTargetInit(url, options);
+    const resp = await fetch(target, init);
+    if (!resp.ok) throw await (await importOnce('./computer_update_error.js')).httpError(resp, server);
+    if (resp.status === 204 || resp.headers?.get?.('content-length') === '0') return {};
+    if (typeof resp.json === 'function') {
+        const mayBeEmpty = !!(init?.method && !/^(GET|HEAD)$/i.test(init.method));
+        const clone = mayBeEmpty && typeof resp.clone === 'function' ? resp.clone() : null;
+        try {
+            const data = await resp.json();
+            if (clone) try { clone.body?.cancel?.().catch?.(() => {}); } catch { /* ignore */ }
+            return data;
+        } catch (err) {
+            if (clone && typeof clone.text === 'function' && !(await clone.text().catch(() => ''))) return {};
+            throw err;
+        }
+    }
+    if (typeof resp.text === 'function') {
+        const text = await resp.text().catch(() => '');
+        return text ? JSON.parse(text) : {};
+    }
+    return {};
+}
+
+/** Optional JSON read: returns parsed JSON on 2xx, or null on non-2xx, invalid JSON, or network error. */
+export async function apiRead(url, options) {
+    try {
+        const { target, init } = apiTargetInit(url, options);
+        const resp = await fetch(target, init);
+        if (!resp.ok) return null;
+        return await resp.json();
+    } catch {
+        return null;
+    }
+}
+
 /** Decode only an explicit version refusal; successful reads keep the error code lazy. */
 export async function responseUpdateError(response, server) {
     return response.status === 409 ? (await importOnce('./computer_update_error.js')).responseUpdateError(response, server) : null;
