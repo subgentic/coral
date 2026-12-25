@@ -304,7 +304,13 @@ func (h *SessionsHandler) sendEditDiff(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	prevLink, newLink := "coral://artifacts/"+t.prev, "coral://artifacts/"+t.digest
-	version := fmt.Sprintf("%s (the Operator's edit, version %d; the version before it: %s)", newLink, t.version, prevLink)
+	editor, kind := "the Operator's", sendOnEdit
+	sender := board.OperatorName
+	if cid, ok := collabCaller(r); ok { // a server collaborator's Send is theirs (task #29459): the message is from collab:<id> and says whose edit it is, never the Operator's
+		editor, sender = "a server collaborator's (not the Operator's)", "collab:"+cid
+		kind.what = "an edit of a file by a server collaborator (not the Operator)"
+	}
+	version := fmt.Sprintf("%s (%s edit, version %d; the version before it: %s)", newLink, editor, t.version, prevLink)
 	lives, _ := h.ss.GetAllLiveSessions(r.Context())
 	bySession := map[string]store.LiveSession{}
 	for _, ls := range lives {
@@ -354,9 +360,9 @@ func (h *SessionsHandler) sendEditDiff(w http.ResponseWriter, r *http.Request) {
 				res.State = "failed"
 				break
 			}
-			body, noted := editSendBody(sendBuilder(sendOnEdit, title, "the authors of the file", version, sendReplyCommand(t.digest, root.ID), "", mentionNames, nil), diff, limited, prevLink, newLink)
+			body, noted := editSendBody(sendBuilder(kind, title, "the authors of the file", version, sendReplyCommand(t.digest, root.ID), "", mentionNames, nil), diff, limited, prevLink, newLink, editor)
 			shownAsNote = shownAsNote || noted
-			if err := h.postEditMessage(r.Context(), project, body); err != nil {
+			if err := h.postEditMessage(r.Context(), project, sender, body); err != nil {
 				slog.Warn("[edit send] message not posted", "board", project, "error", err)
 				_ = h.ss.DeleteArtifactAsk(r.Context(), root.ID, ls.SessionID) // no row is left: a retry is a first send, not "already sent" for an agent that never got it (QA)
 				res.State = "failed"
@@ -389,13 +395,13 @@ func (h *SessionsHandler) sendEditDiff(w http.ResponseWriter, r *http.Request) {
 }
 
 // editSendBody is the whole message to one agent: the complete diff when it fits the delivery cap with its frame, else the limit note and both version links (never a part of the diff). noted says the note was used.
-func editSendBody(build func(c string) string, diff string, limited bool, prevLink, newLink string) (msg string, noted bool) {
+func editSendBody(build func(c string) string, diff string, limited bool, prevLink, newLink, editor string) (msg string, noted bool) {
 	if !limited && diff != "" {
 		if m := build(diff); len(m) <= sendMessageCap {
 			return m, false
 		}
 	}
-	note := fmt.Sprintf("The change is too large to show here, or cannot be shown as lines. Read both versions yourself (coral-agent artifact download <link>): the version before: %s ; the Operator's edit: %s .", prevLink, newLink)
+	note := fmt.Sprintf("The change is too large to show here, or cannot be shown as lines. Read both versions yourself (coral-agent artifact download <link>): the version before: %s ; %s edit: %s .", prevLink, editor, newLink)
 	return build(note), true
 }
 
@@ -406,12 +412,12 @@ func (h *SessionsHandler) RegisterEditSend(r chi.Router) {
 }
 
 // postEditMessage posts the Operator's message to the board (a seam of the handler for a test that makes the post fail).
-func (h *SessionsHandler) postEditMessage(ctx context.Context, project, body string) error {
+func (h *SessionsHandler) postEditMessage(ctx context.Context, project, sender, body string) error {
 	if h.editPost != nil {
 		return h.editPost(ctx, project, body)
 	}
-	_, err := h.bs.PostDefusedMessage(ctx, project, board.OperatorName, body)
-	if err == nil {
+	_, err := h.bs.PostDefusedMessage(ctx, project, sender, body)
+	if err == nil && sender == board.OperatorName { // a collaborator's message is not the Operator's word, so it ends no wait of an agent's question to the Operator
 		h.operatorPosted(project, body)
 	}
 	return err

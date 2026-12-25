@@ -77,7 +77,7 @@ func (h *BoardHandler) MarkArtifactForReview(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if question != "" {
-		if err := h.bs.SetArtifactQuestionByOperator(ctx, project, id, question, time.Now()); err != nil {
+		if err := h.bs.SetArtifactQuestionByOperator(withCollabAuthor(r), project, id, question, time.Now()); err != nil { // not ctx: a collaborator's question is stored as theirs (task #29459)
 			errInternalServer(w, "could not record the question")
 			return
 		}

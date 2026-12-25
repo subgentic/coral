@@ -88,11 +88,11 @@ func (s *Store) ArtifactQuestions(ctx context.Context, boardID string) (map[stri
 const OperatorQuestionSession = "operator"
 
 // SetArtifactQuestionByOperator records question (already cleaned) for the object on the board as the Operator's, replacing any question there, whoever asked it: the Operator sending a file for review says what they
-// want decided about it (#13217). SetArtifactQuestion is for an agent and leaves another session's question alone.
+// want decided about it (#13217). A server collaborator's question is stored under their name, "collab:<id>" (task #29459, WithStoredActor). SetArtifactQuestion is for an agent and leaves another session's question alone.
 func (s *Store) SetArtifactQuestionByOperator(ctx context.Context, boardID, hex, question string, at time.Time) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO artifact_questions (board_id, hex, question, session_id, asked_at) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(board_id, hex) DO UPDATE SET question = excluded.question, session_id = excluded.session_id, asked_at = excluded.asked_at`,
-		boardID, hex, question, OperatorQuestionSession, at.UTC().Format(timefmt.Layout))
+		boardID, hex, question, storedActor(ctx, OperatorQuestionSession), at.UTC().Format(timefmt.Layout))
 	if err == nil {
 		s.NoteArtifactsChanged(boardID) // the question is on the row of the list (#13522: the kept list is built again when the revision moves)
 	}
