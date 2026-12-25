@@ -48,15 +48,15 @@ func TestOwnedOpenTasksAreTheOpenOwnedTasksOfTheFullList(t *testing.T) {
 	require.NoError(t, err)
 	want := map[OwnedTask]int{}
 	for _, tk := range all {
-		if tk.AssignedTo != nil && *tk.AssignedTo != "" && (tk.Status == "pending" || tk.Status == "in_progress" || tk.Status == "review") {
-			want[OwnedTask{*tk.AssignedTo, tk.Status, tk.GoalHeld}]++
+		if tk.AssignedTo != nil && *tk.AssignedTo != "" && (tk.Status == "pending" || tk.Status == "blocked" || tk.Status == "in_progress" || tk.Status == "review" || tk.Status == "review_pending") {
+			want[OwnedTask{AssignedTo: *tk.AssignedTo, Status: tk.Status, GoalHeld: tk.GoalHeld}]++
 		}
 	}
 	got := map[OwnedTask]int{}
 	rows, err := s.OwnedOpenTasks(ctx, "team")
 	require.NoError(t, err)
 	for _, r := range rows {
-		got[r]++
+		got[OwnedTask{AssignedTo: r.AssignedTo, Status: r.Status, GoalHeld: r.GoalHeld}]++
 	}
 	require.Equal(t, want, got)
 	require.NotEmpty(t, got)
