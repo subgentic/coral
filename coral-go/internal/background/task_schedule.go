@@ -19,12 +19,8 @@ func taskWindowText(id int64) string {
 	return fmt.Sprintf("[Coral] The start window for #%d is open. Run 'coral-board task detail %d', then claim it when you are ready.", id, id)
 }
 
-func taskDeadlineText(id int64, owner string, due time.Time) string {
-	who := "nobody"
-	if owner != "" {
-		who = teamhealth.Name(owner)
-	}
-	return fmt.Sprintf("[Coral] The handoff deadline for #%d (%s) passed and it is still unclaimed (owner: %s). Run 'coral-board task detail %d' to hand it on or reassign it.", id, due.Local().Format("15:04"), who, id)
+func taskDeadlineText(id int64, due time.Time) string {
+	return fmt.Sprintf("[Coral] The handoff deadline for #%d (%s) passed and it is still unclaimed. Run 'coral-board task detail %d' to hand it on or reassign it.", id, due.Local().Format("15:04"), id)
 }
 
 func (t *TaskReminders) runSchedule(ctx context.Context, now time.Time) {
@@ -91,7 +87,7 @@ func (t *TaskReminders) runSchedule(ctx context.Context, now time.Time) {
 			target = owner
 		}
 		due, _ := time.Parse(time.RFC3339, *task.HandoffDeadline)
-		if ok, to := t.sendOnce(ctx, project, task.ID, now, send, target, taskDeadlineText(task.ID, owner, due), due, t.store.MarkDeadlineAlerted); ok {
+		if ok, to := t.sendOnce(ctx, project, task.ID, now, send, target, taskDeadlineText(task.ID, due), due, t.store.MarkDeadlineAlerted); ok {
 			t.store.PostSystemMessage(ctx, project, "Coral Task Queue", fmt.Sprintf("[Task #%d handoff deadline missed] due %s, still unclaimed, told to %s", task.ID, due.Local().Format("2006-01-02 15:04"), to), nil)
 		}
 	}

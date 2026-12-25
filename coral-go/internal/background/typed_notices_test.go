@@ -31,9 +31,9 @@ func TestTypedNoticeCensus(t *testing.T) {
 		typedcensus.C("claim nudge, outputs past the cap", claimNudgeText(12, []string{"a", "b", "c", "d"}), claimNudgeText(12, []string{h, h, h, h})),
 		typedcensus.C("status nudge", statusNudgeText(12, 30), statusNudgeText(12, 30)),
 		typedcensus.C("task reminder", taskReminderText(12, at), taskReminderText(12, at)),
-		typedcensus.C("task start window", taskWindowText(12), taskWindowText(12)),                           // a fixed template with a task number only (#29401)
-		typedcensus.C("task handoff deadline", taskDeadlineText(12, "Dev", at), taskDeadlineText(12, h, at)), // the owner's name goes through teamhealth.Name (#29401)
-		typedcensus.C("custom check line", Notice("stale-prs", "PR 14 open 26 h"), Notice("stale-prs", h)),   // a check's text is data: redacted, cleaned, typed (#20137)
+		typedcensus.C("task start window", taskWindowText(12), taskWindowText(12)),                         // a fixed template with a task number only (#29401)
+		typedcensus.C("task handoff deadline", taskDeadlineText(12, at), taskDeadlineText(12, at)),         // a task number and a time only (#29401)
+		typedcensus.C("custom check line", Notice("stale-prs", "PR 14 open 26 h"), Notice("stale-prs", h)), // a check's text is data: redacted, cleaned, typed (#20137)
 		typedcensus.C("goal done nudge", goalDoneNudgeText(12, "nothing"), goalDoneNudgeText(12, "nothing")),
 		typedcensus.C("goal done close", goalDoneNudgeText(12, "close"), goalDoneNudgeText(12, "close")),
 		typedcensus.C("goal done ask", goalDoneNudgeText(12, "ask"), goalDoneNudgeText(12, "ask")), // a fixed template with the goal's number only (#12161)
