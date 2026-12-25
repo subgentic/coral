@@ -5,6 +5,7 @@
 import { isCloud, isLocalServer, splitKey } from './server_base.js';
 
 const TEXT = {
+    hub_changes_off: 'Changes through Coral Hub are turned off on this computer.',
     not_found: 'This team was not found.',
     mode_too_low: 'This computer\'s access mode is too low for that. Raise it to Launch on the computer.',
     rate_limited: 'Too many tries. Wait a moment and try again.',

@@ -144,3 +144,12 @@ export function refusalMessage(status, body, serverName = '') {
 
 
 setAccessCacheReader(cachedServerAccess);
+
+function serverHasCapability(row, capability) {
+    return Array.isArray(row.capabilities) && row.capabilities.includes(capability);
+}
+
+export function canGovernSharedTeam(row) {
+    return row?.shared === true && !row.owner && row.effective_mode === 'launch'
+        && serverHasCapability(row, 'server_collab_governance/1');
+}

@@ -3,10 +3,11 @@ import { responseUpdateError } from './server_base.js';
 // shapes it saves, the presets editor, the Health check and Messaging parts (their own forms and Saves, held by the bar) and the read-only prompt preview.
 import { importOnce } from './import_once.js';
 import { escapeHtml, copyText, showToast } from './utils.js';
-import { splitKey, serverUrl, isCloud, boardFetch, boardLabel } from './server_base.js';
+import { splitKey, serverUrl, isCloud, isLocalServer, boardFetch, boardLabel } from './server_base.js';
 import { rebaseChanges } from './settings_diff.js';
 import { loadStyles } from './lazy_styles.js';
 await loadStyles('team_settings_groups.css'); // the headings, the rail and the search box of this page: not in the start's stylesheet (#15058)
+const { canGovernSharedTeam } = await importOnce('./server_access.js');
 const { searchBox, groupRows } = await importOnce('./settings_search.js');
 const { agentCopyButton } = await importOnce('./agent_copy_button.js'); // the robot on each section (#15063)
 const { mountSettingsView } = await importOnce('./settings_view.js');
@@ -27,16 +28,25 @@ const { jsonError, presetNameText, presetInstructionsText, presetLabel, renderIn
 // A refused save through Coral Hub (403: the caller is not the owner or a Launch collaborator for this setting) says so in our words, from owner_refusal.js; any other answer keeps the server's own reason (task #29362)
 const saveRefusal = async (response, fallback) => (isCloud() && response.status === 403 ? await refusalOf(response.clone(), false) : jsonError(response, fallback));
 
-// The settings only the actual owner of a computer changes through Coral Hub (the computer refuses a Launch collaborator, 403 owner_only, #28860): the goal rule, the approval name that sets it, and the two cross-team switches.
-const OWNER_ONLY_KEYS = ['require_goal', 'planning_approval', 'cross_team_messaging', 'cross_team_artifacts'];
-/** Whether this computer is one the signed-in person was given (a shared row of the ordinary computer list, never the owner's own). A failed read says no: the computer still decides on every save. */
-async function isSharedGrantee(server) {
-    if (!isCloud() || !server) return false;
+const GOVERNANCE_KEYS = ['require_goal', 'goal_requests', 'planning_approval', ...GR_KEYS];
+const OWNER_KEYS = [...XT_KEYS, ...OG_KEYS, ...RS_KEYS];
+const ownerReason = 'Only the owner of this computer can change this.';
+
+function settingLock(st, key) {
+    if (st.owner) return false;
+    if (OWNER_KEYS.includes(key)) return ownerReason;
+    if (!st.governance && GOVERNANCE_KEYS.includes(key)) return 'Shared access requires Launch permission and a computer that supports team governance.';
+    return false;
+}
+
+async function teamAccess(server) {
+    if (!isCloud() || isLocalServer(server)) return { owner: true, governance: true };
     try {
         const response = await fetch('/api/servers', { headers: { Accept: 'application/json' }, cache: 'no-store' });
         const row = response.ok ? ((await response.json()).servers || []).find(x => x && x.id === server) : null;
-        return Boolean(row && row.shared === true && !row.owner);
-    } catch { return false; }
+        const owner = Boolean(row && row.shared !== true);
+        return { owner, governance: owner || canGovernSharedTeam(row) };
+    } catch { return { owner: false, governance: false }; }
 }
 
 let _lastSection = 'workflow'; // the group the tab shows, kept when the page is drawn again (Cancel)
@@ -125,7 +135,7 @@ function settingsViewOptions(st) {
         mode: 'settings', 
         label: 'Team settings sections', groupLabel: 'Team settings group',
         lead: isCloud() ? 'Only the owner of this computer, or someone it gave Launch access, can change these.' : 'Only the Operator on this computer can change these.', // through Coral Hub the owner and a Launch server collaborator save here too (task #29362): the computer answers each save, and says in words when it refuses one
-        readOnly: key => (st.collab && OWNER_ONLY_KEYS.includes(key) ? 'Only the owner of this computer can change this.' : false), // a collaborator's save never carries a field the computer would refuse whole (a read-only field is left out of the changes)
+        readOnly: key => settingLock(st, key), // a collaborator's save never carries a field the computer would refuse whole (a read-only field is left out of the changes)
         group: st.options.section || _lastSection,
         onGroup: id => { _lastSection = id; },
         words: { failed: 'Could not save: ' },
@@ -168,6 +178,7 @@ function settingsGroups(st) {
             { key: 'wf_goals', type: 'heading', level: 1, label: 'Goals, tasks and approval' },
             approvalField({ id: 'tsr-approval' }),
             { key: 'require_goal', type: 'toggle', label: 'Require a goal', help: requireGoalSentence },
+            { key: 'goal_requests', type: 'toggle', label: 'Accept goal requests', help: 'Allow other teams to send goal requests to this team.' },
             { key: 'max_open_goals', type: 'number', id: 'tsr-max-goals', label: 'Open goals', unit: 'at most (0 is no limit)', min: 0, max: 1000, step: 1, compact: true, attrs: { inputmode: 'numeric' }, help: 'A goal past the limit is refused. Goals waiting for your approval count.' },
             { key: 'goals_need_approval', type: 'toggle', label: 'New goals need my approval', help: 'An agent\'s new goal waits in Needs you until you approve it. Yours are never held.' },
             { key: 'tasks_need_approval', type: 'toggle', label: 'New tasks need my approval', help: 'An agent\'s new task waits in Needs you until you approve it. Yours are never held.' },
@@ -206,7 +217,7 @@ function showGroupRefusal(st, id, label, refusal) {
 
 function loadSettings(st) {
     return async () => {
-        st.collab = await isSharedGrantee(st.teamServer);
+        Object.assign(st, await teamAccess(st.teamServer));
         const [modeResponse, presetsResponse, settingsResponse, inspectionResponse, boardSettingsResponse] = await st.dataReady;
         const update = (await Promise.all([modeResponse, presetsResponse, inspectionResponse, boardSettingsResponse].filter(Boolean).map(r => responseUpdateError(r, st.teamServer)))).find(Boolean);
         if (update) throw update;
@@ -233,24 +244,24 @@ function loadSettings(st) {
             xtValues = await st.xt.load({ refusal: boardSettingsResponse ? await refusalOf(boardSettingsResponse, answeredLocally(st.team)) : '' });
         }
         const remote = !answeredLocally(st.team);
-        const orch = await st.og.load().catch(() => ({ values: null, refusal: 'Unavailable' }));
+        const orch = st.owner ? await st.og.load().catch(() => ({ values: null, refusal: 'Unavailable' })) : { refusal: "Only the account this computer is linked to can do that through Coral Hub." };
         if (!orch.values) {
             if (remote) showGroupRefusal(st, 'orchestrator', 'Orchestrator access', orch.refusal);
             else st.view.removeGroup('orchestrator');
         }
         if (!(await st.rem.load().catch(() => false))) st.view.removeGroup('reminders'); // the person's own: not served through Coral Hub (the group is then not drawn)
-        const size = await st.rs.load().catch(() => ({ values: null, refusal: 'Unavailable' }));
+        const size = st.owner ? await st.rs.load().catch(() => ({ values: null, refusal: 'Unavailable' })) : { refusal: 'These settings are not available through Coral Hub.' };
         if (!size.values) {
             if (remote) showGroupRefusal(st, 'review-size', 'Review size guard', size.refusal && size.refusal !== 'Unavailable' ? size.refusal : 'These settings are not available through Coral Hub.');
             else st.view.removeGroup('review-size');
         }
-        const guides = await st.gr.load().catch(() => ({ values: null, refusal: 'Unavailable' }));
+        const guides = st.governance ? await st.gr.load().catch(() => ({ values: null, refusal: 'Unavailable' })) : { refusal: settingLock(st, 'gr_roster') };
         if (!guides.values) {
             if (remote) showGroupRefusal(st, 'guides', 'Guides', guides.refusal);
             else st.view.removeGroup('guides');
         }
         st.q('.prompt-inspection-content').innerHTML = inspectionResponse.ok ? renderInspection(await inspectionResponse.json(), st.workingMode, { id: splitKey(st.team).name, name: boardLabel(st.team) }) : `<p class="sv-help">Prompt inspection: ${escapeHtml(await refusalOf(inspectionResponse, answeredLocally(st.team)))}</p>`;
-        return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', require_goal: Boolean(boardSettings?.require_goal), roles_only: Boolean(boardSettings?.roles_only), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
+        return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', require_goal: Boolean(boardSettings?.require_goal), goal_requests: Boolean(boardSettings?.goal_requests), roles_only: Boolean(boardSettings?.roles_only), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
     };
 }
 
@@ -271,7 +282,7 @@ function saveSettings(st) {
                 else { st.workingMode = await response.json(); saved.push(...MODE_KEYS); }
             } catch (error) { failures.push(error.message); }
         }
-        for (const [key, words] of [['require_goal', 'require a goal'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
+        for (const [key, words] of [['require_goal', 'require a goal'], ['goal_requests', 'goal requests'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
             try {
                 const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', [key]: values[key] }) });
                 if (!response.ok) failures.push(await saveRefusal(response, `Could not save ${words}.`));
@@ -296,7 +307,7 @@ function saveSettings(st) {
                 saved.push(...HEALTH_KEYS);
             } catch (error) { failures.push(error.message); Object.assign(fieldErrors, error.fields); }
         }
-        if (XT_KEYS.some(k => k in changes)) {
+        if (st.owner && XT_KEYS.some(k => k in changes)) {
             try { await st.xt.save(); saved.push(...XT_KEYS); } catch (error) { failures.push(error.message); }
         }
         if (OG_KEYS.some(k => k in changes)) {
