@@ -21,6 +21,7 @@ const FOLDERS = [ ['jobs', 'Jobs'], ['workflows', 'Workflows'], ['recent', 'Rece
 const names = new Map(FOLDERS);
 let waitingInventory = false;
 document.addEventListener('coral:servers-updated', () => { if (waitingInventory && !machineInventoryPending()) { waitingInventory = false; if (document.getElementById('scheduler-view')?.getClientRects().length) openAutomationsRoute(route); } });
+document.addEventListener('coral:shared-computers', () => { if (document.getElementById('scheduler-view')?.getClientRects().length) openAutomationsRoute(route); });
 let route = { view: 'automations', folder: 'jobs' }, generation = 0, controller = null, query = '';
 const word = x => x == null || x === '' ? '—' : String(x);
 const dateOf = x => x ? new Date(x).toLocaleString() : '—';

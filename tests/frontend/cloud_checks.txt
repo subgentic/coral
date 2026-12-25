@@ -551,3 +551,4 @@ node agy_chat_tools.test.mjs
 node codex_question_async.test.mjs
 node artifact_review_recipients.test.mjs
 node workflow_run_sig.test.mjs
+node shared_computers.test.mjs

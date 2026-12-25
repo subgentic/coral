@@ -41,6 +41,7 @@ const short = h => String(h || '').slice(0, 12);
 const cloud = () => isCloud();
 let chosenComputer = '', pendingInventory = null;
 document.addEventListener('coral:servers-updated', () => { if (pendingInventory && !machineInventoryPending()) { const opts = pendingInventory; pendingInventory = null; if (host()?.getClientRects().length) showSkillsTab(opts); } });
+document.addEventListener('coral:shared-computers', () => { if (host()?.getClientRects().length) showSkillsTab({ folder, id: open?.id }); });
 const computers = () => machineChoices();
 const computer = () => (computers().includes(chosenComputer) ? chosenComputer : (computers()[0] || ''));
 /** One GET: on a computer's own page the dashboard's request; on a Hub's page the chosen computer's, with the status and message an error carries. */

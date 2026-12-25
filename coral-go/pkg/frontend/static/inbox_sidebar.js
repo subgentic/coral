@@ -2183,7 +2183,7 @@ function setGroup(key, { auto = false } = {}) {
 let personalSourceKey = '';
 document.addEventListener('coral:servers-updated', () => {
     if (!isCloud()) return;
-    const key = JSON.stringify(personalInboxSources().map(s => [s.id, s.owner, s.status, s.effective_mode, s.coral_version, s.version]));
+    const key = JSON.stringify(personalInboxSources().map(s => [s.id, s.owner, s.shared, s.status, s.effective_mode, s.coral_version, s.version]));
     if (key === personalSourceKey) return;
     personalSourceKey = key;
     tasks = tasks.filter(t => personalInboxAllowed(t.server));

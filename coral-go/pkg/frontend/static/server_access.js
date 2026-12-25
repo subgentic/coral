@@ -1,3 +1,4 @@
+import { state } from './state.js';
 import { setAccessCacheReader } from './hub_access.js';
 /* Cloud server access policy and cached lookups; independent of the Servers view. */
 import { accessBlockedMessage } from './hub_access.js';
@@ -66,6 +67,8 @@ let _modeCache = { at: 0, byId: null, pending: null };
 export function invalidateServerAccess() { _modeCache = { at: 0, byId: _modeCache.byId, pending: null }; }
 
 async function _serverRow(serverId) {
+    const shared = state.servers?.find(s => s.shared === true && !s.owner && s.id === serverId);
+    if (shared) return shared;
     const now = Date.now();
     if (!_modeCache.byId || now - _modeCache.at > 15000) {
         _modeCache.pending = _modeCache.pending || apiRead('/api/servers', { credentials: 'same-origin', quiet: true })
@@ -103,6 +106,8 @@ export function serverListSettled() {
 /** serverAccess from the cached Servers list, without asking the hub: null when the list was not
  *  loaded yet or the server is unknown. For drawing a menu (#3443); serverAccess loads it. */
 export function cachedServerAccess(serverId) {
+    const shared = state.servers?.find(s => s.shared === true && !s.owner && s.id === serverId);
+    if (shared) return _access(shared, serverId);
     const s = _modeCache.byId && _modeCache.byId[serverId];
     return s ? _access(s, serverId) : null;
 }

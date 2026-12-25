@@ -62,22 +62,34 @@ const relinkId = s => `${rowId(s.id)}-relink`;
 
 const disclosureReads = new Map();
 
+const isShared = s => s?.shared === true && !s.owner;
+let registered = [], sharedRows = [];
+function syncComputers() {
+    const ids = new Set(registered.map(s => s.id));
+    servers = registered.concat(sharedRows.filter(s => !ids.has(s.id)));
+}
+function sharesChanged() { sharedRows = (state.servers || []).filter(isShared); syncComputers(); render(); }
+
 let load;
 export const serverView = {
     mount(el, refresh) {
+        registered = []; sharedRows = [];
+        document.addEventListener('coral:shared-computers', sharesChanged);
         load = refresh; wireMoreClose(); disclosureReads.clear();
         if (host !== el) enrollOpen = null;
         host = el; confirming = null; renaming = null; openId = null; focusNext = null; backTo = null; loadError = ''; loaded = false;
         resetRelaunchReads();
     },
-    leave() { host = null; },
+    leave() { document.removeEventListener('coral:shared-computers', sharesChanged); host = null; },
     canRefresh: () => { const ok = !renaming && !busy.size; if (ok) polled.asked(); return ok; }, // asked only before a poll (server_controller.js)
     accept(rows) {
         polled.arrived();
         const before = loaded ? new Map(servers.map(s => [s.id, s.online === true])) : null;
-        servers = rows;
+        registered = rows.filter(s => !isShared(s));
+        sharedRows = rows.filter(isShared);
+        syncComputers();
         if (before) for (const s of servers) { const was = before.get(s.id); if (was !== undefined && was !== (s.online === true)) announceNotice(`${s.label || 'A computer'} is ${s.online === true ? 'online' : 'offline'}`); }
-        loaded = true; loadError = ''; syncRelaunchReads(servers, render);
+        loaded = true; loadError = ''; syncRelaunchReads(registered, render);
         refreshPending().then(changed => { if (changed) render(); }).catch(() => {}); // approved computers that have not connected yet (#11463 F2)
     },
     fail: error => { polled.arrived(); loadError = error; },
@@ -210,6 +222,7 @@ function nameCell(s, live, online) {
 }
 
 function accessPicker(s, isBusy, helpId) {
+    if (s.shared) return h('span', { text: 'Shared · ' + MODE_INFO[effectiveOf(s)].label });
     // The owner's choice, View / Interact / Launch; an option above what the computer announced is disabled (Launch means "up to what the computer allows"). The text under it says why (in the open row).
     const choice = accessChoice(s);
     const local = rank(s.local_mode) >= 0 ? s.local_mode : 'view'; // not announced yet: View
@@ -311,13 +324,13 @@ function launchDisclosureLine(s) {
 const onPhone = () => matchMedia('(max-width: 600px)').matches;
 
 /** The three starts of one linked computer: on the list row and on the computer's page (mock #20111). */
-const startFor = s => computerStart(s, (tag, cls, text) => h(tag, { className: cls || '', ...(text != null ? { text } : {}) }), { view: effectiveOf(s) === 'view', since: s.last_seen ? formatLastSeen(s.last_seen) : '', interact: () => setAccess(s, 'interact') });
+const startFor = s => computerStart(s, (tag, cls, text) => h(tag, { className: cls || '', ...(text != null ? { text } : {}) }), { view: effectiveOf(s) === 'view', since: s.last_seen ? formatLastSeen(s.last_seen) : '', interact: s.shared ? null : () => setAccess(s, 'interact') });
 
 /** A machine's page (Goal #79, #9722): the machine's name (the rename form while renaming), its facts, the details the row used to expand to (health, what applies, the update notice, the relink help, the revoke question), and its actions in a foot bar: the relink help, Rename, and Revoke behind More. */
 function machinePage(s) {
     const live = liveOf(s), online = s.online === true, isBusy = busy.has(s.id);
     const helpId = `${rowId(s.id)}-access-help`;
-    const upd = updateBadge(live, s.id), version = serverVersion(live);
+    const upd = s.shared ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
     const n = needsCount(s);
     const fact = (label, ...value) => [h('dt', { text: label }), h('dd', {}, ...value)];
     const page = h('section', { className: 'servers-page cs-page', id: rowId(s.id), tabindex: '-1', 'data-id': s.id, 'aria-labelledby': 'cs-page-name' },
@@ -329,14 +342,14 @@ function machinePage(s) {
             ...fact('Coral', h('span', { text: version || '—' }), upd ? ' ' : null, upd),
             ...fact('Agents', String(serverAgentCount(live))),
             ...(n ? fact('Needs you', h('span', { className: 'cs-needs', text: String(n) })) : []),
-            ...fact(SIGNED_LABEL, signedDevicesEl(s.id, online)), // On, Off or Unavailable, never a guess (task #25487)
+            ...(s.shared ? [] : fact(SIGNED_LABEL, signedDevicesEl(s.id, online))), // On, Off or Unavailable, never a guess (task #25487)
             ...fact('Last seen', seenWords(s)), // the list column's word, online or not: one word for one fact (#9798, UI/UX)
             ...fact('Hub access', accessPicker(s, isBusy, helpId))),
-        detailCell(s, live, online, isBusy, helpId),
-        h('p', { className: 'item-meta', 'data-hub-join-guidance': '', text: joinGuidance(state.hub) }),
-        launchDisclosureLine(s),
+        s.shared ? null : detailCell(s, live, online, isBusy, helpId),
+        s.shared ? null : h('p', { className: 'item-meta', 'data-hub-join-guidance': '', text: joinGuidance(state.hub) }),
+        s.shared ? null : launchDisclosureLine(s),
         h('div', { className: 'servers-page-start' }, startFor(s)), // the three starts, by Rename and More (the list rows have none, #20747) (mock #20111)
-        h('div', { className: 'item-bar servers-page-bar cs-actions' }, rowActions(s, isBusy)));
+        s.shared ? null : h('div', { className: 'item-bar servers-page-bar cs-actions' }, rowActions(s, isBusy)));
     page.addEventListener('keydown', e => { if (e.key === 'Escape' && confirming === s.id) { e.preventDefault(); e.stopPropagation(); cancelRevoke(s); } });
     return page;
 }
@@ -364,7 +377,7 @@ function serversTable(shown) {
             { key: 'needs', foldLabel: true, label: 'Waiting', line: 2, width: '5.5rem', align: 'end', sort: 'number', firstDir: 'desc', sortValue: needsCount, cell: cellOf.needs },
             { key: 'seen', foldLabel: true, label: 'Last seen', line: 2, width: '6rem', tone: 'tertiary', sort: 'number', firstDir: 'desc', sortValue: seenValue, cell: s => (onPhone() ? '' : cellOf.seen(s)) },
             { key: 'version', foldLabel: true, label: 'Coral', line: 2, sort: (a, b) => cmpVersion(sortValue(a, 'version'), sortValue(b, 'version')), cell: cellOf.version },
-            { key: 'signed', foldLabel: true, label: SIGNED_LABEL, line: 2, width: '7.5rem', sort: 'number', firstDir: 'desc', sortValue: s => signedSortValue(s.id), cell: s => signedDevicesEl(s.id, s.online === true) }, // the same cell as this computer's and a remote's row (task #25487)
+            { key: 'signed', foldLabel: true, label: SIGNED_LABEL, line: 2, width: '7.5rem', sort: 'number', firstDir: 'desc', sortValue: s => signedSortValue(s.id), cell: s => s.shared ? '—' : signedDevicesEl(s.id, s.online === true) }, // the same cell as this computer's and a remote's row (task #25487)
             { key: 'access', foldLabel: true, label: 'Hub access', line: 2, sort: 'number', firstDir: 'desc', sortValue: s => sortValue(s, 'access'), cell: s => (onPhone() ? '' : cellOf.access(s)) },
         ],
         // The names the deep links, the focus keep and the suites read: the table keeps its own classes, these are hooks only (no rule in any stylesheet); they are put back whenever a sort draws the rows again.

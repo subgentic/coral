@@ -118,6 +118,7 @@ export async function showTab(key, host, force = false) {
 
 const inventoryTabs = new Set();
 document.addEventListener('coral:servers-updated', () => { if (machineInventoryPending()) return; const waiting = [...inventoryTabs]; inventoryTabs.clear(); for (const key of waiting) if (hosts[key]?.getClientRects().length) load(key); });
+document.addEventListener('coral:shared-computers', () => { for (const key of Object.keys(hosts)) if (hosts[key]?.getClientRects().length) load(key); });
 async function load(key) {
     const m = tabs[key], seq = ++m.seq, server = machineNow(); // the computer picked on a Hub-served dashboard (this one otherwise, #15730)
     if (noComputerInCloud()) { if (machineInventoryPending()) inventoryTabs.add(key); m.status = 'nocomputer'; m.data = null; draw(key); return; } // Coral Hub's page with no computer linked: nothing is read (#19569)
