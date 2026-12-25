@@ -89,6 +89,7 @@ type wsLocalPart struct {
 	inboxJSON     string
 	msgsRev       map[string]uint64
 	msgsJSON      string
+	unreadFor     string // the msgsJSON the rows' board_unread is as of: a counters pass whose msgsJSON differs refreshes it (#29265)
 	builtAt       time.Time
 	kickGen       uint64 // wsTickCache.kickGen when the build started
 	hasRemotes    bool   // whether entries carry server: "local"
@@ -124,6 +125,7 @@ type wsTickCache struct {
 	tickFrom [2]any        // the parts tick was assembled from
 	building chan struct{} // closed when the build in progress finishes
 	kickGen  uint64        // bumped by kickWS: a local part from before it is stale
+	unreadMu sync.Mutex    // one refresh of the rows' board_unread at a time (#29265)
 	gapUntil time.Time     // a paced kick waits until this: the end of the last local rebuild plus as long as it took (#29007)
 }
 
@@ -243,6 +245,11 @@ func (h *SessionsHandler) buildWSLocalPartMode(r *http.Request, hasRemotes bool,
 		h.wsBuildHook()
 	}
 	runtimestats.CountRebuild() // the minute's rebuilds per second (#29003)
+	unreadFor := ""             // the message counters as they were before the rows' unread counts were read: a post after that moves them on
+	if h.bs != nil {
+		b, _ := json.Marshal(h.bs.MessageRevisions())
+		unreadFor = string(b)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), wsListBuildTimeout)
 	defer cancel()
 	sessions, err := h.buildSessionListForWSMode(r.Clone(ctx), !fast)
@@ -255,7 +262,7 @@ func (h *SessionsHandler) buildWSLocalPartMode(r *http.Request, hasRemotes bool,
 			}
 		}
 	}
-	p := &wsLocalPart{hasRemotes: hasRemotes, err: err, sessions: sessions}
+	p := &wsLocalPart{hasRemotes: hasRemotes, err: err, sessions: sessions, unreadFor: unreadFor}
 	var before map[string]int // key -> index in prev
 	if prev != nil && prev.err == nil && err == nil {
 		before = make(map[string]int, len(prev.keys))
@@ -494,18 +501,101 @@ func (h *SessionsHandler) withCurrentMessageCounters(local *wsLocalPart) *wsLoca
 func (h *SessionsHandler) sharedWSBadgeTick() (*wsTick, bool) {
 	c := &h.wsList
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.local == nil || c.remote == nil || c.building != nil {
+		c.mu.Unlock()
 		return nil, false
 	}
 	if nl := h.withCurrentMessageCounters(c.local); nl != c.local {
 		c.local = nl
+	}
+	need := c.local.unreadFor != c.local.msgsJSON
+	c.mu.Unlock()
+	if need { // the agent rows' board_unread moves with the post, from one read of the counts, never a rebuild of the rows (#29265)
+		h.refreshBoardUnread()
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.local == nil || c.remote == nil || c.building != nil {
+		return nil, false
 	}
 	if c.tick == nil || c.tickFrom != [2]any{c.local, c.remote} {
 		c.tick = assembleWSTick(c.local, c.remote)
 		c.tickFrom = [2]any{c.local, c.remote}
 	}
 	return c.tick, true
+}
+
+// refreshBoardUnread brings the published part's rows up to the message counters: one counts read for the awake agents, and only the rows whose unread count moved are copied and
+// serialized again. Connections that ask together share the read (the second finds the part already current). A read that fails leaves the part as it was, so the next pass tries again.
+func (h *SessionsHandler) refreshBoardUnread() {
+	c := &h.wsList
+	c.unreadMu.Lock()
+	defer c.unreadMu.Unlock()
+	c.mu.Lock()
+	snap := c.local
+	c.mu.Unlock()
+	if h.bs == nil || snap == nil || snap.unreadFor == snap.msgsJSON {
+		return
+	}
+	next := h.withBoardUnread(snap)
+	if next == nil {
+		return
+	}
+	c.mu.Lock()
+	if c.local == snap { // a build published meanwhile read the counts itself
+		c.local = next
+	}
+	c.mu.Unlock()
+}
+
+// withBoardUnread is local with each awake agent row's board_unread and skipped_send as the board has them now, or nil when the counts could not be read.
+func (h *SessionsHandler) withBoardUnread(local *wsLocalPart) *wsLocalPart {
+	var names []string
+	for _, s := range local.sessions {
+		if _, ok := s["board_unread"]; !ok {
+			continue
+		}
+		if n, _ := s["tmux_session"].(string); n != "" {
+			names = append(names, n)
+		}
+	}
+	nl := *local
+	nl.unreadFor = local.msgsJSON
+	if len(names) == 0 {
+		return &nl
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), wsListBuildTimeout)
+	defer cancel()
+	unread, err := h.bs.GetUnreadCountsForSessions(ctx, names)
+	if err != nil {
+		return nil
+	}
+	for i, s := range local.sessions {
+		name, _ := s["tmux_session"].(string)
+		if name == "" {
+			continue
+		}
+		was, ok := s["board_unread"].(int)
+		if !ok || was == unread[name] {
+			continue
+		}
+		if &nl.sessions[0] == &local.sessions[0] { // copy on write: the published part and the ticks built from it stay as they were
+			nl.sessions = append([]map[string]any(nil), local.sessions...)
+			nl.serialized = append([]string(nil), local.serialized...)
+		}
+		row := make(map[string]any, len(s))
+		for k, v := range s {
+			row[k] = v
+		}
+		row["board_unread"] = unread[name]
+		row["skipped_send"] = skippedSendField(name, unread[name])
+		nl.sessions[i] = row
+		if local.serialized[i] != "" {
+			b, _ := json.Marshal(row)
+			nl.serialized[i] = string(b)
+		}
+	}
+	return &nl
 }
 
 // pacedGap is how long a paced kick still has to wait for the gap after the last rebuild to pass.
