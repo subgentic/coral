@@ -5,7 +5,7 @@
 import { reasonOf } from './request_json.js';
 import { browserSession } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
-import { serverFetch, normServer } from './server_base.js';
+import { isCloud, serverFetch, normServer, serverRow } from './server_base.js';
 
 const NOT_NOW = 'coral-people-not-now:'; // + the computer; this visit only: "asks again the next time you connect"
 const asked = new Set(); // the computers looked at this page: one read each
@@ -18,8 +18,21 @@ export async function myPerson(server) {
     } catch { return null; }
 }
 
+/** Whether PUT /api/people/me/name is available for the caller on `server`:
+ *  in cloud mode, hide name saving for shared computers, non-owners, offline computers, unknown rows,
+ *  and view-only callers (PUT requires interact/launch on an owned computer; coral-hub managed accounts
+ *  are also filtered out via kind === 'coral-hub'). */
+export function canSaveMyName(server) {
+    if (!isCloud()) return true;
+    const row = serverRow(server);
+    if (!row || row.shared === true || row.owner !== true) return false;
+    if (row.online === false || row.status === 'offline') return false;
+    return row.effective_mode === 'interact' || row.effective_mode === 'launch';
+}
+
 /** Save the name of the person looking, on `server`; resolves { ok, name } or { ok: false, why }. */
 export async function saveMyName(name, server) {
+    if (!canSaveMyName(server)) return { ok: false, why: 'Saving a name is not available on this computer.' };
     try {
         const r = await serverFetch(server, '/api/people/me/name', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
         const d = await r.json().catch(() => ({}));
@@ -30,6 +43,7 @@ export async function saveMyName(name, server) {
 /** Ask on `server`, when it is due. Resolves whether the dialog was shown. `again` reads once more on a page that already asked (a test). */
 export async function askName(server, { again = false } = {}) {
     server = normServer(server);
+    if (!canSaveMyName(server)) return false;
     let skipped = false;
     try { skipped = browserSession.get(NOT_NOW + server) === '1'; } catch { /* storage blocked: asked */ }
     if (skipped || (asked.has(server) && !again) || document.getElementById('people-name-dialog')) return false;

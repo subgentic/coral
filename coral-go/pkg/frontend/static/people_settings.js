@@ -8,7 +8,7 @@ import { escapeHtml, escapeAttr } from './html_escape.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
 const { loadPeople, people, markHtml, comesFrom } = await importOnce('./people.js'); // the one copy the board loads (a static import would be a second module, with its actions twice)
-const { saveMyName, myPerson } = await importOnce('./people_prompt.js');
+const { saveMyName, myPerson, canSaveMyName } = await importOnce('./people_prompt.js');
 import { isCloud, boardServer, isLocalServer } from './server_base.js';
 
 const ROOT = 'settings-people';
@@ -79,6 +79,7 @@ export async function drawPeopleSettings() {
     if (!me) { document.getElementById(ROOT)?.remove(); return; }
     const root = rootIn(pane);
     if (me.kind === 'coral-hub') { root.innerHTML = '<p class="people-sub">Coral Hub shows your account email to the other people on this Coral. Agents do not see it.</p>'; return; }
+    if (!canSaveMyName(server)) { document.getElementById(ROOT)?.remove(); return; }
     root.innerHTML = nameField(me.name || '', 'me');
     document.getElementById('people-own-name').dataset.server = server;
 }

@@ -8,7 +8,7 @@
 import { escapeHtml, escapeAttr } from './html_escape.js';
 import { loadStyles } from './lazy_styles.js';
 import { registerActions } from './actions.js';
-import { isCloud, isLocalServer, normServer, serverFetch } from './server_base.js';
+import { isCloud, isLocalServer, normServer, serverFetch, serverHasCapability } from './server_base.js';
 import { importOnce } from './import_once.js';
 
 const COLOURS = 6; // the mock's six person colours, given in the order people first appeared
@@ -199,13 +199,21 @@ export function bylineNode(p, { you = true, card = true, withMark = true } = {})
     return by;
 }
 
-/** Who made each of these records (task #25368): kind is artifact_decision, artifact_version or artifact_comment, `refs` the digests or comment ids, `board` the team (not for a comment). Resolves a Map of ref to the person's key
- *  (the newest maker). Empty when this page cannot read it (a Hub dashboard, an agent) or the read fails: the old look stays. */
+const COLLAB_PEOPLE_CAP = 'server_collab_people/1';
+const BOARD_RECORD_KINDS = new Set(['artifact_decision', 'artifact_version']);
+
+/** Who made each of these records (task #25368): kind is artifact_decision, artifact_version, artifact_comment or terminal_input, `refs` the digests or comment ids, `board` the team (sent only for
+ *  artifact_decision and artifact_version; omitted when empty). Resolves a Map of ref to the person's key (the newest maker). In cloud mode, called only when the target computer row advertises
+ *  `server_collab_people/1` (fail-closed when absent/empty/malformed); otherwise empty and the old look stays. */
 export async function actorsOf(kind, refs, { board = '', server } = {}) {
     const out = new Map();
-    if (!refs.length || isCloud() || !readable(server)) return out; // the who-did-it store is read only on a computer's own dashboard: a Hub is refused (record-actors is local only)
+    const cleanRefs = Array.isArray(refs) ? [...new Set(refs.map(r => String(r ?? '').trim()).filter(Boolean))].slice(0, 100) : [];
+    if (!cleanRefs.length || !readable(server)) return out;
+    if (isCloud() && !serverHasCapability(server, COLLAB_PEOPLE_CAP)) return out;
     try {
-        const r = await serverFetch(server, `/api/record-actors?kind=${encodeURIComponent(kind)}&board=${encodeURIComponent(board)}&refs=${refs.map(encodeURIComponent).join(',')}`, { headers: { Accept: 'application/json' } });
+        const cleanBoard = BOARD_RECORD_KINDS.has(kind) ? String(board || '').trim() : '';
+        const boardPart = cleanBoard ? `&board=${encodeURIComponent(cleanBoard)}` : '';
+        const r = await serverFetch(server, `/api/record-actors?kind=${encodeURIComponent(kind)}${boardPart}&refs=${cleanRefs.map(encodeURIComponent).join(',')}`, { headers: { Accept: 'application/json' } });
         if (!r.ok) return out;
         for (const [ref, list] of Object.entries((await r.json())?.by_ref || {})) { const last = [...list].reverse().find(a => a.person); if (last) out.set(ref, last.person); }
     } catch { /* offline: the old look */ }

@@ -550,8 +550,23 @@ export function isCloud() {
  *  other half. Through Coral Hub (isCloud) the owner's stamp carries the person; the hub's own machine has no key in between. */
 export function decisionNeedsPerson(server) {
     if (isLocalServer(server) || isCloud()) return false;
-    const live = (state.servers || []).find(s => s && normServer(s.id) === normServer(server));
+    const live = serverRow(server);
     return !(live && live.owner_stamp === true);
+}
+
+/** Live inventory row for `server` from `state.servers`, or null when local or absent. */
+export function serverRow(server) {
+    const id = normServer(server);
+    if (id === LOCAL_SERVER || !Array.isArray(state.servers)) return null;
+    return state.servers.find(s => s && normServer(s.id) === id) || null;
+}
+
+/** True only when `server`'s inventory row advertises `capability` in its optional `capabilities` string[] (fail-closed when absent, empty, or malformed). */
+export function serverHasCapability(server, capability) {
+    if (typeof capability !== 'string' || !capability) return false;
+    const row = typeof server === 'object' && server !== null ? server : serverRow(server);
+    const caps = row?.capabilities;
+    return Array.isArray(caps) && caps.every(c => typeof c === 'string') && caps.includes(capability);
 }
 
 // Explicit account booleans override the existing boot choices independently.
