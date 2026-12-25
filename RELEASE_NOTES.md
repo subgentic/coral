@@ -1,5 +1,25 @@
 # Release Notes
 
+## v2.2.8 — People invited to a server: their own identity, remote Update, team rules, guide names, people lists and workspace launches
+
+Task numbers in brackets. Built on v2.2.7. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Remote Update** (#29424, #29425): a server collaborator who has Launch can update the computer through Coral Hub when the computer lists `server_collab_update/1`, and Settings says so in a short note.
+- **Team Settings goal rules and Guides** (#29428, #29450, #29451): a collaborator with Launch can set a team's `require_goal` and `goal_requests`, read its lifecycle log, and read and save the team's guide roster. The Team Settings page shows these only when the computer lists `server_collab_governance/1`.
+- **People lists** (#29454, #29458): a collaborator sees the people of the server and their own name through `GET /api/people`, `GET /api/people/me` and `GET /api/record-actors`, and the page hides the rename a collaborator cannot make.
+
+#### Security
+
+- **Their own identity on artifacts** (#29413, #29414): comments, edits and deletes, review drafts, stars and opened marks, and the images a collaborator uploads are recorded under that person, and only the author may edit or delete a comment.
+- **Slice B update** (#29424): remote update for Launch collaborators uses the computer's own relaunch setting, and `server_collab_update/1` is documented.
+- **Governance** (#29428, #29451): `server_collab_governance/1` is documented. Saving the guide roster compares and writes in one step, and a save made against an older revision is refused with 412 `stale_revision`.
+- **People** (#29454): `server_collab_people/1` is documented; revoking a collaborator restores the ordinary scope of these routes.
+- **Workspace launches** (#29436): `server_collab_workspace/1` lets a collaborator's launch make or rename a team (20 teams at most), start in a managed worktree on an existing branch (5 for each person) and name approved skills by id; every other limit of a collaborator's launch stays.
+
 ## v2.2.7 — Collaborator actions are recorded as theirs, shared-computer dashboard holds lifted, and board fixes
 
 Task numbers in brackets. Built on v2.2.6. A prerelease until the Operator promotes it.
