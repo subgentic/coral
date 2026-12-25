@@ -52,13 +52,14 @@ export function releaseNotesUrl(version) { return /^[0-9][0-9A-Za-z.+-]{0,40}$/.
 
 /** The status with every field present and of its type (an older or newer server never throws in the UI). */
 export function normalizeStatus(raw) {
-    if (!raw || typeof raw !== 'object') return null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const staged = raw.staged && typeof raw.staged === 'object' ? { version: str(raw.staged.version), stagedAt: str(raw.staged.staged_at), days: Math.max(0, Math.floor(num(raw.staged.days_ready))), verified: raw.staged.verified === true } : null;
     const r = raw.relaunch && typeof raw.relaunch === 'object' ? raw.relaunch : {};
     const last = raw.last_result && typeof raw.last_result === 'object' ? { at: str(raw.last_result.at), from: str(raw.last_result.from), to: str(raw.last_result.to), result: str(raw.last_result.result), by: str(raw.last_result.by) } : null;
     return {
         enabled: raw.enabled === true,
         hubState: HUB_STATES.includes(raw.hub_state) ? raw.hub_state : '', // through Coral Hub only: what the computer says about updating it from there
+        relaunching: raw.relaunching === true, // through Coral Hub: strict boolean while the hub has a forwarded relaunch in flight (#5355, #29506)
         installed: str(raw.installed),
         state: ['none', 'staged', 'applying', 'failed'].includes(raw.state) ? raw.state : 'none',
         staged,
@@ -130,6 +131,8 @@ const REASON_TEXT = {
     collab_revoked: 'Your access to update this computer was revoked or is no longer allowed. Nothing was changed.',
     access_revoked: 'Your access to update this computer was revoked or is no longer allowed. Nothing was changed.',
     stale_ack: 'Your update confirmation expired or your access changed. Close this dialog and try again.',
+    missing_ack: 'Update confirmation unavailable. Check status again shortly.',
+    restart_unknown: 'Restart status unknown. Check status again shortly.',
     no_run_record: 'Coral could not be restarted automatically on this computer, so it cannot relaunch itself here.', // #5419
     local_approval_needed: 'Installing an update on Windows needs someone at this computer to approve it: use Install update in Settings there.', // #166: Coral Hub cannot do it
     // the refusals of POST /api/system/update/install (#7338)
@@ -150,10 +153,29 @@ export const RESUME_KEY = 'coral-update-resume';
 /** A reason this build does not know still gets a sentence (#7338): that Coral did not say why, and that nothing was changed. */
 const UNKNOWN_REASON_TEXT = 'Coral did not say why. Nothing was changed.';
 export const reasonText = (reason) => (Object.hasOwn(REASON_TEXT, reason) ? REASON_TEXT[reason] : UNKNOWN_REASON_TEXT);
+/** Shown when status reports relaunch.available=true without a confirmation ack (e.g. Hub collaborator capacity full, #29495). */
+export const MISSING_ACK_TEXT = REASON_TEXT.missing_ack;
+/** Shown when POST /api/system/update/relaunch returns 502 and the follow-up status read fails or cannot confirm the restart outcome (#29506). */
+export const RESTART_UNKNOWN_TEXT = REASON_TEXT.restart_unknown;
+/** True when status carries a non-empty relaunch confirmation token. */
+export const hasRelaunchAck = (s) => !!s && !!s.relaunch && typeof s.relaunch.ack === 'string' && s.relaunch.ack.trim().length > 0;
+/** True when status says relaunch is available but omits the confirmation ack (preserve readable status, disable relaunch, allow status refresh). */
+export const relaunchAckMissing = (s) => !!s && !installsLocally(s) && s.relaunch.available === true && !hasRelaunchAck(s);
 /** Windows installs from this computer's own dashboard (#7338): the status says local_approval_needed and, only to a request from here, local_install. A relaunch is never offered there. */
 export const installsLocally = (s) => !!s && s.localInstall === true && s.relaunch.reason === 'local_approval_needed';
-/** Whether the person can start the update from this page now: a relaunch the server offers, or Windows's local install. */
-export const canStart = (s) => !!s && (s.relaunch.available || installsLocally(s));
+/** Whether the person can start the update from this page now: a relaunch the server offers with a confirmation ack, or Windows's local install. */
+export const canStart = (s) => !!s && !s.relaunching && (installsLocally(s) || (s.relaunch.available && hasRelaunchAck(s)));
+/** Classifies a status re-read after an ambiguous 502 relaunch POST (#29506): 'installed', 'applying', 'rolled_back', or 'unknown'. */
+export function classifyRelaunchOutcome(status, targetVersion, { prevLastAt = '' } = {}) {
+    if (!status) return 'unknown';
+    const bare = (v) => String(v || '').replace(/^v/, '');
+    const want = bare(targetVersion);
+    if (want && bare(status.installed) === want) return 'installed';
+    if (status.relaunching === true || status.state === 'applying' || status.relaunch.reason === 'applying' || status.relaunch.reason === 'busy') return 'applying';
+    if (status.last && status.last.result === 'failed_rolled_back' && (!want || bare(status.last.to) === want) && (!prevLastAt || status.last.at !== prevLastAt)) return 'rolled_back';
+    if (status.last && status.last.result === 'relaunched' && (!want || bare(status.last.to) === want) && (!prevLastAt || status.last.at !== prevLastAt)) return 'applying';
+    return 'unknown';
+}
 /** One wording for a relaunch that is offered but cannot be used now (the top-bar control, the Settings card): "Not available right now: <why>". */
 export const notAvailable = (reason) => `Not available right now: ${reasonText(reason)}`;
 
@@ -214,10 +236,15 @@ function closedUpdateCode(status, body) {
     return '';
 }
 
-/** Relaunch to install the staged update, acknowledging the agents the user saw. Resolves { ok, status, code, error, relaunch }: relaunch is the server's current list when it answered 409 stale_ack. */
+/** Relaunch to install the staged update, acknowledging the agents the user saw. Resolves { ok, status, code, error, relaunch }: relaunch is the server's current list when it answered 409 stale_ack. Never posts without a non-empty ack; on ambiguous 502 never retries the POST and automatically re-reads status once (#29506). */
 export async function requestRelaunch(ack, { server = '' } = {}) {
+    if (typeof ack !== 'string' || !ack.trim()) return { ok: false, status: 0, code: 'missing_ack', signInUrl: '', relaunch: null };
     try {
         const resp = await fetch(serverBase(server) + (isLocalServer(server) ? ROUTES.relaunchLocal : ROUTES.relaunch), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ack }) });
+        if (resp.status === 502) {
+            const reread = await fetchUpdateStatusChecked(server);
+            return { ok: false, status: 502, code: 'restart_unknown', ambiguous: true, signInUrl: '', relaunch: null, statusAfter: reread.status, statusCode: reread.code, statusHttp: reread.httpStatus };
+        }
         if (resp.status === 202 && !isLocalServer(server)) noteRelaunchSent(server); // a machine behind the hub was told to relaunch: its Servers row says Updating (#5355)
         let body = {};
         try { body = await resp.json(); } catch { /* an empty body */ }
@@ -308,11 +335,10 @@ export async function saveChannel(channel) {
 /** How long an update has been ready, as the three states of the control. */
 export const ageTier = (days) => (days >= 7 ? 'stale' : days >= 2 ? 'warm' : 'fresh');
 
-/** A computer's update status through Coral Hub with its closed refusal code on 401/403. Never touches this page's own updates-enabled flag. */
+/** A computer's update status (local or through Coral Hub) with its closed refusal code on 401/403. Never touches this page's own updates-enabled flag. */
 export async function fetchUpdateStatusChecked(server) {
-    if (isLocalServer(server)) return { status: await fetchUpdateStatus(), code: '', httpStatus: 0 };
     try {
-        const resp = await fetch(serverBase(server) + ROUTES.status, { headers: { Accept: 'application/json' } });
+        const resp = await fetch(serverBase(server) + ROUTES.status, { headers: { Accept: 'application/json' }, cache: 'no-store' });
         let body = null;
         try { body = await resp.json(); } catch { /* empty or non-JSON */ }
         if (!resp.ok) return { status: null, code: closedUpdateCode(resp.status, body), httpStatus: resp.status };
@@ -337,7 +363,7 @@ export function hubUpdateAction(s) {
     switch (s.hubState) {
         case 'hub_relaunch_off': return { kind: 'hint', text: 'Turn on "relaunch to install updates" in Settings > Coral Hub and remote access on that computer, then try again.' };
         case 'staged':
-            if (s.staged && s.staged.verified && s.relaunch.available) return { kind: 'dialog' };
+            if (s.staged && s.staged.verified && s.relaunch.available) return relaunchAckMissing(s) ? { kind: 'dialog', missingAck: true, text: MISSING_ACK_TEXT } : { kind: 'dialog' };
             if (s.staged && !s.staged.verified) return { kind: 'hint', text: 'The update is downloaded but not verified yet. Try again in a moment.' };
             return { kind: 'hint', text: s.relaunch.reason ? reasonText(s.relaunch.reason) : 'That computer cannot update from here right now.' };
         case 'checking': return { kind: 'wait', text: 'That computer is checking for the update…' };

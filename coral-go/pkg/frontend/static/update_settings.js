@@ -10,7 +10,7 @@ import { copyText, showToast } from './utils.js';
 import { isCloud } from './server_base.js';
 import { mountSettingsView } from './settings_view.js';
 import { el as mk } from './dom_el.js'; // the pane's rows (a startup module: the Settings rows draw from it)
-const { actName, releaseNotesUrl, RELEASES_REPO, ageTier, canStart, installsLocally, notAvailable, reasonText, notReadyText, foundText, fetchHubRelaunch, hubRelaunchSetAtLaunch, requestCheckNow, checkingWords, checkAnswerToast, savePrefs, saveChannel, saveAutoInstall, serverHas } = await importOnce('./update_api.js');
+const { MISSING_ACK_TEXT, actName, releaseNotesUrl, RELEASES_REPO, ageTier, canStart, hasRelaunchAck, installsLocally, notAvailable, relaunchAckMissing, reasonText, notReadyText, foundText, fetchHubRelaunch, hubRelaunchSetAtLaunch, requestCheckNow, checkingWords, checkAnswerToast, savePrefs, saveChannel, saveAutoInstall, serverHas } = await importOnce('./update_api.js');
 const { HUB_RELAUNCH_ON, HUB_RELAUNCH_OFF, HUB_RELAUNCH_WINDOWS, HUB_RELAUNCH_AT_LAUNCH, HUB_RELAUNCH_OFF_AT_LAUNCH, HUB_RELAUNCH_COLLAB_NOTE } = await importOnce('./update_words.js');
 const { failureNotice, getUpdateStatus, refreshUpdateStatus, relaunchOffered } = await importOnce('./update_ui.js');
 const { rememberAutosave } = await importOnce('./settings_autosave.js');
@@ -54,8 +54,9 @@ function card(s) {
     const title = mk('b'), sub = mk('p');
     text.append(title, sub);
     let act = null;
+    let extraAct = null;
     const notice = failureNotice(s);
-    if (s.relaunch.reason === 'applying' || s.state === 'applying') {
+    if (s.relaunch.reason === 'applying' || s.state === 'applying' || s.relaunching) {
         title.textContent = 'Updating Coral…'; sub.textContent = 'The update is being installed. Coral restarts when it is done.'; dot.dataset.k = 'warm'; c.dataset.k = 'warm';
     } else if (s.checking) {
         const w = checkingWords(s); // a check is running: said, and no second press (#15770)
@@ -74,7 +75,15 @@ function card(s) {
         act = mk('button', 'btn btn-primary update-act', actName(s)); act.type = 'button'; // Windows installs from this page (#7338)
         act.setAttribute('aria-haspopup', 'dialog');
         if (windowsInstall(s) && !s.localInstall) { act = null; sub.textContent += ` ${reasonText(s.relaunch.reason)}`; } // a request through Coral Hub: nobody there can install, so no button (#7338)
-        else if (!canStart(s)) { act.disabled = true; sub.textContent += ` ${notAvailable(s.relaunch.reason)}`; } // a real disabled button, not a primary one that only says so to a screen reader (#7338)
+        else if (!canStart(s)) {
+            act.disabled = true;
+            const missingAck = relaunchAckMissing(s);
+            sub.textContent += ` ${missingAck ? MISSING_ACK_TEXT : notAvailable(s.relaunch.reason)}`;
+            if (missingAck) {
+                extraAct = mk('button', 'btn update-refresh', 'Check status'); extraAct.type = 'button';
+                extraAct.addEventListener('click', async () => { extraAct.disabled = true; await refreshUpdateStatus(); showUpdatesPane(); });
+            }
+        } // a real disabled button, not a primary one that only says so to a screen reader (#7338)
         if (act) act.addEventListener('click', async () => { if (act.disabled) return; (await importOnce('./update_dialog.js')).openUpdateDialog(getUpdateStatus()); });
         const notes = s.source === RELEASES_REPO ? releaseNotesUrl(s.staged.version) : ''; // what is in the update, on the one repository this page links to (#7360)
         if (notes) { const na = mk('a', 'update-notes-link', `What is new in ${s.staged.version}`); na.href = notes; na.target = '_blank'; na.rel = 'noopener noreferrer'; sub.append(' ', na); }
@@ -91,7 +100,7 @@ function card(s) {
         if (act) act.type = 'button';
         if (act) act.addEventListener('click', async () => { act.disabled = true; const answer = await requestCheckNow(); await refreshUpdateStatus(); showUpdatesPane(); const say = checkAnswerToast(answer, getUpdateStatus()); if (say) showToast(say.text, say.error, undefined, { group: { key: 'update-check', text: () => say.text } }); });
     }
-    c.append(dot, text); if (act) c.append(act);
+    c.append(dot, text); if (extraAct) c.append(extraAct); if (act) c.append(act);
     return c;
 }
 
@@ -172,7 +181,7 @@ function waitingBlock(s) {
 }
 
 /** What the card says depends on these: when any of them changes in a fresh status, the card is drawn again (#15771: the pane showed the status from up to ten minutes ago, "Coral is up to date", while 2.0.66 was staged). */
-const cardSig = s => s ? [s.enabled, s.state, s.staged && s.staged.version, s.staged && s.staged.verified, s.relaunch.reason, s.relaunch.available, s.notReady, s.checkedResult, s.latest, s.progress, s.autoInstall && s.autoInstall.state].join('|') : '';
+const cardSig = s => s ? [s.enabled, s.state, s.relaunching, s.staged && s.staged.version, s.staged && s.staged.verified, s.relaunch.reason, s.relaunch.available, hasRelaunchAck(s), s.notReady, s.checkedResult, s.latest, s.progress, s.autoInstall && s.autoInstall.state].join('|') : '';
 const PANE_POLL_MS = 5000;
 let paneWatch = 0;
 

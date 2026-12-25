@@ -89,12 +89,14 @@ const VIEW_CAP = '44444444-4444-4444-8444-444444444444';
         await waitFor(`!!document.querySelector('#server-row-${VIEW_CAP}.cs-page')`, 'View page opens', 6000);
         assert.equal(await ev(`document.querySelector('#server-row-${VIEW_CAP}.cs-page .server-update-badge').tagName`), 'SPAN', 'View page keeps Update passive');
         assert.equal(await ev(`!!document.querySelector('#server-row-${VIEW_CAP}.cs-page .computer-start-change')`), false, 'View page keeps Change to Interact owner-only');
+        assert.equal(await ev(`!!document.querySelector('#server-row-${VIEW_CAP}.cs-page .cs-shared-update-limits')`), false, 'View page omits shared update limits note');
         await ev(`document.getElementById('servers-back').click(); true`);
         await waitFor(`!!document.querySelector('#server-row-${LAUNCH_OLD} .cs-open')`, 'back to list', 6000);
 
         await ev(`document.querySelector('#server-row-${LAUNCH_OLD} .cs-open').click(); true`);
         await waitFor(`!!document.querySelector('#server-row-${LAUNCH_OLD}.cs-page')`, 'Old Launch page opens', 6000);
         assert.equal(await ev(`document.querySelector('#server-row-${LAUNCH_OLD}.cs-page .server-update-badge').tagName`), 'SPAN', 'Old Launch page (missing capability) keeps Update passive');
+        assert.equal(await ev(`!!document.querySelector('#server-row-${LAUNCH_OLD}.cs-page .cs-shared-update-limits')`), false, 'Old Launch page omits shared update limits note');
         await ev(`document.getElementById('servers-back').click(); true`);
         await waitFor(`!!document.querySelector('#server-row-${LAUNCH_CAP} .cs-open')`, 'back to list', 6000);
 
@@ -102,6 +104,7 @@ const VIEW_CAP = '44444444-4444-4444-8444-444444444444';
         await waitFor(`!!document.querySelector('#server-row-${LAUNCH_CAP}.cs-page button.server-update-badge')`, 'New Launch page shows active Update button', 6000);
         assert.equal(await ev(`!!document.querySelector('#server-row-${LAUNCH_CAP}.cs-page .cs-rename-btn')`), false, 'New Launch page omits owner Rename');
         assert.equal(await ev(`!!document.querySelector('#server-row-${LAUNCH_CAP}.cs-page .cs-more-btn')`), false, 'New Launch page omits owner More/Revoke');
+        assert.match(await ev(`document.querySelector('#server-row-${LAUNCH_CAP}.cs-page .cs-shared-update-limits')?.textContent || ''`), /Update checks and restart limits are shared with the owner\./, 'shared Launch page shows shared limits note');
 
         const clickPageUpdate = () => ev(`document.querySelector('#server-row-${LAUNCH_CAP}.cs-page button.server-update-badge').click(); true`);
         const dialogVisible = () => ev(`(() => { const d = document.getElementById('update-confirm-modal'); return !!d && d.style.display !== 'none'; })()`);
@@ -125,12 +128,54 @@ const VIEW_CAP = '44444444-4444-4444-8444-444444444444';
         assert.equal(await ev(`document.body.innerText.includes('<img')`), false, 'raw error text never echoed');
         assert.equal(await dialogVisible(), false, 'revoked 403 does not open dialog');
 
-        // 4. Staged + verified: opens confirmation; mid-flow 403 revocation inside dialog surfaces refusal; then 202 succeeds with ack.
-        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'collab-ack-1', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } }; true`);
-        await ev(`window.__relaunchReply = { status: 403, body: { error: 'grant revoked mid-flow' } }; true`);
+        // 4. Staged + verified with relaunch.available=true and absent ack (#29495 / Hub #380193):
+        //    preserves readable status, disables relaunch, shows exact confirmation-unavailable text, never auto-relaunches,
+        //    and re-enables relaunch once a manual status refresh returns a valid ack.
+        await ev(`window.__updCalls.length = 0; window.__relaunchBodies.length = 0;
+            window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } }; true`);
         await clickPageUpdate();
-        await waitFor(`document.getElementById('update-confirm-modal')?.style.display === 'flex'`, 'confirmation dialog opens for shared Launch collaborator', 6000);
+        await waitFor(`document.getElementById('update-confirm-modal')?.style.display === 'flex'`, 'dialog opens preserving readable status when ack is absent', 6000);
+        const missingAckState = await ev(`(() => {
+            const m = document.getElementById('update-confirm-modal');
+            const go = m.querySelector('.update-go');
+            const ref = m.querySelector('.update-refresh');
+            return {
+                text: m.innerText,
+                goDisabled: !!go?.disabled,
+                refreshVisible: !!ref && !ref.hidden && !ref.disabled,
+                refreshText: ref?.textContent?.trim() || '',
+                relaunchPosts: window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length,
+            };
+        })()`);
+        assert.match(missingAckState.text, /2\.2\.8/, 'staged version preserved');
+        assert.match(missingAckState.text, /2\.2\.7/, 'installed version preserved');
+        assert.match(missingAckState.text, /Worker/, 'restarting agent list preserved');
+        assert.match(missingAckState.text, /Update confirmation unavailable\. Check status again shortly\./, 'exact missing-ack message shown');
+        assert.match(missingAckState.text, /Update checks and restart limits are shared with the owner\./, 'shared limits note visible in shared collaborator dialog');
+        assert.equal(missingAckState.goDisabled, true, 'relaunch button disabled while ack is absent');
+        assert.equal(missingAckState.refreshVisible, true, 'status refresh button usable while ack is absent');
+        assert.equal(missingAckState.relaunchPosts, 0, 'no automatic relaunch POST when ack is absent');
+
+        // Refreshing while ack is still blank keeps status readable and relaunch disabled.
+        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: '   ', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } };
+            window.__statusCountBefore = window.__updCalls.filter(c => c.path === '/api/system/update').length;
+            document.querySelector('#update-confirm-modal .update-refresh').click(); true`);
+        await waitFor(`window.__updCalls.filter(c => c.path === '/api/system/update').length > window.__statusCountBefore`, 'manual status refresh fires fresh GET', 6000);
+        await waitFor(`!document.querySelector('#update-confirm-modal .update-refresh')?.disabled`, 'refresh button re-enables when ack is still missing', 6000);
+        assert.equal(await ev(`document.querySelector('#update-confirm-modal .update-go').disabled`), true, 'relaunch stays disabled when refreshed ack is blank');
+        assert.match(await ev(`document.getElementById('update-confirm-modal').innerText`), /Update confirmation unavailable\. Check status again shortly\./);
+        assert.equal(await ev(`window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length`), 0, 'still no relaunch POST after blank-ack refresh');
+
+        // Refreshing once Hub supplies a valid ack re-enables relaunch cleanly WITHOUT auto-relaunching.
+        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'collab-ack-1', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } };
+            document.querySelector('#update-confirm-modal .update-refresh').click(); true`);
+        await waitFor(`document.querySelector('#update-confirm-modal .update-go')?.disabled === false`, 'relaunch re-enables after fresh status read supplies ack', 6000);
+        assert.equal(await ev(`!!document.querySelector('#update-confirm-modal .update-missing-ack')`), false, 'missing-ack notice clears once ack arrives');
+        assert.equal(await ev(`window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length`), 0, 'fresh ack never triggers automatic relaunch');
         assert.match(await ev(`document.getElementById('update-confirm-modal').innerText`), /Worker/);
+
+        // 5. Mid-flow 403 revocation inside dialog surfaces refusal; then 202 succeeds with the refreshed ack.
+        await ev(`window.__relaunchReply = { status: 403, body: { error: 'grant revoked mid-flow' } }; true`);
         await ev(`document.querySelector('#update-confirm-modal .update-go').click(); true`);
         await waitFor(`/revoked or is no longer allowed/i.test(document.getElementById('update-confirm-modal')?.innerText || '')`, 'mid-flow 403 revocation surfaced in dialog', 6000);
         assert.equal(await ev(`document.getElementById('update-confirm-modal').innerText.includes('grant revoked mid-flow')`), false, 'raw 403 error string never echoed in dialog');
@@ -139,6 +184,57 @@ const VIEW_CAP = '44444444-4444-4444-8444-444444444444';
         await ev(`document.querySelector('#update-confirm-modal .update-go').click(); true`);
         await waitFor(`/Installing Coral 2\\.2\\.8/.test(document.getElementById('update-confirm-modal')?.innerText || '')`, '202 relaunch proceeds cleanly', 6000);
         assert.deepEqual(await ev(`window.__relaunchBodies.slice(-1)`), [{ ack: 'collab-ack-1' }], 'relaunch sends exact ack');
+
+        // 6. Ambiguous 502 on relaunch POST (#29506 / Hub #380355):
+        //    strictly ONE relaunch POST (zero retries), automatic single status GET, exact unknown-status text when
+        //    re-read fails or cannot confirm outcome, manual Check status stays enabled and updates once confirmed.
+        await ev(`document.querySelector('#update-confirm-modal .update-later').click();
+            window.__updCalls.length = 0; window.__relaunchBodies.length = 0;
+            window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'collab-ack-502', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } };
+            true`);
+        await clickPageUpdate();
+        await waitFor(`document.getElementById('update-confirm-modal')?.style.display === 'flex' && document.querySelector('#update-confirm-modal .update-go')?.disabled === false`, 'dialog reopens ready for 502 test', 6000);
+        await ev(`window.__updCalls.length = 0;
+            window.__relaunchReply = { status: 502, body: { error: 'upstream bad gateway' } };
+            window.__updReply = { status: 502, body: { error: 'status bad gateway' } };
+            document.querySelector('#update-confirm-modal .update-go').click(); true`);
+        await waitFor(`!!document.querySelector('#update-confirm-modal .update-restart-unknown')`, '502 relaunch enters restart-unknown state after automatic GET', 6000);
+        const s502 = await ev(`(() => {
+            const m = document.getElementById('update-confirm-modal');
+            const go = m.querySelector('.update-go');
+            const ref = m.querySelector('.update-refresh');
+            return {
+                text: m.innerText,
+                goDisabled: !!go?.disabled,
+                refreshEnabled: !!ref && !ref.hidden && !ref.disabled,
+                posts: window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length,
+                gets: window.__updCalls.filter(c => c.path === '/api/system/update').length,
+            };
+        })()`);
+        assert.equal(s502.posts, 1, '502 relaunch sends strictly one POST (zero retries)');
+        assert.equal(s502.gets, 1, '502 relaunch triggers one automatic status GET');
+        assert.match(s502.text, /Restart status unknown\. Check status again shortly\./, 'exact restart-unknown message shown');
+        assert.match(s502.text, /Update checks and restart limits are shared with the owner\./, 'shared limits note preserved after 502');
+        assert.match(s502.text, /2\.2\.8/, 'staged version preserved after 502');
+        assert.match(s502.text, /Worker/, 'restarting agent list preserved after 502');
+        assert.equal(s502.text.includes('bad gateway'), false, 'raw 502 error text never echoed');
+        assert.equal(s502.goDisabled, true, 'relaunch button stays disabled while restart status is unknown');
+        assert.equal(s502.refreshEnabled, true, 'manual Check status button stays enabled while restart status is unknown');
+
+        // Manual Check status when status still cannot confirm restart outcome (unchanged staged) keeps unknown text and zero retries.
+        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', relaunching: false, staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'collab-ack-after', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } };
+            document.querySelector('#update-confirm-modal .update-refresh').click(); true`);
+        await waitFor(`window.__updCalls.filter(c => c.path === '/api/system/update').length === 2`, 'manual Check status fires fresh GET', 6000);
+        await waitFor(`!document.querySelector('#update-confirm-modal .update-refresh')?.disabled`, 'Check status re-enables while still unknown', 6000);
+        assert.match(await ev(`document.getElementById('update-confirm-modal').innerText`), /Restart status unknown\. Check status again shortly\./);
+        assert.equal(await ev(`document.querySelector('#update-confirm-modal .update-go').disabled`), true, 'relaunch remains disabled on unconfirmed staged re-read');
+        assert.equal(await ev(`window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length`), 1, 'manual refresh never repeats relaunch POST');
+
+        // Manual Check status when Hub confirms relaunching=true transitions cleanly to Installing state with zero extra POSTs.
+        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', relaunching: true, staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: false, reason: 'applying', restarts: [] } } };
+            document.querySelector('#update-confirm-modal .update-refresh').click(); true`);
+        await waitFor(`/Installing Coral 2\\.2\\.8/.test(document.getElementById('update-confirm-modal')?.innerText || '')`, 'manual Check status confirms in-flight restart cleanly', 6000);
+        assert.equal(await ev(`window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length`), 1, 'confirmed restart still has strictly one relaunch POST');
         assert.deepEqual(await ev(`window.__cspViolations`), [], 'zero CSP violations');
     } finally {
         await client.close();

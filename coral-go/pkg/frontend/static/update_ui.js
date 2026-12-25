@@ -6,7 +6,7 @@ import { PHONE_QUERY } from './phone_layout.js';
 import { importOnce } from './import_once.js';
 import { browserLocal, browserSession } from './safe_storage.js';
 import { pollEvery } from './overload.js';
-const { RESUME_KEY, idleInstallWords, actName, ageTier, canStart, fetchUpdateStatus, installsLocally, notAvailable, requestCheckNow, rollbackText, serverHas } = await importOnce('./update_api.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
+const { RESUME_KEY, MISSING_ACK_TEXT, idleInstallWords, actName, ageTier, canStart, fetchUpdateStatus, installsLocally, notAvailable, relaunchAckMissing, reasonText, requestCheckNow, rollbackText, serverHas } = await importOnce('./update_api.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
 import { updatesUiOn, UPDATED_KEY } from './update_flag.js';
 import { showToast } from './utils.js';
 
@@ -36,7 +36,7 @@ function pillWords(s) {
         tier, age,
         idle: idle.short,
         verb: idle.hold && !installsLocally(s) ? 'Install now' : actName(s), // while a hold stays the control says plainly that an update is ready and offers Install now (#19487). Windows installs from this page (#7338): no relaunch is offered there
-        name: `${idle.hold && !installsLocally(s) ? 'Install now' : actName(s)} to version ${s.staged.version}. Downloaded ${ago}.${canStart(s) ? '' : ` ${notAvailable(s.relaunch.reason)}`}${idle.long ? ` ${idle.long}` : ''}`,
+        name: `${idle.hold && !installsLocally(s) ? 'Install now' : actName(s)} to version ${s.staged.version}. Downloaded ${ago}.${canStart(s) ? '' : ` ${s.relaunching ? reasonText('applying') : relaunchAckMissing(s) ? MISSING_ACK_TEXT : notAvailable(s.relaunch.reason)}`}${idle.long ? ` ${idle.long}` : ''}`,
     };
 }
 
