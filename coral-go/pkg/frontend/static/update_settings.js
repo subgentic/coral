@@ -56,7 +56,7 @@ function card(s) {
     let act = null;
     let extraAct = null;
     const notice = failureNotice(s);
-    if (s.relaunch.reason === 'applying' || s.state === 'applying') {
+    if (s.relaunch.reason === 'applying' || s.state === 'applying' || s.relaunching) {
         title.textContent = 'Updating Coral…'; sub.textContent = 'The update is being installed. Coral restarts when it is done.'; dot.dataset.k = 'warm'; c.dataset.k = 'warm';
     } else if (s.checking) {
         const w = checkingWords(s); // a check is running: said, and no second press (#15770)
@@ -181,7 +181,7 @@ function waitingBlock(s) {
 }
 
 /** What the card says depends on these: when any of them changes in a fresh status, the card is drawn again (#15771: the pane showed the status from up to ten minutes ago, "Coral is up to date", while 2.0.66 was staged). */
-const cardSig = s => s ? [s.enabled, s.state, s.staged && s.staged.version, s.staged && s.staged.verified, s.relaunch.reason, s.relaunch.available, hasRelaunchAck(s), s.notReady, s.checkedResult, s.latest, s.progress, s.autoInstall && s.autoInstall.state].join('|') : '';
+const cardSig = s => s ? [s.enabled, s.state, s.relaunching, s.staged && s.staged.version, s.staged && s.staged.verified, s.relaunch.reason, s.relaunch.available, hasRelaunchAck(s), s.notReady, s.checkedResult, s.latest, s.progress, s.autoInstall && s.autoInstall.state].join('|') : '';
 const PANE_POLL_MS = 5000;
 let paneWatch = 0;
 

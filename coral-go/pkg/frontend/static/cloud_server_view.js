@@ -26,6 +26,7 @@ import { formatLastSeen, updateNotice, RELEASES_URL, DOWNLOAD_URL, serverVersion
 import { accessChanged } from './hub_access.js';
 import { state } from './state.js';
 const { joinGuidance } = await importOnce('./hub_join_words.js');
+const { SHARED_UPDATE_LIMITS_NOTE } = await importOnce('./update_words.js');
 import { note } from './nav.js';
 import { serverFetch, sessionServer } from './server_base.js';
 import { needsYou } from './asked_before_restart.js';
@@ -134,7 +135,7 @@ async function call(id, method, body) {
 
 /** A computer's Update button was pressed (#13258): its own status says what can be done. An update that is staged and verified opens the confirmation (what restarts); a computer that has not checked is asked to (it fetches and verifies by itself) and
  *  looked at again; anything missing is said in words. Nothing the computer sent is shown, and nothing is installed without the confirmation. */
-async function startUpdate(id, button) {
+async function startUpdate(id, button, { shared = false } = {}) {
     if (updating.has(id)) return;
     updating.add(id);
     button.disabled = true;
@@ -155,19 +156,19 @@ async function startUpdate(id, button) {
             }
             if (act.kind === 'check') act = { kind: 'hint', text: 'That computer found no update to install.' };
         }
-        if (act.kind === 'dialog') { const D = await importOnce('./update_dialog.js'); D.openUpdateDialog(s, { server: id }); } else showToast(act.text);
+        if (act.kind === 'dialog') { const D = await importOnce('./update_dialog.js'); D.openUpdateDialog(s, { server: id, shared }); } else showToast(act.text);
     } finally { updating.delete(id); button.disabled = false; }
 }
 
 /** The row's update badge: a button that updates that computer from here (id given, #13258), else a link to the releases page, or null. */
-function updateBadge(e, id) {
+function updateBadge(e, id, { shared = false } = {}) {
     const n = updateNotice(e);
     if (!n) return null;
     if (id) {
         const b = h('button', { type: 'button', className: `chip server-update-badge server-update-${n.level}`, title: `${n.text}. Update this computer from here.`, 'aria-label': `${n.text}. Update this computer`, text: n.label });
         b.addEventListener('click', event => {
             event.stopPropagation();
-            startUpdate(id, b).catch(() => importOnce('./utils.js').then(m => m.showToast('Could not start the update. Try again.')).catch(() => {}));
+            startUpdate(id, b, { shared }).catch(() => importOnce('./utils.js').then(m => m.showToast('Could not start the update. Try again.')).catch(() => {}));
         });
         return b;
     }
@@ -182,7 +183,7 @@ function listUpdate(s, live) {
         ? sharedCollabUpdateAllowed(s, live, { effective: eff })
         : (s.owner !== false && live?.owner !== false && s.online === true && eff === 'launch');
     if (!allowed) return updateMark(live);
-    const button = updateBadge(live, s.id);
+    const button = updateBadge(live, s.id, { shared: isShared(s) });
     if (button && s.label) button.setAttribute('aria-label', button.getAttribute('aria-label') + ' (' + s.label + ')');
     return button;
 }
@@ -367,7 +368,7 @@ function machinePage(s) {
     const live = liveOf(s), online = s.online === true, isBusy = busy.has(s.id);
     const helpId = `${rowId(s.id)}-access-help`;
     const collabUpdate = isShared(s) && sharedCollabUpdateAllowed(s, live, { effective: effectiveOf(s) });
-    const upd = collabUpdate ? updateBadge(live, s.id) : (s.shared || s.owner === false || live?.owner === false) ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
+    const upd = collabUpdate ? updateBadge(live, s.id, { shared: true }) : (s.shared || s.owner === false || live?.owner === false) ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
     const n = needsCount(s);
     const fact = (label, ...value) => [h('dt', { text: label }), h('dd', {}, ...value)];
     const page = h('section', { className: 'servers-page cs-page', id: rowId(s.id), tabindex: '-1', 'data-id': s.id, 'aria-labelledby': 'cs-page-name' },
@@ -382,6 +383,7 @@ function machinePage(s) {
             ...(s.shared ? [] : fact(SIGNED_LABEL, signedDevicesEl(s.id, online))), // On, Off or Unavailable, never a guess (task #25487)
             ...fact('Last seen', seenWords(s)), // the list column's word, online or not: one word for one fact (#9798, UI/UX)
             ...fact('Hub access', accessPicker(s, isBusy, helpId))),
+        collabUpdate ? h('p', { className: 'item-meta cs-shared-update-limits', text: SHARED_UPDATE_LIMITS_NOTE }) : null,
         s.shared ? null : detailCell(s, live, online, isBusy, helpId),
         s.shared ? null : h('p', { className: 'item-meta', 'data-hub-join-guidance': '', text: joinGuidance(state.hub) }),
         s.shared ? null : launchDisclosureLine(s),
