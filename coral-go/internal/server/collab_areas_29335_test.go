@@ -89,12 +89,17 @@ func (g *collabAreasRig) path(rt tunnel.CollabAreaRoute) (path, body string) {
 	return p, body
 }
 
-// scrub removes what differs between two reads of the same thing: the time an answer was made, and the per-group cost a collaborator is not sent.
+// scrub removes what differs between two reads of the same thing: the time an answer was made, the bounds of a window counted back from that time, and the per-group cost a collaborator is not sent.
 func scrub(v any) any {
 	switch x := v.(type) {
 	case map[string]any:
 		for _, k := range []string{"generated_at", "cost_per_task", "cost_usd_per_unit"} {
 			delete(x, k)
+		}
+		for _, k := range []string{"since", "until"} { // a window's bounds are the clock at each request
+			if _, clock := x[k].(string); clock {
+				delete(x, k)
+			}
 		}
 		for k, e := range x {
 			x[k] = scrub(e)
