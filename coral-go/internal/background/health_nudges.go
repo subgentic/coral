@@ -270,10 +270,10 @@ func (h *HealthNudges) runProject(ctx context.Context, project string, bySession
 }
 
 // agentTasks is a subscriber's open tasks: in progress and pending. A parked task is set aside on purpose: no nudge
-// for it (#4175 step 3).
+// for it (#4175 step 3), and neither for a task whose start time has not come (not_before, task #29401).
 func agentTasks(tasks []board.Task, subscriberID string, now time.Time) (mine, pending []board.Task) {
 	for _, t := range tasks {
-		if t.AssignedTo == nil || !board.SameIdentity(*t.AssignedTo, subscriberID) || t.Parked(now) {
+		if t.AssignedTo == nil || !board.SameIdentity(*t.AssignedTo, subscriberID) || t.Parked(now) || t.NotYet(now) {
 			continue
 		}
 		switch t.Status {

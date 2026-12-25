@@ -25,8 +25,10 @@ const heldSQL = `(board_tasks.status IN ('pending', 'blocked', 'draft')
 	AND EXISTS (SELECT 1 FROM board_goals hg WHERE hg.id = board_tasks.goal_id AND hg.board_id = board_tasks.board_id AND hg.state = 'proposed')
 	AND NOT EXISTS (SELECT 1 FROM task_workflows hw WHERE hw.task_id = board_tasks.id AND CASE WHEN json_valid(hw.data) THEN COALESCE(json_extract(hw.data, '$.review_of'), 0) ELSE 0 END > 0))`
 
-// Quiet reports whether nobody is to be told or nudged about the task at now: it is parked, or held in a backlog goal.
-func (t *Task) Quiet(now time.Time) bool { return t != nil && (t.GoalHeld || t.Parked(now)) }
+// Quiet reports whether nobody is to be told or nudged about the task at now: it is parked, held in a backlog goal, or its start time (not_before, task #29401) has not come.
+func (t *Task) Quiet(now time.Time) bool {
+	return t != nil && (t.GoalHeld || t.Parked(now) || t.NotYet(now))
+}
 
 // BacklogGoalWords is the sentence a claim or a nudge of a held task is refused with.
 func BacklogGoalWords(goalID int64) string {

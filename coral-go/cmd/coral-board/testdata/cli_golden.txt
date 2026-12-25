@@ -898,7 +898,7 @@ exit 0
 Usage: coral-board task <subcommand> [args]
 
 Subcommands:
-  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
+  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--start-after TIME] [--handoff-by TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
   add "title" --pool NAME         Give the task to a pool (coral-board pool list): a free member of it takes it, longest idle first; with none free it waits quietly. Not together with --assignee. Without --assignee it waits in the Team pool
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
@@ -986,7 +986,7 @@ exit 0
 Usage: coral-board task <subcommand> [args]
 
 Subcommands:
-  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
+  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--start-after TIME] [--handoff-by TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
   add "title" --pool NAME         Give the task to a pool (coral-board pool list): a free member of it takes it, longest idle first; with none free it waits quietly. Not together with --assignee. Without --assignee it waits in the Team pool
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open

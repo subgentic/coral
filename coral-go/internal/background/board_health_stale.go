@@ -243,6 +243,9 @@ func (m *BoardHealthMonitor) sweepProject(ctx context.Context, project string, b
 		if until, _ := m.store.TaskSnoozedUntil(ctx, project, t.ID); until.After(tick) {
 			in.ExpectedWaitTask[t.ID] = true
 		}
+		if t.NotYet(tick) { // its start time has not come: it is waiting on purpose, not stalled (task #29401)
+			in.ExpectedWaitTask[t.ID] = true
+		}
 	}
 	goals := map[int64]bool{}
 	for _, t := range open {

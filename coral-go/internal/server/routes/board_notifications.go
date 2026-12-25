@@ -37,6 +37,10 @@ func (h *BoardHandler) buildAssignmentNotification(ctx context.Context, project 
 		if task.ParkedReason != nil {
 			why = h.noticeText(ctx, project, *task.ParkedReason)
 		}
+		// A task whose start time has not come: assigned for later. Its owner is told when the window opens (the reminder pass), not now (task #29401).
+		if task.NotYet(time.Now()) {
+			return fmt.Sprintf("[Task #%d assigned to %s; starts after %s, not to be started yet] %s", task.ID, orUnassigned(assignee), taskTimeWords(*task.NotBefore), title)
+		}
 		if assignee == "" {
 			return fmt.Sprintf("[Task #%d now unassigned; parked, not for claiming yet: %s] %s", task.ID, why, title)
 		}
@@ -422,4 +426,20 @@ func (h *BoardHandler) requiredOutputsNote(ctx context.Context, project string, 
 		names = append(names, h.noticeText(ctx, project, n))
 	}
 	return fmt.Sprintf(". Required outputs, by exact name: %s. 'coral-board task detail %d' prints the command that completes it", strings.Join(names, "; "), task.ID)
+}
+
+// orUnassigned is the assignee's name, or "nobody" for a task with none.
+func orUnassigned(assignee string) string {
+	if assignee == "" {
+		return "nobody"
+	}
+	return assignee
+}
+
+// taskTimeWords is a stored task time as a person reads it ("2026-12-26 09:00 UTC"), or the stored text when it does not parse.
+func taskTimeWords(stored string) string {
+	if at, err := time.Parse(time.RFC3339, stored); err == nil {
+		return at.UTC().Format("2006-01-02 15:04 UTC")
+	}
+	return stored
 }

@@ -199,7 +199,7 @@ func (h *BoardHandler) announceTaskEdit(ctx context.Context, project string, rea
 	if task.GoalHeld {
 		return // held in a backlog goal (#23898): the edit line is all the board hears
 	}
-	parked := task.Parked(time.Now()) // a parked task is set aside: nobody is nudged to start it (#5183)
+	parked := task.Parked(time.Now()) || task.NotYet(time.Now()) // a parked task is set aside: nobody is nudged to start it (#5183)
 	switch {
 	case prevStatus == "pending" && task.Status == "blocked":
 		if assignee != "" {

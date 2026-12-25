@@ -11,7 +11,7 @@ package board
 const (
 	taskColumnsCore          = "id, revision, board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens"
 	taskColumnsGoal          = taskColumnsCore + ", goal_id"
-	taskColumnsNoHeld        = taskColumnsCore + ", parked_reason, parked_until, remind_at, goal_id, " + updatedAtSQL + " AS updated_at"
-	taskColumns              = taskColumnsCore + ", parked_reason, parked_until, remind_at, goal_id, " + heldSQL + " AS goal_held, " + updatedAtSQL + " AS updated_at"
-	taskColumnsAfterRevision = "board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, goal_id, " + heldSQL + " AS goal_held, " + updatedAtSQL + " AS updated_at"
+	taskColumnsNoHeld        = taskColumnsCore + ", parked_reason, parked_until, remind_at, not_before, handoff_deadline, goal_id, " + updatedAtSQL + " AS updated_at"
+	taskColumns              = taskColumnsCore + ", parked_reason, parked_until, remind_at, not_before, handoff_deadline, goal_id, " + heldSQL + " AS goal_held, " + updatedAtSQL + " AS updated_at"
+	taskColumnsAfterRevision = "board_id, title, body, status, priority, created_by, assigned_to, completed_by, completion_message, created_at, claimed_at, completed_at, session_id, cost_usd, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, parked_reason, parked_until, remind_at, not_before, handoff_deadline, goal_id, " + heldSQL + " AS goal_held, " + updatedAtSQL + " AS updated_at"
 )

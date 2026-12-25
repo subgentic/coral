@@ -64,6 +64,7 @@ func taskReminderText(id int64, at time.Time) string {
 // RunOnce sends the reminders due now.
 func (t *TaskReminders) RunOnce(ctx context.Context) {
 	now := t.now()
+	t.runSchedule(ctx, now) // a task's start window and handoff deadline (task #29401), whether or not a reminder is due
 	due, err := t.store.DueTaskReminders(ctx, now)
 	if err != nil || len(due) == 0 {
 		return

@@ -76,6 +76,9 @@ type TaskListItem struct {
 	// ParkedReason and ParkedUntil: a parked task (park.go) holds no slot, so a list says "Waiting" for it, not "In progress" (#11659).
 	ParkedReason *string `db:"parked_reason" json:"parked_reason,omitempty"`
 	ParkedUntil  *string `db:"parked_until" json:"parked_until,omitempty"`
+	// NotBefore and HandoffDeadline: the task's earliest start and the time by which someone must have claimed it (schedule.go, task #29401).
+	NotBefore       *string `db:"not_before" json:"not_before,omitempty"`
+	HandoffDeadline *string `db:"handoff_deadline" json:"handoff_deadline,omitempty"`
 	// WorkedBy: who did the work, as Task.WorkedBy says it (the author a review took the task from, else who completed it, else the assignee).
 	WorkedBy string `db:"worked_by" json:"worked_by,omitempty"`
 	// UpdatedAt: when the task last changed (updatedAtSQL); the Tasks tab's Updated column.
@@ -133,7 +136,7 @@ const taskListColumns = `t.id, t.revision, t.board_id, t.title,
 	t.completed_at, t.session_id, t.goal_id, t.cost_usd,
 	COALESCE(w.lst_outcome, '') AS outcome,
 	COALESCE(w.lst_review_requested, 0) AS review_requested,
-	t.parked_reason, t.parked_until,
+	t.parked_reason, t.parked_until, t.not_before, t.handoff_deadline,
 	CASE WHEN COALESCE(w.lst_author, '') != '' THEN w.lst_author
 	     WHEN t.status = 'completed' AND COALESCE(t.completed_by, '') != '' THEN t.completed_by
 	     ELSE COALESCE(t.assigned_to, '') END AS worked_by,
