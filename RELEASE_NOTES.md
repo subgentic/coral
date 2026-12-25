@@ -1,5 +1,27 @@
 # Release Notes
 
+## v2.2.7 — Collaborator actions are recorded as theirs, shared-computer dashboard holds lifted, and board fixes
+
+Task numbers in brackets. Built on v2.2.6. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Collaborator attribution** (#29403): tasks and goals a server collaborator creates, edits, completes, cancels or closes now show `collab:<id>` as the author instead of Operator; older rows are unchanged.
+- **Shared-computer dashboard** (#29396): four dashboard-only holds on shared computers are lifted (Remove wait policy, Operator asks, the Inbox sidebar and the Team Settings page).
+- **Board capacity and parked tasks** (#29399, #29400): `assignee_overloaded` counts only ready tasks and gives the full breakdown, `task list` and its JSON show a distinct `parked` state, and assigning to an agent with an active task adds a conflict note.
+
+#### Security
+
+- **Terminal input by a collaborator** (#29394): a server collaborator's input over the terminal socket is recorded as `collab:<id>` for the exact live target, revoking a collaborator closes their open socket, and `server_collab_ws_actor/1` is documented.
+- **Collaborator Activity rows** (#29395): 20 collaborator-reachable routes are stamped owner-visible, with `collab:<id>` Activity rows; their tier is unchanged.
+- **Scoped people lists** (#29404): `GET /api/people` and `GET /api/record-actors` answer only what the caller may see.
+
+#### Tests
+
+- **Windows timer flake** (#29381): the growth check no longer depends on a fine clock.
+
 ## v2.2.6 — Shared computers hold steady, Update on the Computers list, and Team Settings on remote computers
 
 Task numbers in brackets. Built on v2.2.5. A prerelease until the Operator promotes it.
