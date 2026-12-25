@@ -138,7 +138,7 @@ function poolRows(pools) {
     const quiet = pools.filter(r => r.quiet);
     if (!quiet.length) return pools;
     const open = quietPoolsOpen(quiet);
-    const sub = `${plural(quiet.length, 'pool')}, no agent at work`;
+    const sub = `${quiet.length} with no agent at work`;
     return [...pools.filter(r => !r.quiet), { key: `group:${POOLS_QUIET}`, label: 'Quiet pools', sub, icon: 'folder', fold: open ? 'open' : 'shut', foldKey: POOLS_QUIET, words: sub }, ...(open ? quiet.map(r => ({ ...r, level: 1 })) : [])];
 }
 const otherItem = (g, fold) => { const waiting = waitingIn(g.kids), sub = `${plural(g.kids.length, 'resource')}, in no pool`; return { key: `group:${OTHER}`, label: 'Other', sub, icon: 'folder', fold, foldKey: OTHER, ...(waiting ? { count: `${waiting} waiting`, words: `${sub}, ${waiting} waiting` } : { words: sub }) }; };

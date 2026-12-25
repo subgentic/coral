@@ -63,7 +63,7 @@ const STUB = `(() => { const real = window.fetch.bind(window);
                 assert.deepEqual(await texts('#queue-nav-list button[data-key^="pool:"] .view-list-sub'), ['Everyone on the team · 3 agents', 'coral-go-team · 3 agents · 1 offline'], 'what it is and how many agents are there (an offline seat is not one)');
                 assert.deepEqual(await ev(`[...document.querySelectorAll('#queue-nav-list button[data-key^="pool:"] .view-list-icon')].map(i => i.dataset.icon)`), ['groups', 'groups']);
                 assert.equal(await ev(`document.querySelector('#queue-nav-list button[data-key="group:pools-quiet"]').getAttribute('aria-expanded')`), 'false', 'the quiet pools are folded');
-                assert.match(await text('#queue-nav-list button[data-key="group:pools-quiet"]'), /Quiet pools.*1 pool, no agent at work/);
+                assert.match(await text('#queue-nav-list button[data-key="group:pools-quiet"]'), /Quiet pools.*1 with no agent at work/);
                 await quietOpen();
                 assert.deepEqual(await texts('#queue-nav-list button[data-key="pool:Web%20app@9"] .view-list-name, #queue-nav-list button[data-key="pool:Web%20app@9"] .view-list-sub'), ['Frontend', 'Web app · 0 agents'], 'a pool of the folded teams, with its team');
                 assert.match(await text('#queue-nav-list button[data-key="pool:coral-go-team@3"]'), /3 waiting/, 'the badge: ready tasks waiting');
