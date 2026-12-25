@@ -17,48 +17,50 @@ const assignOptionsShown = 5
 
 // assignLimitRefusal is what a refused assignment answers.
 type assignLimitRefusal struct {
-	Error   string            `json:"error"`
-	Code    string            `json:"code"`
-	Waiting int               `json:"waiting"`
-	Limit   int               `json:"limit"`
-	Options []board.AgentLoad `json:"options"`
+	Error   string `json:"error"`
+	Code    string `json:"code"`
+	Waiting int    `json:"waiting"` // the ready tasks: the number the limit is held against
+	Limit   int    `json:"limit"`
+	// Breakdown is the assignee's open work by kind (task #29399): only ready counts against the limit; scheduled, backlog, parked, blocked, waiting and in progress are shown so the caller can see why.
+	Breakdown board.LoadBreakdown `json:"breakdown"`
+	Options   []board.AgentLoad   `json:"options"`
 }
 
 // assignOverLimit is the number of waiting tasks of assignee when it is past the team's limit, and the other agents by load; 0 when the assignment is fine (no assignee, the limit off, assigned already, within the limit).
-func (h *BoardHandler) assignOverLimit(r *http.Request, project, assignee, taskAssignedTo string) (waiting, limit int, options []board.AgentLoad) {
+func (h *BoardHandler) assignOverLimit(r *http.Request, project, assignee, taskAssignedTo string) (waiting, limit int, options []board.AgentLoad, breakdown board.LoadBreakdown) {
 	assignee = strings.TrimSpace(assignee)
 	if assignee == "" || board.SameIdentity(assignee, taskAssignedTo) {
-		return 0, 0, nil
+		return 0, 0, nil, board.LoadBreakdown{}
 	}
 	limit = h.bs.GetHealthSettings(r.Context(), project).AssignLimit
 	if limit <= 0 {
-		return 0, 0, nil
+		return 0, 0, nil, board.LoadBreakdown{}
 	}
 	loads, err := h.bs.AgentLoads(r.Context(), project)
 	if err != nil {
-		return 0, 0, nil // a count that cannot be read never blocks an assignment
+		return 0, 0, nil, board.LoadBreakdown{} // a count that cannot be read never blocks an assignment
 	}
 	found := false
 	for _, l := range loads {
 		if board.SameIdentity(l.Name, assignee) {
-			waiting, found = l.Waiting, true
+			waiting, found, breakdown = l.Waiting, true, l.Breakdown
 			continue
 		}
 		options = append(options, l)
 	}
 	if !found || waiting < limit { // at most `limit` waiting: the next one past it is refused (#15398, the Orchestrator: "can have 3 waiting" means at most 3)
-		return 0, limit, nil
+		return 0, limit, nil, breakdown
 	}
 	if len(options) > assignOptionsShown {
 		options = options[:assignOptionsShown]
 	}
-	return waiting, limit, options
+	return waiting, limit, options, breakdown
 }
 
 // refuseOverloaded answers 409 assignee_overloaded and says so when the assignment is past the limit and not forced; it reports whether it did. A forced assignment past the limit returns its waiting count in forced
 // for the caller to record once the task exists.
 func (h *BoardHandler) refuseOverloaded(w http.ResponseWriter, r *http.Request, project, assignee, taskAssignedTo string, force bool) (refused bool, forced int) {
-	waiting, limit, options := h.assignOverLimit(r, project, assignee, taskAssignedTo)
+	waiting, limit, options, breakdown := h.assignOverLimit(r, project, assignee, taskAssignedTo)
 	if waiting == 0 {
 		return false, 0
 	}
@@ -66,7 +68,10 @@ func (h *BoardHandler) refuseOverloaded(w http.ResponseWriter, r *http.Request, 
 		return false, waiting
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s has %d waiting (the limit is %d).", strings.TrimSpace(assignee), waiting, limit)
+	fmt.Fprintf(&b, "%s has %d ready (the limit is %d).", strings.TrimSpace(assignee), waiting, limit)
+	if rest := breakdownWords(breakdown); rest != "" {
+		b.WriteString(" Not counted: " + rest + ".")
+	}
 	if len(options) > 0 {
 		b.WriteString(" Less loaded:")
 		for i, o := range options {
@@ -86,8 +91,22 @@ func (h *BoardHandler) refuseOverloaded(w http.ResponseWriter, r *http.Request, 
 		b.WriteString(".")
 	}
 	b.WriteString(" Assign it anyway with --force.")
-	writeJSON(w, http.StatusConflict, assignLimitRefusal{Error: b.String(), Code: "assignee_overloaded", Waiting: waiting, Limit: limit, Options: options})
+	writeJSON(w, http.StatusConflict, assignLimitRefusal{Error: b.String(), Code: "assignee_overloaded", Waiting: waiting, Limit: limit, Breakdown: breakdown, Options: options})
 	return true, 0
+}
+
+// breakdownWords lists the work that does not count against the limit, in words ("2 in progress, 9 backlog"); "" when there is none.
+func breakdownWords(b board.LoadBreakdown) string {
+	var parts []string
+	for _, p := range []struct {
+		n    int
+		what string
+	}{{b.InProgress, "in progress"}, {b.Review, "in review"}, {b.Scheduled, "scheduled"}, {b.Backlog, "backlog"}, {b.Parked, "parked"}, {b.Blocked, "blocked on dependencies"}, {b.Waiting, "waiting on a registered wait"}, {b.GoalHeld, "held by a goal"}} {
+		if p.n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", p.n, p.what))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // noteForcedAssignment records on the board, against the task's number, who assigned it past the limit and how loaded the agent was.
