@@ -125,12 +125,53 @@ const VIEW_CAP = '44444444-4444-4444-8444-444444444444';
         assert.equal(await ev(`document.body.innerText.includes('<img')`), false, 'raw error text never echoed');
         assert.equal(await dialogVisible(), false, 'revoked 403 does not open dialog');
 
-        // 4. Staged + verified: opens confirmation; mid-flow 403 revocation inside dialog surfaces refusal; then 202 succeeds with ack.
-        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'collab-ack-1', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } }; true`);
-        await ev(`window.__relaunchReply = { status: 403, body: { error: 'grant revoked mid-flow' } }; true`);
+        // 4. Staged + verified with relaunch.available=true and absent ack (#29495 / Hub #380193):
+        //    preserves readable status, disables relaunch, shows exact confirmation-unavailable text, never auto-relaunches,
+        //    and re-enables relaunch once a manual status refresh returns a valid ack.
+        await ev(`window.__updCalls.length = 0; window.__relaunchBodies.length = 0;
+            window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } }; true`);
         await clickPageUpdate();
-        await waitFor(`document.getElementById('update-confirm-modal')?.style.display === 'flex'`, 'confirmation dialog opens for shared Launch collaborator', 6000);
+        await waitFor(`document.getElementById('update-confirm-modal')?.style.display === 'flex'`, 'dialog opens preserving readable status when ack is absent', 6000);
+        const missingAckState = await ev(`(() => {
+            const m = document.getElementById('update-confirm-modal');
+            const go = m.querySelector('.update-go');
+            const ref = m.querySelector('.update-refresh');
+            return {
+                text: m.innerText,
+                goDisabled: !!go?.disabled,
+                refreshVisible: !!ref && !ref.hidden && !ref.disabled,
+                refreshText: ref?.textContent?.trim() || '',
+                relaunchPosts: window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length,
+            };
+        })()`);
+        assert.match(missingAckState.text, /2\.2\.8/, 'staged version preserved');
+        assert.match(missingAckState.text, /2\.2\.7/, 'installed version preserved');
+        assert.match(missingAckState.text, /Worker/, 'restarting agent list preserved');
+        assert.match(missingAckState.text, /Update confirmation unavailable\. Check status again shortly\./, 'exact missing-ack message shown');
+        assert.equal(missingAckState.goDisabled, true, 'relaunch button disabled while ack is absent');
+        assert.equal(missingAckState.refreshVisible, true, 'status refresh button usable while ack is absent');
+        assert.equal(missingAckState.relaunchPosts, 0, 'no automatic relaunch POST when ack is absent');
+
+        // Refreshing while ack is still blank keeps status readable and relaunch disabled.
+        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: '   ', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } };
+            window.__statusCountBefore = window.__updCalls.filter(c => c.path === '/api/system/update').length;
+            document.querySelector('#update-confirm-modal .update-refresh').click(); true`);
+        await waitFor(`window.__updCalls.filter(c => c.path === '/api/system/update').length > window.__statusCountBefore`, 'manual status refresh fires fresh GET', 6000);
+        await waitFor(`!document.querySelector('#update-confirm-modal .update-refresh')?.disabled`, 'refresh button re-enables when ack is still missing', 6000);
+        assert.equal(await ev(`document.querySelector('#update-confirm-modal .update-go').disabled`), true, 'relaunch stays disabled when refreshed ack is blank');
+        assert.match(await ev(`document.getElementById('update-confirm-modal').innerText`), /Update confirmation unavailable\. Check status again shortly\./);
+        assert.equal(await ev(`window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length`), 0, 'still no relaunch POST after blank-ack refresh');
+
+        // Refreshing once Hub supplies a valid ack re-enables relaunch cleanly WITHOUT auto-relaunching.
+        await ev(`window.__updReply = { status: 200, body: { enabled: true, installed: '2.2.7', state: 'staged', hub_state: 'staged', staged: { version: '2.2.8', verified: true, staged_at: '2026-12-25T17:00:00Z', days_ready: 0 }, relaunch: { available: true, ack: 'collab-ack-1', restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } } };
+            document.querySelector('#update-confirm-modal .update-refresh').click(); true`);
+        await waitFor(`document.querySelector('#update-confirm-modal .update-go')?.disabled === false`, 'relaunch re-enables after fresh status read supplies ack', 6000);
+        assert.equal(await ev(`!!document.querySelector('#update-confirm-modal .update-missing-ack')`), false, 'missing-ack notice clears once ack arrives');
+        assert.equal(await ev(`window.__updCalls.filter(c => c.path === '/api/system/update/relaunch').length`), 0, 'fresh ack never triggers automatic relaunch');
         assert.match(await ev(`document.getElementById('update-confirm-modal').innerText`), /Worker/);
+
+        // 5. Mid-flow 403 revocation inside dialog surfaces refusal; then 202 succeeds with the refreshed ack.
+        await ev(`window.__relaunchReply = { status: 403, body: { error: 'grant revoked mid-flow' } }; true`);
         await ev(`document.querySelector('#update-confirm-modal .update-go').click(); true`);
         await waitFor(`/revoked or is no longer allowed/i.test(document.getElementById('update-confirm-modal')?.innerText || '')`, 'mid-flow 403 revocation surfaced in dialog', 6000);
         assert.equal(await ev(`document.getElementById('update-confirm-modal').innerText.includes('grant revoked mid-flow')`), false, 'raw 403 error string never echoed in dialog');

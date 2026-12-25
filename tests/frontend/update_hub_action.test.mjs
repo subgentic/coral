@@ -68,4 +68,34 @@ globalThis.fetch = async () => Response.json({}, { status: 404 });
 assert.equal((await A.fetchUpdateStatusChecked('box-2')).code, '', '404 status read leaves code empty for generic fallback');
 globalThis.fetch = async () => Response.json({ code: 'stale_ack' }, { status: 409 });
 assert.equal((await A.requestRelaunch('ack-1', { server: 'box-2' })).code, 'stale_ack');
+
+// Task #29495 (Hub #380193): relaunch.available=true with absent/empty ack preserves readable dialog status, disables relaunch, never POSTs without ack
+for (const badAck of [undefined, '', '   ']) {
+    const sMissing = st({ hub_state: 'staged', staged: { version: '2.2.8', verified: true }, relaunch: { available: true, ...(badAck !== undefined ? { ack: badAck } : {}), restarts: [{ session_id: 's1', name: 'Worker', state: 'working' }] } });
+    assert.equal(A.hasRelaunchAck(sMissing), false);
+    assert.equal(A.relaunchAckMissing(sMissing), true);
+    assert.equal(A.canStart(sMissing), false);
+    assert.deepEqual(A.hubUpdateAction(sMissing), {
+        kind: 'dialog',
+        missingAck: true,
+        text: 'Update confirmation unavailable. Check status again shortly.',
+    });
+}
+assert.equal(A.reasonText('missing_ack'), 'Update confirmation unavailable. Check status again shortly.');
+let postedWithoutAck = 0;
+globalThis.fetch = async () => { postedWithoutAck++; return Response.json({ ok: true }, { status: 202 }); };
+for (const badAck of [undefined, '', '   ']) {
+    const blocked = await A.requestRelaunch(badAck, { server: 'box-2' });
+    assert.equal(blocked.ok, false);
+    assert.equal(blocked.code, 'missing_ack');
+}
+assert.equal(postedWithoutAck, 0, 'requestRelaunch never sends a POST when ack is absent or blank');
+const sValid = st({ hub_state: 'staged', staged: { version: '2.2.8', verified: true }, relaunch: { available: true, ack: 'collab-ack-1', restarts: [] } });
+assert.equal(A.hasRelaunchAck(sValid), true);
+assert.equal(A.relaunchAckMissing(sValid), false);
+assert.equal(A.canStart(sValid), true);
+assert.deepEqual(A.hubUpdateAction(sValid), { kind: 'dialog' });
+const sWinLocal = A.normalizeStatus({ enabled: true, installed: '2.2.7', state: 'staged', local_install: true, staged: { version: '2.2.8', verified: true }, relaunch: { available: false, reason: 'local_approval_needed', restarts: [] } });
+assert.equal(A.relaunchAckMissing(sWinLocal), false);
+assert.equal(A.canStart(sWinLocal), true, 'Windows local install does not require a relaunch ack');
 console.log('update_hub_action: ok');

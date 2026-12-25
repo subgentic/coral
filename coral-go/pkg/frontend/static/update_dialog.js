@@ -9,7 +9,7 @@ import { importOnce } from './import_once.js';
 import { UPDATED_KEY } from './update_flag.js';
 import { pollEvery } from './overload.js';
 import { el as mk } from './dom_el.js';
-const { RESUME_KEY, idleInstallWords, RELEASES_REPO, RELEASES_URL, ACT_INSTALL, ACT_RELAUNCH, releaseNotesUrl, installsLocally, reasonText, requestInstall, requestRelaunch } = await importOnce('./update_api.js');
+const { RESUME_KEY, MISSING_ACK_TEXT, idleInstallWords, RELEASES_REPO, RELEASES_URL, ACT_INSTALL, ACT_RELAUNCH, releaseNotesUrl, installsLocally, hasRelaunchAck, relaunchAckMissing, reasonText, fetchUpdateStatusChecked, hubUpdateAction, requestInstall, requestRelaunch } = await importOnce('./update_api.js');
 
 // After the confirm the dialog is a spinner and one line (the Operator, #11152): none of the per-install details. Windows alone adds what it will be asked, the one thing that is not Coral's doing.
 const INSTALLING = 'Coral is installing the update and will restart.';
@@ -68,6 +68,9 @@ function draw(note) {
     dialog.replaceChildren();
     const content = mk('div', 'modal-content dlg-confirm update-confirm');
     const win = installsLocally(s); // Windows installs from here with Windows's own permission prompt, not a relaunch (#7338)
+    const missingAck = !win && relaunchAckMissing(s);
+    const unavailableReason = !win && !r.available ? (r.reason ? reasonText(r.reason) : 'That computer cannot update from here right now.') : '';
+    const relaunchBlocked = missingAck || !!unavailableReason;
     const head = mk('div', 'modal-header'); const h = mk('h3', null, win ? `Install Coral ${s.staged.version}?` : `Update to Coral ${s.staged.version} and relaunch?`); h.id = 'update-confirm-title'; head.append(h);
     const body = mk('div', 'modal-body'); body.id = 'update-confirm-body';
     const days = s.staged.days;
@@ -85,7 +88,9 @@ function draw(note) {
     if (notes) { const np = mk('p'); const na = mk('a', 'update-notes-link', `What is new in ${s.staged.version}`); na.href = notes; na.target = '_blank'; na.rel = 'noopener noreferrer'; np.append(na); body.append(np); }
     const idleNote = idleInstallWords(s).long; // install when idle (#11170): the dialog says what happens if nobody clicks
     if (idleNote) body.append(mk('p', 'update-idle-note', idleNote.replace(/^An update is ready\. Coral installs it by itself when it is idle, or now if you choose Install now\./, 'If you do not choose now, Coral installs it by itself once it is idle (nothing running on this Coral that the update would end, nobody typing).')));
-    if (note) { const p = mk('p', 'update-note', note); p.setAttribute('role', 'status'); body.append(p); }
+    if (missingAck) { const p = mk('p', 'update-note update-missing-ack', MISSING_ACK_TEXT); p.setAttribute('role', 'status'); body.append(p); }
+    else if (unavailableReason) { const p = mk('p', 'update-note', unavailableReason); p.setAttribute('role', 'status'); body.append(p); }
+    if (note && note !== MISSING_ACK_TEXT && note !== unavailableReason) { const p = mk('p', 'update-note', note); p.setAttribute('role', 'status'); body.append(p); }
     if (n > 0) {
         const warn = mk('div', 'update-warn');
         const icon = mk('span', 'material-icons', 'warning'); icon.setAttribute('aria-hidden', 'true');
@@ -105,16 +110,49 @@ function draw(note) {
     const acts = mk('div', 'modal-actions modal-footer');
     const later = mk('button', 'btn update-later', 'Later'); later.type = 'button';
     later.addEventListener('click', close);
+    let refreshBtn = null;
+    if (relaunchBlocked) {
+        refreshBtn = mk('button', 'btn update-refresh', 'Check status'); refreshBtn.type = 'button';
+        refreshBtn.addEventListener('click', () => refreshDialogStatus(refreshBtn));
+    }
     const go = mk('button', 'btn btn-primary update-go', n > 0 ? `${win ? ACT_INSTALL : ACT_RELAUNCH}, restart ${plural(n, 'agent')}` : win ? ACT_INSTALL : ACT_RELAUNCH); go.type = 'button';
+    go.disabled = relaunchBlocked;
     go.addEventListener('click', () => sendRelaunch(go, later));
-    // the safe answer starts with focus when something would restart; with nothing to lose the action itself does
-    (n > 0 ? later : go).setAttribute('data-initial-focus', '');
-    acts.append(later, go);
+    // the safe answer starts with focus when something would restart or relaunch is blocked; with nothing to lose the action itself does
+    (relaunchBlocked ? refreshBtn : (n > 0 ? later : go)).setAttribute('data-initial-focus', '');
+    acts.append(later, ...(refreshBtn ? [refreshBtn] : []), go);
     content.append(head, body, acts); dialog.append(content);
+}
+
+/** Re-read update status when relaunch was blocked (e.g. missing ack): preserves readable status on error or continued block, re-enables relaunch once an ack arrives, and never auto-relaunches (#29495). */
+async function refreshDialogStatus(refreshBtn) {
+    refreshBtn.disabled = true;
+    try {
+        const srv = current.server || '';
+        const res = await fetchUpdateStatusChecked(srv);
+        if (!res.status) {
+            draw(res.code ? reasonText(res.code) : 'Could not read that computer\'s update status.');
+            dialog.querySelector('[data-initial-focus]')?.focus();
+            return;
+        }
+        const fresh = srv ? { ...res.status, server: srv } : res.status;
+        if (fresh.staged && fresh.staged.verified) {
+            current = fresh;
+            draw('');
+        } else {
+            const act = hubUpdateAction(fresh);
+            current = { ...current, relaunch: { ...current.relaunch, available: false, ack: '', reason: fresh.relaunch.reason } };
+            draw(act.text || 'That computer cannot update from here right now.');
+        }
+        dialog.querySelector('[data-initial-focus]')?.focus();
+    } finally {
+        if (refreshBtn.isConnected) refreshBtn.disabled = false;
+    }
 }
 
 async function sendRelaunch(go, later) {
     const win = installsLocally(current);
+    if (!win && (!current.relaunch.available || !hasRelaunchAck(current))) return;
     go.disabled = true; later.disabled = true;
     // Windows: the version this dialog showed is sent with the click, so the server installs that one or none (409 stale_version); a relaunch sends the acknowledgement of what it showed
     const res = win ? await requestInstall(current.staged.version) : await requestRelaunch(current.relaunch.ack, { server: current.server || '' });
