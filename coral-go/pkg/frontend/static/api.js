@@ -35,7 +35,7 @@ import { historyFetch, historyServer } from './history_source.js';
 import { state, loadSessionDrafts } from './state.js';
 import { renderLiveSessions, renderHistorySessions, liveListFailed } from './render.js';
 import { buildApiParams } from './search_filters.js';
-import { initHub, fetchValidated, isCloud } from './server_base.js';
+import { initHub, fetchValidated, isCloud, sharedComputersOn } from './server_base.js';
 import { updateServersTabVisibility } from './servers_tab.js';
 import { updateInboxTab } from './inbox_tab.js';
 import { ageOutStored } from './local_store.js';
@@ -92,7 +92,8 @@ async function _loadLiveSessions(onFailure) {
         // With remotes registered the list may arrive as {sessions, servers}.
         const sessions = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.sessions) ? raw.sessions : null);
         if (!sessions) throw new SyntaxError('Invalid live session list');
-        const inventory = withShares(state.hub && Array.isArray(raw?.servers) ? raw.servers : [], sessions);
+        const servers = state.hub && Array.isArray(raw?.servers) ? raw.servers : [];
+        const inventory = sharedComputersOn() ? withShares(servers, sessions) : { servers, sessions };
         state.servers = inventory.servers;
         state.serversKnown = true;
         updateServersTabVisibility();

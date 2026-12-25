@@ -72,3 +72,25 @@ document.dispatchEvent(new CustomEvent('coral:shared-computers'));
 assert.match(host.textContent,/No computers connected yet/);
 serverView.leave();
 dom.window.close();
+
+// Only a shared computer in one of the four collaborator areas gets guidance.
+const { sharedAreaMessage } = await import(src+'computer_update_error.js');
+const computer = { id: 'test-grant', shared: true, owner: false };
+state.servers = [computer];
+const unavailable = { error: 'unavailable' };
+for (const area of ['analytics', 'resources', 'queues', 'automations']) {
+    const off = { code: 'collab_area_off', area };
+    assert.match(sharedAreaMessage(computer.id, area, 404, unavailable), /If this computer runs Coral earlier than v2\.2\.5, ask its owner to update it/);
+    assert.equal(sharedAreaMessage(computer.id, area, 403, off), 'The owner turned off ' + area[0].toUpperCase() + area.slice(1) + ' on this computer.');
+    assert.equal(sharedAreaMessage(computer.id, area, 403, { ...off, area: 'other' }), '');
+    assert.equal(sharedAreaMessage(computer.id, area, 404, { error: 'missing' }), '');
+    assert.equal(sharedAreaMessage(computer.id, area, 404, { ...unavailable, detail: 'other' }), '');
+    assert.equal(sharedAreaMessage(computer.id, area, 503, unavailable), '');
+    assert.equal(sharedAreaMessage(computer.id, area, 404, off), '');
+}
+assert.equal(sharedAreaMessage(computer.id, 'skills', 404, unavailable), '');
+for (const row of [{...computer, owner:true}, {...computer, shared:false}, {...computer, shared:'true'}]) {
+    state.servers = [row];
+    assert.equal(sharedAreaMessage(row.id, 'queues', 404, unavailable), '');
+    assert.equal(sharedAreaMessage(row.id, 'queues', 403, {code:'collab_area_off', area:'queues'}), '');
+}

@@ -1,10 +1,10 @@
-const { requiredCoralVersion } = await importOnce('./computer_update_error.js');
+const { requiredCoralVersion, sharedAreaMessage } = await importOnce('./computer_update_error.js');
 /* Automations through Coral Hub (#19571): the same folders and table components,
  * with metadata-only replies from #19570. This module has no mutation transport,
  * editor, agent launcher, or scheduler poll. A selection owns its requests; changing
  * computer/route aborts the old selection before drawing anything from the new one. */
 import { state } from './state.js';
-import { serverFetch, pathId } from './server_base.js';
+import { serverFetch, pathId, sharedComputersOn } from './server_base.js';
 import { go, currentRoute } from './nav.js';
 import { showView } from './utils.js';
 import { importOnce } from './import_once.js';
@@ -56,6 +56,8 @@ async function read(server, path, signal) {
     // Read error bodies too: failed reads must not leave streams in the pool.
     const data = await response.json().catch(() => null);
     if (!response.ok) {
+        const notice = sharedComputersOn() && sharedAreaMessage(server, 'automations', response.status, data);
+        if (notice) throw new Error(machineLabel(server) + ': ' + notice);
         // Only the Hub's owner-only contract proves the computer needs an update (#20185).
         const update = requiredCoralVersion(response.status, data);
         throw new ReadError(server, update ? 'update-required' : stateOfStatus(server, response.status), `${response.status} from ${path} (${machineLabel(server)})`, update || '');
@@ -141,7 +143,7 @@ export async function openAutomationsRoute(request = {}) {
             if (everyone && folder !== 'jobs' && folder !== 'workflows') merged.sort((a, b) => String(b.started_at || b.scheduled_at || '').localeCompare(String(a.started_at || a.scheduled_at || '')));
             const data = { [folder]: merged, runs: merged, has_more: settled.some(r => r.status === 'fulfilled' && r.value.has_more) };
             if (everyone && missing.length) document.querySelector('.cloud-automation-bar')?.append(el('p', 'goals-note cloud-automation-count', `${targets.length} computers · ${missing.length} of them cannot be read`));
-            const notShown = () => { if (!missing.length || !everyone) return null; const box = el('div', 'computer-not-shown'); box.append(el('p', '', `Not shown: ${missing.map(e => notShownText(e, 'automations')).join(' · ')}.`)); const d = el('details'); d.append(el('summary', '', 'Show details'), ...missing.filter(e => e.detail).map(e => el('p', '', e.detail))); if (d.children.length > 1) box.append(d); return box; };
+            const notShown = () => { if (!missing.length || !everyone) return null; const box = el('div', 'computer-not-shown'); box.append(el('p', '', `Not shown: ${missing.map(e => e instanceof ReadError ? notShownText(e, 'automations') : e.message.replace(/\.$/, '')).join(' · ')}.`)); const d = el('details'); d.append(el('summary', '', 'Show details'), ...missing.filter(e => e.detail).map(e => el('p', '', e.detail))); if (d.children.length > 1) box.append(d); return box; };
             panel.replaceChildren(el('h3', '', names.get(folder)));
             if (['jobs', 'workflows'].includes(folder)) {
                 const rows = (data[folder] || []).filter(r => !query || String(r.name || '').toLowerCase().includes(query));

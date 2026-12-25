@@ -167,6 +167,15 @@ export async function apiRead(url, options) {
     }
 }
 
+export async function sharedAreaNotice(response, server, area) {
+    if (!sharedComputersOn() || ![403, 404].includes(response?.status)) return '';
+    const data = await response.clone().json().catch(() => null);
+    // The Queues tab reads Resources on a linked computer. Use the named
+    // switch if the computer explicitly refuses the Queues area there.
+    if (area === 'resources' && response.status === 403 && data?.area === 'queues') area = 'queues';
+    return (await importOnce('./computer_update_error.js')).sharedAreaMessage(server, area, response.status, data);
+}
+
 /** Decode only an explicit version refusal; successful reads keep the error code lazy. */
 export async function responseUpdateError(response, server) {
     return response.status === 409 ? (await importOnce('./computer_update_error.js')).responseUpdateError(response, server) : null;

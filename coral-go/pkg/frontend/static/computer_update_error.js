@@ -48,3 +48,16 @@ export async function httpError(resp, server) {
     error.data = data;
     return error;
 }
+
+// A Hub refusal hides the reason. Only the computer can say a switch is off.
+const areas = new Map([['analytics', 'Analytics'], ['resources', 'Resources'], ['queues', 'Queues'], ['automations', 'Automations']]);
+export function sharedAreaMessage(server, area, status, data) {
+    const label = areas.get(area);
+    if (!label || !server || server === 'local') return '';
+    const computer = state.servers?.find(s => s.id === server);
+    if (computer?.shared !== true || computer.owner) return '';
+    if (status === 403 && data?.code === 'collab_area_off' && data.area === area) return `The owner turned off ${label} on this computer.`;
+    if (status === 404 && data?.error === 'unavailable' && Object.keys(data).length === 1)
+        return `${label} is unavailable. If this computer runs Coral earlier than v2.2.5, ask its owner to update it.`;
+    return '';
+}
