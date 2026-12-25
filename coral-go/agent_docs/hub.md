@@ -178,6 +178,20 @@ A Coral that lists `server_collab_areas/1` in `Hello.Capabilities` serves a serv
 - **Starting and stopping a workflow** was open to a collaborator before, with no name on it. With this capability each is a row of the Operator's Activity under `collab:<id>`. Nobody else's reach changed: a Hub user with Launch or Interact still starts and stops one.
 - **`403 collab_area_off`**: `{"code": "collab_area_off", "area": "queues", "error": "..."}`. The person at the computer turned that area off for the people they invited (each area has its own switch, all four on by default, changed only at that computer with `PUT /api/cloud/collab-area {"area", "allow"}`, never through the Hub). Keep the tab and say the owner turned it off. The owner's own reads are not affected. With `automations` off a collaborator's start and stop are refused too.
 
+### People invited to a server: People, `/people/me` and Record Actors (`server_collab_people/1`)
+
+A Coral that lists `server_collab_people/1` in `Hello.Capabilities` serves a server collaborator on three reads, each at the View tier it always had (no tier is widened, and an ordinary Hub guest is not stamped on them):
+
+| Route | Reply for a collaborator |
+|---|---|
+| `GET /api/people` | `{"me": "<their own key>", "people": [{key, name, from, kind, n}]}`: every person of this computer, whatever board grants they hold, held or never had |
+| `GET /api/people/me` | `{name, from, kind, max, computer}` of the collaborator's own Hub person (the stream's `hub_user` pair), never the owner's |
+| `GET /api/record-actors?kind=&ref=[&board=]` | the actors of one record; several at once with `refs=a,b,c` (comma-separated, at most 100, each at most 200 characters), as `{"by_ref": {ref: [actors]}}`; `kind` is `terminal_input`, `artifact_decision`, `artifact_version` or `artifact_comment` (`board` is required for the two file kinds) |
+
+- The connector sends the stream's `hub_user` label on `GET /api/record-actors` as on the two people reads, so the collaborator's own key is the one in the reply.
+- A collaborator whose epoch is stale or revoked gets nothing from these reads (the stream is closed, or the request is refused 403 as for every collaborator route). A request that is not stamped as a collaborator keeps the scope of its member grants: a View-only person reads the people and actors of their boards only, and a person whose grants have all ended is refused.
+- A Coral without this capability answers a collaborator by their grants, as before; offer the full People list to a collaborator only where it is listed.
+
 ### Versions and archived agents
 
 `version` in `/api/health` (and in the Coral Hub tunnel Hello) is the release version, or for a `make dev` / `make build` build `<next patch>-dev+<commit>[.dirty]`; a plain `go build` reports `0.0.0-dev+<commit>`, which hubs treat as very old.
