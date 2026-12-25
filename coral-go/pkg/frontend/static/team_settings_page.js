@@ -24,6 +24,8 @@ const { approvalField, presetOf, wireApproval } = await importOnce('./team_appro
 const { mountFieldPictures, savedWords } = await importOnce('./field_pictures.js');
 const { HEALTH_DEFAULTS } = await importOnce('./team_health_settings.js');
 const { jsonError, presetNameText, presetInstructionsText, presetLabel, renderInspection } = await importOnce('./team_working_mode.js');
+// A refused save through Coral Hub (403: the caller is not the owner or a Launch collaborator for this setting) says so in our words, from owner_refusal.js; any other answer keeps the server's own reason (task #29362)
+const saveRefusal = async (response, fallback) => (isCloud() && response.status === 403 ? await refusalOf(response.clone(), false) : jsonError(response, fallback));
 
 let _lastSection = 'workflow'; // the group the tab shows, kept when the page is drawn again (Cancel)
 const MODE_KEYS = ['mode', 'dependency_guidance', 'asks_are_tasks', 'custom_instructions'];
@@ -110,7 +112,7 @@ function settingsViewOptions(st) {
     return {
         mode: 'settings', 
         label: 'Team settings sections', groupLabel: 'Team settings group',
-        lead: 'Only the Operator on this computer can change these.',
+        lead: isCloud() ? 'Only the owner of this computer, or someone it gave Launch access, can change these.' : 'Only the Operator on this computer can change these.', // through Coral Hub the owner and a Launch server collaborator save here too (task #29362): the computer answers each save, and says in words when it refuses one
         group: st.options.section || _lastSection,
         onGroup: id => { _lastSection = id; },
         words: { failed: 'Could not save: ' },
@@ -120,7 +122,7 @@ function settingsViewOptions(st) {
             await showTeamSettingsPage(st.team, st.options);
             const h = st.host.querySelector('.settings-pane:not([hidden]) .settings-pane-title'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } // the button that had the focus is gone: it goes to the open group's heading
         } },
-        readOnly: key => ((key === 'require_goal' || key === 'roles_only' || key === 'planning_approval') && !answeredLocally(st.team) ? true : false), // only this computer changes it (the route refuses it through Coral Hub); the planning approval sets it, so it is read only there too
+        // not locked through Coral Hub any more (task #29362): the owner saves the goal rule through it (#7329) and a Launch collaborator the workers-only and planning switches (#28860); anyone else is refused by the computer on save, in words (owner_refusal.js)
         parts: () => st.picturePart ? [st.picturePart] : [],
         groups: settingsGroups(st),
         load: loadSettings(st),
@@ -236,7 +238,7 @@ function saveSettings(st) {
         for (const [key, words] of [['require_goal', 'require a goal'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
             try {
                 const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', [key]: values[key] }) });
-                if (!response.ok) failures.push(await jsonError(response, `Could not save ${words}.`));
+                if (!response.ok) failures.push(await saveRefusal(response, `Could not save ${words}.`));
                 else saved.push(key);
             } catch (error) { failures.push(error.message); }
         }
@@ -246,7 +248,7 @@ function saveSettings(st) {
                 const body = { subscriber_id: 'Operator' };
                 for (const k of PLAN_KEYS) if (k in changes) body[k] = k === 'max_open_goals' ? Math.max(0, Math.min(1000, Math.round(Number(values[k]) || 0))) : Boolean(values[k]);
                 const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                if (!response.ok) failures.push(await jsonError(response, 'Could not save the planning limits.'));
+                if (!response.ok) failures.push(await saveRefusal(response, 'Could not save the planning limits.'));
                 else saved.push(...PLAN_KEYS.filter(k => k in changes));
             } catch (error) { failures.push(error.message); }
         }
