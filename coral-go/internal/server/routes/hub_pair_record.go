@@ -144,9 +144,13 @@ func serveUpgrade(bs *board.Store, upgrades PairRecorded, mux chi.Routes, via bo
 		next.ServeHTTP(w, r)
 		return
 	}
+	collabID := "" // a server collaborator's stream says so in its two rows (task #29394), as their board writes do (serveAsHubOperator): collab:<id>, never the owner
+	if id, ok := collabCaller(r); ok {
+		collabID = "collab:" + id
+	}
 	record := func(method string, status int) error {
 		err := bs.RecordHubOperatorAction(context.WithoutCancel(r.Context()), board.HubOperatorAction{
-			HubUser: via.HubUser, Kind: board.HubActionKindStream, Method: method, Path: pattern, Status: status,
+			HubUser: via.HubUser, HubUserID: collabID, Kind: board.HubActionKindStream, Method: method, Path: pattern, Status: status,
 		})
 		if err != nil {
 			slog.Warn("[cloud] could not record a Coral Hub stream", "error", err)

@@ -684,7 +684,7 @@ func (h *SessionsHandler) WSTerminal(w http.ResponseWriter, r *http.Request) {
 	defer h.backend.Unsubscribe(name, subID)
 	defer h.focus.closed(sessionID, subID) // this view's focus report goes with its socket; other views of the agent keep theirs
 
-	t := &terminalStream{h: h, ctx: ctx, conn: conn, name: name, agentType: agentType, sessionID: sessionID, viaHub: cloud.Tunneled(r), keyLink: keyLinkCaller(r), subID: subID,
+	t := &terminalStream{h: h, ctx: ctx, conn: conn, name: name, agentType: agentType, sessionID: sessionID, viaHub: cloud.Tunneled(r), keyLink: keyLinkCaller(r), collab: collabOf(r), req: r, subID: subID,
 		sizeCheck: make(chan int64, 1)}
 	t.sizer, _ = h.backend.(ptymanager.PaneSizer)
 	defer h.inputViews.add(inputSession(name, sessionID), t)() // this view hears who sends input to the agent
@@ -737,7 +737,8 @@ func (h *SessionsHandler) wsTerminalAdmit(w http.ResponseWriter, r *http.Request
 		}
 		return "", "", "", false
 	}
-	if shouldValidateExactTarget(agentType, sessionID) {
+	// A server collaborator's socket always names its exact target (task #29394), as their POST .../send does: a terminal name alone would reach the pane of a sleeping or archived agent.
+	if shouldValidateExactTarget(agentType, sessionID) || collabOf(r) != "" {
 		if _, status, message := h.validateExactLiveTarget(r.Context(), name, agentType, sessionID, true); status != 0 {
 			conn, err := websocket.Accept(w, r, h.wsAcceptOptions(r))
 			if err == nil {
@@ -756,8 +757,10 @@ type terminalStream struct {
 	ctx                        context.Context
 	conn                       *websocket.Conn
 	name, agentType, sessionID string
-	viaHub                     bool // the socket came through Coral Hub
-	keyLink                    bool // through a key link (#21220): it watches, it never types as the person
+	viaHub                     bool          // the socket came through Coral Hub
+	keyLink                    bool          // through a key link (#21220): it watches, it never types as the person
+	collab                     string        // a server collaborator's id when the socket is theirs (task #29394): their input is recorded under collab:<id>, and each input names its exact live target again
+	req                        *http.Request // the upgrade request: who the socket is for, read when a collaborator's message leaves its Activity row
 	subID                      string
 	sizer                      ptymanager.PaneSizer
 	// sizeCheck carries a resize's seq to the writer, which answers it with the pane's size.
@@ -880,6 +883,16 @@ func (t *terminalStream) handleFrame(msg terminalFrame) {
 		wsWriteJSON(t.ctx, t.conn, frame)
 		return
 	}
+	if t.collab != "" && (msg.Type == "composer_send" || msg.Type == "terminal_input") { // a collaborator's input names its exact live target each time, as POST .../send and .../keys do (task #29394): the agent may have been put to sleep or archived since the socket opened
+		if _, status, message := t.h.validateExactLiveTarget(t.ctx, t.name, t.agentType, t.sessionID, true); status != 0 {
+			frame := map[string]any{"type": "terminal_input_failed", "code": exactTargetCode(status, message), "error": strings.TrimSuffix(message, ".") + ". No input was sent.", "not_sent": true}
+			if msg.ID != nil {
+				frame["id"] = *msg.ID
+			}
+			wsWriteJSON(t.ctx, t.conn, frame)
+			return
+		}
+	}
 	if t.h.refuseTerminalFrame(t.viaHub, msg.Type) { // #21883: a frame through the Hub cannot be signed
 		frame := map[string]any{"type": "terminal_input_failed", "code": devicekey.ErrDeviceRequired.Error(), "error": requireDeviceFrameText, "not_sent": true}
 		if msg.ID != nil {
@@ -990,6 +1003,7 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 			if err == nil {
 				t.h.notePersonMessage(context.Background(), t.sessionID, tracking.MessageViaComposerWS, sentAt)
 				t.announce(msg.Data, "typed") // a held message is announced again when it is typed
+				t.noteCollabSend()
 			}
 			t.composerAnswer(id, err)
 		}
@@ -1003,17 +1017,52 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 			t.void(hid)
 		} else {
 			t.h.notePersonMessage(t.ctx, t.sessionID, tracking.MessageViaComposerWS, sentAt)
+			t.noteCollabSend()
 		}
 		t.composerAnswer(id, err)
 	}()
 }
 
-// inputActor is who a socket's input is from: the person at this computer, or "Hub person" for a socket through a Hub, which is a person only when the connector stamped the request (the stamp in the context says who).
+// inputActor is who a socket's input is from: a server collaborator by their own id (task #29394, as inputActorFor says it for POST .../send: never "Operator", never an unnamed Hub person), the person
+// at this computer, or "Hub person" for any other socket through a Hub, which is a person only when the connector stamped the request (the stamp in the context says who).
 func (t *terminalStream) inputActor() string {
+	if t.collab != "" {
+		return "collab:" + t.collab
+	}
 	if t.viaHub {
 		return "Hub person"
 	}
 	return "Operator"
+}
+
+// collabOf is the collaborator's id when the upgrade is a server collaborator's (the connector's stamp, read by the one owner check), else "".
+func collabOf(r *http.Request) string {
+	if id, ok := collabCaller(r); ok {
+		return id
+	}
+	return ""
+}
+
+// exactTargetCode is the code of a refused exact target, as writeExactTargetError and POST .../send say it.
+func exactTargetCode(status int, message string) string {
+	switch {
+	case message == errSessionIDRequired:
+		return "session_id_required"
+	case message == errSessionTargetMismatch:
+		return "session_target_mismatch"
+	case status == http.StatusServiceUnavailable:
+		return "agent_metadata_unavailable"
+	}
+	return "session_not_live"
+}
+
+// noteCollabSend leaves the Activity row of a collaborator's composer message that was typed (task #29394): the row POST /api/sessions/live/{name}/send leaves for them (chat_send, the agent,
+// actor collab:<id>), so the owner's Activity names the collaborator whichever way the composer sent. Nobody else's socket writes a row here: theirs is as it was.
+func (t *terminalStream) noteCollabSend() {
+	if t.collab == "" || t.h.bs == nil || t.req == nil {
+		return
+	}
+	_ = t.h.bs.RecordActivity(context.WithoutCancel(t.ctx), activityMetaFor(t.req, "", ""), board.ActChatSend, "agent", t.name, "", "")
 }
 
 // announce keeps who is about to send this input and tells every view of the agent (human_input_views.go), before the input is written. It returns the record's number (0: no person).

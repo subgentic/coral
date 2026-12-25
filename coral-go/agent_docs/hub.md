@@ -149,6 +149,17 @@ A diff where only the reviews changed: one of the two was decided, then the last
 - A server collaborator, a guide, any other Hub user, a feed with only a tier, a `?feed=hub` connection that did not come through the tunnel, a dashboard and an agent get no `pending_reviews` key at all. A connector older than this ignores `hub_owner_feed` and serves an ordinary feed, so its first frame has no key ("unsupported").
 
 
+### People invited to a server: the terminal socket (`server_collab_ws_actor/1`)
+
+A Coral that lists `server_collab_ws_actor/1` in `Hello.Capabilities` records what a server collaborator sends through `/ws/terminal/{name}` as theirs, the same as `POST /api/sessions/live/{name}/send` does. A Coral without it records such a socket as an unnamed Hub person, so send a collaborator's composer message over HTTP there.
+
+For the Hub: open the socket with the collaborator's stamp, as for a request (`Session.DialWS` reads `WithHubCollab` from the context, with the label from `WithHubUser`). Then:
+
+- The stream is a collaborator stream: an epoch below the floor opens no socket, and a revoke closes the open one. This holds for `/ws/coral` too.
+- The open and close rows of the socket (`WS-OPEN`, `WS-CLOSE`), the maker of each input and the Activity row of a composer message (`chat_send`) carry `collab:<id>`. Keystrokes leave no Activity row, as `POST .../keys` leaves none.
+- The socket must name its exact target: `agent_type` and `session_id` in the query, matching the terminal's name. Without them it is closed with a policy violation. Each `composer_send` and `terminal_input` is checked again, so input for an agent that was put to sleep or archived since is answered `terminal_input_failed` with `not_sent: true` and code `session_not_live` (or `session_id_required`, `session_target_mismatch`, `agent_metadata_unavailable`).
+- The stamp is attribution only. The tier that a frame needs, and what the stream's tier and the computer's access mode allow, are unchanged. The owner's and any other person's socket are as before.
+
 ### People invited to a server: Analytics, Resources, Queues, Automations (`server_collab_areas/1`)
 
 A Coral that lists `server_collab_areas/1` in `Hello.Capabilities` serves a server collaborator (a person the owner invited, sent as the stream's `server_collab_id` and `collab_epoch`) on the routes below, and on no other route of these four areas. A Coral without it answers a collaborator `403 owner_only` on the reads, as before, so offer these tabs to a collaborator only where the capability is listed. The list of `/1` never changes: a later addition gets its own capability.

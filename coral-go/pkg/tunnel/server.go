@@ -689,7 +689,13 @@ func (b *hubBody) Close() error {
 // path under /ws/ or /api/. A failed handshake returns *StreamError (with the
 // upstream status in Status when there was one).
 func (s *Session) DialWS(ctx context.Context, path, rawQuery string, protocols []string) (*WSConn, error) {
-	return s.dialWS(ctx, Header{Kind: KindWS, Method: http.MethodGet, Path: path, Query: rawQuery, Protocols: protocols, HubUser: hubUserFrom(ctx), HubTier: hubTierFrom(ctx)})
+	hdr := Header{Kind: KindWS, Method: http.MethodGet, Path: path, Query: rawQuery, Protocols: protocols, HubUser: hubUserFrom(ctx), HubTier: hubTierFrom(ctx)}
+	// A server collaborator's socket is a collaborator stream, as their requests are (task #29394): the computer checks it against the revocation floor, a revoke closes it, and the upgrade of a
+	// terminal stream is stamped with who they are (stampCollabWS). Before this a socket carried no collaborator stamp at all: it was an unnamed Hub person's, and no revoke reached it.
+	if c := hubCollabFrom(ctx); c != (HubCollab{}) {
+		hdr.ServerCollabID, hdr.CollabEpoch = c.ID, c.Epoch
+	}
+	return s.dialWS(ctx, hdr)
 }
 
 // dialWS opens the WebSocket stream hdr describes (DialWS, DialOwnerFeed).
