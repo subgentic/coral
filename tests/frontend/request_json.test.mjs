@@ -32,6 +32,12 @@ try {
     assert.equal(seen.url,'/api/items'); assert.equal(seen.init.body,'null');
     reply=response(200,'');
     assert.deepEqual(await apiFetch('/api/items',{method:'PUT',json:{b:1}}),{});
+    reply=response(200,'not json');
+    await assert.rejects(apiFetch('/api/items',{method:'PUT',json:{b:1}}),SyntaxError);
+    let jsonCalls=0;
+    reply={ok:true,status:200,text:async()=>{throw Error('text should not be called');},json:async()=>{jsonCalls++;return {viaJson:1};}};
+    assert.deepEqual(await apiFetch('/api/items'),{viaJson:1});
+    assert.equal(jsonCalls,1);
     reply={ok:true,status:200,text:async()=>'',json:async()=>({mocked:1})};
     assert.deepEqual(await apiFetch('/api/items'),{mocked:1});
     reply=response(403,'{"error":"operator_only","detail":1}');

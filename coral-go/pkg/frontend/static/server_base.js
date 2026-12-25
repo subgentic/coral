@@ -135,12 +135,24 @@ export async function apiFetch(url, options) {
     const { target, init, server } = apiTargetInit(url, options);
     const resp = await fetch(target, init);
     if (!resp.ok) throw await (await importOnce('./computer_update_error.js')).httpError(resp, server);
-    if (resp.status === 204) return {};
+    if (resp.status === 204 || resp.headers?.get?.('content-length') === '0') return {};
+    if (typeof resp.json === 'function') {
+        const mayBeEmpty = !!(init?.method && !/^(GET|HEAD)$/i.test(init.method));
+        const clone = mayBeEmpty && typeof resp.clone === 'function' ? resp.clone() : null;
+        try {
+            const data = await resp.json();
+            if (clone) try { clone.body?.cancel?.().catch?.(() => {}); } catch { /* ignore */ }
+            return data;
+        } catch (err) {
+            if (clone && typeof clone.text === 'function' && !(await clone.text().catch(() => ''))) return {};
+            throw err;
+        }
+    }
     if (typeof resp.text === 'function') {
         const text = await resp.text().catch(() => '');
-        return text ? JSON.parse(text) : (typeof resp.json === 'function' ? resp.json().catch(() => ({})) : {});
+        return text ? JSON.parse(text) : {};
     }
-    return resp.json();
+    return {};
 }
 
 /** Optional JSON read: returns parsed JSON on 2xx, or null on non-2xx, invalid JSON, or network error. */
