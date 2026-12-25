@@ -285,7 +285,7 @@ func Dial(ctx context.Context, rawURL, token string, o ClientOptions) (*ClientSe
 		return nil, err
 	}
 	c.SetReadLimit(maxHandshakeBytes)
-	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole, CapServerCollab, CapServerCollabControls, CapServerCollabAreas, CapServerCollabWSActor}
+	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole, CapServerCollab, CapServerCollabControls, CapServerCollabAreas, CapServerCollabWSActor, CapServerCollabPresets}
 	if o.DeviceKey != nil && o.DeviceKey() {
 		caps = append(caps, CapDeviceKey) // only when this Coral has a device key AND the steps that use it are built (the Hub's ruling, #16726)
 		if o.OwnerCert != nil && o.OwnerCert() {

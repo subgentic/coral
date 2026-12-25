@@ -29,6 +29,10 @@ const CapServerCollab = "server_collab/1"
 // the same word for both. (A preset's text stays the owner's: a stamped collaborator gets 403 owner_only, task #29372.)
 const CapServerCollabControls = "server_collab_controls/1"
 
+// CapServerCollabPresets is the capability "server_collab_presets/1" in Hello.Capabilities (task #29462, Hub #29389 Slice D): on this Coral a Launch server collaborator may create, edit and reset a team's
+// working-mode presets, each stored with their name ("collab:<id>") as its author and shown with it; the owner's presets and every older one stay the owner's. Each earlier list is unchanged.
+const CapServerCollabPresets = "server_collab_presets/1"
+
 // ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
 // the connection, nothing of the Hub's or of any collaborator.
 func (c *ClientSession) ServerCollab() bool { return c.advertised(CapServerCollab) }
@@ -94,9 +98,7 @@ var collabDeniedPrefixes = []string{
 	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
 }
 var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
-	// "/working-mode/presets" is NOT here (task #29372, Security's #29370 finding 6): a preset is instruction text for agents with no author on it, the owner's alone, and the handler says so. The one preset
-	// route a guest reaches is POST at Interact (an OwnerSees route); a collaborator on it is stamped so that refuseCollabInstructions answers 403 owner_only. Unstamped, a collaborator was downgraded to an
-	// ordinary Hub guest and that refusal never ran. The other preset routes (the PUT and the reset) are never for a guest, so they are not stamped whatever is listed here.
+	// "/working-mode/presets" is NOT here (task #29462): a Launch collaborator is stamped on the three preset routes, and every preset they write is stored under their name.
 	// Routes that speak or decide in the Operator's name (task #28710, Security): each stays denied until its own commit gives it a true collab:<id> attribution and tests.
 	// Opened so, each by its own commit (task #28999): /working-mode (the settings notice and the Activity row name the collaborator),
 	// /goals/{id}/driver (the board line names the collaborator; the Activity row is theirs), /sessions/live/{name}/skills (the skills access log and the Activity row name the collaborator).

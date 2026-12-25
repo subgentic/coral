@@ -162,7 +162,8 @@ POST /api/board/{project}/tasks/{taskID}/complete interact owner-sees
 POST /api/board/{project}/tasks/{taskID}/nudge interact owner-sees
 POST /api/board/{project}/tasks/{taskID}/publish interact owner-sees
 POST /api/board/{project}/tasks/{taskID}/reminder interact owner-sees
-POST /api/board/{project}/working-mode/presets interact owner-sees
+POST /api/board/{project}/working-mode/presets launch owner-sees
+POST /api/board/{project}/working-mode/presets/{presetID}/reset launch owner-sees
 POST /api/dropbox/prepare interact owner-only-hub
 POST /api/dropbox/push interact owner-only-hub
 POST /api/dropbox/shared interact owner-only-hub
@@ -220,6 +221,7 @@ PUT /api/board/{project}/orchestrator-grant launch owner-only
 PUT /api/board/{project}/settings launch owner-only
 PUT /api/board/{project}/tasks/{taskID}/goal interact owner-sees
 PUT /api/board/{project}/working-mode interact owner-sees
+PUT /api/board/{project}/working-mode/presets/{presetID} launch owner-sees
 PUT /api/custom-models launch owner-only
 PUT /api/custom-modes launch owner-only
 PUT /api/sessions/live/{name}/display-name interact owner-sees

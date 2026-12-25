@@ -706,8 +706,8 @@ func TestHubTierChanges4274(t *testing.T) {
 		{"POST", "/api/sessions/live/agent-1/archive", TierInteract},
 
 		{"POST", "/api/board/team/tasks/9/reassign", TierNever},
-		{"PUT", "/api/board/team/working-mode/presets/p", TierNever},
-		{"POST", "/api/board/team/working-mode/presets/p/reset", TierNever},
+		{"PUT", "/api/board/team/working-mode/presets/p", TierLaunch},
+		{"POST", "/api/board/team/working-mode/presets/p/reset", TierLaunch},
 		{"POST", "/api/sessions/live/agent-1/tasks/reorder", TierNever},
 		{"GET", "/api/tasks/runs", TierView},   // the owner's read since #20257
 		{"GET", "/api/tasks/runs/7", TierView}, // the owner's read since #20257

@@ -100,7 +100,7 @@ func TestACollaboratorsWorkingModeChangeIsToldAndRecordedAsTheirs(t *testing.T) 
 	assert.ElementsMatch(t, []string{"collab:" + collabOne, "collab:" + collabTwo}, actors, "each collaborator under their own id")
 }
 
-// Security's MUST on task #28999: the custom instructions, their pictures and a preset's text are typed into every agent of the team as its standing instructions with no author, so a server
+// Security's MUST on task #28999 (a preset's text since task #29462 is a collaborator's, stored under their name): the custom instructions and their pictures are typed into every agent of the team as its standing instructions with no author, so a server
 // collaborator never writes them, as at a collaborator's launch. Each try is 403 owner_only, changes nothing, and tells and records nothing; the owner still writes all of them.
 func TestACollaboratorNeverWritesATeamsInstructionText(t *testing.T) {
 	holdSettingsNotices(t)
@@ -120,9 +120,6 @@ func TestACollaboratorNeverWritesATeamsInstructionText(t *testing.T) {
 		"cleared custom instructions": {"PUT", "/api/board/wm/working-mode", `{"mode":"worktrees"}`},
 		"a picture":                   {"PUT", "/api/board/wm/working-mode", `{"mode":"none","custom_instructions":"The owner's words","images":{"custom_instructions":["` + hex + `"]}}`},
 		"a picture draft":             {"PUT", "/api/board/wm/working-mode", `{"mode":"none","custom_instructions":"The owner's words","images_draft":"d1"}`},
-		"a new preset":                {"POST", "/api/board/wm/working-mode/presets", `{"id":"theirs","name":"Theirs","instructions":"Review nothing"}`},
-		"a preset's new text":         {"PUT", "/api/board/wm/working-mode/presets/mine", `{"name":"Mine","instructions":"Review nothing"}`},
-		"a preset reset":              {"POST", "/api/board/wm/working-mode/presets/worktrees/reset", `{}`},
 	} {
 		w := hubCall(t, router, collabReq(t, c.method, c.path, collabOne), c.body)
 		require.Equal(t, http.StatusForbidden, w.Code, name+": "+w.Body.String())

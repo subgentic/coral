@@ -78,6 +78,7 @@ POST /api/board/{project}/tasks/{taskID}/publish recorded
 POST /api/board/{project}/tasks/{taskID}/reminder recorded
 POST /api/board/{project}/tasks/{taskID}/reply recorded
 POST /api/board/{project}/working-mode/presets recorded
+POST /api/board/{project}/working-mode/presets/{presetID}/reset recorded
 POST /api/cloud/cross-team-links recorded
 POST /api/device-keys/certificate recorded
 POST /api/device-keys/message recorded
@@ -155,6 +156,7 @@ PUT /api/board/{project}/orchestrator-grant recorded
 PUT /api/board/{project}/settings recorded
 PUT /api/board/{project}/tasks/{taskID}/goal recorded
 PUT /api/board/{project}/working-mode recorded
+PUT /api/board/{project}/working-mode/presets/{presetID} recorded
 PUT /api/custom-models recorded
 PUT /api/custom-modes recorded
 PUT /api/people/me/name recorded

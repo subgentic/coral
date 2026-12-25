@@ -216,7 +216,6 @@ var writeRoutesWithoutTheGuard = map[string]string{
 	"POST /api/board/{project}/cross-team/disable":                         "a switch: no text",
 	"POST /api/board/{project}/cross-team/files/enable":                    "a switch: no text",
 	"POST /api/board/{project}/cross-team/files/disable":                   "a switch: no text",
-	"POST /api/board/{project}/working-mode/presets/{presetID}/reset":      "a reset to the default: no text",
 	"PUT /api/board/{project}/tasks/{taskID}/goal":                         "ids only (goal_id)",
 	"POST /api/board/{project}/tasks/claim":                                "ids only (subscriber_id, task_id)",
 	"POST /api/board/{project}/tasks/current":                              "ids only (subscriber_id)",

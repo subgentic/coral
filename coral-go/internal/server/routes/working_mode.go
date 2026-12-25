@@ -105,8 +105,8 @@ func (h *BoardHandler) SaveWorkflowPreset(w http.ResponseWriter, r *http.Request
 	if refuseGuestNewBoard(w, r, h.bs, urlParam(r, "project")) {
 		return
 	}
-	// A preset's text becomes a team's standing instructions when it is chosen: writing one is the owner's alone (task #28999, Security's MUST). The tunnel does not stamp a collaborator here either.
-	if refuseCollabInstructions(w, r) {
+	// A preset's text becomes a team's standing instructions when it is chosen: through the Hub only the owner and a Launch server collaborator write one (task #29462), and the collaborator's is stored under their name.
+	if refusePresetWriter(w, r) {
 		return
 	}
 	create := r.Method == http.MethodPost
@@ -115,7 +115,7 @@ func (h *BoardHandler) SaveWorkflowPreset(w http.ResponseWriter, r *http.Request
 		id = body.ID
 	}
 	priorPreset := h.presetBefore(r.Context(), urlParam(r, "project"), id)
-	p, err := h.bs.SaveWorkflowPreset(r.Context(), urlParam(r, "project"), id, body.Name, body.Instructions, create)
+	p, err := h.bs.SaveWorkflowPreset(withCollabAuthor(r), urlParam(r, "project"), id, body.Name, body.Instructions, create)
 	if err != nil {
 		if errors.Is(err, board.ErrPresetExists) {
 			errConflict(w, err.Error())
@@ -125,6 +125,7 @@ func (h *BoardHandler) SaveWorkflowPreset(w http.ResponseWriter, r *http.Request
 		return
 	}
 	noteSettingsChange(h.bs, r, urlParam(r, "project"), priorPreset, presetShown(p))
+	noteCollabAction("working_mode_preset", p.ID, urlParam(r, "project"), p.Name, "", r)
 	status := http.StatusOK
 	if create {
 		status = http.StatusCreated
@@ -132,7 +133,7 @@ func (h *BoardHandler) SaveWorkflowPreset(w http.ResponseWriter, r *http.Request
 	writeJSON(w, status, p)
 }
 func (h *BoardHandler) ResetWorkflowPreset(w http.ResponseWriter, r *http.Request) {
-	if refuseCollabInstructions(w, r) {
+	if refusePresetWriter(w, r) {
 		return
 	}
 	priorPreset := h.presetBefore(r.Context(), urlParam(r, "project"), chi.URLParam(r, "presetID"))
@@ -142,15 +143,17 @@ func (h *BoardHandler) ResetWorkflowPreset(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	noteSettingsChange(h.bs, r, urlParam(r, "project"), priorPreset, presetShown(p))
+	noteCollabAction("working_mode_preset", p.ID, urlParam(r, "project"), p.Name, "reset", r)
 	writeJSON(w, http.StatusOK, p)
 }
 
-// refuseCollabInstructions answers 403 owner_only to a server collaborator who writes instruction text for a team's agents (a preset): that text reaches agents with no author on it.
-func refuseCollabInstructions(w http.ResponseWriter, r *http.Request) bool {
-	if _, collab := collabCaller(r); !collab {
+// refusePresetWriter answers 403 owner_only to a Hub caller who is neither the owner nor a stamped server collaborator (an ordinary guest, a grantee, a guide): a preset's text is typed into a team's agents as
+// standing instructions. A collaborator passes; the store records their name on what they write (task #29462). This computer's own page and the owner are never refused.
+func refusePresetWriter(w http.ResponseWriter, r *http.Request) bool {
+	if _, collab := collabCaller(r); collab || !hubGuest(r) {
 		return false
 	}
-	writeError(w, http.StatusForbidden, "owner_only", "only the owner of this Coral can write a team's working instructions")
+	writeError(w, http.StatusForbidden, "owner_only", "only the owner of this Coral, or a collaborator it invited with Launch, can write a team's working instructions")
 	return true
 }
 
@@ -161,7 +164,7 @@ func workingModeShown(m board.WorkingMode) map[string]any {
 
 // presetShown is a workflow preset as the settings notice compares it: its name and instructions.
 func presetShown(p board.WorkflowPreset) map[string]any {
-	return map[string]any{"workflow_preset." + p.ID + ".name": p.Name, "workflow_preset." + p.ID + ".instructions": p.Instructions}
+	return map[string]any{"workflow_preset." + p.ID + ".name": p.Name, "workflow_preset." + p.ID + ".instructions": p.Instructions, "workflow_preset." + p.ID + ".author": p.Author}
 }
 
 // presetBefore is the preset id as it is now (nothing when it does not exist yet: a create).

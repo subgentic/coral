@@ -382,7 +382,7 @@ func (s *Server) registerBoardTaskRoutes(r chi.Router, boardHandler *routes.Boar
 	r.Get("/api/board/{project}/working-mode/presets", boardHandler.ListWorkflowPresets)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/working-mode/presets", boardHandler.SaveWorkflowPreset)
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/working-mode/presets/{presetID}", boardHandler.SaveWorkflowPreset)
-	r.Post("/api/board/{project}/working-mode/presets/{presetID}/reset", boardHandler.ResetWorkflowPreset)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/working-mode/presets/{presetID}/reset", boardHandler.ResetWorkflowPreset)
 	r.With(routes.ReadScope).Get("/api/board/{project}/tasks", boardHandler.ListTasks)
 	spendHandler(s).Register(r) // the Analytics view (#7525)
 	// the Analytics view's tokens per commit and task time, grouped (#8915); never through Coral Hub
