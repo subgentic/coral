@@ -151,6 +151,29 @@ func noteCollabAction(kind, item, team, title, creator string, r *http.Request) 
 	}
 }
 
+// CollabAction is the Activity row of a server collaborator's lifecycle or control write (task #29395, Hub #29389 Slice E): attribution only. It wraps a route's handler, asks for the
+// collab:<id> row before the handler runs (the recorder writes it after a 2xx answer only), and changes nothing else: it reads no body, refuses nobody, and for the owner, an agent, an ordinary Hub
+// guest or this computer's own page it does nothing at all. itemParam and teamParam name the URL parameters of the agent or team the row is about ("" for a route of every agent).
+func CollabAction(kind, itemParam, teamParam string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			item, team := "", ""
+			if itemParam != "" {
+				item = urlParam(r, itemParam)
+			}
+			if teamParam != "" {
+				team = urlParam(r, teamParam)
+			}
+			title := item
+			if title == "" {
+				title = team
+			}
+			noteCollabAction(kind, item, team, title, "", r)
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 // collabTeamOverrides is collabLaunchOverrides for a team launch: the team's own fields and each member's.
 func collabTeamOverrides(b launchTeamRequest) map[string]bool {
 	over := collabLaunchOverrides(b.Flags, nil, false, false, false, "", false, b.TrustFolder, b.ConfirmHomeFolder, false, b.BoardServer, false, "", b, true)
