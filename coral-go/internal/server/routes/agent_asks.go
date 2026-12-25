@@ -83,10 +83,11 @@ func (h *AgentAsksHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer os.Remove(pic.tmpPath) // a no-op once it is in the store
-	reply, ok := storeReceivedPicture(w, h.coralDir, ask.SessionID, pic, nil, sourceAgentAskImage)
+	reply, ok := storeReceivedPicture(w, r, h.coralDir, ask.SessionID, pic, nil, sourceAgentAskImage)
 	if !ok {
 		return
 	}
+	noteCollabAction("ask_image", strconv.FormatInt(id, 10), "", "a picture for an answer", "", r) // a collaborator's row of the Activity; the question's number, never the picture's bytes or name
 	writeJSON(w, http.StatusCreated, reply)
 }
 

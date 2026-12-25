@@ -86,7 +86,7 @@ func (h *BoardHandler) UploadGoalImage(w http.ResponseWriter, r *http.Request) {
 		}
 		stamp = &plan.stamp
 	}
-	reply, ok := storeReceivedPicture(w, h.coralDir, session, pic, stamp, sourceGoalImage)
+	reply, ok := storeReceivedPicture(w, r, h.coralDir, session, pic, stamp, sourceGoalImage)
 	if !ok {
 		return
 	}

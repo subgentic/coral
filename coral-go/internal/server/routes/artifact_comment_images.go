@@ -265,7 +265,7 @@ func (h *SessionsHandler) uploadCommentImage(w http.ResponseWriter, r *http.Requ
 		}
 		stamp = &plan.stamp
 	}
-	reply, ok := storeReceivedPicture(w, coralDir, session, pic, stamp, sourceCommentImage)
+	reply, ok := storeReceivedPicture(w, r, coralDir, session, pic, stamp, sourceCommentImage)
 	if !ok {
 		return
 	}
@@ -279,15 +279,19 @@ func (h *SessionsHandler) uploadCommentImage(w http.ResponseWriter, r *http.Requ
 		reply["series_id"], reply["version"], reply["versions"] = plan.id, plan.stamp.Version, versions
 	}
 	rememberCommentImage(id, pic.hexID, time.Now())
-	slog.Info("[comment images] stored", "surface", "local", "digest", pic.hexID) // which, never a name or a byte
+	noteCollabAction("comment_image", id, teamBoard, "a picture for a comment", "", r) // a collaborator's row of the Activity: the file it is on, never the picture's bytes or name
+	slog.Info("[comment images] stored", "surface", "local", "digest", pic.hexID)      // which, never a name or a byte
 	writeJSON(w, http.StatusCreated, reply)
 }
 
-// storeReceivedPicture puts a checked picture in the store as the Operator's upload for the team of session, with the record's source say what it is for, and answers what the route replies; it answers the request itself on a refusal.
-func storeReceivedPicture(w http.ResponseWriter, coralDir, session string, pic *receivedPicture, stamp *seriesStamp, source string) (map[string]any, bool) {
+// storeReceivedPicture puts a checked picture in the store as the Operator's upload (a server collaborator's own, when r is one's) for the team of session, with the record's source say what it is for, and answers what the route replies; it answers the request itself on a refusal.
+func storeReceivedPicture(w http.ResponseWriter, r *http.Request, coralDir, session string, pic *receivedPicture, stamp *seriesStamp, source string) (map[string]any, bool) {
 	meta, _, err := storeArtifactFileAs(coralDir, session, pic.name, pic.sniffed, pic.tmpPath, pic.hexID, pic.size, stamp, 0, func(rec *agentUploadRecord) {
 		rec.Uploader, rec.Role = board.OperatorName, "operator"
 		rec.UploadedBy, rec.Source = "owner", source
+		if id, ok := collabCaller(r); ok { // a server collaborator's picture is theirs, never the owner's (task #29414): the record says who, as the Activity row does
+			rec.Uploader, rec.Role, rec.UploadedBy = "collab:"+id, "collaborator", "collaborator"
+		}
 	})
 	if errors.Is(err, errStoreFull) {
 		artifactRefusal(w, http.StatusRequestEntityTooLarge, "artifact_quota", "store", "the artifact store is full: delete old artifacts or raise the limit (Settings > Storage and backup)")
