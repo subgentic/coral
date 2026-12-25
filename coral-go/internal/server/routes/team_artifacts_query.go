@@ -80,6 +80,7 @@ type teamArtifactQuery struct {
 	until        *time.Time
 	sortName     string
 	crossTeam    bool // the owner-only cross-team list (GET /api/team-artifacts): the one list that carries the star-following fields (#13910)
+	stateLater   bool // set on the inner pass of a collapsed waiting/read/muted query (task #29338): the filters of the Operator's own attention wait until each file's newest version is known
 	collapse     bool // versions=newest (#11700): the versions of one file are one row, the newest; the totals and the tag counts follow
 	cursor       *teamArtifactCursor
 	finger       string
@@ -539,13 +540,7 @@ func (q *teamArtifactQuery) cheapMatch(it teamArtifact, kept map[string]bool, st
 	if len(q.tags) > 0 && !hasAnyTag(it.Tags, q.tags) && !(it.NewComments > 0 && hasAnyTag([]string{tagNewComments}, q.tags)) && !(hasAnyTag([]string{"for review"}, q.tags) && decidedWithNews(it.Tags, it.NewComments)) {
 		return false // the tag "new comments" is not stored: it matches the rows the Operator's list says have news (#12026); and the list tagged "for review" also holds the decided files that have news, so the page reads one list (#12097)
 	}
-	if q.waiting != nil && needsYouFileV(it.Tags, it.NewComments, q.newVersion[attentionKey(it.BoardID, artifactStoreID(it))]) != *q.waiting {
-		return false
-	}
-	if q.muted != nil && it.Muted != *q.muted {
-		return false // Muted is set only on the Operator's own read (attachArtifactKinds): for anyone else no row is muted
-	}
-	if q.read != nil && artifactIsReadV(it, q.newVersion[attentionKey(it.BoardID, artifactStoreID(it))]) != *q.read {
+	if !q.stateLater && !q.attentionMatch(it) {
 		return false
 	}
 	if q.kept != nil {
@@ -624,6 +619,52 @@ func (q *teamArtifactQuery) kindMatch(it teamArtifact) bool {
 		}
 	}
 	return false
+}
+
+// attentionMatch is the waiting, muted and read filters on one row: what the Operator's own attention says of it.
+func (q *teamArtifactQuery) attentionMatch(it teamArtifact) bool {
+	if q.waiting != nil && needsYouFileV(it.Tags, it.NewComments, q.newVersion[attentionKey(it.BoardID, artifactStoreID(it))]) != *q.waiting {
+		return false
+	}
+	if q.muted != nil && it.Muted != *q.muted {
+		return false // Muted is set only on the Operator's own read (attachArtifactKinds): for anyone else no row is muted
+	}
+	if q.read != nil && artifactIsReadV(it, q.newVersion[attentionKey(it.BoardID, artifactStoreID(it))]) != *q.read {
+		return false
+	}
+	return true
+}
+
+// attentionOfNewest keeps the versions of the files whose NEWEST version passes the waiting, muted and read filters (task #29338). With versions=newest a file is one row, its newest version, and the list shows that
+// row's state: the count of what waits has to judge the same row. Filtering the versions first and collapsing after counted a file as waiting for an older version still tagged for review and unread
+// ("1 unread, 8 in the list" over eight read rows). The newest is chosen among the rows that passed every other filter, as collapseVersions does for the list; a row with no file key is its own file.
+func (q *teamArtifactQuery) attentionOfNewest(set []teamArtifact) []teamArtifact {
+	keys := make([]string, len(set))
+	newest := map[string]int{}
+	for i := range set {
+		k := artifactVersionKey(&set[i])
+		keys[i] = k
+		if k == "" {
+			continue
+		}
+		if j, ok := newest[k]; !ok || newerVersion(set[i], set[j]) {
+			newest[k] = i
+		}
+	}
+	pass := func(it teamArtifact) bool {
+		return q.attentionMatch(it) && !(q.waiting != nil && *q.waiting && !it.Available) // a file that waits is one the Operator can open: its stored file is there
+	}
+	out := set[:0:0]
+	for i, it := range set {
+		own := it
+		if k := keys[i]; k != "" {
+			own = set[newest[k]]
+		}
+		if pass(own) {
+			out = append(out, it)
+		}
+	}
+	return out
 }
 
 // needsEnrichment: the name (a digest-named object takes its sidecar's name), the type and the size of managed files come from the
@@ -925,7 +966,14 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 		it teamArtifact
 	}
 	memo := map[int]enrichedRow{}
-	filtered := func(qq *teamArtifactQuery) (set []teamArtifact, enriched bool) {
+	var filtered func(qq *teamArtifactQuery) ([]teamArtifact, bool)
+	filtered = func(qq *teamArtifactQuery) (set []teamArtifact, enriched bool) {
+		if qq.collapse && !qq.stateLater && (qq.waiting != nil || qq.muted != nil || qq.read != nil) {
+			inner := *qq
+			inner.stateLater = true
+			set, enriched = filtered(&inner)
+			return qq.attentionOfNewest(set), enriched
+		}
 		needs := qq.needsEnrichment()
 		for i, it := range items {
 			if !qq.cheapMatch(it, kept, starred) {
@@ -956,7 +1004,7 @@ func (h *BoardHandler) selectTeamArtifacts(r *http.Request, items []teamArtifact
 				}
 				memo[i] = e
 			}
-			if qq.textMatch(e.it) && qq.kindMatch(e.it) && !(qq.waiting != nil && *qq.waiting && !e.it.Available) { // a file that waits is one the Operator can open: its stored file is there
+			if qq.textMatch(e.it) && qq.kindMatch(e.it) && !(!qq.stateLater && qq.waiting != nil && *qq.waiting && !e.it.Available) { // a file that waits is one the Operator can open: its stored file is there
 				set = append(set, e.it)
 			}
 		}
