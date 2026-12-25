@@ -121,7 +121,7 @@ func TestTaskPoolsOverviewRouteDecisions(t *testing.T) {
 	assert.Equal(t, tunnel.OwnerRefuse, mode)
 	assert.Equal(t, tunnel.TierView, tunnel.Classify(http.MethodGet, "/api/task-pools", ""))
 	assert.Equal(t, tunnel.TierNever, tunnel.Classify(http.MethodGet, "/api/task-pools", "board=alpha"), "it takes no query")
-	assert.False(t, tunnel.CollabStampRoute(http.MethodGet, "/api/task-pools"), "a server collaborator is not stamped on it, as on the queues")
+	assert.True(t, tunnel.CollabStampRoute(http.MethodGet, "/api/task-pools"), "a server collaborator is stamped on it with the other Queues reads (server_collab_areas/1, task #29335)")
 	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodPatch} {
 		assert.Equal(t, tunnel.TierNever, tunnel.Classify(method, "/api/task-pools", ""), method)
 	}

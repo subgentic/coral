@@ -47,7 +47,7 @@ var neverStamped = []string{
 	"POST /api/system/auto-wake/dismiss", "POST /api/artifacts/prune",
 	"POST /api/chief/checks", "POST /api/chief/checks/{checkID}/run", "PUT /api/chief/checks/{checkID}", "DELETE /api/chief/checks/{checkID}",
 	"POST /api/pinned-folders", "DELETE /api/pinned-folders", "DELETE /api/shared-images/{id}",
-	"POST /api/board/remotes", "DELETE /api/board/remotes", "PUT /api/custom-models", "PUT /api/custom-modes", "POST /api/hub-auto-accept", "PUT /api/cloud/hub-dropbox-share", "PUT /api/cloud/hub-require-trusted-device", "PUT /api/cloud/hub-relayed-join", "POST /api/dropbox/upload-anyway/{digest}", "POST /api/dropbox/prepare", "POST /api/dropbox/push", "POST /api/dropbox/shared",
+	"POST /api/board/remotes", "DELETE /api/board/remotes", "PUT /api/custom-models", "PUT /api/custom-modes", "POST /api/hub-auto-accept", "PUT /api/cloud/hub-dropbox-share", "PUT /api/cloud/hub-require-trusted-device", "PUT /api/cloud/hub-relayed-join", "PUT /api/cloud/collab-area", "POST /api/dropbox/upload-anyway/{digest}", "POST /api/dropbox/prepare", "POST /api/dropbox/push", "POST /api/dropbox/shared",
 	"POST /api/artifacts/{id}/comment-images", "POST /api/board/{project}/goal-images",
 	"POST /api/dropbox/share-remote", // task #27545: not via the Hub: the Operator at the computer that holds the Dropbox connection only
 	// the routes that install the stamp's secret and hold the API keys of the computers (Hub mode: served by hubModeRoutes below)

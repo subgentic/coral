@@ -40,6 +40,10 @@ const (
 	HubRequireTrustedDevice  = "hub_require_trusted_device"
 	RelayRequireSigned       = "relay_require_signed"
 	HubRelayedJoin           = "hub_relayed_join"
+	HubCollabAreaAnalytics   = "hub_collab_area_analytics"
+	HubCollabAreaResources   = "hub_collab_area_resources"
+	HubCollabAreaQueues      = "hub_collab_area_queues"
+	HubCollabAreaAutomations = "hub_collab_area_automations"
 	UpdateAuto               = "update_auto"
 	CodexTrustCoralHooks     = "codex_trust_coral_hooks"
 	CodexTrustedPublishers   = "codex_trusted_publishers"
@@ -290,6 +294,10 @@ func init() {
 	ownRoute(HubRequireTrustedDevice, KindBool, "false", "Require a trusted device for Hub actions (#21883): when on, a request Coral Hub carries that changes something is refused unless a trusted device signed it. Off by default. It has its own route, is written only by the person at this computer and is never set through the tunnel; it cannot be turned on while no trusted device exists.")
 	ownRoute(RelayRequireSigned, KindBool, "false", "Require signed relays (#21890): when on, a cross-computer message that another of your computers (or another owner's, with a grant you kept) relays through Coral Hub is accepted only with that computer's signature, and only the values it signed are used. Off by default: unsigned relays are counted and accepted. It has its own route, is written only by the person at this computer and is never set through the tunnel.")
 	ownRoute(HubRelayedJoin, KindBool, "true", "Hub join through a Hub (#24095): when on, the owner of a linked Coral Hub may Allow another Hub's request to join, make or revoke its request key and read the waiting requests, each signed by the owner's own device. Off refuses all of it as done at this computer. It has its own route, is written only by the person at this computer and is never set through the tunnel. Nothing happens either way until the relayed join gate itself is opened.")
+	ownRoute(HubCollabAreaAnalytics, KindBool, "true", "What people you invited to this server can see through Coral Hub (task #29335): when on, a server collaborator reads this computer's Analytics as the owner does through the Hub. Off answers them 403 collab_area_off before anything is read. On by default; it has its own route, is written only by the person at this computer and is never set through the tunnel.")
+	ownRoute(HubCollabAreaResources, KindBool, "true", "What people you invited to this server can see through Coral Hub (task #29335): when on, a server collaborator reads this computer's Resources as the owner does through the Hub. Off answers them 403 collab_area_off before anything is read. On by default; it has its own route, is written only by the person at this computer and is never set through the tunnel.")
+	ownRoute(HubCollabAreaQueues, KindBool, "true", "What people you invited to this server can see through Coral Hub (task #29335): when on, a server collaborator reads this computer's Queues as the owner does through the Hub. Off answers them 403 collab_area_off before anything is read. On by default; it has its own route, is written only by the person at this computer and is never set through the tunnel.")
+	ownRoute(HubCollabAreaAutomations, KindBool, "true", "What people you invited to this server can see through Coral Hub (task #29335): when on, a server collaborator reads this computer's Automations as the owner does through the Hub, and starts or stops a workflow under their own name. Off answers them 403 collab_area_off before anything is read. On by default; it has its own route, is written only by the person at this computer and is never set through the tunnel.")
 	ownRoute(HubCrossTeamSettings, KindBool, "true", "Coral Hub's owner may turn cross-team messaging and file sharing on or off for this computer's teams (#5572); off, Coral Hub changes neither, in either direction.")
 	coral(HubRevokeCall, "\"on\" lets Remove link ask the Hub to remove this computer (#20346, coral-hub #20354). Off until a joint real run and the Operator's yes; no route, flag or environment sets it.")
 	coral(HubAutoAcceptChanged, "Who last changed the Coral Hub auto-accept switch, the Coral Hub owner or this computer, and when, as JSON: written by Coral, shown beside the switch in Settings > Coral Hub and remote access (#5840).")

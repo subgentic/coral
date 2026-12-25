@@ -239,6 +239,8 @@ func (s *Server) useMiddleware(r *chi.Mux) {
 	// Idempotency-Key for the six routes that start something, through Coral Hub (#5841): last, so that only a request the layers above admitted is recorded.
 	// The routes are named once, by tunnel.ForwardsIdempotencyKey, which is also what the connector and the hub proxy forward the header by.
 	r.Use(routes.NewIdempotency().Middleware)
+	// A server collaborator on Analytics, Resources, Queues or Automations (task #29335): the area's local switch is asked here, before any handler, and off answers 403 collab_area_off.
+	r.Use(routes.CollabAreaGate(store.NewSessionStore(s.db).GetSettings))
 	// The Operator's clicks that are recorded by their route (#13609): after the handler answered 2xx, for a person only.
 	r.Use(routes.ActivityRecorder(s.boardStore, func(id string) string { return routes.StoredFileName(s.cfg.CoralDir(), id) })) // a file click names the file (#14422)
 }
@@ -777,6 +779,7 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Get("/api/device-keys/list", s.cloudHandler.TunnelDevices)                              // the owner's read-only display list through the Hub (#19971); owner only, Launch tier, in the tunnel table
 	r.Get("/api/device-keys/link", s.cloudHandler.TunnelLink)                                 // the link this request arrived on, for the Hub owner to name in a signed text (#20903); owner only, Launch tier, in the tunnel table
 	r.Put("/api/cloud/hub-relaunch", s.cloudHandler.SetHubRelaunch)                           // #5280
+	r.Put("/api/cloud/collab-area", s.cloudHandler.SetCollabArea)                             // task #29335: the person here only
 	r.Put("/api/cloud/hub-relayed-join", s.cloudHandler.SetHubRelayedJoin)                    // #24095: the person here only
 	r.Put("/api/cloud/hub-cross-team", s.cloudHandler.SetHubCrossTeam)                        // #5572
 	r.Get("/api/system/codex-trust-hooks", s.cloudHandler.CodexTrustHooks)                    // #153

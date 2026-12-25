@@ -42,8 +42,6 @@ func TestTheAutomationsReadsAreOwnerRefuseAtTheirOldTier(t *testing.T) {
 		method, path string
 		tier         Mode
 	}{
-		{http.MethodPost, "/api/workflows/3/trigger", TierLaunch},
-		{http.MethodPost, "/api/workflows/runs/9/kill", TierInteract},
 		{http.MethodPost, "/api/scheduled/jobs", TierNever},
 		{http.MethodPut, "/api/scheduled/jobs/7", TierNever},
 		{http.MethodDelete, "/api/scheduled/jobs/7", TierNever},

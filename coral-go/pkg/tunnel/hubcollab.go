@@ -84,7 +84,8 @@ func collabStamped(h Header) bool { return h.ServerCollabID != "" && h.collabStr
 
 // collabDeniedPrefixes and collabDeniedParts are the owner routes a server collaborator is never stamped on (task #28585): the person's own account and link, the update, the host's policy and
 // modes, the Orchestrator's access, the people lists, analytics, queues, Live and automations. Without the stamp such a request is ordinary Hub traffic and the route answers 403 owner_only, as for a
-// grantee. A route not named here, and in the owner table as OwnerRefuse or OwnerSees, is stamped; TestEveryOwnerRouteHasACollabDecision makes each new owner route choose.
+// grantee. A route not named here, and in the owner table as OwnerRefuse or OwnerSees, is stamped; TestEveryOwnerRouteHasACollabDecision makes each new owner route choose. The reads of Analytics,
+// Resources, Queues and Automations that "server_collab_areas/1" opens are named one by one in collabAreaRoutes (task #29335); the prefixes here still deny every other route of those areas.
 var collabDeniedPrefixes = []string{
 	"/api/analytics/", "/api/queues", "/api/task-pools", "/api/spend-queues", "/api/merges", "/api/live/", "/api/scheduled/", "/api/workflows", "/api/automations/",
 	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
@@ -106,6 +107,9 @@ func CollabStampRoute(method, decodedPath string) bool {
 func collabAllowedRoute(method, pattern string, mode OwnerMode) bool {
 	if mode != OwnerRefuse && mode != OwnerSees {
 		return false
+	}
+	if _, ok := collabAreaRoutes[OwnerRouteKey(method, pattern)]; ok {
+		return true // a route of "server_collab_areas/1" (hubcollab_areas.go): named one by one, under a prefix that is otherwise denied
 	}
 	for _, p := range collabDeniedPrefixes {
 		if strings.HasPrefix(pattern, p) {

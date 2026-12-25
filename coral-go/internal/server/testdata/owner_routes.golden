@@ -187,7 +187,10 @@ POST /api/system/update/check-hub launch owner-only
 POST /api/system/update/relaunch launch owner-only
 POST /api/teams/detail/{name}/daily-knowledge/accept interact owner-only
 POST /api/teams/detail/{name}/daily-knowledge/revert interact owner-only
+POST /api/workflows/by-name/{name}/trigger launch owner-sees
+POST /api/workflows/runs/{runID}/kill interact owner-sees
 POST /api/workflows/runs/{runID}/seen interact owner-sees
+POST /api/workflows/{workflowID}/trigger launch owner-sees
 PUT /api/artifacts/{id}/comments/lock interact owner-only
 PUT /api/artifacts/{id}/private interact owner-only
 PUT /api/artifacts/{id}/star interact owner-only

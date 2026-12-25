@@ -46,7 +46,8 @@ func TestPutSettingsRefusesHubTrustSettings(t *testing.T) {
 	require.NoError(t, err)
 	defer db.Close()
 	h := NewSystemHandler(db, nil)
-	keys := []string{setreg.CodexTrustedPublishers, MaxModeSetting, AllowHubAutoAcceptSetting, RedactTokensSetting, HubRelaunchSetting, CodexTrustHooksSetting, HubDropboxShareSetting, HubRequireTrustedDeviceSetting, HubRelayedJoinSetting, store.DeviceWebModeSetting, store.OwnerCertAcceptSetting, RelayRequireSignedSetting}
+	keys := []string{setreg.CodexTrustedPublishers, MaxModeSetting, AllowHubAutoAcceptSetting, RedactTokensSetting, HubRelaunchSetting, CodexTrustHooksSetting, HubDropboxShareSetting, HubRequireTrustedDeviceSetting, HubRelayedJoinSetting, store.DeviceWebModeSetting, store.OwnerCertAcceptSetting, RelayRequireSignedSetting,
+		setreg.HubCollabAreaAnalytics, setreg.HubCollabAreaResources, setreg.HubCollabAreaQueues, setreg.HubCollabAreaAutomations}
 	assert.Len(t, hubTrustSettingRoutes, len(keys), "the census: every trust key is listed here")
 	for _, k := range append(keys, "CLOUD_MAX_MODE", " hub_redact_tokens ", " HUB_RELAUNCH_UPDATES ", " Codex_Trust_Coral_Hooks ", " DEVICE_WEB_MODE ", " OWNER_CERT_ACCEPT ") {
 		body := fmt.Sprintf(`{"theme":"dark",%q:"launch"}`, k)

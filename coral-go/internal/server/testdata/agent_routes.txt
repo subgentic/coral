@@ -645,6 +645,7 @@ b PUT /api/board/{project}/working-mode/presets/{presetID}
 b PUT /api/cloud/allow-auto-accept
 b PUT /api/cloud/hub-cross-team
 b PUT /api/cloud/hub-relayed-join
+b PUT /api/cloud/collab-area
 b PUT /api/cloud/hub-relaunch
 b PUT /api/system/update/settings
 b PUT /api/cloud/max-mode

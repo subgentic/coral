@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/subgentic/coral/internal/cloud"
@@ -187,6 +188,33 @@ func (h *CloudHandler) SetHubRelayedJoin(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	slog.Info("[hub] relayed join changed", "on", *body.Allow, "by", "this computer", "from", r.RemoteAddr)
+	writeJSON(w, http.StatusOK, h.status())
+}
+
+// SetCollabArea: PUT /api/cloud/collab-area {"area": "analytics"|"resources"|"queues"|"automations", "allow": bool}. Local dashboard and the signed command line only (never through the tunnel, any
+// role): whether the people the owner invited to this server read that area through Coral Hub (task #29335). Off, the machine answers them 403 collab_area_off before a handler runs.
+func (h *CloudHandler) SetCollabArea(w http.ResponseWriter, r *http.Request) {
+	if h.refuseCloud(w, r, allowDashboard|allowCLI) || !requireJSON(w, r) {
+		return
+	}
+	var body struct {
+		Area  string `json:"area"`
+		Allow *bool  `json:"allow"`
+	}
+	if err := decodeJSON(r, &body); err != nil || body.Allow == nil {
+		errBadRequest(w, "area and allow are required")
+		return
+	}
+	key, ok := collabAreaSettings[body.Area]
+	if !ok {
+		errBadRequest(w, "area is one of "+strings.Join(tunnel.CollabAreas(), ", "))
+		return
+	}
+	if err := h.ss.SetSetting(r.Context(), key, strconv.FormatBool(*body.Allow)); err != nil {
+		errInternalServer(w, "Could not save the setting")
+		return
+	}
+	slog.Info("[hub] collaborator area changed", "area", body.Area, "on", *body.Allow, "by", "this computer", "from", r.RemoteAddr)
 	writeJSON(w, http.StatusOK, h.status())
 }
 

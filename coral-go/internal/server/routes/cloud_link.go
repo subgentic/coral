@@ -50,6 +50,9 @@ type cloudStatus struct {
 	HubRelaunchAvailable bool `json:"hub_relaunch_available"`
 	// HubCrossTeamSettings is the local lock "Let Coral Hub change cross-team settings" (#5572); on, the Coral Hub owner may turn a team's cross-team messaging and file sharing on or off.
 	HubCrossTeamSettings bool `json:"hub_cross_team_settings"`
+	// CollabAreas is the local switches "What people you invited can see" (task #29335), by area: analytics, resources, queues, automations. An unreadable settings store shows every area off, which is what
+	// the machine then answers.
+	CollabAreas map[string]bool `json:"collab_areas"`
 	// AllowHubAutoAcceptChanged is who last changed the auto-accept switch and when ({by: "hub"|"local", user, at}), shown beside it in Settings > Coral Hub and remote access (#5840); absent until it was changed.
 	AllowHubAutoAcceptChanged json.RawMessage `json:"allow_hub_auto_accept_changed,omitempty"`
 	// Bootstrap is the last one-time-credential enrollment's outcome
@@ -104,9 +107,11 @@ func (h *CloudHandler) status() cloudStatus {
 	out := cloudStatus{Status: st, DeviceWebMode: h.ss.DeviceWebMode(context.Background()), AllowHubAutoAccept: allow, MaxModeSaved: modeSaved, RedactTokens: redact, HubRelaunchUpdates: relaunch, HubRelaunchNeedsHere: relaunchNeedsLocalApproval, HubRelaunchAvailable: updateRelaunchFeature, HubCrossTeamSettings: crossTeam, AllowHubAutoAcceptChanged: changed, Bootstrap: boot, OfferAtLaunch: h.OfferAtLaunch}
 	out.HubRelaunchUpdatesAtLaunch = h.HubUpdateAtLaunch
 	if s, err := h.ss.GetSettings(context.Background()); err == nil {
+		out.CollabAreas = CollabAreasOn(s)
 		out.RequireTrustedDevice = HubRequireTrustedDevice(s)
 	} else {
 		out.RequireTrustedDevice = hubRequireEnv()
+		out.CollabAreas = map[string]bool{}
 	}
 	out.RequireTrustedDeviceEnv = hubRequireEnv()
 	if out.RequireTrustedDevice && h.bs != nil {

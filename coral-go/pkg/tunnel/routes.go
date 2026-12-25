@@ -510,6 +510,9 @@ var routeTable = cat(
 			"/api/sessions/live/{name}/answer-prompt",
 			"/api/workflows/runs/{id}/seen",
 			"/api/scheduled/runs/{id}/seen",
+			// Stopping a workflow run (task #29335): everyone who could stop one still can (a grantee at Interact is recorded as before); the marker is stamped so a server collaborator's stop is a row
+			// of the Operator's Activity under collab:<id>. The machine refuses nobody here.
+			"/api/workflows/runs/{id}/kill",
 			"/api/board/{project}/tasks/{id}/complete",
 			"/api/board/{project}/tasks/{id}/cancel",
 			"/api/board/{project}/tasks/{id}/nudge",
@@ -541,7 +544,6 @@ var routeTable = cat(
 		// Archive stops a running agent like sleep; unarchive starts nothing (it stays asleep).
 		"/api/sessions/live/{id}/archive",
 		"/api/sessions/live/{id}/unarchive",
-		"/api/workflows/runs/{id}/kill",
 		// A run opened (#9315): the unread dot and the Needs you row of a failed run go on the Hub too. Interact, like the workflow reads: a view-only viewer sees no workflow run to open.
 		"/api/board/{project}/external-messages",
 		// A file Coral Hub relayed from another Coral (cross-team artifacts): only with its stamped header.
@@ -647,9 +649,10 @@ var routeTable = cat(
 		"/api/teams/import",
 		"/api/teams/generate",
 		"/api/tasks/run",
-		"/api/workflows/{id}/trigger",
-		"/api/workflows/by-name/{name}/trigger",
 	),
+	// Starting a workflow (task #29335): Launch as before and refused to nobody by the machine (OwnerSees: a Launch grantee still starts one). An owner route only so that the connector stamps a
+	// server collaborator on it and the start is a row of the Operator's Activity under collab:<id>, never an unnamed Hub write.
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch, "/api/workflows/{id}/trigger", "/api/workflows/by-name/{name}/trigger")),
 	rules(http.MethodGet, TierLaunch, "/api/filesystem/list", "/api/filesystem/is-git", "/api/worktrees", "/api/launch/where", "/api/launch/check"), // the launch's where step and setup check on a remote computer (#20388): reads only, for the folders the browser serves // the kept worktrees (#6736); their removal is never through the Hub
 	// The prerequisite check for Coral Hub's New Agent dialog (#4579): it RUNS "<cli> --version" on the computer, so it is Launch,
 	// never View. Only type (an exact agent type) and source (cli_recheck) may pass (routes_query.go); binary, which would name a

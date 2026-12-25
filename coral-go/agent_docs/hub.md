@@ -149,6 +149,24 @@ A diff where only the reviews changed: one of the two was decided, then the last
 - A server collaborator, a guide, any other Hub user, a feed with only a tier, a `?feed=hub` connection that did not come through the tunnel, a dashboard and an agent get no `pending_reviews` key at all. A connector older than this ignores `hub_owner_feed` and serves an ordinary feed, so its first frame has no key ("unsupported").
 
 
+### People invited to a server: Analytics, Resources, Queues, Automations (`server_collab_areas/1`)
+
+A Coral that lists `server_collab_areas/1` in `Hello.Capabilities` serves a server collaborator (a person the owner invited, sent as the stream's `server_collab_id` and `collab_epoch`) on the routes below, and on no other route of these four areas. A Coral without it answers a collaborator `403 owner_only` on the reads, as before, so offer these tabs to a collaborator only where the capability is listed. The list of `/1` never changes: a later addition gets its own capability.
+
+| Area | Routes | Mode needed |
+|---|---|---|
+| `analytics` | `GET /api/analytics/activity`, `efficiency`, `inbox-vs-chat`, `resource-queue`, `tasks` | Launch |
+| `resources` | `GET /api/resources`, `/api/resources/history`, `/api/resources/{name}`, `/api/resource-spread` | View |
+| `queues` | `GET /api/queues`, `/api/queues/templates`, `/api/queues/{name}`, `/api/task-pools`, `/api/spend-queues`, `/api/spend-queues/{name}`, `/api/merges`, `/api/merges/queues`, `/api/merges/queues/{id}` | View |
+| `automations` | `GET /api/scheduled/jobs`, `/jobs/{id}`, `/jobs/{id}/runs`, `/api/scheduled/runs/recent`, `/api/automations/runs`; `POST /api/scheduled/validate-cron` | View |
+| `automations` | `GET /api/workflows`, `/by-name/{name}`, `/runs/recent`, `/runs/{id}`, `/{id}`, `/{id}/runs`; `POST /api/workflows/runs/{id}/kill` | Interact |
+| `automations` | `POST /api/workflows/{id}/trigger`, `POST /api/workflows/by-name/{name}/trigger` | Launch |
+
+- **The reply is the owner's reply through the Hub**, with the same query keys: the same fields, the same cut (a job or workflow is its name, state and step count, a run is its status and times, never a prompt, a command, a folder or output; a resource has no setup line; a deploys queue has no repository folder). One difference: the two Analytics reads that carry a cost for each group (`tasks`: `cost_per_task`; `efficiency`: `cost_usd_per_unit`) leave that field out for a collaborator. Totals stay.
+- **Not in `/1`:** `GET /api/analytics/task-costs` (a cost for each task beside its agent), the two run `seen` marks and `GET /api/activity` (the Operator's own), and every write of these areas except the three workflow actions above. They answer a collaborator `403 owner_only`.
+- **Starting and stopping a workflow** was open to a collaborator before, with no name on it. With this capability each is a row of the Operator's Activity under `collab:<id>`. Nobody else's reach changed: a Hub user with Launch or Interact still starts and stops one.
+- **`403 collab_area_off`**: `{"code": "collab_area_off", "area": "queues", "error": "..."}`. The person at the computer turned that area off for the people they invited (each area has its own switch, all four on by default, changed only at that computer with `PUT /api/cloud/collab-area {"area", "allow"}`, never through the Hub). Keep the tab and say the owner turned it off. The owner's own reads are not affected. With `automations` off a collaborator's start and stop are refused too.
+
 ### Versions and archived agents
 
 `version` in `/api/health` (and in the Coral Hub tunnel Hello) is the release version, or for a `make dev` / `make build` build `<next patch>-dev+<commit>[.dirty]`; a plain `go build` reports `0.0.0-dev+<commit>`, which hubs treat as very old.

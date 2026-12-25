@@ -444,6 +444,12 @@ func (h *WorkflowHandler) DeleteWorkflow(w http.ResponseWriter, r *http.Request)
 
 // ── Trigger & Runs ───────────────────────────────────────────────────
 
+// noteCollabWorkflow asks for the Activity row of a server collaborator's start or stop of a workflow (task #29335): actor collab:<id>, the item is the workflow's id and the title its name (or the
+// run's number). Nothing is asked for anyone else: the owner's and a grantee's start and stop are recorded as before.
+func noteCollabWorkflow(r *http.Request, kind string, workflowID int64, title string) {
+	noteCollabAction(kind, strconv.FormatInt(workflowID, 10), "", title, "", r)
+}
+
 // TriggerWorkflow triggers a workflow run by ID.
 // POST /api/workflows/{workflowID}/trigger
 func (h *WorkflowHandler) TriggerWorkflow(w http.ResponseWriter, r *http.Request) {
@@ -515,6 +521,7 @@ func (h *WorkflowHandler) triggerWorkflow(w http.ResponseWriter, r *http.Request
 			errInternalServer(w, err.Error())
 			return
 		}
+		noteCollabWorkflow(r, "workflow_trigger", wf.ID, wf.Name)
 		writeJSON(w, http.StatusOK, map[string]any{
 			"run_id":        run.ID,
 			"workflow_id":   wf.ID,
@@ -532,6 +539,7 @@ func (h *WorkflowHandler) triggerWorkflow(w http.ResponseWriter, r *http.Request
 		errInternalServer(w, err.Error())
 		return
 	}
+	noteCollabWorkflow(r, "workflow_trigger", wf.ID, wf.Name)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"run_id":        run.ID,
@@ -641,6 +649,7 @@ func (h *WorkflowHandler) KillWorkflowRun(w http.ResponseWriter, r *http.Request
 		errConflict(w, "run is not active")
 		return
 	}
+	noteCollabWorkflow(r, "workflow_kill", run.WorkflowID, "run "+strconv.FormatInt(runID, 10)) // written by the recorder only after a 2xx answer
 
 	// Use the runner for proper process/session cleanup if available
 	if h.runner != nil {

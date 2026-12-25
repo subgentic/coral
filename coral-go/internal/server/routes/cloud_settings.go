@@ -53,6 +53,30 @@ func HubRelayedJoinOn(settings map[string]string) bool {
 	return setreg.Bool(settings, HubRelayedJoinSetting)
 }
 
+// collabAreaSettings are the local switches "What people you invited can see" (task #29335), one per area of tunnel.CollabAreas: on unless "false". Written only by PUT /api/cloud/collab-area, by the
+// person at this computer, never through the tunnel; PUT /api/settings refuses them like the mode cap.
+var collabAreaSettings = map[string]string{
+	tunnel.CollabAreaAnalytics:   setreg.HubCollabAreaAnalytics,
+	tunnel.CollabAreaResources:   setreg.HubCollabAreaResources,
+	tunnel.CollabAreaQueues:      setreg.HubCollabAreaQueues,
+	tunnel.CollabAreaAutomations: setreg.HubCollabAreaAutomations,
+}
+
+// CollabAreaOn reads one area's switch: on unless set to false. An area this code does not know is off.
+func CollabAreaOn(settings map[string]string, area string) bool {
+	key, ok := collabAreaSettings[area]
+	return ok && setreg.Bool(settings, key)
+}
+
+// CollabAreasOn is every area's switch, for the status the Settings page reads.
+func CollabAreasOn(settings map[string]string) map[string]bool {
+	out := make(map[string]bool, len(collabAreaSettings))
+	for _, a := range tunnel.CollabAreas() {
+		out[a] = CollabAreaOn(settings, a)
+	}
+	return out
+}
+
 // UpdateAutoSetting is "check for updates automatically" (#5280 step 3 B): the background check and staging. Installing one needs a person (the relaunch with its acknowledgement) unless update_auto_install is on: then Coral installs it once idle (#11170).
 const UpdateAutoSetting = "update_auto"
 

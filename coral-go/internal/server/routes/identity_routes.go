@@ -265,6 +265,7 @@ var operatorOnlyRoutes = map[string]string{
 	"PUT /api/cloud/redact-tokens":                   "change whether tokens are hidden from Coral Hub viewers",
 	"PUT /api/cloud/hub-relaunch":                    "change whether Coral Hub may relaunch Coral for an update",                               // #5280
 	"PUT /api/cloud/hub-relayed-join":                "change whether the owner of a linked Coral Hub may allow another Hub to join through it", // #24095
+	"PUT /api/cloud/collab-area":                     "change what the people invited to this server can see through Coral Hub",                 // task #29335
 	"PUT /api/cloud/hub-cross-team":                  "change whether Coral Hub may turn cross-team messaging and file sharing on or off",       // #5572
 	"PUT /api/system/identity-actor":                 "change how Coral decides who is calling",
 	"PUT /api/system/codex-trust-hooks":              "change whether Coral trusts its own hooks for the Codex agents it launches", // #153
