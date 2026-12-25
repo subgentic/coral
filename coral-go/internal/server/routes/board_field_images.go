@@ -97,7 +97,7 @@ func (h *BoardHandler) storeFieldImage(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	defer os.Remove(pic.tmpPath) // a no-op once it is in the store
-	reply, ok := storeReceivedPicture(w, h.coralDir, session, pic, nil, sourceFieldImagePrefix+scope)
+	reply, ok := storeReceivedPicture(w, r, h.coralDir, session, pic, nil, sourceFieldImagePrefix+scope)
 	if !ok {
 		return
 	}
