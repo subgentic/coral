@@ -187,6 +187,7 @@ type RelaunchAudit struct {
 	Installed, Staged string
 	AgentIDs          []string
 	By                string
+	Epoch             string `json:"Epoch,omitempty"` // a server collaborator's epoch (By is then collab:<id>), task #29424
 	// Source is who asked: "local" (the person at this computer), "hub" (the Hub's owner) or "auto" (Coral itself, once idle, #11170): the history no longer calls an automatic install a Hub relaunch.
 	Source string
 	Code   string // the refusal code, or "started"
@@ -225,6 +226,9 @@ type UpdateRelaunchHandler struct {
 	// Activity writes a row of the Operator's record (board.Store.RecordActivity): Coral Hub's owner had this computer check for an update, or relaunch into one (#13340). Nil: no row (a test, or a server with no board store). A
 	// row that cannot be written is logged and never stops the request: the record does not block an update.
 	Activity func(ctx context.Context, m board.ActivityMeta, action, kind, item, version, team string) error
+	// Notify shows the person at this computer a notice on the dashboard (a Notification): told of every check or relaunch a server collaborator starts (task #29424). Nil: no notice (a test, or a server with no
+	// notice store).
+	Notify func(Notification)
 	// Dir is <data dir>/updates.
 	Dir string
 	Now func() time.Time
@@ -419,10 +423,15 @@ type ackPayload struct {
 	Digest string `json:"d"`
 }
 
-// ackMAC covers the payload and the identity the token was issued to: the owner marker and the label are inside it.
-func ackMAC(key []byte, p ackPayload, label string) []byte {
+// ackMAC covers the payload and the identity the token was issued to: the owner marker and the label are inside it. A server collaborator's token (task #29424) is bound to their id and epoch instead, under
+// its own role word, so it is no good for the owner, for another collaborator, or for the same collaborator at another epoch (a revoked or re-invited person). The owner's bytes are unchanged.
+func ackMAC(key []byte, p ackPayload, id callerIdentity) []byte {
 	m := hmac.New(sha256.New, key)
-	fmt.Fprintf(m, "coral-relaunch-ack-1\nrole=owner\nuser=%s\nnonce=%s\nexp=%d\ndigest=%s", label, p.Nonce, p.Exp, p.Digest)
+	if id.Collab {
+		fmt.Fprintf(m, "coral-relaunch-ack-1\nrole=collab\nuser=%s\nepoch=%s\nlabel=%s\nnonce=%s\nexp=%d\ndigest=%s", id.HubUserID, id.CollabEpoch, id.Pseudo, p.Nonce, p.Exp, p.Digest)
+		return m.Sum(nil)
+	}
+	fmt.Fprintf(m, "coral-relaunch-ack-1\nrole=owner\nuser=%s\nnonce=%s\nexp=%d\ndigest=%s", id.Pseudo, p.Nonce, p.Exp, p.Digest)
 	return m.Sum(nil)
 }
 
@@ -437,7 +446,7 @@ func (h *UpdateRelaunchHandler) issue(key []byte, id callerIdentity, digest stri
 	}
 	p := ackPayload{Nonce: hex.EncodeToString(n), Exp: h.now().Add(ackTTL).Unix(), Digest: digest}
 	pj, _ := json.Marshal(p)
-	return base64.RawURLEncoding.EncodeToString(pj) + "." + base64.RawURLEncoding.EncodeToString(ackMAC(key, p, id.Pseudo)), nil
+	return base64.RawURLEncoding.EncodeToString(pj) + "." + base64.RawURLEncoding.EncodeToString(ackMAC(key, p, id)), nil
 }
 
 // parseAck verifies the token's MAC for the identity; it says nothing about the digest or the expiry.
@@ -452,7 +461,7 @@ func parseAck(key []byte, id callerIdentity, tok string) (ackPayload, bool) {
 	if err1 != nil || err2 != nil || json.Unmarshal(pj, &p) != nil || p.Nonce == "" || len(p.Nonce) > 64 {
 		return p, false
 	}
-	return p, hmac.Equal(mac, ackMAC(key, p, id.Pseudo))
+	return p, hmac.Equal(mac, ackMAC(key, p, id))
 }
 
 // -- the view --
@@ -775,6 +784,7 @@ func (h *UpdateRelaunchHandler) refuse(w http.ResponseWriter, r *http.Request, i
 
 func (h *UpdateRelaunchHandler) audit(ctx context.Context, id callerIdentity, v *relaunchView, code string) {
 	h.auditAs(ctx, id, v, code, relaunchSource(id.Pseudo))
+	h.noteCollab(id, code)
 	switch code { // the two things the Hub did that the Operator may want to find in their record (#13340); a refusal is in the update audit above, not here
 	case "check_started":
 		h.hubActivity(ctx, id, board.ActHubUpdateCheck, "", "")
@@ -785,6 +795,24 @@ func (h *UpdateRelaunchHandler) audit(ctx context.Context, id callerIdentity, v 
 		}
 		h.hubActivity(ctx, id, board.ActHubUpdateRelaunch, version, from)
 	}
+}
+
+// noteCollab tells the person at this computer, on the dashboard, that a server collaborator started a check or a relaunch (task #29424, Security): a person the owner invited changed what this computer
+// runs, and the owner is never left to find that in a log. Only the two accepted actions, once each; a refusal is in the audit. Nothing is said for the owner or for the person here.
+func (h *UpdateRelaunchHandler) noteCollab(id callerIdentity, code string) {
+	if !id.Collab || h.Notify == nil {
+		return
+	}
+	var what string
+	switch code {
+	case "check_started":
+		what = "asked this computer to check for an update"
+	case "started":
+		what = "started an update on this computer: Coral restarts"
+	default:
+		return
+	}
+	h.Notify(Notification{Title: "An invited collaborator updated this computer", Message: activityActor(id) + " (" + printable(id.Pseudo, 64) + ") " + what + ".", Level: "warning"})
 }
 
 // hubActivity writes the row for something Coral Hub's owner had this computer do: by the Hub user (the record's opaque "hub:" label), source "hub", the update as the item and the staged version. Only a request
@@ -799,6 +827,12 @@ func (h *UpdateRelaunchHandler) hubActivity(ctx context.Context, id callerIdenti
 	}
 	if !updateVersionRe.MatchString(version) {
 		version = "" // and the same for the version column
+	}
+	if id.Collab {
+		if note != "" {
+			note += ", "
+		}
+		note += "by an invited collaborator, epoch " + id.CollabEpoch
 	}
 	m := board.ActivityMeta{Actor: activityActor(id), Source: "hub", Title: "Coral update", Note: note}
 	if err := h.Activity(context.WithoutCancel(ctx), m, action, "update", "coral", version, ""); err != nil {
@@ -817,6 +851,9 @@ func relaunchSource(by string) string {
 
 func (h *UpdateRelaunchHandler) auditAs(ctx context.Context, id callerIdentity, v *relaunchView, code, source string) {
 	a := RelaunchAudit{At: h.now().UTC(), By: id.Pseudo, Source: source, Code: code}
+	if id.Collab {
+		a.By, a.Epoch = activityActor(id), id.CollabEpoch // task #29424: the audit names the collaborator and their epoch, never the owner's label
+	}
 	if v != nil {
 		a.Installed = v.rec.Installed
 		a.Staged = v.version
@@ -824,7 +861,7 @@ func (h *UpdateRelaunchHandler) auditAs(ctx context.Context, id callerIdentity, 
 			a.AgentIDs = append(a.AgentIDs, ag.SessionID)
 		}
 	}
-	slog.Info("[update] hub relaunch attempt", "result", code, "user", id.Pseudo, "installed", a.Installed, "staged", a.Staged, "agents", len(a.AgentIDs))
+	slog.Info("[update] hub relaunch attempt", "result", code, "user", a.By, "epoch", a.Epoch, "installed", a.Installed, "staged", a.Staged, "agents", len(a.AgentIDs))
 	if err := h.Updater.Audit(ctx, a); err != nil {
 		slog.Warn("[update] could not record the attempt", "error", err)
 	}

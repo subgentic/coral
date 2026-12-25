@@ -110,6 +110,9 @@ func CollabStampRoute(method, decodedPath string) bool {
 }
 
 func collabAllowedRoute(method, pattern string, mode OwnerMode) bool {
+	if collabUpdateRoute(method, pattern, mode) {
+		return true // "server_collab_update/1" (hubcollab_update.go): the update's status, check and relaunch, under a prefix that is otherwise denied
+	}
 	if mode != OwnerRefuse && mode != OwnerSees {
 		return false
 	}

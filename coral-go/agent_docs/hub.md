@@ -167,6 +167,14 @@ A Coral that lists `server_collab_areas/1` in `Hello.Capabilities` serves a serv
 - **Starting and stopping a workflow** was open to a collaborator before, with no name on it. With this capability each is a row of the Operator's Activity under `collab:<id>`. Nobody else's reach changed: a Hub user with Launch or Interact still starts and stops one.
 - **`403 collab_area_off`**: `{"code": "collab_area_off", "area": "queues", "error": "..."}`. The person at the computer turned that area off for the people they invited (each area has its own switch, all four on by default, changed only at that computer with `PUT /api/cloud/collab-area {"area", "allow"}`, never through the Hub). Keep the tab and say the owner turned it off. The owner's own reads are not affected. With `automations` off a collaborator's start and stop are refused too.
 
+### People invited to a server: remote updates (`server_collab_update/1`)
+
+A Coral that lists `server_collab_update/1` in `Hello.Capabilities` serves a server collaborator on exactly three routes of this computer's update, and on no other route under `/api/system/`: `GET /api/system/update` (the status, which carries the acknowledgement a relaunch needs), `POST /api/system/update/check-hub` (check for and stage an update; never installs) and `POST /api/system/update/relaunch`. A Coral without it answers a collaborator `403 owner_only` on all three, so offer **Update** to a collaborator only where the capability is listed. The list of `/1` never changes: a later addition gets its own capability.
+
+- **No switch of its own.** The computer's own setting "Coral Hub may update this computer" (`hub_relaunch_updates`, with the Operator opt-out and the mode cap) decides for a collaborator exactly as for the owner. Off, unreadable or capped below Launch: `403 hub_relaunch_off` or `403 max_mode`, as the owner is told. A collaborator can never change that setting (nor the automatic-update switch): those routes stay the person at the computer's.
+- **Tier.** The two writes need Launch, as for the owner; a collaborator below Launch never reaches them. Windows still needs someone at the computer to approve the install (`409 local_approval_needed`).
+- **Who did it.** The acknowledgement token is bound to the collaborator's id **and** epoch, so a token issued for one epoch (or to another person) is refused with `409 stale_ack` after the epoch changes or the collaborator is revoked. The update audit row and the Operator's Activity row name `collab:<id>`, and every check or relaunch a collaborator starts shows the person at the computer a warning notice: it is never silent.
+
 ### Versions and archived agents
 
 `version` in `/api/health` (and in the Coral Hub tunnel Hello) is the release version, or for a `make dev` / `make build` build `<next patch>-dev+<commit>[.dirty]`; a plain `go build` reports `0.0.0-dev+<commit>`, which hubs treat as very old.

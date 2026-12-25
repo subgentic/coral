@@ -849,6 +849,13 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	if s.boardStore != nil {
 		upd.Activity = s.boardStore.RecordActivity // the Hub's update check and relaunch are rows of the Operator's record (#13340)
 	}
+	upd.Notify = func(n routes.Notification) { // a server collaborator's check or relaunch tells the person here (task #29424); the store is wired later (registerBoard), so read at the time
+		if s.cloudHandler != nil {
+			if ns := s.cloudHandler.NotificationStore(); ns != nil {
+				ns.Push(n)
+			}
+		}
+	}
 	r.Get("/api/system/update", upd.Status)
 	r.Post("/api/system/update/relaunch", upd.Relaunch)
 	r.Post("/api/system/update/install", s.cloudHandler.InstallUpdate) // #166: the local "Install update" (Windows), never through Coral Hub
