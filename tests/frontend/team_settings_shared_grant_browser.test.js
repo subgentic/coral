@@ -1,5 +1,4 @@
-// Task #29374 (Hub #378280): on a computer the person was GIVEN (a shared, non-owner row of the computer list) the Team settings page saves only what was changed, never a field the computer refuses whole
-// (the goal rule and the cross-team switches are the actual owner's, 403 owner_only): they read as the owner's, and a real edit to the open-goals limit sends that one field and is taken. Run against an isolated dev server.
+// Shared Team settings on legacy and governance-capable computers (#29374, #29450).
 const assert = require('node:assert/strict');
 const { safePaused } = require('./helpers/paused');
 const { connect } = require('./agent_view_harness');
@@ -39,25 +38,32 @@ const { coralReady } = require('./helpers/wait');
         await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
         assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`), 'cloud');
         await ev(`window.__puts = []; { const w = window.fetch; const prefix = '/api/remote/${GRANT}'; window.fetch = (u, o = {}) => { let url = String(u);
-            if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: true, owner: false, online: true, effective_mode: 'launch' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: true, owner: false, online: true, effective_mode: window.__mode || 'launch', capabilities: window.__caps }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
             if (url.startsWith(prefix)) url = url.slice(prefix.length);
+            if (window.__caps && url.endsWith('/guide-roster')) {
+                if (o.method === 'PUT') window.__puts.push(JSON.parse(o.body));
+                return Promise.resolve(Response.json(o.body ? JSON.parse(o.body) : { roster: { 'hub-user-12345678': 'Guide' } }));
+            }
             if ((o.method || 'GET') === 'GET' && /\\/api\\/board\\/[^/]+\\/(orchestrator-grant|guide-roster)$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ error: 'owner_only', code: 'owner_only' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
             if ((o.method || 'GET') === 'GET' && /\\/api\\/board\\/[^/]+\\/review-size$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ error: 'settings_unavailable', code: 'settings_unavailable' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
-            if ((o.method || 'GET') === 'PUT' && /\\/api\\/board\\/[^/]+\\/settings$/.test(url)) { window.__puts.push(JSON.parse(o.body)); return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
+            if ((o.method || 'GET') === 'PUT' && /\\/api\\/board\\/[^/]+\\/settings$/.test(url)) { window.__puts.push(JSON.parse(o.body));
+                if (window.__deny) return Promise.resolve(Response.json({ code: window.__deny }, { status: 403 }));
+                return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
             return w(url, o); }; } true`);
         await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
         await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the settings page to load', 15000);
         const locked = n => ev(`(() => { const e = document.querySelector('#team-settings-workspace input[name=${n}]'); return e ? (e.disabled || e.readOnly || e.getAttribute('aria-disabled') === 'true') : null; })()`);
         assert.equal(await locked('require_goal'), true, 'the goal rule is the owner\'s: read-only on a given computer');
+        assert.equal(await locked('goal_requests'), true);
         assert.equal(await locked('roles_only'), false, 'the workers-only switch is open to a Launch collaborator');
-        assert.match(await ev(`document.getElementById('team-settings-workspace').textContent`), /Only the owner of this computer can change this\./);
+        assert.match(await ev(`document.getElementById('team-settings-workspace').textContent`), /Shared access requires Launch permission/);
         ok('shared computer: the goal rule reads as the owner\'s, the other switches are open');
 
         // Slice A (#29396): Orchestrator access, Review size guard, and Guides stay visible with clear unavailable copy on refused reads (not silently hidden).
         for (const [section, expected] of [
             ['orchestrator', 'Orchestrator access: Only the account this computer is linked to can do that through Coral Hub.'],
             ['review-size', 'Review size guard: These settings are not available through Coral Hub.'],
-            ['guides', 'Guides: Only the account this computer is linked to can do that through Coral Hub.'],
+            ['guides', 'Guides: Shared access requires Launch permission and a computer that supports team governance.'],
         ]) {
             await ev(`document.querySelector('#team-settings-workspace .settings-tab[data-section=${JSON.stringify(section)}]').click(); true`);
             const info = await ev(`(() => { const p = document.querySelector('#team-settings-workspace .settings-pane[data-section=${JSON.stringify(section)}]'); return { hidden: p?.hidden, note: p?.querySelector('.ts-group-unavailable')?.textContent?.trim() || '', inputs: p ? p.querySelectorAll('input, select, textarea').length : -1 }; })()`);
@@ -78,6 +84,32 @@ const { coralReady } = require('./helpers/wait');
         assert.doesNotMatch(await ev(`document.querySelector('#team-settings-workspace .sv-status')?.textContent || ''`), /linked to can do that|Could not save/);
         assert.doesNotMatch(await ev(`document.getElementById('team-settings-workspace').innerText`), /linked to can do that|Could not save/);
         ok('shared computer: editing the open-goals limit sends only that field and is saved');
+        for (const mode of ['view', 'interact', 'launch']) {
+            await ev(`document.querySelector('#qa-ts-host').remove(); window.__puts = []; window.__mode = '${mode}'; window.__caps = ['server_collab_governance/1']; true`);
+            await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
+            await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the settings page to load', 15000);
+            for (const key of ['require_goal', 'goal_requests']) assert.equal(await locked(key), mode !== 'launch', mode + key);
+            assert.equal(await ev(`!!document.querySelector('#team-settings-guides .gr-name')`), mode === 'launch', mode + ' roster');
+        }
+        await ev(`(() => {
+            const root = document.querySelector('#team-settings-workspace');
+            for (const key of ['require_goal', 'goal_requests']) root.querySelector('input[name=' + key + ']').click();
+            const name = root.querySelector('.gr-name');
+            name.value = 'Updated';
+            name.dispatchEvent(new Event('input', { bubbles: true }));
+            root.querySelector('.sv-save').click();
+        })(); true`);
+        await waitFor(`window.__puts.length >= 3`, 'governance saves');
+        assert.deepEqual(await ev('window.__puts'), [
+            { subscriber_id: 'Operator', require_goal: true },
+            { subscriber_id: 'Operator', goal_requests: true },
+            { roster: { 'hub-user-12345678': 'Updated' } },
+        ]);
+        await waitFor(`/Saved/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'saved governance');
+        await ev(`window.__deny = 'hub_changes_off'; document.querySelector('#team-settings-workspace input[name=goal_requests]').click(); document.querySelector('#team-settings-workspace .sv-save').click(); true`);
+        await waitFor(`/turned off on this computer/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'changes disabled');
+        await ev(`window.__deny = 'owner_only'; document.querySelector('#team-settings-workspace .sv-save').click(); true`);
+        await waitFor(`/linked to can do that/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'access revoked');
     } catch (e) {
         console.error(e);
         process.exitCode = 1;

@@ -145,3 +145,12 @@ for (const row of [{...computer, owner:true}, {...computer, shared:false}, {...c
     assert.equal(sharedAreaMessage(row.id, 'queues', 404, unavailable), '');
     assert.equal(sharedAreaMessage(row.id, 'queues', 403, {code:'collab_area_off', area:'queues'}), '');
 }
+
+const { canGovernSharedTeam } = await import(src+'server_access.js');
+const launch = { shared: true, owner: false, effective_mode: 'launch', capabilities: ['server_collab_governance/1'] };
+assert.equal(canGovernSharedTeam(launch), true);
+assert.equal(canGovernSharedTeam({...launch, owner:null}), true);
+for (const override of [{ effective_mode:'view' }, { effective_mode:'interact' }, { owner:true }, { capabilities:[] }, { shared:false }, { capabilities:undefined }, { capabilities:'server_collab_governance/1' }, { capabilities:['server_collab_governance/10'] }]) {
+    assert.equal(canGovernSharedTeam({...launch, ...override}), false);
+}
+assert.equal(canGovernSharedTeam(null), false);
