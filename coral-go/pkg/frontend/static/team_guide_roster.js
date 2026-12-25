@@ -4,6 +4,7 @@
 import { reasonOf } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { boardFetch } from './server_base.js';
+import { settlePut, unconfirmedSave, unappliedSave } from './put_settled.js';
 import { setGuideRoster } from './guide_names.js';
 const { refusalOf, refusalText, answeredLocally } = await importOnce('./owner_refusal.js');
 export const GR_KEYS = ['gr_roster'];
@@ -71,11 +72,16 @@ export function createGuideRoster(team) {
         async save() {
             const roster = Object.fromEntries(rows.filter(([, n]) => n.trim()).map(([l, n]) => [l, n.trim()]));
             const r = await boardFetch(team, '/guide-roster', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roster }) });
-            if (!r.ok) {
+            // A 502 is read back (GET, the PUT is never repeated): the saved roster is what was submitted, or it is not; a failed read keeps the rows as typed (task #29487).
+            const sameRoster = j => { const a = Object.entries(j.roster || {}).sort(), b = Object.entries(roster).sort(); return a.length === b.length && a.every(([l, n], i) => l === b[i][0] && n === b[i][1]); };
+            const settled = await settlePut(r, () => boardFetch(team, '/guide-roster', { cache: 'no-store' }), sameRoster);
+            if (settled.state === 'different') throw new Error(unappliedSave('the guide names'));
+            if (settled.state === 'unconfirmed') throw new Error(unconfirmedSave('the guide names'));
+            if (settled.state === 'refused') {
                 const j = await r.json().catch(() => ({}));
                 throw new Error(await reasonOf(j, refusalText(r.status, j, answeredLocally(team)))); // a code in j.error is never shown as it is (#28946)
             }
-            const j = await r.json().catch(() => ({ roster }));
+            const j = settled.state === 'confirmed' ? settled.saved : await r.json().catch(() => ({ roster }));
             rows = Object.entries(j.roster || roster).map(([l, n]) => [l, String(n)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
             setGuideRoster(team, j.roster || roster);
             draw();

@@ -567,7 +567,8 @@
     "import_hygiene.test.js": [
       "coral-go/pkg/frontend/static/app.js",
       "coral-go/pkg/frontend/static/docs.js",
-      "coral-go/pkg/frontend/static/import_once.js"
+      "coral-go/pkg/frontend/static/import_once.js",
+      "coral-go/pkg/frontend/static/test_hooks.js"
     ],
     "inbox_command_row_browser.test.js": [
       "coral-go/internal/server/routes/testdata/claude_bash_long_real.txt",
@@ -846,6 +847,7 @@
       "coral-go/pkg/frontend/static/css/needs_rows_compact.css"
     ],
     "saved_full.test.mjs": [
+      "coral-go/pkg/frontend/static/refusal_words.js",
       "coral-go/pkg/frontend/static/saved_full.js",
       "coral-go/pkg/frontend/static/saved_marks.js"
     ],
