@@ -532,18 +532,13 @@ var routeTable = cat(
 		// A panel interaction and a request to the agent put user text in front of an agent, like send.
 		"/api/agent/ui/{uiid}/events",
 		"/api/agent/ui-request",
-		"/api/sessions/live/{name}/keys",
 		"/api/sessions/live/{name}/resize",
-		// Turning auto-accept off is always safe (#3182); turning it on is Launch, below.
-		"/api/sessions/live/{name}/auto-accept/disable",
+		// Turning auto-accept off is always safe (#3182); turning it on is Launch, below. (This one and the agent's own are OwnerSees, below.)
 		"/api/auto-accept/disable-all",
 		"/api/sessions/live/{name}/goal",
 		"/api/sessions/live/{name}/files/refresh",
 		"/api/sessions/live/{name}/notes",
 		"/api/sessions/live/{name}/tasks",
-		// Archive stops a running agent like sleep; unarchive starts nothing (it stays asleep).
-		"/api/sessions/live/{id}/archive",
-		"/api/sessions/live/{id}/unarchive",
 		// A run opened (#9315): the unread dot and the Needs you row of a failed run go on the Hub too. Interact, like the workflow reads: a view-only viewer sees no workflow run to open.
 		"/api/board/{project}/external-messages",
 		// A file Coral Hub relayed from another Coral (cross-team artifacts): only with its stamped header.
@@ -570,12 +565,25 @@ var routeTable = cat(
 	rules(http.MethodPut, TierInteract,
 		// Only the changed-files comparison base (validated to three values); PUT /api/settings itself stays never.
 		"/api/settings/git-diff-mode",
-		"/api/sessions/live/{name}/display-name",
-		"/api/sessions/live/{name}/icon",
 		"/api/sessions/live/{name}/name-color",
 		// A Hub person's own name (#25340, Security's read of 05:34Z): the handler writes the row of the stamp's pair only and refuses anything the connector did not stamp. The only people route the
 		// Hub carries for writing; PUT /api/people/{key}/name is this computer's dashboard's alone (no row: never).
 		"/api/people/me/name",
+	),
+	// Task #29395 (Hub #29389 Slice E): the agent controls a server collaborator could already use at their tier, now OwnerSees: the connector stamps the collaborator (and the owner marker for the owner) so the
+	// handler can write the Activity row under collab:<id>. ATTRIBUTION ONLY, never wider: each route keeps the tier it had, no route is refused to a grantee who had it, and an ordinary Hub guest is not stamped.
+	owner(OwnerSees,
+		rules(http.MethodPost, TierInteract,
+			"/api/sessions/live/{name}/keys",
+			"/api/sessions/live/{name}/auto-accept/disable",
+			// Archive stops a running agent like sleep; unarchive starts nothing (it stays asleep).
+			"/api/sessions/live/{id}/archive",
+			"/api/sessions/live/{id}/unarchive",
+		),
+		rules(http.MethodPut, TierInteract,
+			"/api/sessions/live/{name}/display-name",
+			"/api/sessions/live/{name}/icon",
+		),
 	),
 	rules(http.MethodPatch, TierInteract,
 		"/api/sessions/live/{name}/notes/{id}",
@@ -599,16 +607,18 @@ var routeTable = cat(
 	// are Launch, like what undoes them (wake, wake-all, resume) (#3942 and #4274, coral-hub's
 	// tiers; Security's #3901 item 2).
 	rules(http.MethodPost, TierLaunch,
+		"/api/sessions/live/sleep-gone", // #13171: filing terminal-gone agents under sleeping is the same Launch as sleeping them
+	),
+	// Task #29395: OwnerSees, attribution only (see the Interact block above).
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch,
 		"/api/sessions/live/{id}/sleep",
 		"/api/sessions/live/team/{board}/sleep",
 		"/api/sessions/live/sleep-all",
-		"/api/sessions/live/sleep-gone", // #13171: filing terminal-gone agents under sleeping is the same Launch as sleeping them
 		"/api/board/{project}/pause",
-	),
+	)),
 	rules(http.MethodDelete, TierLaunch, "/api/board/{project}/messages/{id}"),
 	// Archive team puts every agent to sleep, archives it and pauses the board (#21850): Launch, like sleeping a team and like Remove team; Restore team is the same Launch.
-	rules(http.MethodPost, TierLaunch, "/api/board/{project}/archive"),
-	rules(http.MethodDelete, TierLaunch, "/api/board/{project}/archive"),
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch, "/api/board/{project}/archive"), rules(http.MethodDelete, TierLaunch, "/api/board/{project}/archive")),
 
 	// ── launch: starts or wakes processes, browses folders, opens editors ─
 	// Coral Hub's owner turns a team's cross-team messaging or file sharing on or off (#5572): the machine refuses anyone else and the local lock "Let Coral Hub change cross-team
@@ -626,7 +636,8 @@ var routeTable = cat(
 	owner(OwnerSees, rules(http.MethodPost, TierLaunch, "/api/sessions/launch", "/api/sessions/launch-team")),
 	// Deleting a team's definition (task #28585, Hub contract): a server collaborator's alone at Launch, with the server's confirmation; the handler refuses every other Hub caller.
 	owner(OwnerSees, rules(http.MethodDelete, TierLaunch, "/api/teams/detail/{name}")),
-	rules(http.MethodPost, TierLaunch,
+	// Task #29395: OwnerSees, attribution only (see the Interact block above).
+	owner(OwnerSees, rules(http.MethodPost, TierLaunch,
 		// Auto-accept lets the agent run tools without asking, as much as launching one
 		// with permissions bypassed (#3182, Coral Hub review). The owner's local switch
 		// /api/cloud/allow-auto-accept is never in this table.
@@ -634,14 +645,16 @@ var routeTable = cat(
 		"/api/sessions/live/{name}/resume",
 		"/api/sessions/live/{name}/restart",
 		"/api/sessions/live/{name}/model", // the live model and thinking-level switch (#4969): as restarting, a launch-tier action
-		"/api/sessions/live/{name}/attach",
 		"/api/sessions/live/{id}/wake",
-		// Resuming an agent on the current hook set stops and restarts it (#3665).
-		"/api/sessions/live/{id}/refresh-hooks",
 		"/api/sessions/live/team/{board}/wake",
-		"/api/sessions/live/team/{board}/reset",
 		"/api/sessions/live/wake-all",
 		"/api/board/{project}/resume",
+	)),
+	rules(http.MethodPost, TierLaunch,
+		"/api/sessions/live/{name}/attach",
+		// Resuming an agent on the current hook set stops and restarts it (#3665).
+		"/api/sessions/live/{id}/refresh-hooks",
+		"/api/sessions/live/team/{board}/reset",
 		"/api/teams/detail/{name}/resurrect",
 		// Distilling a team's knowledge runs the Claude CLI and spends model usage (#3518):
 		// no query, no body, one run per team at a time, a minimum interval between runs.

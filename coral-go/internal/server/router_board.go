@@ -259,13 +259,13 @@ func (s *Server) registerBoardAPI(r *chi.Mux, boardHandler *routes.BoardHandler,
 		r.With(routes.RefuseSignInLink).Get("/api/board/{project}/orchestrator-grant", sessHandler.OrchestratorGrant)
 		r.With(routes.RefuseSignInLink).Put("/api/board/{project}/orchestrator-grant", sessHandler.OrchestratorGrant)
 		r.Get("/api/board/{project}/lifecycle-log", sessHandler.LifecycleLog)
-		r.Get("/api/board/{project}/reef", sessHandler.ReefFeed)                                  // the Reef page's history of one team in a window (task #22935): the Operator's alone, local, never through the Hub
-		r.Get("/api/board/{project}/reef/now", sessHandler.ReefNow)                               // who is on the team and what each is doing now
-		r.Post("/api/board/{project}/archive", sessHandler.ArchiveTeam)                           // Archive team (#21850): sleep, archive each agent, flag and pause the board
-		r.Delete("/api/board/{project}/archive", sessHandler.RestoreTeam)                         // Restore team
-		sessHandler.RegisterEditSend(r)                                                           // Send to agent with the diff (#13802)
-		r.Get("/api/board/{project}/branches", sessHandler.TeamBranches)                          // the team's Branches tab (goal #11): read-only, from the git poller's snapshot
-		r.With(routes.RefuseSignInLink).Get("/api/board/{project}/workers", boardHandler.Workers) // the workers a team approves (mock v3 idea 2): read by the team, written by the Operator, launched by the Orchestrator
+		r.Get("/api/board/{project}/reef", sessHandler.ReefFeed)                                                                          // the Reef page's history of one team in a window (task #22935): the Operator's alone, local, never through the Hub
+		r.Get("/api/board/{project}/reef/now", sessHandler.ReefNow)                                                                       // who is on the team and what each is doing now
+		r.With(routes.CollabAction("archive_team", "project", "project")).Post("/api/board/{project}/archive", sessHandler.ArchiveTeam)   // Archive team (#21850): sleep, archive each agent, flag and pause the board
+		r.With(routes.CollabAction("restore_team", "project", "project")).Delete("/api/board/{project}/archive", sessHandler.RestoreTeam) // Restore team
+		sessHandler.RegisterEditSend(r)                                                                                                   // Send to agent with the diff (#13802)
+		r.Get("/api/board/{project}/branches", sessHandler.TeamBranches)                                                                  // the team's Branches tab (goal #11): read-only, from the git poller's snapshot
+		r.With(routes.RefuseSignInLink).Get("/api/board/{project}/workers", boardHandler.Workers)                                         // the workers a team approves (mock v3 idea 2): read by the team, written by the Operator, launched by the Orchestrator
 		r.With(routes.RefuseSignInLink).Post("/api/board/{project}/workers", boardHandler.Workers)
 		r.With(routes.RefuseSignInLink).Get("/api/board/{project}/workers/{name}", boardHandler.Worker)
 		r.With(routes.RefuseSignInLink).Put("/api/board/{project}/workers/{name}", boardHandler.Worker)
@@ -331,8 +331,8 @@ func (s *Server) registerBoardMessageRoutes(r chi.Router, boardHandler *routes.B
 	r.Delete("/api/board/{project}/messages/{messageID}", boardHandler.DeleteMessage)
 	r.Get("/api/board/{project}/subscribers", boardHandler.ListSubscribers)
 	r.Get("/api/board/{project}/peek", boardHandler.PeekAgent)
-	r.Post("/api/board/{project}/pause", boardHandler.PauseBoard)
-	r.Post("/api/board/{project}/resume", boardHandler.ResumeBoard)
+	r.With(routes.CollabAction("pause_board", "project", "project")).Post("/api/board/{project}/pause", boardHandler.PauseBoard)
+	r.With(routes.CollabAction("resume_board", "project", "project")).Post("/api/board/{project}/resume", boardHandler.ResumeBoard)
 	r.Get("/api/board/{project}/paused", boardHandler.GetPaused)
 	r.Get("/api/board/{project}/settings", boardHandler.GetBoardSettings)
 	r.With(routes.RefuseSignInLink).Put("/api/board/{project}/settings", boardHandler.UpdateBoardSettings)
