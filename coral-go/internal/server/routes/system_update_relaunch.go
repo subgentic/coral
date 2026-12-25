@@ -645,9 +645,13 @@ func (h *UpdateRelaunchHandler) statusJSON(id callerIdentity, v relaunchView, ke
 		return nil, err
 	}
 	out["relaunch"] = rj
-	if lr := rec.LastResult; lr != nil && hubByRe.MatchString(lr.By) && updateVersionRe.MatchString(lr.From) && updateVersionRe.MatchString(lr.To) &&
+	if lr := rec.LastResult; lr != nil && (hubByRe.MatchString(lr.By) || collabBy(lr.By)) && updateVersionRe.MatchString(lr.From) && updateVersionRe.MatchString(lr.To) &&
 		(lr.Result == resultRelaunched || lr.Result == resultRefused || lr.Result == resultRolledBack) {
-		out["last_result"] = map[string]any{"at": lr.At.UTC().Format(time.RFC3339), "from": lr.From, "to": lr.To, "result": lr.Result, "by": lr.By}
+		by := lr.By
+		if collabBy(by) {
+			by = "collaborator" // a fixed wire value: the collaborator's id stays on this computer's audit and Activity (task #29494)
+		}
+		out["last_result"] = map[string]any{"at": lr.At.UTC().Format(time.RFC3339), "from": lr.From, "to": lr.To, "result": lr.Result, "by": by}
 	}
 	h.addUpdateFacts(out, rec)
 	return out, nil
@@ -1043,4 +1047,11 @@ func (h *UpdateRelaunchHandler) relaunch(w http.ResponseWriter, r *http.Request,
 	}
 	h.audit(r.Context(), id, &v, "started")
 	writeJSON(w, http.StatusAccepted, map[string]any{"ok": true, "operation": used[p.Nonce].Operation})
+}
+
+// collabBy reports whether by is what activityActor records for a server collaborator, collab:<their Hub user id> (hub-uid- and 32 lower-case hex digits). The status shows it as the fixed word
+// "collaborator" and never the id (task #29494); anything else stays dropped.
+func collabBy(by string) bool {
+	id, ok := strings.CutPrefix(by, "collab:")
+	return ok && tunnel.ValidHubUserID(id)
 }
