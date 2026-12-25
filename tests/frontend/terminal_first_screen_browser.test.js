@@ -28,6 +28,7 @@ const api=async(method,route,body)=>{const r=await fetch(BASE+route,{method,head
   const mod=`(window.__coralStatic||'/static/')+'xterm_renderer.js'`;
   await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen()&&m.getTerminal()?.cols===220&&m.getTerminal()?.rows===78)`,'pane dimensions',15000);
   // Flush xterm's parser queue before comparing its screen with the real pane.
+  await waitFor(`import(${mod}).then(async m=>{const t=m.getTerminal();await new Promise(r=>t.write('',r));return (t.buffer.active.getLine(t.buffer.active.baseY+77)?.translateToString(true)||'').includes('RIGHT_78')})`,'phone: the last row of the screen is painted',15000);
   const rows=await ev(`(async()=>{const t=(await import(${mod})).getTerminal();await new Promise(r=>t.write('',r));return Array.from({length:78},(_,i)=>t.buffer.active.getLine(t.buffer.active.baseY+i)?.translateToString(true)||'')})()`);
   await shot('terminal-first-screen-phone');
   const capture=tmux('capture-pane','-p','-t',`=${agent.name}:0.0`).split('\n').slice(0,78);
@@ -40,6 +41,8 @@ const api=async(method,route,body)=>{const r=await fetch(BASE+route,{method,head
   await Emulation.setTouchEmulationEnabled({enabled:false});
   await ev(`window.connectTerminalWs(${JSON.stringify(agent.name)},'claude',${JSON.stringify(agent.sid)},'local');true`);
   await waitFor(`import(${mod}).then(m=>m.isTerminalWsOpen()&&m.getTerminal()?.cols===220&&m.getTerminal()?.rows===78)`,'desktop pane dimensions',15000);
+  // the size is set before the pane's screen has all arrived: wait for the last row, then compare
+  await waitFor(`import(${mod}).then(async m=>{const t=m.getTerminal();await new Promise(r=>t.write('',r));return (t.buffer.active.getLine(t.buffer.active.baseY+77)?.translateToString(true)||'').includes('RIGHT_78')})`,'desktop: the last row of the screen is painted',15000);
   const desktop=await ev(`(async()=>{const t=(await import(${mod})).getTerminal();await new Promise(r=>t.write('',r));return Array.from({length:78},(_,i)=>t.buffer.active.getLine(t.buffer.active.baseY+i)?.translateToString(true)||'')})()`);
   assert.deepEqual(desktop,capture,'desktop viewer first screen matches without input');
   await shot('terminal-first-screen-desktop');
