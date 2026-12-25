@@ -160,3 +160,87 @@ func TestACollaboratorsRosterWriteIsCheckedAndOthersAreRefused(t *testing.T) {
 		assert.Contains(t, w.Body.String(), "owner_only", c.p)
 	}
 }
+
+// The revision (task #29451): a read answers it in the body and as the ETag; a save that names a revision the roster no longer has is refused 412 with the current revision and no name,
+// and leaves no notice and no Activity row; a save that names the current one goes through and advances it.
+func TestAStaleRosterSaveIsRefusedWithTheCurrentRevisionAndNoRecord(t *testing.T) {
+	h, router := rosterEnv(t)
+	ctx := context.Background()
+	_, err := h.bs.SetGuideRoster(ctx, "gr", map[string]string{"hub-user-aaaa1111": "Ada"})
+	require.NoError(t, err)
+	revOf := func(body []byte) string {
+		t.Helper()
+		var out struct {
+			Revision string `json:"revision"`
+		}
+		require.NoError(t, json.Unmarshal(body, &out), string(body))
+		require.NotEmpty(t, out.Revision, string(body))
+		return out.Revision
+	}
+	put := func(base *http.Request, ifMatch, body string) (int, []byte, string) {
+		t.Helper()
+		if ifMatch != "" {
+			base.Header.Set("If-Match", ifMatch)
+		}
+		w := hubCall(t, router, base, body)
+		return w.Code, w.Body.Bytes(), w.Header().Get("ETag")
+	}
+
+	w := hubCall(t, router, collabReq(t, "GET", rosterPath, collabOne), "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	rev1 := revOf(w.Body.Bytes())
+	assert.Equal(t, board.GuideRosterRevision(map[string]string{"hub-user-aaaa1111": "Ada"}), rev1)
+	assert.Equal(t, `"`+rev1+`"`, w.Header().Get("ETag"))
+	w = hubCall(t, router, hubReq(t, "GET", rosterPath, "owner", "hub-user-1234abcd"), "")
+	assert.Equal(t, rev1, revOf(w.Body.Bytes()), "the same for the owner: the revision is the roster's, not the reader's")
+
+	// the owner saves in between
+	code, body, etag := put(hubReq(t, "PUT", rosterPath, "owner", "hub-user-1234abcd"), `"`+rev1+`"`, `{"roster":{"hub-user-aaaa1111":"Grace"}}`)
+	require.Equal(t, http.StatusOK, code, string(body))
+	rev2 := revOf(body)
+	assert.NotEqual(t, rev1, rev2)
+	assert.Equal(t, `"`+rev2+`"`, etag)
+	h.bs.FlushSettingsNotice(ctx, "gr")
+	require.Len(t, settingsNotices(t, h.bs, "gr"), 1)
+
+	// the collaborator's save names the roster they read: refused, in each way the header may be written
+	for _, ifMatch := range []string{`"` + rev1 + `"`, rev1, `W/"` + rev1 + `"`, `"r1-none", "` + rev1 + `"`} {
+		code, body, etag = put(collabReq(t, "PUT", rosterPath, collabOne), ifMatch, `{"roster":{"hub-user-aaaa1111":"Mallory"}}`)
+		require.Equal(t, http.StatusPreconditionFailed, code, ifMatch+": "+string(body))
+		var refused map[string]string
+		require.NoError(t, json.Unmarshal(body, &refused))
+		assert.Equal(t, "stale_revision", refused["code"])
+		assert.Equal(t, rev2, refused["revision"])
+		assert.Equal(t, `"`+rev2+`"`, etag)
+		assert.Len(t, refused, 3, "the code, the sentence and the revision: %v", refused)
+		assert.NotContains(t, string(body), "Grace")
+		assert.NotContains(t, string(body), "hub-user-")
+		stored, err := h.bs.GetGuideRoster(ctx, "gr")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"hub-user-aaaa1111": "Grace"}, stored, "the newer roster stays")
+		h.bs.FlushSettingsNotice(ctx, "gr")
+		assert.Len(t, settingsNotices(t, h.bs, "gr"), 1, "no notice of a refused save")
+		assert.Empty(t, collabActivityRows(t, h.bs), "no Activity row of a refused save")
+	}
+
+	// with the current revision it is saved, told and recorded as theirs, and the revision advances
+	code, body, etag = put(collabReq(t, "PUT", rosterPath, collabOne), `"`+rev2+`"`, `{"roster":{"hub-user-aaaa1111":"Linus"}}`)
+	require.Equal(t, http.StatusOK, code, string(body))
+	rev3 := revOf(body)
+	assert.NotEqual(t, rev2, rev3)
+	assert.Equal(t, `"`+rev3+`"`, etag)
+	h.bs.FlushSettingsNotice(ctx, "gr")
+	told := settingsNotices(t, h.bs, "gr")
+	require.Len(t, told, 2)
+	assert.Contains(t, told[1], "collab:"+collabOne)
+	assert.Contains(t, told[1], "Grace", "the old name is the one this save replaced")
+	assert.Contains(t, told[1], "Linus")
+	require.Len(t, collabActivityRows(t, h.bs), 1)
+
+	// no If-Match, or "*": saved whatever the roster is, as before
+	for _, ifMatch := range []string{"", "*"} {
+		code, body, _ = put(collabReq(t, "PUT", rosterPath, collabOne), ifMatch, `{"roster":{}}`)
+		require.Equal(t, http.StatusOK, code, string(body))
+		assert.Equal(t, board.GuideRosterRevision(nil), revOf(body))
+	}
+}
