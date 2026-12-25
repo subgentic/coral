@@ -84,15 +84,16 @@ func (s *Store) guideRosterStored(ctx context.Context, project string) (roster m
 	return out, raw, true, nil
 }
 
-// GuideRosterRevision is the revision of a roster (task #29451): an opaque word that is the same for the same labels and names and differs for any other roster. The empty roster has one too.
-// A reader sends it back with a write (If-Match) so that the write is refused when someone else changed the roster in between.
+// GuideRosterRevision is the revision of a roster (task #29451): the SHA-256 of the roster as JSON with its labels in order, 64 lowercase hex digits. It is the same for the same labels
+// and names and differs for any other roster; the empty roster has one too. A reader sends it back with a write (If-Match) so that the write is refused when someone else changed the
+// roster in between.
 func GuideRosterRevision(roster map[string]string) string {
 	if roster == nil {
 		roster = map[string]string{}
 	}
 	b, _ := json.Marshal(roster) // a map of strings: keys in sorted order, and it cannot fail
-	sum := sha256.Sum256(append([]byte("guide-roster/1\n"), b...))
-	return "r1-" + hex.EncodeToString(sum[:16])
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // ErrGuideRosterStale is a conditional write refused because the roster is not the one the writer read.

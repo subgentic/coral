@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/go-chi/chi/v5"
@@ -204,15 +205,13 @@ func TestAStaleRosterSaveIsRefusedWithTheCurrentRevisionAndNoRecord(t *testing.T
 	require.Len(t, settingsNotices(t, h.bs, "gr"), 1)
 
 	// the collaborator's save names the roster they read: refused, in each way the header may be written
-	for _, ifMatch := range []string{`"` + rev1 + `"`, rev1, `W/"` + rev1 + `"`, `"r1-none", "` + rev1 + `"`} {
+	for _, ifMatch := range []string{`"` + rev1 + `"`, rev1, `W/"` + rev1 + `"`} {
 		code, body, etag = put(collabReq(t, "PUT", rosterPath, collabOne), ifMatch, `{"roster":{"hub-user-aaaa1111":"Mallory"}}`)
 		require.Equal(t, http.StatusPreconditionFailed, code, ifMatch+": "+string(body))
 		var refused map[string]string
 		require.NoError(t, json.Unmarshal(body, &refused))
-		assert.Equal(t, "stale_revision", refused["code"])
-		assert.Equal(t, rev2, refused["revision"])
+		assert.Equal(t, map[string]string{"error": "stale_revision", "revision": rev2}, refused, "exactly these two")
 		assert.Equal(t, `"`+rev2+`"`, etag)
-		assert.Len(t, refused, 3, "the code, the sentence and the revision: %v", refused)
 		assert.NotContains(t, string(body), "Grace")
 		assert.NotContains(t, string(body), "hub-user-")
 		stored, err := h.bs.GetGuideRoster(ctx, "gr")
@@ -237,10 +236,19 @@ func TestAStaleRosterSaveIsRefusedWithTheCurrentRevisionAndNoRecord(t *testing.T
 	assert.Contains(t, told[1], "Linus")
 	require.Len(t, collabActivityRows(t, h.bs), 1)
 
-	// no If-Match, or "*": saved whatever the roster is, as before
-	for _, ifMatch := range []string{"", "*"} {
+	// an If-Match that is not one revision of the exact form is refused as a bad request, and nothing is written
+	for _, ifMatch := range []string{"*", `"` + rev3 + `", "` + rev3 + `"`, rev3[:63], rev3 + "0", strings.ToUpper(rev3), `"` + rev3, "W/" + rev3 + "x", strings.Repeat("a", 5000)} {
 		code, body, _ = put(collabReq(t, "PUT", rosterPath, collabOne), ifMatch, `{"roster":{}}`)
-		require.Equal(t, http.StatusOK, code, string(body))
-		assert.Equal(t, board.GuideRosterRevision(nil), revOf(body))
+		assert.Equal(t, http.StatusBadRequest, code, ifMatch+": "+string(body))
+		stored, err := h.bs.GetGuideRoster(ctx, "gr")
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"hub-user-aaaa1111": "Linus"}, stored, ifMatch)
 	}
+	require.Len(t, collabActivityRows(t, h.bs), 1)
+
+	// no If-Match: saved whatever the roster is, as before
+	code, body, _ = put(collabReq(t, "PUT", rosterPath, collabOne), "", `{"roster":{}}`)
+	require.Equal(t, http.StatusOK, code, string(body))
+	assert.Equal(t, board.GuideRosterRevision(nil), revOf(body))
+	assert.Regexp(t, `^[0-9a-f]{64}$`, revOf(body))
 }

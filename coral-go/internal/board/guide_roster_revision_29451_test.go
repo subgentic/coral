@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -15,7 +16,8 @@ import (
 func TestTheRosterRevisionIsTheStoredRosterAndNothingElse(t *testing.T) {
 	empty := GuideRosterRevision(nil)
 	assert.Equal(t, empty, GuideRosterRevision(map[string]string{}), "the empty roster has one revision")
-	assert.Regexp(t, `^r1-[0-9a-f]{32}$`, empty)
+	assert.Regexp(t, `^[0-9a-f]{64}$`, empty)
+	assert.Equal(t, "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a", empty, "the SHA-256 of {}")
 	a := GuideRosterRevision(map[string]string{"hub-user-aaaa1111": "Ada", "hub-user-bbbb2222": "Linus"})
 	assert.Equal(t, a, GuideRosterRevision(map[string]string{"hub-user-bbbb2222": "Linus", "hub-user-aaaa1111": "Ada"}), "whatever the order")
 	assert.NotEqual(t, a, empty)
@@ -38,7 +40,7 @@ func TestAStaleRosterWriteIsRefusedAndWritesNothing(t *testing.T) {
 	empty := GuideRosterRevision(nil)
 
 	// no roster yet: the empty roster's revision matches, any other does not
-	_, now, err := s.SetGuideRosterIf(ctx, "team", map[string]string{"hub-user-aaaa1111": "Ada"}, []string{"r1-00000000000000000000000000000000"})
+	_, now, err := s.SetGuideRosterIf(ctx, "team", map[string]string{"hub-user-aaaa1111": "Ada"}, []string{strings.Repeat("0", 64)})
 	require.ErrorIs(t, err, ErrGuideRosterStale)
 	assert.Empty(t, now)
 	got, err := s.GetGuideRoster(ctx, "team")

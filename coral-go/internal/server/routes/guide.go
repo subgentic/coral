@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -343,14 +344,19 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, `send {"roster": {"hub-user-<8 hex>": "Name"}}`)
 		return
 	}
+	revisions, ok := ifMatchRevision(r)
+	if !ok {
+		errBadRequest(w, `If-Match must be one revision as the roster's read answered it: 64 lowercase hex digits, in quotes or not`)
+		return
+	}
 	// priorRoster is what the Orchestrator is told changed (#13221): the roster this write replaced, read with the write.
-	roster, priorRoster, err := h.bs.SetGuideRosterIf(r.Context(), project, in.Roster, ifMatchRevisions(r))
+	roster, priorRoster, err := h.bs.SetGuideRosterIf(r.Context(), project, in.Roster, revisions)
 	if err != nil {
 		if errors.Is(err, board.ErrGuideRosterStale) {
 			// Nothing was written, so nothing is told or recorded; the answer carries the current revision and no name (task #29451).
 			rev := board.GuideRosterRevision(priorRoster)
 			w.Header().Set("ETag", `"`+rev+`"`)
-			writeJSON(w, http.StatusPreconditionFailed, map[string]string{"code": "stale_revision", "error": "the guides' names changed since you read them: read them again, then save", "revision": rev})
+			writeErrorWith(w, http.StatusPreconditionFailed, "stale_revision", map[string]any{"revision": rev})
 			return
 		}
 		if strings.Contains(err.Error(), board.ErrGuideRoster.Error()) {
@@ -372,22 +378,26 @@ func writeGuideRoster(w http.ResponseWriter, roster map[string]string) {
 	writeJSON(w, http.StatusOK, map[string]any{"roster": roster, "revision": rev})
 }
 
-// ifMatchRevisions is the revisions a PUT's If-Match names, without quotes or the weak mark; none when the header is absent, empty or "*" (the write is then unconditional, as before
-// revisions existed).
-func ifMatchRevisions(r *http.Request) []string {
-	var out []string
-	for _, line := range r.Header.Values("If-Match") {
-		for _, v := range strings.Split(line, ",") {
-			v = strings.Trim(strings.TrimPrefix(strings.TrimSpace(v), "W/"), `"`)
-			if v == "*" {
-				return nil
-			}
-			if v != "" {
-				out = append(out, v)
-			}
-		}
+var guideRevisionRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// ifMatchRevision is the revision a PUT's If-Match names, without its quotes or weak mark: none when the header is absent (the write is then unconditional, as before revisions existed).
+// ok is false for anything that is not one revision of the exact form: several values, "*", another length or alphabet.
+func ifMatchRevision(r *http.Request) (revisions []string, ok bool) {
+	lines := r.Header.Values("If-Match")
+	if len(lines) == 0 {
+		return nil, true
 	}
-	return out
+	if len(lines) != 1 || len(lines[0]) > 80 {
+		return nil, false
+	}
+	v := strings.TrimPrefix(strings.TrimSpace(lines[0]), "W/")
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		v = v[1 : len(v)-1]
+	}
+	if !guideRevisionRe.MatchString(v) {
+		return nil, false
+	}
+	return []string{v}, true
 }
 
 // guideRosterShown is the guides' names as the settings notice compares them: one setting per Hub user.
