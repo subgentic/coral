@@ -2,7 +2,10 @@ package routes
 
 import (
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/subgentic/coral/internal/board"
 )
@@ -18,6 +21,12 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 	_, _, stamped := h.stampedPerson(r)
 	if !stamped && h.refuseCloud(w, r, allowDashboard) {
 		return
+	}
+	if stamped { // task #29454 (coral-hub G5): what a Hub person's read may carry is closed; this computer's own dashboard keeps its looser query
+		if msg := strictRecordActorsQuery(r.URL.Query()); msg != "" {
+			errBadRequest(w, msg)
+			return
+		}
 	}
 	q := r.URL.Query()
 	kind, ref, boardID := q.Get("kind"), q.Get("ref"), q.Get("board")
@@ -78,6 +87,11 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 				byRef[one] = a
 			}
 		}
+		if stamped {
+			for _, rows := range byRef {
+				hideInputDetail(rows)
+			}
+		}
 		writeJSON(w, http.StatusOK, map[string]any{"by_ref": byRef})
 		return
 	}
@@ -85,6 +99,9 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errInternalServer(w, "could not read who made them")
 		return
+	}
+	if stamped {
+		hideInputDetail(actors)
 	}
 	out := map[string]any{"actors": actors}
 	if kind == board.ActorTerminalInput {
@@ -114,4 +131,76 @@ func sessionsInScope(r *http.Request, scope callerScope, ref string, refs []stri
 		}
 	}
 	return len(all) > 0
+}
+
+// hideInputDetail clears the detail of terminal_input rows for a Hub person (task #29454): what was typed is never in a Hub reply (the field is omitempty, so "detail" is absent). Who and when stay.
+func hideInputDetail(rows []board.RecordActor) {
+	for i := range rows {
+		if rows[i].Kind == board.ActorTerminalInput {
+			rows[i].Detail = ""
+		}
+	}
+}
+
+// validQueryToken is 1 to 200 printable characters with no whitespace.
+func validQueryToken(v string) bool {
+	if v == "" || len(v) > 200 {
+		return false
+	}
+	for _, c := range v {
+		if !unicode.IsPrint(c) || unicode.IsSpace(c) {
+			return false
+		}
+	}
+	return true
+}
+
+// strictRecordActorsQuery is the closed query of GET /api/record-actors for a Hub person (task #29454, coral-hub G5): only kind, ref, refs and board, each once; kind and exactly one of ref or refs
+// (1 to 100 different values, no empty one); board only for artifact_decision and artifact_version, and required there. "" when it is well-formed, else the reason.
+func strictRecordActorsQuery(q url.Values) string {
+	for k, vs := range q {
+		if k != "kind" && k != "ref" && k != "refs" && k != "board" {
+			return "unknown query key " + strconv.Quote(k)
+		}
+		if len(vs) != 1 {
+			return "a query key may be sent once: " + k
+		}
+	}
+	kind := q.Get("kind")
+	if kind == "" {
+		return "kind is required"
+	}
+	_, hasRef := q["ref"]
+	_, hasRefs := q["refs"]
+	if hasRef == hasRefs {
+		return "send exactly one of ref or refs"
+	}
+	if hasRef && !validQueryToken(q.Get("ref")) {
+		return "ref is 1 to 200 printable characters with no spaces"
+	}
+	if hasRefs {
+		seen := map[string]bool{}
+		parts := strings.Split(q.Get("refs"), ",")
+		if len(parts) > maxRecordActorRefs {
+			return "refs takes at most 100 values"
+		}
+		for _, one := range parts {
+			if !validQueryToken(one) || seen[one] {
+				return "refs are 1 to 100 different values, each 1 to 200 printable characters with no spaces"
+			}
+			seen[one] = true
+		}
+	}
+	_, hasBoard := q["board"]
+	switch kind {
+	case board.ActorArtifactDecision, board.ActorArtifactVersion:
+		if !hasBoard || !validQueryToken(q.Get("board")) {
+			return "board is required for a file decision or version (1 to 200 printable characters with no spaces)"
+		}
+	case board.ActorTerminalInput, board.ActorArtifactComment:
+		if hasBoard {
+			return "board is not sent for this kind"
+		}
+	}
+	return ""
 }

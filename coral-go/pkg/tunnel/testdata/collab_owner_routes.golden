@@ -137,6 +137,9 @@ A owner-sees GET /api/board/{project}/goals
 A owner-sees GET /api/board/{project}/goals/{id}
 A owner-sees GET /api/board/{project}/settings
 A owner-sees GET /api/goals
+A owner-sees GET /api/people
+A owner-sees GET /api/people/me
+A owner-sees GET /api/record-actors
 A owner-sees GET /api/sessions/live
 A owner-sees PATCH /api/artifacts/{hex64}/comments/{id}
 A owner-sees PATCH /api/board/{project}/goals/{id}

@@ -78,6 +78,10 @@ func TestStampActorIsOnTheTwoPeopleReadsAndNoOtherGet(t *testing.T) {
 	}{
 		{http.MethodGet, "/api/people", true},
 		{http.MethodGet, "/api/people/me", true},
+		{http.MethodGet, "/api/record-actors", true},
+		{http.MethodGet, "/api/record-actors/", false},
+		{http.MethodHead, "/api/record-actors", false},
+		{http.MethodPost, "/api/record-actors", true},
 		{http.MethodGet, "/api/people/me/name", false},
 		{http.MethodGet, "/api/people/", false},
 		{http.MethodGet, "/api/people/other", false},

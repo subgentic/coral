@@ -24,9 +24,10 @@ import (
 // shown by email (not received yet), never a typed name.
 
 type peopleRig struct {
-	h  *CloudHandler
-	bs *board.Store
-	r  chi.Router
+	h      *CloudHandler
+	bs     *board.Store
+	r      chi.Router
+	bsPath string // the board database file (task #29454: a test makes a grant expire by writing its expiry)
 }
 
 const (
@@ -44,7 +45,8 @@ func newPeopleRig(t *testing.T) *peopleRig {
 			l[0], l[1], l[2], store.LinkStateActive)
 		require.NoError(t, err)
 	}
-	bs, err := board.NewStoreWithKey(filepath.Join(t.TempDir(), "board.db"), "")
+	bsPath := filepath.Join(t.TempDir(), "board.db")
+	bs, err := board.NewStoreWithKey(bsPath, "")
 	require.NoError(t, err)
 	t.Cleanup(func() { bs.Close() })
 	h := NewCloudHandler(store.NewSessionStore(db), t.TempDir())
@@ -56,7 +58,7 @@ func newPeopleRig(t *testing.T) *peopleRig {
 	r.Put("/api/people/{key}/name", h.SetPersonName)
 	r.Get("/api/people/me", h.MyPerson)
 	r.Put("/api/people/me/name", h.SetMyPersonName)
-	return &peopleRig{h: h, bs: bs, r: r}
+	return &peopleRig{h: h, bs: bs, r: r, bsPath: bsPath}
 }
 
 // peopleStamped is a request the connector stamped for (link, hub user).

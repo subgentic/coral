@@ -555,13 +555,15 @@ var routeTable = cat(
 		"/api/board/{project}/tasks/{id}/reply",
 		// Goals (#7087): board text, written as the Operator by the Hub like a task or a message. A write here starts, wakes and messages nothing (a test pins it).
 	),
+	// Task #29454 (Hub #379628, "server_collab_people/1"): the three reads below are OwnerSees at the tier they had, so the connector stamps a verified server collaborator on them and the handler reads the
+	// collaborator's own pair and all of this computer's people. ATTRIBUTION AND SCOPE ONLY, never wider: no tier changes, and an ordinary Hub guest is not stamped.
 	// Whether the Hub person has a name here yet (#25340): their own name only, from the stamp's pair; the dashboard asks for one until it is typed.
-	rules(http.MethodGet, TierView, "/api/people/me"),
+	owner(OwnerSees, rules(http.MethodGet, TierView, "/api/people/me")),
 	// The people who post here, for a Hub viewer's bylines (#25340, Security 05:56Z): only a request the connector stamped, and only names, where each comes from and an opaque key (never the
 	// stamp, the link id, a hub_user label, when they were seen or an email); the handler refuses anything unstamped.
-	rules(http.MethodGet, TierView, "/api/people"),
+	owner(OwnerSees, rules(http.MethodGet, TierView, "/api/people")),
 	// Who sent an input to an agent or decided a file (#25364): opaque person keys and when (never a name, the stamp, a link id or an email; times allowed by the Operator, task #25443); only a request the connector stamped, and the handler refuses anything unstamped.
-	rules(http.MethodGet, TierView, "/api/record-actors"),
+	owner(OwnerSees, rules(http.MethodGet, TierView, "/api/record-actors")),
 	rules(http.MethodPut, TierInteract,
 		// Only the changed-files comparison base (validated to three values); PUT /api/settings itself stays never.
 		"/api/settings/git-diff-mode",

@@ -205,6 +205,23 @@ A Coral that lists `server_collab_update/1` in `Hello.Capabilities` serves a ser
 - **Tier.** The two writes need Launch, as for the owner; a collaborator below Launch never reaches them. Windows still needs someone at the computer to approve the install (`409 local_approval_needed`).
 - **Who did it.** The acknowledgement token is bound to the collaborator's id **and** epoch, so a token issued for one epoch (or to another person) is refused with `409 stale_ack` after the epoch changes or the collaborator is revoked. The update audit row and the Operator's Activity row name `collab:<id>`, and every check or relaunch a collaborator starts shows the person at the computer a warning notice: it is never silent.
 
+### People invited to a server: People, `/people/me` and Record Actors (`server_collab_people/1`)
+
+A Coral that lists `server_collab_people/1` in `Hello.Capabilities` serves a server collaborator on three reads, each at the View tier it always had (no tier is widened, and an ordinary Hub guest is not stamped on them):
+
+| Route | Reply for a collaborator |
+|---|---|
+| `GET /api/people` | `{"me": "<their own key>", "people": [{key, name, from, kind, n}]}`: every person of this computer, whatever board grants they hold, held or never had |
+| `GET /api/people/me` | `{name, from, kind, max, computer}` of the collaborator's own Hub person (the stream's `hub_user` pair), never the owner's |
+| `GET /api/record-actors?kind=&ref=[&board=]` | the actors of one record; several at once with `refs=a,b,c` (comma-separated, at most 100, each at most 200 characters), as `{"by_ref": {ref: [actors]}}`; `kind` is `terminal_input`, `artifact_decision`, `artifact_version` or `artifact_comment` (`board` is required for the two file kinds) |
+
+- **The query is closed for a Hub person (`400` otherwise).** `GET /api/people` and `GET /api/people/me` take no query at all. `GET /api/record-actors` takes only `kind` and exactly one of `ref` or `refs` (1 to 100 different, non-empty values), plus `board` for `artifact_decision` and `artifact_version` only (required there, and refused for `terminal_input` and `artifact_comment`). Each `ref`, each `refs` value and `board` is 1 to 200 printable characters with no whitespace. An unknown key, or a key sent twice, is refused. This computer's own dashboard keeps its looser query.
+- **`GET /api/people/me` has exactly five fields:** `name`, `from`, `kind`, `max`, `computer`. There is no `key` and nothing optional.
+- **No typed text.** A `terminal_input` row never carries `detail` in a Hub reply (the key is absent, in `actors` and in `by_ref`); who and when stay. A person's `name` is never an email: a Coral Hub person is shown by account until the person at this computer names them.
+- The connector sends the stream's `hub_user` label on `GET /api/record-actors` as on the two people reads, so the collaborator's own key is the one in the reply.
+- A collaborator whose epoch is stale or revoked gets nothing from these reads (the stream is closed, or the request is refused 403 as for every collaborator route). A request that is not stamped as a collaborator keeps the scope of its member grants: a View-only person reads the people and actors of their boards only, and a person whose grants have all ended is refused.
+- A Coral without this capability answers a collaborator by their grants, as before; offer the full People list to a collaborator only where it is listed.
+
 ### Versions and archived agents
 
 `version` in `/api/health` (and in the Coral Hub tunnel Hello) is the release version, or for a `make dev` / `make build` build `<next patch>-dev+<commit>[.dirty]`; a plain `go build` reports `0.0.0-dev+<commit>`, which hubs treat as very old.

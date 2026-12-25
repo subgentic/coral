@@ -31,7 +31,7 @@ func stampLink(out http.Header, linkID string) {
 }
 
 // stampActor sets ActorHeader from the stream's own HubUser on a request that changes something (not GET or HEAD), after removing whatever the request carried. No well-formed label, no header.
-// Two reads are the exception (#28912): GET /api/people and GET /api/people/me answer "who am I" for the Hub person behind the stream, so they need the label too; without it the server builds the
+// Three reads are the exception (#28912, #29454): GET /api/people, GET /api/people/me and GET /api/record-actors answer "who am I" for the Hub person behind the stream, so they need the label too; without it the server builds the
 // viewer's key from an empty person and a second Hub person on the same link reads the first one's name. Still attribution only: those two replies are the viewer's own key and names, never authority.
 func stampActor(out http.Header, h Header, method, decodedPath string) {
 	out.Del(ActorHeader)
@@ -46,9 +46,9 @@ func stampActor(out http.Header, h Header, method, decodedPath string) {
 	out.Set(ActorHeader, h.HubUser)
 }
 
-// actorReadRoute is the two GET routes that answer for the Hub person behind the stream.
+// actorReadRoute is the three GET routes that answer for the Hub person behind the stream (GET /api/record-actors since task #29454, so a collaborator's own key is in the reply).
 func actorReadRoute(decodedPath string) bool {
-	return decodedPath == "/api/people" || decodedPath == "/api/people/me"
+	return decodedPath == "/api/people" || decodedPath == "/api/people/me" || decodedPath == "/api/record-actors"
 }
 
 // stampActorWS sets ActorHeader on a WebSocket upgrade from the stream's own HubUser, after removing whatever the request carried (#20405). An upgrade is a GET and stampActor leaves a GET with no actor, but a
