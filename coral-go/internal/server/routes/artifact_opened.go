@@ -95,6 +95,9 @@ func openedPersonKey(r *http.Request) string {
 
 // personKeyOf is the key of a verified owner request that came through the Hub: the Hub user inside the organisation on a team's computer, the constant owner key otherwise.
 func personKeyOf(id callerIdentity) string {
+	if id.Collab && id.HubUserID != "" { // a server collaborator's opened versions and stars are theirs, not the owner's (task #29413)
+		return "collab:" + id.HubUserID
+	}
 	if id.Team && id.HubUserID != "" {
 		return "hub:" + id.Org + ":" + id.HubUserID
 	}

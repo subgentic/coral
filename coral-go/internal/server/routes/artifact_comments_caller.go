@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	setreg "github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/store"
@@ -38,6 +39,20 @@ const (
 )
 
 func commentTeamIssuer(org string) string { return commentTeamIssuerPrefix + org }
+
+// commentCollabIssuer is the issuer of a server collaborator's identity (task #29413): the Hub owner invited them to this server, they hold the owner's rights on the owner routes but are their own person, so the
+// stored author is "coral-hub-collab" and their collaborator id, never the machine owner's identity. What a viewer is shown is the label they were shown by, under a subject that is not their id.
+const commentCollabIssuer = "coral-hub-collab"
+
+func isCommentCollabIssuer(issuer string) bool { return issuer == commentCollabIssuer }
+
+// collabCommentCaller is a stamped server collaborator as a comment caller: the owner kind (their rights are the owner's) with an identity of their own. ok is false for anyone else.
+func collabCommentCaller(id callerIdentity) (commentCaller, bool) {
+	if !id.Collab || id.HubUserID == "" {
+		return commentCaller{}, false
+	}
+	return commentCaller{Kind: commentCallerOwner, Issuer: commentCollabIssuer, Subject: id.HubUserID, Name: cleanCommentName(id.Pseudo), ViaHub: true}, true
+}
 
 func isCommentTeamIssuer(issuer string) bool {
 	return strings.HasPrefix(issuer, commentTeamIssuerPrefix)
@@ -117,6 +132,8 @@ func (h *SessionsHandler) artifactCommentCaller(r *http.Request) (c commentCalle
 				// A team's machine (#7061): the owner is several people, so the author is the stamped person, not the machine's one owner identity: the organisation (the record's, which the stamp matched) and
 				// the person's stable id in it are the identity, and the label they are shown by is the display name. The same person in two organisations is two identities.
 				return commentCaller{Kind: commentCallerOwner, Issuer: commentTeamIssuer(id.Org), Subject: id.HubUserID, Name: cleanCommentName(id.Pseudo), ViaHub: true, TeamOwner: id.TeamOwner}, 0, ""
+			} else if c, ok := collabCommentCaller(id); ok && id.Owner { // a server collaborator: their own identity, not the machine owner's (task #29413)
+				return c, 0, ""
 			} else if id.Owner {
 				// The Hub's owner, by every check of hubOwnerRequest (the stamp, the owner marker, the enrolled label), on an owner write route: the owner's own identity, the server's (ownerIdentity), never the
 				// stamped hub user: that is used for the check only (#7052).
@@ -141,6 +158,14 @@ func (h *SessionsHandler) artifactCommentCaller(r *http.Request) (c commentCalle
 		return commentCaller{Kind: commentCallerOwner, Issuer: issuer, Subject: subject, Name: cleanCommentName(name)}, 0, ""
 	}
 	return commentCaller{}, http.StatusForbidden, "sign_in_required"
+}
+
+// commentActorName is who a person's comment is recorded as for the Inbox byline (task #25368): the Operator, or collab:<id> for a server collaborator (task #29413).
+func commentActorName(c commentCaller) string {
+	if isCommentCollabIssuer(c.Issuer) && c.Subject != "" {
+		return "collab:" + c.Subject
+	}
+	return board.OperatorName
 }
 
 // cleanCommentName is a display name as text: printable, one line, at most 32 characters. It is never an identity.
