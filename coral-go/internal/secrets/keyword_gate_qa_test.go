@@ -84,10 +84,10 @@ func growthRatio(run func(string), unit string, small, big, reps int) (ratio flo
 	batch := 1
 	if start := time.Now(); true {
 		run(texts[0])
-		if d := time.Since(start); d < 2*time.Millisecond {
-			batch = 512 // enough that even a call of 10 µs reads 5 ms; a slower call stops at the first pass below
+		if d := time.Since(start); d < 20*time.Millisecond {
+			batch = 2048 // enough that even a call of 10 µs reads 20 ms; a slower call needs fewer, below
 			if d > 0 {
-				if b := int(4*time.Millisecond/d) + 1; b < batch {
+				if b := int(40*time.Millisecond/d) + 1; b < batch {
 					batch = b
 				}
 			}
