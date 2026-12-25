@@ -47,6 +47,12 @@ func (s *Store) migrateBoardColumns(ctx context.Context) {
 		"ALTER TABLE board_tasks ADD COLUMN parked_at TEXT", // when the task was parked (#11660): the health check lists parks older than a day; NULL on a park made before it was recorded
 		"ALTER TABLE board_tasks ADD COLUMN remind_at TEXT",
 		"ALTER TABLE board_tasks ADD COLUMN reminded_at TEXT",
+		// The earliest a task may start and the time by which someone must have picked it up (task #29401): both NULL for nearly every task. window_woken_at and deadline_alerted_at record that the one wake at the
+		// window and the one alert for a missed deadline went out.
+		"ALTER TABLE board_tasks ADD COLUMN not_before TEXT",
+		"ALTER TABLE board_tasks ADD COLUMN handoff_deadline TEXT",
+		"ALTER TABLE board_tasks ADD COLUMN window_woken_at TEXT",
+		"ALTER TABLE board_tasks ADD COLUMN deadline_alerted_at TEXT",
 		// the thinking level of the agent that claimed the task, as it was at the claim (#8915); NULL: not recorded (every older claim)
 		"ALTER TABLE board_tasks ADD COLUMN claim_thinking TEXT",
 		// the seconds of work done in the rounds before the last one: a send-back keeps what the author had already spent (#8968); NULL: none
@@ -127,6 +133,8 @@ func (s *Store) createBoardLookupIndexes(ctx context.Context) {
 		"CREATE INDEX IF NOT EXISTS idx_board_messages_sender_lower ON board_messages(project, lower(subscriber_id), id)",
 		// Only the replies to a task are in it, so building it touches no old row (#5463).
 		// The reads that cross every board (task #28921): the reminder sweep (30 s), the lapsed-park sweep (each minute) and the live list's current tasks scanned every task. remind_at and parked_until are migrated columns, so these follow their ALTERs.
+		"CREATE INDEX IF NOT EXISTS idx_board_tasks_not_before ON board_tasks(not_before) WHERE not_before IS NOT NULL AND window_woken_at IS NULL",
+		"CREATE INDEX IF NOT EXISTS idx_board_tasks_handoff ON board_tasks(handoff_deadline) WHERE handoff_deadline IS NOT NULL AND deadline_alerted_at IS NULL",
 		"CREATE INDEX IF NOT EXISTS idx_board_tasks_remind ON board_tasks(remind_at) WHERE remind_at IS NOT NULL AND reminded_at IS NULL",
 		"CREATE INDEX IF NOT EXISTS idx_board_tasks_parked_until ON board_tasks(parked_until) WHERE parked_until IS NOT NULL",
 		"CREATE INDEX IF NOT EXISTS idx_board_tasks_status_session ON board_tasks(status, session_id)",

@@ -157,7 +157,7 @@ Subcommands:
 const taskUsageText = `Usage: coral-board task <subcommand> [args]
 
 Subcommands:
-  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
+  add "title" [--body "details"] [--priority P] [--assignee "Agent Name"] [--force] [--remind-at TIME] [--start-after TIME] [--handoff-by TIME] [--goal ID] [--follow-up ID] [--target-release vX.Y.Z|next]
   add "title" --pool NAME         Give the task to a pool (coral-board pool list): a free member of it takes it, longest idle first; with none free it waits quietly. Not together with --assignee. Without --assignee it waits in the Team pool
   add "title" --assignee "Agent Name" --later   Backlog: assigned for later. No wake, no nudge, the health check ignores it; the assignee claims it by number (task claim N), or the orchestrator promotes it (task unpark N). Unassigning (reassign with no --to) wakes nobody
   add "title" --self --goal ID     A task for yourself, any agent may: assigned to you, needs a goal; a repeat of an open title returns that task, at most 5 open
@@ -363,6 +363,11 @@ func printTaskList(tasks []map[string]any, asJSON bool) {
 		if tStatus == "parked" {
 			if until, _ := task["parked_until"].(string); until != "" {
 				tTitle += " (parked until " + until + ")"
+			}
+		}
+		if nb, _ := task["not_before"].(string); nb != "" && !taskIsDone(task) { // a task for later (task add --start-after, task #29401)
+			if at, err := time.Parse(time.RFC3339, nb); err == nil && at.After(time.Now()) {
+				tTitle += " (starts " + at.Local().Format("2006-01-02 15:04") + ")"
 			}
 		}
 		if words := taskReleaseWords(task); words != "" {

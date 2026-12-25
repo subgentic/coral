@@ -730,7 +730,7 @@ func (s *Store) NextPendingTaskForSubscriber(ctx context.Context, project, subsc
 	// Check assigned tasks first
 	err := s.db.GetContext(ctx, &task,
 		`SELECT `+taskColumnsGoal+`
-		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+`
+		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+notYetSQL+`
 		 ORDER BY `+priorityOrder+` LIMIT 1`, project, subscriberID)
 	if err == nil {
 		return &task
@@ -738,7 +738,7 @@ func (s *Store) NextPendingTaskForSubscriber(ctx context.Context, project, subsc
 	// Then unassigned: never one that waits in a named pool the subscriber is not in (#29022)
 	err = s.db.GetContext(ctx, &task,
 		`SELECT `+taskColumnsGoal+`
-		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+poolClosedToSQL+`
+		 FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+notYetSQL+` AND NOT `+poolClosedToSQL+`
 		 ORDER BY `+priorityOrder+` LIMIT 1`, project, subscriberID)
 	if err == nil {
 		return &task
@@ -885,10 +885,10 @@ func (s *Store) claimCandidates(ctx context.Context, project, subscriberID strin
 		return candidateIDs, nil
 	}
 	var assigned, unassigned []int64
-	if err := s.db.SelectContext(ctx, &assigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil {
+	if err := s.db.SelectContext(ctx, &assigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND assigned_to = ? AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+notYetSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil {
 		return nil, err
 	}
-	if err := s.db.SelectContext(ctx, &unassigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+poolClosedToSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil { // a named pool's task is offered to its members only (#29022)
+	if err := s.db.SelectContext(ctx, &unassigned, `SELECT id FROM board_tasks WHERE board_id = ? AND status = 'pending' AND (assigned_to IS NULL OR assigned_to = '') AND NOT `+parkedSQL+` AND NOT `+heldSQL+` AND NOT `+notYetSQL+` AND NOT `+poolClosedToSQL+` ORDER BY `+priorityOrder, project, subscriberID); err != nil { // a named pool's task is offered to its members only (#29022)
 		return nil, err
 	}
 	return append(assigned, unassigned...), nil

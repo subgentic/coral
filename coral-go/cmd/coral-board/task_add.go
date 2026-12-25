@@ -54,6 +54,8 @@ func cmdTaskAdd(st *boardState, args []string) {
 	fs.Var(&notify, "notify", "Members told when the task completes or is approved, comma separated, can be repeated (\"DevOps,QA Engineer\"): they get the same notice with the head SHA, not only its creator")
 	completionGates := fs.String("completion-gates", "", "JSON completion gates (experimental and disabled by default)")
 	afterReview := fs.String("after-review", "", "What an approval does: done (the default) completes the task; continue gives it back to its owner, in progress, with the approval recorded, for steps planned after review (a push, a stack)")
+	startAfter := fs.String("start-after", "", "The earliest the task may start (\"2026-10-19 21:58\", 21:58, 2026-10-19, 30m, 2h or 3d): before it nobody is nudged and \"task claim\" skips it; the assignee is woken once when it opens")
+	handoffBy := fs.String("handoff-by", "", "The time by which someone must have claimed the task (same forms as --start-after): if it is still unclaimed then, the Orchestrator is alerted once")
 	remindAt := fs.String("remind-at", "", "A one-time reminder to the assignee (or the orchestrator) at that time: \"2026-10-19 21:58\", 21:58, 2026-10-19, 30m, 2h or 3d")
 	targetRelease := fs.String("target-release", "", "Plan the task for a release: v2.1.33, or next for the release whose batch is open (Operator or orchestrator)")
 	parent := fs.Int64("parent", 0, "Parent task ID")
@@ -92,6 +94,21 @@ func cmdTaskAdd(st *boardState, args []string) {
 			clierr.Exit1()
 		}
 		remindAtUTC = at.UTC().Format(time.RFC3339)
+	}
+	var startAfterUTC, handoffByUTC string
+	for _, f := range []struct {
+		name, val string
+		out       *string
+	}{{"--start-after", *startAfter, &startAfterUTC}, {"--handoff-by", *handoffBy, &handoffByUTC}} {
+		if f.val == "" {
+			continue
+		}
+		at, err := parseWhen(f.val, time.Now())
+		if err != nil {
+			fmt.Fprintln(os.Stderr, f.name+":", err)
+			clierr.Exit1()
+		}
+		*f.out = at.UTC().Format(time.RFC3339)
 	}
 	deps, err := clihelp.MergedBlockedBy(blockedBy) // a repeated --blocked-by adds up (#341)
 	if err != nil {
@@ -178,7 +195,7 @@ func cmdTaskAdd(st *boardState, args []string) {
 		reqBody["force"] = true
 	}
 	if *goalFrom > 0 {
-		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || deps != nil || *workflow != "" || len(required) > 0 || len(reviewerNames) > 0 || *remindAt != "" || *targetRelease != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
+		cmdTaskAddFromRequest(st, *goalFrom, title, *taskBody, *priority, *assignee, subscriberID, goalGiven || deps != nil || *workflow != "" || len(required) > 0 || len(reviewerNames) > 0 || *remindAt != "" || *startAfter != "" || *handoffBy != "" || *targetRelease != "" || *parent != 0 || *retryOf != 0 || *completionGates != "" || *stage != "" || *instructions != "")
 		return
 	}
 	if *goal > 0 {
@@ -186,6 +203,12 @@ func cmdTaskAdd(st *boardState, args []string) {
 	}
 	if remindAtUTC != "" {
 		reqBody["remind_at"] = remindAtUTC
+	}
+	if startAfterUTC != "" {
+		reqBody["not_before"] = startAfterUTC
+	}
+	if handoffByUTC != "" {
+		reqBody["handoff_deadline"] = handoffByUTC
 	}
 	if *targetRelease != "" {
 		reqBody["target_release"] = *targetRelease

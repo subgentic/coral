@@ -10,7 +10,7 @@ type OwnedTask struct {
 	GoalHeld   bool   `db:"goal_held"`
 	Parked     bool   `db:"parked"`    // set aside by a park or the backlog (parkedSQL)
 	Backlog    bool   `db:"backlog"`   // parked as "backlog" (task add --later): no date, claimed by number
-	Scheduled  bool   `db:"scheduled"` // parked until a time still to come: it is for later, not for now
+	Scheduled  bool   `db:"scheduled"` // parked until a time still to come, or a pending task whose start time (not_before) has not come: it is for later, not for now
 	Waits      bool   `db:"waits"`     // its owner registered a wait on it (task wait-on)
 }
 
@@ -23,7 +23,7 @@ func (s *Store) OwnedOpenTasks(ctx context.Context, project string) ([]OwnedTask
 	var out []OwnedTask
 	err := s.reader().SelectContext(ctx, &out, `SELECT assigned_to, status, `+heldSQL+` AS goal_held, `+parkedSQL+` AS parked,
 		 (`+parkedSQL+` AND parked_reason = '`+BacklogReason+`') AS backlog,
-		 (`+parkedSQL+` AND parked_reason != '`+BacklogReason+`' AND parked_until IS NOT NULL) AS scheduled,
+		 ((`+parkedSQL+` AND parked_reason != '`+BacklogReason+`' AND parked_until IS NOT NULL) OR (NOT `+parkedSQL+` AND status = 'pending' AND `+notYetSQL+`)) AS scheduled,
 		 EXISTS (SELECT 1 FROM task_workflows tw WHERE tw.task_id = board_tasks.id AND CASE WHEN json_valid(tw.data) THEN json_extract(tw.data, '$.waiting_on') IS NOT NULL ELSE 0 END) AS waits FROM board_tasks
 		 WHERE board_id = ? AND status IN ('pending', 'blocked', 'in_progress', 'review', 'review_pending') AND assigned_to IS NOT NULL AND assigned_to != ''`, project)
 	return out, err

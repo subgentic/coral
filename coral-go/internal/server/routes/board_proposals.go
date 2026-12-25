@@ -95,6 +95,8 @@ type taskPayload struct {
 	GoalID     *int64             `json:"goal_id,omitempty"`
 	BlockedBy  json.RawMessage    `json:"blocked_by,omitempty"`
 	RemindAt   string             `json:"remind_at,omitempty"`
+	NotBefore  string             `json:"not_before,omitempty"`       // task #29401
+	HandoffBy  string             `json:"handoff_deadline,omitempty"` // task #29401
 }
 
 // proposalWorkflow is the part of a task's workflow a proposal carries, and the only part: the instructions and the required outputs (the words the assignee reads and acts on, which the Operator is shown in
@@ -122,8 +124,9 @@ type taskCreation struct {
 	Title, Body, Priority, CreatedBy, AssignedTo string
 	Opts                                         *board.CreateTaskOpts
 	RemindAt                                     time.Time
-	Later                                        bool // backlog (#21701): parked before it is announced, so the announcement is the quiet parked one
-	SkipAnnounce                                 bool // caller runs announceCreatedTask after auto-wake (#28366)
+	NotBefore, HandoffBy                         time.Time // the task's earliest start and handoff deadline (task #29401)
+	Later                                        bool      // backlog (#21701): parked before it is announced, so the announcement is the quiet parked one
+	SkipAnnounce                                 bool      // caller runs announceCreatedTask after auto-wake (#28366)
 }
 
 func (h *BoardHandler) makeTask(ctx context.Context, project string, c taskCreation) (*board.Task, error) {
@@ -148,6 +151,19 @@ func (h *BoardHandler) makeTask(ctx context.Context, project string, c taskCreat
 		}
 		at := c.RemindAt.UTC().Format(timefmt.Layout)
 		task.RemindAt = &at
+	}
+	if !c.NotBefore.IsZero() || !c.HandoffBy.IsZero() {
+		if err := h.bs.SetTaskSchedule(ctx, project, task.ID, c.NotBefore, c.HandoffBy); err != nil {
+			return task, err
+		}
+		if !c.NotBefore.IsZero() {
+			at := c.NotBefore.UTC().Format(timefmt.Layout)
+			task.NotBefore = &at
+		}
+		if !c.HandoffBy.IsZero() {
+			at := c.HandoffBy.UTC().Format(timefmt.Layout)
+			task.HandoffDeadline = &at
+		}
 	}
 	if c.Later {
 		if backlog, err := h.bs.SetBacklog(ctx, project, task.ID); err == nil {
@@ -440,7 +456,11 @@ func (h *BoardHandler) makeFromProposal(ctx context.Context, project string, p *
 		if prio == "" {
 			prio = "medium"
 		}
-		task, err := h.makeTask(ctx, project, taskCreation{Title: pick(t.Title, title), Body: pick(t.Body, body), Priority: prio, CreatedBy: t.CreatedBy, AssignedTo: pick(t.AssignedTo, assignedTo), Opts: opts, RemindAt: remind})
+		var notBefore, handoffBy time.Time // a time that passed while the proposal waited is dropped (task #29401)
+		if sn, sd, err := parseTaskSchedule(t.NotBefore, t.HandoffBy, time.Now()); err == nil {
+			notBefore, handoffBy = sn, sd
+		}
+		task, err := h.makeTask(ctx, project, taskCreation{Title: pick(t.Title, title), Body: pick(t.Body, body), Priority: prio, CreatedBy: t.CreatedBy, AssignedTo: pick(t.AssignedTo, assignedTo), Opts: opts, RemindAt: remind, NotBefore: notBefore, HandoffBy: handoffBy})
 		if err != nil {
 			return 0, "", err
 		}

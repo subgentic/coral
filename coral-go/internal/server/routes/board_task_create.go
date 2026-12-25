@@ -91,6 +91,8 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		Draft          bool                `json:"draft,omitempty"`
 		Workflow       board.TaskWorkflow  `json:"workflow,omitempty"`
 		RemindAt       string              `json:"remind_at,omitempty"`        // RFC 3339: a one-time reminder (#4175 step 3)
+		NotBefore      string              `json:"not_before,omitempty"`       // RFC 3339: the earliest the task may start (task #29401)
+		HandoffBy      string              `json:"handoff_deadline,omitempty"` // RFC 3339: the time by which someone must have claimed it (task #29401)
 		GoalID         *int64              `json:"goal_id,omitempty"`          // a goal of this board the task works toward (#7087)
 		GoalProposalID *int64              `json:"goal_proposal_id,omitempty"` // the pending goal proposal this task is for: it waits for that goal (#11389)
 		Later          bool                `json:"later,omitempty"`            // backlog (#21701): assigned for later, no wake, no nudge, ignored by the health check until claimed or promoted
@@ -128,6 +130,11 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		remindAt = at
+	}
+	notBefore, deadline, serr := parseTaskSchedule(body.NotBefore, body.HandoffBy, time.Now())
+	if serr != nil {
+		errBadRequest(w, serr.Error())
+		return
 	}
 	if h.refuseShortArtifactRefs(w, r, &body.Title) || h.refuseShortArtifactRefs(w, r, &body.Body) { // shortened artifact links are made whole, or the task is refused (#9841)
 		return
@@ -270,11 +277,11 @@ func (h *BoardHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		payload, _ := json.Marshal(taskPayload{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: verifiedName(r, createdBy), AssignedTo: body.AssignedTo, Draft: body.Draft, Workflow: proposalWorkflow(body.Workflow), GoalID: body.GoalID, BlockedBy: body.BlockedBy, RemindAt: body.RemindAt})
+		payload, _ := json.Marshal(taskPayload{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: verifiedName(r, createdBy), AssignedTo: body.AssignedTo, Draft: body.Draft, Workflow: proposalWorkflow(body.Workflow), GoalID: body.GoalID, BlockedBy: body.BlockedBy, RemindAt: body.RemindAt, NotBefore: body.NotBefore, HandoffBy: body.HandoffBy})
 		h.proposeAnswer(w, r, board.ProposalInput{Board: project, Kind: board.ProposalTask, Title: body.Title, Payload: payload, Proposer: createdBy, GoalProposalID: body.GoalProposalID})
 		return
 	}
-	task, err := h.makeTask(withCollabAuthor(r), project, taskCreation{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: createdBy, AssignedTo: body.AssignedTo, Opts: opts, RemindAt: remindAt, Later: body.Later, SkipAnnounce: true})
+	task, err := h.makeTask(withCollabAuthor(r), project, taskCreation{Title: body.Title, Body: body.Body, Priority: body.Priority, CreatedBy: createdBy, AssignedTo: body.AssignedTo, Opts: opts, RemindAt: remindAt, NotBefore: notBefore, HandoffBy: deadline, Later: body.Later, SkipAnnounce: true})
 	if err != nil {
 		if task == nil {
 			if !goalError(w, err) {
@@ -330,7 +337,7 @@ func (h *BoardHandler) announceCreatedTask(project string, task *board.Task) {
 			h.postNotice(ctx, project, notification)
 
 			// Send direct terminal nudge: not for a parked task, backlog included (#21701), which wakes nobody
-			if h.terminal != nil && !task.Parked(time.Now()) {
+			if h.terminal != nil && !task.Parked(time.Now()) && !task.NotYet(time.Now()) { // nor one whose start time has not come: the reminder pass wakes it then (task #29401)
 				if assignee != "" {
 					hasActive, _ := h.bs.HasActiveTaskForAssignee(ctx, project, assignee, task.ID)
 					if !hasActive {
@@ -495,4 +502,28 @@ func (h *BoardHandler) keepTaskPictures(r *http.Request, project string, task *b
 	if m, err := h.bs.FieldImages(r.Context(), project, board.FieldImagesTask, board.TaskFieldImagesOwner(task.ID)); err == nil {
 		task.Images = m
 	}
+}
+
+// parseTaskSchedule reads a task's earliest start and handoff deadline (RFC 3339, either may be empty): each within the next maxParkDays days, the start in the future, the deadline after the start.
+func parseTaskSchedule(notBefore, deadline string, now time.Time) (nb, dl time.Time, err error) {
+	parse := func(name, v string) (time.Time, error) {
+		if v == "" {
+			return time.Time{}, nil
+		}
+		at, perr := time.Parse(time.RFC3339, v)
+		if perr != nil || !at.After(now) || at.After(now.AddDate(0, 0, maxParkDays)) {
+			return time.Time{}, fmt.Errorf("%s: an RFC 3339 time in the next %d days", name, maxParkDays)
+		}
+		return at, nil
+	}
+	if nb, err = parse("not_before", notBefore); err != nil {
+		return
+	}
+	if dl, err = parse("handoff_deadline", deadline); err != nil {
+		return
+	}
+	if verr := board.ValidateSchedule(nb, dl, now); verr != nil {
+		err = fmt.Errorf("handoff_deadline: must be after not_before")
+	}
+	return
 }

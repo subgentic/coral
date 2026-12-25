@@ -71,6 +71,9 @@ type Task struct {
 	ParkedUntil  *string `db:"parked_until" json:"parked_until,omitempty"`
 	// RemindAt: a one-time reminder of the task at that time (task add --remind-at, remind.go).
 	RemindAt *string `db:"remind_at" json:"remind_at,omitempty"`
+	// NotBefore: the earliest the task may start (task add --start-after, schedule.go); HandoffDeadline: the time by which someone must have claimed it. Nil for nearly every task.
+	NotBefore       *string `db:"not_before" json:"not_before,omitempty"`
+	HandoffDeadline *string `db:"handoff_deadline" json:"handoff_deadline,omitempty"`
 	// TargetRelease: the release the task is planned for ("v2.1.33", or "next" until it is approved); ShippedIn: the first release tag that holds its change, from git (task_release.go, #25154). Filled where a task is read.
 	TargetRelease string `db:"-" json:"target_release,omitempty"`
 	ShippedIn     string `db:"-" json:"shipped_in,omitempty"`
