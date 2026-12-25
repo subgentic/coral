@@ -45,6 +45,23 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "kind is terminal_input, artifact_decision, artifact_version or artifact_comment")
 		return
 	}
+	scope, readable := h.callerScopeOf(r) // task #29404: a person who holds grants on some teams reads the actors of those teams' files and sessions only
+	if !readable {
+		errInternalServer(w, "could not read who made them")
+		return
+	}
+	if !scope.all {
+		ok := false
+		if kind == board.ActorTerminalInput { // a session is a team's by where it was launched: every session asked for must be on a board of the grant
+			ok = sessionsInScope(r, scope, ref, refs)
+		} else {
+			ok = scope.has(boardID)
+		}
+		if !ok {
+			errForbidden(w, "The access you were given does not include this")
+			return
+		}
+	}
 	if h.bs == nil {
 		writeJSON(w, http.StatusOK, map[string]any{"actors": []board.RecordActor{}, "people": []string{}})
 		return
@@ -79,4 +96,22 @@ func (h *CloudHandler) RecordActors(w http.ResponseWriter, r *http.Request) {
 		out["people"] = people
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// sessionsInScope is true when every session asked for was launched onto a board the caller's grant covers. A session whose board cannot be read, or that has none, is not covered (fail closed).
+func sessionsInScope(r *http.Request, scope callerScope, ref string, refs []string) bool {
+	if artifactCircle.SessionBoard == nil {
+		return false
+	}
+	all := refs
+	if ref != "" {
+		all = append([]string{ref}, refs...)
+	}
+	for _, id := range all {
+		team, err := artifactCircle.SessionBoard(r.Context(), id)
+		if err != nil || !scope.has(team) {
+			return false
+		}
+	}
+	return len(all) > 0
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/jmoiron/sqlx"
 	"github.com/subgentic/coral/internal/timefmt"
 	"sort"
 	"strings"
@@ -307,24 +308,57 @@ func (s *Store) HubPeople(ctx context.Context) ([]HubPerson, error) {
 // Last and Today (counted from todayStart, an RFC 3339 time). The person at this computer is the row whose link is PersonLocal: always there, their activity is their own posts since bylines.
 // Ordered by First (a person with no activity last), so a person's place is the order they first appeared in.
 func (s *Store) HubPeopleAll(ctx context.Context, todayStart string) ([]HubPerson, error) {
+	return s.hubPeople(ctx, todayStart, nil, false)
+}
+
+// HubPeopleOnBoards is HubPeopleAll for a caller whose grant covers only these boards (task #29404): a person is listed only for what they did on one of them (a message, a recorded
+// action or a decision on a file of the board). The person at this computer is always listed (their name is the "Operator" every byline carries), and a person's name, whoever gave it, is
+// shown only if they appear. An empty list is a caller with no board: only the person at this computer.
+func (s *Store) HubPeopleOnBoards(ctx context.Context, todayStart string, boards []string) ([]HubPerson, error) {
+	return s.hubPeople(ctx, todayStart, boards, true)
+}
+
+func (s *Store) hubPeople(ctx context.Context, todayStart string, boards []string, scoped bool) ([]HubPerson, error) {
 	named, err := s.HubPeople(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var seen []HubPerson
-	if err := s.reader().SelectContext(ctx, &seen, `SELECT link_id, hub_user, MIN(first_at) AS first_at, MAX(last_at) AS last_at, SUM(today) AS today, '' AS name, '' AS updated_at, '' AS set_by FROM (
+	if scoped && len(boards) == 0 { // a caller with no board: nobody but the person at this computer
+		return s.hubPeopleFinish(named, nil, true), nil
+	}
+	proj, rec := "", ""
+	if scoped { // each read keeps only the rows of the grant's boards; the marks follow the text
+		proj, rec = "project IN (?) AND ", "board_id IN (?) AND "
+	}
+	query := fmt.Sprintf(`SELECT link_id, hub_user, MIN(first_at) AS first_at, MAX(last_at) AS last_at, SUM(today) AS today, '' AS name, '' AS updated_at, '' AS set_by FROM (
 			SELECT via_link AS link_id, COALESCE(via_hub_user, '') AS hub_user, MIN(created_at) AS first_at, MAX(created_at) AS last_at, SUM(created_at >= ?) AS today
-			  FROM board_messages WHERE via_link IS NOT NULL AND via_link != '' AND id > ? GROUP BY 1, 2
+			  FROM board_messages WHERE %[1]svia_link IS NOT NULL AND via_link != '' AND id > ? GROUP BY 1, 2
 			UNION ALL
-			SELECT via_link, via_hub_user, MIN(at), MAX(at), SUM(at >= ?) FROM hub_operator_actions WHERE via_link != '' GROUP BY 1, 2
+			SELECT via_link, via_hub_user, MIN(at), MAX(at), SUM(at >= ?) FROM hub_operator_actions WHERE %[1]svia_link != '' GROUP BY 1, 2
 			UNION ALL
-			SELECT via_link, COALESCE(via_hub_user, ''), MIN(at), MAX(at), SUM(at >= ?) FROM record_actors WHERE via_link IS NOT NULL AND via_link != '' GROUP BY 1, 2
+			SELECT via_link, COALESCE(via_hub_user, ''), MIN(at), MAX(at), SUM(at >= ?) FROM record_actors WHERE %[2]svia_link IS NOT NULL AND via_link != '' GROUP BY 1, 2
 			UNION ALL
 			SELECT ?, '', MIN(created_at), MAX(created_at), SUM(created_at >= ?) FROM board_messages
-			  WHERE id > ? AND origin IS NULL AND is_system = 0 AND subscriber_id = 'Operator' HAVING COUNT(*) > 0
-		) GROUP BY link_id, hub_user`, todayStart, s.people.since, todayStart, todayStart, PersonLocal, todayStart, s.people.since); err != nil { // a person who only edited, reviewed or decided (record_actors, #25366) is someone too
+			  WHERE %[1]sid > ? AND origin IS NULL AND is_system = 0 AND subscriber_id = 'Operator' HAVING COUNT(*) > 0
+		) GROUP BY link_id, hub_user`, proj, rec)
+	args := []any{todayStart, s.people.since, todayStart, todayStart, PersonLocal, todayStart, s.people.since}
+	if scoped {
+		args = []any{todayStart, boards, s.people.since, todayStart, boards, todayStart, boards, PersonLocal, todayStart, boards, s.people.since}
+		q, a, err := sqlx.In(query, args...)
+		if err != nil {
+			return nil, err
+		}
+		query, args = q, a
+	}
+	if err := s.reader().SelectContext(ctx, &seen, query, args...); err != nil { // a person who only edited, reviewed or decided (record_actors, #25366) is someone too
 		return nil, err
 	}
+	return s.hubPeopleFinish(named, seen, scoped), nil
+}
+
+// hubPeopleFinish puts the named people and the seen ones together, in the order they first appeared, with the person at this computer always there.
+func (s *Store) hubPeopleFinish(named, seen []HubPerson, scoped bool) []HubPerson {
 	byPair := map[[2]string]int{}
 	out := make([]HubPerson, 0, len(named)+len(seen)+1)
 	for _, p := range seen {
@@ -334,6 +368,9 @@ func (s *Store) HubPeopleAll(ctx context.Context, todayStart string) ([]HubPerso
 	for _, p := range named {
 		if i, ok := byPair[[2]string{p.LinkID, p.HubUser}]; ok {
 			out[i].Name, out[i].UpdatedAt, out[i].SetBy = p.Name, p.UpdatedAt, p.SetBy
+			continue
+		}
+		if scoped { // a name alone does not list a person: they appear only for what they did on the grant's boards
 			continue
 		}
 		byPair[[2]string{p.LinkID, p.HubUser}] = len(out)
@@ -349,7 +386,7 @@ func (s *Store) HubPeopleAll(ctx context.Context, todayStart string) ([]HubPerso
 		}
 		return a < b
 	})
-	return out, nil
+	return out
 }
 
 // HubPersonByKey finds the pair behind a person key among HubPeopleAll; ok is false when none has that key.
