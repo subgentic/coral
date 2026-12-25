@@ -80,6 +80,32 @@ func withWarningOrWoke(task *board.Task, warning, woke string) any {
 // autoWakeOrWarning wakes a sleeping assignee when the Orchestrator seat assigns a ready task and auto_wake_on_assign is on (#28366),
 // otherwise returns the normal held-goal or asleep warning.
 func (h *BoardHandler) autoWakeOrWarning(r *http.Request, project string, task *board.Task, assignee string) (woke, warning string) {
+	woke, warning = h.autoWakeOrRestWarning(r, project, task, assignee)
+	if note := h.activeTaskNote(r.Context(), project, task, assignee); note != "" { // the assignee has a task in hand: the assigner is told, and how to hand over (task #29400)
+		if warning != "" {
+			warning += " "
+		}
+		warning += note
+	}
+	return woke, warning
+}
+
+// activeTaskNote is "" unless task is ready work given to an agent that already has an active (in progress, not parked) task: then it says which, that the new one waits behind it, and the supported handoffs.
+// It refuses nothing: a claim is what holds the one slot (SlotHeldError).
+func (h *BoardHandler) activeTaskNote(ctx context.Context, project string, task *board.Task, assignee string) string {
+	assignee = strings.TrimSpace(assignee)
+	if h.bs == nil || task == nil || assignee == "" || board.IsOperatorName(assignee) || task.Status != "pending" || task.Quiet(time.Now()) || board.HeldRefusal(task) != nil {
+		return ""
+	}
+	id, title, ok := h.bs.ActiveTaskOf(ctx, project, assignee)
+	if !ok || id == task.ID {
+		return ""
+	}
+	return fmt.Sprintf("%s is on #%d %q (in progress), so #%d waits behind it. To take #%d first, %s puts it back with 'coral-board task release %d --keep' and claims again, or the Orchestrator parks it with 'coral-board task park %d --reason ...'.",
+		assignee, id, title, task.ID, task.ID, assignee, id, id)
+}
+
+func (h *BoardHandler) autoWakeOrRestWarning(r *http.Request, project string, task *board.Task, assignee string) (woke, warning string) {
 	if refusal := board.HeldRefusal(task); refusal != nil {
 		return "", refusal.Error() + ". Nobody is told of it until then."
 	}

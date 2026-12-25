@@ -839,6 +839,18 @@ func (s *Store) slotHeldError(ctx context.Context, q sqlx.QueryerContext, projec
 	return &SlotHeldError{TaskID: held.ID, Title: clitext.Clean(held.Title)}
 }
 
+// ActiveTaskOf is the task that holds who's one slot (in progress, not parked): its number and cleaned title, or ok false when there is none.
+func (s *Store) ActiveTaskOf(ctx context.Context, project, who string) (id int64, title string, ok bool) {
+	var held struct {
+		ID    int64  `db:"id"`
+		Title string `db:"title"`
+	}
+	if err := s.reader().GetContext(ctx, &held, `SELECT id, title FROM board_tasks WHERE board_id = ? AND LOWER(assigned_to) = LOWER(?) AND `+holdsSlotSQL+` ORDER BY id LIMIT 1`, project, who); err != nil {
+		return 0, "", false
+	}
+	return held.ID, clitext.Clean(held.Title), true
+}
+
 // refuseWhileSlotHeld is errSlotHeld, naming the task, when the subscriber has an active task.
 func (s *Store) refuseWhileSlotHeld(ctx context.Context, project, subscriberID string) error {
 	var activeCount int

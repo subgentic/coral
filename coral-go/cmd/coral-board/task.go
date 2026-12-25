@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/subgentic/coral/internal/clierr"
 	"github.com/subgentic/coral/internal/clihelp"
@@ -347,6 +348,8 @@ func printTaskList(tasks []map[string]any, asJSON bool) {
 		if taskInBacklog(task) {
 			tStatus = "backlog" // parked for later (#22048): a bare claim skips it
 			backlog = true
+		} else if !taskIsDone(task) && taskIsParked(task) {
+			tStatus = "parked" // set aside (task #29400): the task keeps its status and its owner underneath, and an unpark gives them back; "in_progress" here would read as the active task
 		}
 		tPriority, _ := task["priority"].(string)
 		tAssignee := "—"
@@ -357,6 +360,11 @@ func printTaskList(tasks []map[string]any, asJSON bool) {
 			tAssignee = "pool: " + clitext.CleanName(p)
 		}
 		tTitle, _ := task["title"].(string)
+		if tStatus == "parked" {
+			if until, _ := task["parked_until"].(string); until != "" {
+				tTitle += " (parked until " + until + ")"
+			}
+		}
 		if words := taskReleaseWords(task); words != "" {
 			tTitle += " (" + words + ")"
 		}
@@ -470,6 +478,23 @@ func printTaskWorkflow(task map[string]any) {
 			fmt.Printf("\nWorkflow instructions, inputs and outputs:\n%s\n", data)
 		}
 	}
+}
+
+// taskIsParked reports a task that is parked now: the server says so (parked), else a reason with no end or one still to come.
+func taskIsParked(task map[string]any) bool {
+	if p, ok := task["parked"].(bool); ok && p {
+		return true
+	}
+	reason, _ := task["parked_reason"].(string)
+	if reason == "" {
+		return false
+	}
+	until, _ := task["parked_until"].(string)
+	if until == "" {
+		return true
+	}
+	t, err := time.Parse(time.RFC3339, until)
+	return err != nil || t.After(time.Now())
 }
 
 // taskInBacklog reports a task parked as backlog (#22048): parked_reason "backlog" and no end. A bare 'task claim' skips it; its assignee claims it by number.
