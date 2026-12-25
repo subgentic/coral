@@ -53,7 +53,6 @@ func unreadRig(t *testing.T) (*websocket.Conn, context.Context, *SessionsHandler
 	t.Cleanup(func() { conn.CloseNow() })
 	var first map[string]any
 	require.NoError(t, wsjson.Read(rctx, conn, &first))
-	time.Sleep(500 * time.Millisecond) // the first build's warm-up and gap are over
 	return conn, rctx, h, builds
 }
 
