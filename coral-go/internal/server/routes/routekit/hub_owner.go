@@ -316,8 +316,14 @@ func RefuseNonOwner(w http.ResponseWriter, r *http.Request) bool {
 	if mode != tunnel.OwnerNone && !mode.Refuses() {
 		return false // the handler decides what a non-owner gets on this route
 	}
-	if HubOwnerRequest(r).Owner {
-		return false
+	if id := HubOwnerRequest(r); id.Owner {
+		if !id.Collab || tunnel.CollabStampRoute(r.Method, r.URL.Path) {
+			return false
+		}
+		// A server collaborator's stamp on a route the connector never stamps for one (the Orchestrator's access, the links between teams, "keep full access": task #29428). The connector's list
+		// is the first guard; this is the second, so that such a route is the owner's alone whatever reached the handler.
+		WriteJSON(w, http.StatusForbidden, map[string]string{"code": "owner_only", "error": "through Coral Hub this is for the account this computer is linked to only"})
+		return true
 	}
 	if OwnerLabelMissingFor(r) {
 		if AdoptOwnerFromRequest(r) {

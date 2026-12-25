@@ -143,7 +143,9 @@ func TestACollaboratorsGoalRuleChangeIsRefusedWhenAnythingIsMissing(t *testing.T
 		assert.False(t, gr, why)
 		log, err := h.bs.ListLog(ctx, governanceBoard)
 		require.NoError(t, err)
-		assert.Empty(t, log, why)
+		for _, e := range log {
+			assert.Equal(t, board.LogEditRefused, e.Kind, "%s: only the count of refused edits is in the settings log: %+v", why, e)
+		}
 		rows, err := h.bs.ListActivity(ctx, board.ActivityFilter{Action: board.ActCollabAction, Limit: 10})
 		require.NoError(t, err)
 		assert.Empty(t, rows, why)
@@ -182,7 +184,8 @@ func TestACollaboratorsGoalRuleChangeIsRefusedWhenAnythingIsMissing(t *testing.T
 	}
 	s, err := h.bs.GetBoardSettings(ctx, governanceBoard)
 	require.NoError(t, err)
-	assert.False(t, s.CrossTeamArtifacts)
+	assert.False(t, s.ArtifactsStored, "no cross-team switch was stored")
+	assert.False(t, s.MessagingStored, "no cross-team switch was stored")
 
 	// a stamp that is not whole is nobody, and a plain Hub guest is not a collaborator
 	noEpoch := collabReq(t, "PUT", governancePath, collabOne)
@@ -229,13 +232,15 @@ func TestTheOwnersOwnTeamRoutesStillRefuseACollaborator(t *testing.T) {
 	} {
 		w := hubCall(t, r, collabReq(t, c.method, c.path, collabOne), c.body)
 		assert.Equal(t, http.StatusForbidden, w.Code, c.path+": "+w.Body.String())
+		assert.Contains(t, w.Body.String(), "owner_only", c.path)
 	}
 	g, err := sh.bs.GetOrchGrant(context.Background(), "team")
 	require.NoError(t, err)
 	assert.False(t, g.Enabled)
 	s, err := bh.bs.GetBoardSettings(context.Background(), "team")
 	require.NoError(t, err)
-	assert.False(t, s.CrossTeamArtifacts)
+	assert.False(t, s.ArtifactsStored, "no cross-team switch was stored")
+	assert.False(t, s.MessagingStored, "no cross-team switch was stored")
 }
 
 // The lifecycle log as a collaborator reads it: the rows of an ordinary team without their notes, no row that names the Chief team, and never the Chief team's own log. The owner reads all

@@ -30,6 +30,7 @@ A owner-only GET /api/board/{project}/glossary/{id}
 A owner-only GET /api/board/{project}/goal-requests
 A owner-only GET /api/board/{project}/groups
 A owner-only GET /api/board/{project}/groups/{groupID}/members
+A owner-only GET /api/board/{project}/lifecycle-log
 A owner-only GET /api/board/{project}/messages/check
 A owner-only GET /api/board/{project}/peek
 A owner-only GET /api/board/{project}/proposals
@@ -168,7 +169,6 @@ D owner-only GET /api/artifacts/{hex64}/private
 D owner-only GET /api/artifacts/{hex64}/trust-preview
 D owner-only GET /api/away
 D owner-only GET /api/board/{project}/guide-roster
-A owner-only GET /api/board/{project}/lifecycle-log
 D owner-only GET /api/board/{project}/orchestrator-grant
 D owner-only GET /api/chief
 D owner-only GET /api/custom-models
