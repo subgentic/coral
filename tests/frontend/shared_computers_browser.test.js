@@ -35,6 +35,12 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
                 window.fetch = (u, o = {}) => {
                     const p = new URL(String(u), location.href);
                     if (p.pathname === '/api/servers') {
+                        if (window.__refreshCase) {
+                            if (o.cache === 'no-store') window.__watchReads++;
+                            else window.__computerReads++;
+                            if (window.__refreshCase === 'registry') return Promise.resolve(new Response(null, {status:503}));
+                            return json({servers: window.__refreshCase === 'removed' ? [] : [sharedRows[0]]});
+                        }
                         return json({ servers: (window.__noComputers ? [] : (window.__computers || [])).concat(sharedRows) });
                     }
                     const m = p.pathname.match(/^\\/api\\/remote\\/([^/]+)(\\/api\\/.*)$/);
@@ -42,6 +48,7 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
                         const [, srv, path] = m;
                         window.__sharedRemotePaths.push({ srv, path });
                         if (path === '/api/sessions/live') {
+                            if (window.__refreshCase === 'remote') return Promise.resolve(new Response(null, {status:503}));
                             if (srv === GRANT_ID) {
                                 return json({
                                     sessions: [
@@ -208,6 +215,30 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
                     if (queueArea === 'queues') break;
                 }
             }
+            // A recipient with one grant and no owned computers. Exercise both refresh loops.
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+            await waitFor(`document.body.textContent.includes('Shared Agent')`, 'recipient inventory');
+            await ev(`Promise.all([import(${S}+'state.js'),import(${S}+'inbox_servers.js')]).then(([m,i]) => {
+                window.__inventory = m.state; window.__sources = i.inboxSources;
+                window.__watchReads = window.__computerReads = 0;
+            })`);
+            const refresh = async mode => {
+                const before = await ev('window.__watchReads');
+                await ev(`window.__refreshCase = '${mode}'; document.dispatchEvent(new Event('visibilitychange')); true`);
+                await waitFor(`window.__watchReads > ${before}`, 'registry read for ' + mode);
+            };
+            await refresh('one');
+            await waitFor('window.__inventory.servers.length === 1 && window.__inventory.liveSessions.length === 1', 'one grant and one agent');
+            await refresh('registry');
+            assert.deepEqual(await ev('[window.__inventory.servers.length,window.__inventory.liveSessions.length]'), [1,1]);
+            await refresh('remote');
+            await waitFor('window.__inventory.servers[0]?.online === false && !window.__sources().length', 'failed remote read removes Inbox source');
+            await ev("window.switchNavTab('servers'); true");
+            await waitFor(`window.__computerReads >= 2 && /offline/i.test(document.getElementById('server-row-${GRANT_ID}')?.textContent)`, 'Computers stays offline after another registry poll', 12000);
+            await refresh('one');
+            await waitFor('window.__sources().length === 1 && window.__inventory.liveSessions.length === 1', 'remote recovers');
+            await refresh('removed');
+            await waitFor(`!window.__inventory.servers.length && !window.__inventory.liveSessions.length && !document.getElementById('server-row-${GRANT_ID}')`, 'successful empty registry revokes immediately');
         } finally {
             await Page.removeScriptToEvaluateOnNewDocument({ identifier });
         }

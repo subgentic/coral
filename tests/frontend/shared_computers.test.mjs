@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { loadShares, mergeInventory } from '../../coral-go/pkg/frontend/static/shared_computers.js';
+import { loadShares, mergeInventory, watchShares, withShares, restrictShares } from '../../coral-go/pkg/frontend/static/shared_computers.js';
 
 const dom = new JSDOM('<script id="coral-boot" type="application/json">{"mode":"cloud","sharedComputers":true}</script><main></main>', {url:'https://hub.example/'});
 globalThis.window = dom.window;
@@ -29,6 +29,10 @@ assert.deepEqual(await read([{...grant,id:[id]}]),[]);
 assert.deepEqual(await read([grant,grant]),[]);
 assert.deepEqual(await read([{...grant,owner:true}]),[]);
 const shares = await read([grant], {sessions:[{name:'Operator',server:'local'},{name:'Other',server:'nested'}]});
+for (const status of [401,403]) {
+    const refused = await loadShares(async path => path === '/api/servers' ? Response.json({servers:[grant]}) : new Response(null,{status}));
+    assert.deepEqual(refused, [], 'a refused live read revokes the affected grant');
+}
 const first = mergeInventory([],[],shares);
 assert.deepEqual(first.sessions,[{name:'Operator',server:id}]);
 assert.deepEqual(mergeInventory(first.servers,first.sessions,shares),first);
@@ -64,6 +68,10 @@ serverView.accept([grant]);
 state.servers = (await read([grant],null)).map(x=>x.server);
 assert.equal(machineState(),'offline');
 assert.deepEqual(inboxSources(),[]);
+document.dispatchEvent(new CustomEvent('coral:shared-computers'));
+serverView.accept([grant]); // the next Computers poll still reports a connected tunnel
+serverView.render();
+assert.match(host.querySelector('#server-row-' + id).textContent, /Offline/i, 'a failed remote read stays offline in Computers too');
 assert.match(personalInboxNotice('tasks'),/pro is offline/);
 const revoked = mergeInventory(first.servers,first.sessions,[]);
 assert.deepEqual(revoked,{servers:[],sessions:[]});
@@ -71,6 +79,49 @@ state.servers = revoked.servers;
 document.dispatchEvent(new CustomEvent('coral:shared-computers'));
 assert.match(host.textContent,/No computers connected yet/);
 serverView.leave();
+// Drive the actual watcher one scheduled read at a time. No owned computers.
+Object.defineProperty(document, 'hidden', {value:false, configurable:true});
+const originalFetch = globalThis.fetch, originalTimer = globalThis.setTimeout;
+let result, run, delay, scheduled;
+let inventory = {servers:[],sessions:[]};
+globalThis.setTimeout = (fn, ms) => { run = fn; delay = ms; scheduled(); };
+globalThis.fetch = async path => {
+    if (path !== '/api/servers') return Response.json([{name:'Shared Agent'}]);
+    if (result instanceof Error) throw result;
+    return result;
+};
+const tick = async (response, count, interval) => {
+    result = response;
+    const ready = new Promise(resolve => { scheduled = resolve; });
+    if (run) await run();
+    else watchShares(() => { inventory = withShares(inventory.servers,inventory.sessions); });
+    await ready;
+    assert.deepEqual([inventory.servers.length,inventory.sessions.length,delay], [count,count,interval]);
+    if (count) assert.equal(inventory.sessions[0].name,'Shared Agent');
+};
+const granted = () => Response.json({servers:[grant]});
+try {
+    await tick(granted(),1,15000);
+    await tick(new Response(null,{status:503}),1,1000);
+    await tick(granted(),1,15000);
+    await tick(new TypeError('offline'),1,1000);
+    await tick(new DOMException('timeout','TimeoutError'),1,2000);
+    for (const ms of [4000,8000,15000,15000]) await tick(new Response(null,{status:500}),1,ms);
+    await tick(Response.json({servers:[]}),0,60000);
+    // A newer Computers poll revokes the grant while the watcher is still loading.
+    result = granted();
+    const pending = run();
+    restrictShares([]);
+    await pending;
+    assert.deepEqual(inventory,{servers:[],sessions:[]}, 'late live reads cannot revive a revoked grant');
+    for (const status of [401,403]) {
+        await tick(granted(),1,15000);
+        await tick(new Response(null,{status}),0,60000);
+    }
+} finally {
+    globalThis.setTimeout = originalTimer;
+    globalThis.fetch = originalFetch;
+}
 dom.window.close();
 
 // Only a shared computer in one of the four collaborator areas gets guidance.
