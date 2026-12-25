@@ -41,7 +41,7 @@ const GONE = '/no-such-folder-for-coral-28237', GONE2 = '/another/missing/28237'
             assert.deepEqual(await recentLists(), [GONE], 'only the picked folder was asked about');
             assert.ok(!(await stored()).includes(GONE), 'and it is no longer stored');
             assert.notEqual(await ev(`document.getElementById('launch-dir').value`), GONE, 'the field does not keep a folder that is gone');
-            await ev(`document.querySelector('#launch-dir-recents button[data-dir=${JSON.stringify(EXISTS)}]').click(); true`);
+            await ev(`[...document.querySelectorAll('#launch-dir-recents button[data-dir]')].find(b => b.dataset.dir === ${JSON.stringify(EXISTS)}).click(); true`);
             await waitFor(`window.__lists.includes(${JSON.stringify(EXISTS)})`, 'the picked folder is asked about', 8000);
             await settled();
             assert.equal(await ev(`document.getElementById('launch-dir').value`), EXISTS, 'a folder that exists stays in the field');

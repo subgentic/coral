@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { coralReady } = require('./helpers/wait');
 const { safePaused } = require('./helpers/paused');
+const { ranJs } = require('./helpers/bundle_files');
 const BASE = require('./test_base').BASE;
 
 (async () => {
@@ -31,6 +32,8 @@ const BASE = require('./test_base').BASE;
             await ev(`T.render.renderLiveSessions(T.state.liveSessions); true`);
             assert.equal(requests.length, 1, width + ': one failed request until Retry');
             await ev(`document.querySelector('${host} [data-on-click="${action}"]').click(); true`);
+            // A placeholder row appears synchronously, before the retry request reaches CDP.
+            await waitFor(ranJs('team_activity.js'), width + ' counts module loaded after Retry');
             const row = '.desktop-team-row';
             await waitFor(`!!document.querySelector('${host} ${row}') && !document.querySelector('${host} [data-on-click="${action}"]')`, width + ' team row after Retry');
             assert.equal(requests.length, 2, width + ': Retry makes one request');
