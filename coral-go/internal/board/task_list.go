@@ -71,6 +71,8 @@ type TaskListItem struct {
 	CostUSD         *float64 `db:"cost_usd" json:"cost_usd,omitempty"`
 	Outcome         string   `db:"outcome" json:"outcome,omitempty"`
 	ReviewRequested bool     `db:"review_requested" json:"review_requested,omitempty"`
+	// Parked: set aside right now (a reason, and no end or one still to come), whatever its status says (task #29400): a parked task keeps its status and owner, so "in_progress" alone cannot tell it from the active one.
+	Parked bool `db:"-" json:"parked,omitempty"`
 	// ParkedReason and ParkedUntil: a parked task (park.go) holds no slot, so a list says "Waiting" for it, not "In progress" (#11659).
 	ParkedReason *string `db:"parked_reason" json:"parked_reason,omitempty"`
 	ParkedUntil  *string `db:"parked_until" json:"parked_until,omitempty"`
@@ -178,6 +180,7 @@ func (s *Store) ListTaskPage(ctx context.Context, project string, q TaskListQuer
 	s.fillListReleases(ctx, page.Tasks)
 	s.fillListPools(ctx, page.Tasks)
 	s.fillListWaitingOn(ctx, page.Tasks)
+	fillListParked(page.Tasks)
 	fillListReviewers(page.Tasks)
 	s.fillListArtifactCounts(ctx, page.Tasks)
 	if err := s.loadListBlockedBy(ctx, page.Tasks); err != nil {
@@ -576,5 +579,14 @@ func (s *Store) fillListPools(ctx context.Context, items []TaskListItem) {
 		if items[i].AssignedTo == nil || *items[i].AssignedTo == "" {
 			items[i].Pool = name[items[i].ID]
 		}
+	}
+}
+
+// fillListParked sets Parked on the items that are parked now.
+func fillListParked(items []TaskListItem) {
+	now := time.Now()
+	for i := range items {
+		t := Task{ParkedReason: items[i].ParkedReason, ParkedUntil: items[i].ParkedUntil}
+		items[i].Parked = t.Parked(now)
 	}
 }
