@@ -317,7 +317,11 @@ function saveSettings(st) {
             try { await st.rs.save(values); saved.push(...RS_KEYS); } catch (error) { failures.push(error.message); }
         }
         if (GR_KEYS.some(k => k in changes)) {
-            try { const kept = await st.gr.save(); st.view.set('gr_roster', kept); saved.push(...GR_KEYS); } catch (error) { failures.push(error.message); }
+            try { const kept = await st.gr.save(); st.view.set('gr_roster', kept); saved.push(...GR_KEYS); }
+            catch (error) {
+                if (error.rosterReloaded) st.view.accept(GR_KEYS);
+                failures.push(error.message);
+            }
         }
         if ('planning_approval' in changes && ['require_goal', ...PLAN_KEYS].every(k => !(k in changes) || saved.includes(k))) saved.push('planning_approval'); // the row is a name for those switches: it is saved when they are
         if (failures.length) throw Object.assign(new Error(failures[0]), { saved, fields: fieldErrors });

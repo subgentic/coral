@@ -41,8 +41,13 @@ const { coralReady } = require('./helpers/wait');
             if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: true, owner: false, online: true, effective_mode: window.__mode || 'launch', capabilities: window.__caps }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
             if (url.startsWith(prefix)) url = url.slice(prefix.length);
             if (window.__caps && url.endsWith('/guide-roster')) {
-                if (o.method === 'PUT') window.__puts.push(JSON.parse(o.body));
-                return Promise.resolve(Response.json(o.body ? JSON.parse(o.body) : { roster: { 'hub-user-12345678': 'Guide' } }));
+                if (o.method === 'PUT') {
+                    window.__puts.push(JSON.parse(o.body));
+                    (window.__matches ||= []).push(new Headers(o.headers).get('If-Match'));
+                    if (window.__conflict) return Promise.resolve(Response.json({ error: window.__conflict === 412 ? 'stale_revision' : 'precondition_required', revision: 'obsolete' }, {status: window.__conflict}));
+                    return Promise.resolve(Response.json({ ...JSON.parse(o.body), revision: 'saved' }));
+                }
+                return Promise.resolve(Response.json({ roster: { 'hub-user-12345678': window.__conflict ? 'Latest' + window.__conflict : 'Guide' }, revision: 'read' + (window.__conflict || '') }));
             }
             if ((o.method || 'GET') === 'GET' && /\\/api\\/board\\/[^/]+\\/(orchestrator-grant|guide-roster)$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ error: 'owner_only', code: 'owner_only' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
             if ((o.method || 'GET') === 'GET' && /\\/api\\/board\\/[^/]+\\/review-size$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ error: 'settings_unavailable', code: 'settings_unavailable' }), { status: 403, headers: { 'Content-Type': 'application/json' } }));
@@ -106,10 +111,24 @@ const { coralReady } = require('./helpers/wait');
             { roster: { 'hub-user-12345678': 'Updated' } },
         ]);
         await waitFor(`/Saved/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'saved governance');
+        assert.deepEqual(await ev('window.__matches'), ['"read"']);
+        for (const status of [412, 428]) {
+            await ev(`(() => {
+                window.__conflict = ${status};
+                const root = document.querySelector('#team-settings-workspace');
+                const name = root.querySelector('.gr-name');
+                name.value = 'Draft';
+                name.dispatchEvent(new Event('input', { bubbles: true }));
+                root.querySelector('.sv-save').click();
+            })(); true`);
+            await waitFor(`document.querySelector('#team-settings-workspace .gr-name').value === 'Latest${status}' && /reloaded/i.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'conflict reload ' + status);
+        }
+        assert.deepEqual(await ev('window.__matches'), ['"read"', '"saved"', '"read412"']);
         await ev(`window.__deny = 'hub_changes_off'; document.querySelector('#team-settings-workspace input[name=goal_requests]').click(); document.querySelector('#team-settings-workspace .sv-save').click(); true`);
         await waitFor(`/turned off on this computer/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'changes disabled');
         await ev(`window.__deny = 'owner_only'; document.querySelector('#team-settings-workspace .sv-save').click(); true`);
         await waitFor(`/linked to can do that/.test(document.querySelector('#team-settings-workspace .sv-status').textContent)`, 'access revoked');
+        assert.equal(await ev('window.__matches.length'), 3, 'refreshed roster is clean on unrelated saves');
     } catch (e) {
         console.error(e);
         process.exitCode = 1;
