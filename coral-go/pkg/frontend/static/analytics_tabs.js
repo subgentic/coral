@@ -1,4 +1,4 @@
-import { responseUpdateError } from './server_base.js';
+import { responseUpdateError, sharedAreaNotice } from './server_base.js';
 
 /* The Analytics tabs below Overview (#11222, the Operator's approved mockup): Usage (a KPI strip, one stacked bar a day by agent, team, provider or model, and the day's drill-down), Operator interaction (how often
  * the Operator steps in) and Team communication (who @mentions whom, messages a day, asks). Usage reads GET /api/token-usage/timeseries (the same read as Overview, so Hub guests have it); the other two read
@@ -122,26 +122,34 @@ document.addEventListener('coral:shared-computers', () => { for (const key of Ob
 async function load(key) {
     const m = tabs[key], seq = ++m.seq, server = machineNow(); // the computer picked on a Hub-served dashboard (this one otherwise, #15730)
     if (noComputerInCloud()) { if (machineInventoryPending()) inventoryTabs.add(key); m.status = 'nocomputer'; m.data = null; draw(key); return; } // Coral Hub's page with no computer linked: nothing is read (#19569)
+    async function handled(response) {
+        const notice = await sharedAreaNotice(response, server, 'analytics');
+        if (seq !== m.seq) return true;
+        if (!notice) return false;
+        m.status = 'error'; m.update = notice; m.data = null;
+        draw(key);
+        return true;
+    }
     m.status = m.data ? 'ok' : 'loading'; m.stale = false; m.update = ''; m.readFor = P.periodSig() + '|' + pageTeam();
     try {
         if (key === 'usage') {
             const u = usageSpan(), since = new Date(Date.parse(u.anchor + 'T00:00:00Z') - (2 * u.rows - 1) * u.step * 86400000).toISOString(), until = new Date(Date.parse(u.anchor + 'T00:00:00Z') + u.step * 86400000).toISOString();
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             const r = await readFrom(server, `/api/token-usage/timeseries?since=${encodeURIComponent(since)}${u.custom ? `&until=${encodeURIComponent(until)}` : ''}&interval=${u.step === 7 ? '1w' : '1d'}&group_by=${encodeURIComponent(m.group)}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`); // the range's days and as many before (the change), a row a day or, past 92 days, a week
-            if (seq !== m.seq) return;
+            if (await handled(r)) return;
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             const data = await r.json(); if (seq !== m.seq) return; m.data = data.buckets || []; m.span = u; m.status = 'ok'; m.day = -1; m.turns = null;
         } else if (key === 'tasks') {
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             const r = await serverFetch(server, `/api/analytics/tasks?${rangeParam()}&group_by=${encodeURIComponent(m.group)}${m.reviews ? '&reviews=1' : ''}${pageTeam() ? `&team=${encodeURIComponent(pageTeam())}` : ''}`);
-            if (seq !== m.seq) return;
+            if (await handled(r)) return;
             if (r.status === 401 || r.status === 403 || r.status === 404) { m.status = 'guest'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             const data = await r.json(); if (seq !== m.seq) return; m.data = data; m.status = 'ok';
         } else if (key === RQ) {
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             const r = await serverFetch(server, `/api/analytics/resource-queue?${daysParam()}`);
-            if (seq !== m.seq) return;
+            if (await handled(r)) return;
             if (r.status === 401 || r.status === 403 || r.status === 404) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             const data = await r.json(); if (seq !== m.seq) return; m.data = data; m.status = 'ok';
@@ -149,7 +157,7 @@ async function load(key) {
             const team = pageTeam() ? splitKey(pageTeam()).name : ''; // the page bar's team, or every team
             if (!machineOnline(server)) { m.status = 'offline'; m.data = null; draw(key); return; }
             const r = await serverFetch(server, `/api/analytics/inbox-vs-chat?${daysParam()}${team ? `&team=${encodeURIComponent(team)}` : ''}`);
-            if (seq !== m.seq) return;
+            if (await handled(r)) return;
             if (r.status === 401 || r.status === 403 || (r.status === 404 && server !== 'local')) { m.status = server === 'local' ? 'guest' : 'refused'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));
             const data = await r.json(); if (seq !== m.seq) return; m.data = data; m.status = 'ok';
@@ -163,7 +171,7 @@ async function load(key) {
             if (!m.team) { m.status = 'noteam'; m.data = null; draw(key); return; }
             const { name } = splitKey(m.team);
             const r = await serverFetch(server, `/api/analytics/activity?team=${encodeURIComponent(name)}&${rangeParam(true)}`);
-            if (seq !== m.seq) return;
+            if (await handled(r)) return;
             if (r.status === 404 && isCloud()) { m.status = 'hubclosed'; m.data = null; draw(key); return; } // the Hub has no route for it yet: the owner is not a guest (coral-hub #258866)
             if (r.status === 401 || r.status === 403) { m.status = 'guest'; m.data = null; draw(key); return; }
             if (!r.ok) throw await responseUpdateError(r, server) || new Error(String(r.status));

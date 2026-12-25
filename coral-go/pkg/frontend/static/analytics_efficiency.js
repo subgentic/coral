@@ -5,7 +5,7 @@
  * are written by agents. Lazy: cost_dashboard.js imports it. */
 import { importOnce } from './import_once.js';
 import { browserLocal } from './safe_storage.js';
-import { serverFetch, isCloud } from './server_base.js';
+import { serverFetch, isCloud, sharedAreaNotice } from './server_base.js';
 
 const { dataTable, el } = await importOnce('./data_table.js'); // the shared table
 const { fmtTokens, fmtDur } = await importOnce('./analytics_spend.js'); // a figure as a person reads it
@@ -81,7 +81,7 @@ async function read(cfg, group, signal) {
     if (isCloud() && server === 'local') throw new Error('Coral Hub has no computer of its own to read'); // never a same-origin read in cloud (#19591)
     const team = document.getElementById('cost-team')?.value || '', tq = team ? `&team=${encodeURIComponent(team)}` : '', rq = P.rangeQuery((d, k) => PRESET[k] || null, P.fromSig(range)); // the page bar's Team select (#21111) and Period (task #24395)
     const r = server === 'local' ? await fetch(`/api/analytics/efficiency?metric=${cfg.metric}&group_by=${encodeURIComponent(group)}&${rq}${tq}`, { signal }) : await serverFetch(server, `/api/analytics/efficiency?metric=${cfg.metric}&group_by=${encodeURIComponent(group)}&${rq}${tq}`, { signal });
-    if (!r.ok) throw new Error(server === 'local' ? `Could not load the comparison (${r.status}).` : `${machineLabel(server)} would not give its comparison (${r.status}): it may be an older Coral that needs an update.`);
+    if (!r.ok) throw new Error(await sharedAreaNotice(r, server, 'analytics') || (server === 'local' ? `Could not load the comparison (${r.status}).` : `${machineLabel(server)} would not give its comparison (${r.status}): it may be an older Coral that needs an update.`));
     const d = await r.json();
     if (!d || !Array.isArray(d.groups) || d.groups.some(g => !g || typeof g.label !== 'string')) throw new Error('Could not load the comparison: unexpected answer.');
     return d;

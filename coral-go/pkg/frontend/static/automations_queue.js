@@ -1,4 +1,4 @@
-import { responseUpdateError } from './server_base.js';
+import { sharedAreaNotice, responseUpdateError } from './server_base.js';
 const { numbered } = await importOnce('./goal_task_words.js');
 /* Who sees Move and Kick (#13651, the Orchestrator's ruling): the Queue folder is local-only (its routes are never reached through the Hub), so its one viewer is the Operator, who is always a manager. There is no
  * up-front permission check; the server still decides, and a 403 (anything else asking) takes the buttons away for good.
@@ -66,9 +66,10 @@ export async function refreshQueue() {
             try { r = asked === 'local' ? await fetch('/api/resources') : await serverFetch(asked, '/api/resources', { cache: 'no-store' }); } catch { r = null; }
             if (asked !== machine) return; // another computer was chosen while this read was out
             if (!r || !r.ok) { // said, not left on 'Reading the queue.' (#13871); a linked computer that does not answer keeps its last queue, said as such (#16030)
+                const notice = await sharedAreaNotice(r, asked, 'resources');
                 const update = r?.status === 409 ? await responseUpdateError(r, asked) : null;
                 if (asked !== machine) return;
-                unavailable = update?.message || (asked === 'local' ? (r ? `The queue could not be read from this computer (HTTP ${r.status}).` : '') : !r ? 'Not answering.' : r.status === 403 || r.status === 404 ? 'Does not share its queue with the hub.' : `The queue could not be read from this computer (HTTP ${r.status}).`);
+                unavailable = notice || update?.message || (asked === 'local' ? (r ? `The queue could not be read from this computer (HTTP ${r.status}).` : '') : !r ? 'Not answering.' : r.status === 403 || r.status === 404 ? 'Does not share its queue with the hub.' : `The queue could not be read from this computer (HTTP ${r.status}).`);
                 if (was !== unavailable) emit();
                 return;
             }

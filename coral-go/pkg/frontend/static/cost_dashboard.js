@@ -1,4 +1,4 @@
-import { responseUpdateError } from './server_base.js';
+import { responseUpdateError, sharedAreaNotice } from './server_base.js';
 
 import { openTask } from './task_navigation.js';
 /* Token Usage Dashboard — token usage and cost UI */
@@ -542,13 +542,15 @@ async function _readCostDashboard({ force = false } = {}) {
         ]);
 
         if (readServer !== machineNow()) return;
-        if (isCloud()) { const grantee = !!summaryResp && summaryResp.status === 403; _ownerOnly(grantee); if (grantee) return; }
-        const updateErrors = (await Promise.all([summaryResp, tsResp, teamResp, branchResp].filter(Boolean).map(r => responseUpdateError(r, readServer)))).filter(Boolean);
+        const notice = await sharedAreaNotice(summaryResp, readServer, 'analytics');
         if (readServer !== machineNow()) return;
         document.getElementById('cost-update-required')?.remove();
-        if (updateErrors.length) {
+        if (isCloud()) { const grantee = !notice && !!summaryResp && summaryResp.status === 403; _ownerOnly(grantee); if (grantee) return; }
+        const updateErrors = (await Promise.all([summaryResp, tsResp, teamResp, branchResp].filter(Boolean).map(r => responseUpdateError(r, readServer)))).filter(Boolean);
+        if (readServer !== machineNow()) return;
+        if (notice || updateErrors.length) {
             const line = document.createElement('p'); line.id = 'cost-update-required'; line.className = 'cost-note'; line.setAttribute('role', 'status');
-            line.textContent = [...new Set(updateErrors.map(e => e.message))].join('. ');
+            line.textContent = notice || [...new Set(updateErrors.map(e => e.message))].join('. ');
             document.querySelector('#cost-page .cost-header')?.after(line);
         }
         if (summaryResp && summaryResp.ok) {

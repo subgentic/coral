@@ -52,6 +52,10 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
                             }
                             return json({ sessions: [] });
                         }
+                        const area = path === '/api/resources' ? (window.__queueArea || 'resources') : path === '/api/scheduled/jobs' ? 'automations' : path.startsWith('/api/token-usage') ? 'analytics' : '';
+                        if (area && window.__refusal) {
+                            return Promise.resolve(Response.json(window.__refusal === 403 ? { code: 'collab_area_off', area } : { error: 'unavailable' }, { status: window.__refusal }));
+                        }
                         if (path === '/api/skills') return json({ skills: [{ id: 's1', name: 'deploy-helper', description: 'Shared skill', status: 'approved', version: '1.0.0' }] });
                         if (path === '/api/resources') return json({ resources: [{ name: 'mini', slots: 2, active: [], queue: [] }] });
                         if (path === '/api/scheduled/jobs') return json({ jobs: [{ id: 'j1', name: 'Nightly build', cron_expr: '0 2 * * *', enabled: true }] });
@@ -192,6 +196,18 @@ const VIEW_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
             assert.deepEqual(inboxOnly, [GRANT_ID, VIEW_ID], 'recipient-only: Inbox sources include shared computers without any owned computer');
             assert.deepEqual(await ev(`window.__sharedForbiddenCalls`), [], 'recipient-only: zero owner-only API calls');
             assert.deepEqual(await ev(`window.__cspViolations`), [], 'recipient-only: zero CSP violations');
+            for (const [status, queueArea] of [[404, 'resources'], [403, 'resources'], [403, 'queues']]) {
+                await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
+                await coralReady(ev, 'startup', 'settings');
+                await waitFor(`document.body.textContent.includes('Shared Agent')`, 'shared inventory');
+                await ev(`window.__queueArea = '${queueArea}'; window.__refusal = ${status}`);
+                for (const [tab, selector, area] of [['queue', '.queue-tab-note', queueArea === 'queues' ? 'Queues' : 'Resources'], ['automations', '#scheduler-detail', 'Automations'], ['tokens', '#cost-update-required', 'Analytics']]) {
+                    await ev(`window.switchNavTab('${tab}'); true`);
+                    const expected = status === 403 ? 'The owner turned off ' + area : 'If this computer runs Coral earlier than v2.2.5';
+                    await waitFor(`[...document.querySelectorAll('${selector}')].some(n => n.getClientRects().length && n.textContent.includes('${expected}'))`, area + ' guidance for ' + status, 8000);
+                    if (queueArea === 'queues') break;
+                }
+            }
         } finally {
             await Page.removeScriptToEvaluateOnNewDocument({ identifier });
         }
