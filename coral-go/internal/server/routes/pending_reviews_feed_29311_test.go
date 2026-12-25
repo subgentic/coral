@@ -411,12 +411,10 @@ func TestTheBackgroundFeedFailsClosedOnTheEnrolment(t *testing.T) {
 func TestTheBackgroundFeedOfAnAddedHubLinkIsGivenNothing(t *testing.T) {
 	withLabel(t, prOwner, nil)
 	prRecord(t, tunnel.OwnerKindPersonal, "", nil)
-	old := routekit.HubLinkAdded
-	t.Cleanup(func() { routekit.HubLinkAdded = old })
-	routekit.HubLinkAdded = func(context.Context) bool { return true }
-	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)))
-	routekit.HubLinkAdded = func(context.Context) bool { return false }
-	assert.True(t, pendingReviewsOwner(backgroundFeedReq(t)))
+	r := backgroundFeedReq(t)
+	assert.False(t, pendingReviewsBackgroundFeed(r, func(context.Context) bool { return true }), "the connector's link is an added one")
+	assert.True(t, pendingReviewsBackgroundFeed(r, func(context.Context) bool { return false }), "the link this computer is enrolled to")
+	assert.True(t, pendingReviewsOwner(r), "and the gate itself asks routekit.ViaAddedLink, which says no here")
 }
 
 // Nothing but pendingReviewsOwner reads the mark: the header's name is in this package's code once, in the gate.
