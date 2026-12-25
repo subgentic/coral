@@ -240,6 +240,7 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 
 	// no owner was seen on any of these dials: with the label gone, this computer's own "who would Confirm owner trust" answer names nobody (the relink candidate is every Hub user
 	// stamped as the owner in the last hour)
+	r.srv.cloudHandler.SetLinkedCheck(func() bool { return true })
 	res := call(r.srv.Router(), "GET", "/api/cloud/owner-label", "", map[string]string{"Content-Type": "application/json"})
 	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
 	var label struct {
@@ -253,6 +254,13 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 	assert.Empty(t, label.Candidate, "no relink candidate: the owner feed recorded no one as the owner")
 	assert.Empty(t, label.SeenAt)
 	assert.False(t, label.Several)
+	// the same question does name a Hub user once one request is stamped as the owner's (so the empty answer above says something)
+	stamped := map[string]string{tunnel.ViaHeader: cloud.ViaSecret(), tunnel.HubRoleHeader: "owner", tunnel.HubUserHeader: owner, "Content-Type": "application/json"}
+	call(r.srv.Router(), "GET", "/api/settings/prompt-inspection?board=team", "", stamped)
+	res = call(r.srv.Router(), "GET", "/api/cloud/owner-label", "", map[string]string{"Content-Type": "application/json"})
+	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
+	require.NoError(t, json.Unmarshal(res.Body.Bytes(), &label), res.Body.String())
+	assert.Equal(t, owner, label.Candidate, "an owner-stamped request is a candidate: %s", res.Body.String())
 
 	// a change now reaches the owner feed and none of the others
 	require.NoError(t, bs.SetArtifactTags(ctx, "team-b", strings.Repeat("ab", 32), []string{"for review"}))
