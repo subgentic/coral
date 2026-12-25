@@ -12,6 +12,8 @@ const LABEL = /^hub-user-[0-9a-f]{8}$/;
 
 /** Makes the group for one team. */
 export function createGuideRoster(team) {
+    let revision = '';
+    const revisionOf = j => typeof j?.revision === 'string' ? j.revision : '';
     let rows = [];       // [label, name], in the order shown
     let slot = null, listEl = null, addInput = null, say = null;
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -59,9 +61,11 @@ export function createGuideRoster(team) {
         fields: () => [{ key: 'gr_roster', type: 'custom', label: 'Guide names', wide: true, help: 'A guide is someone you invited from Coral Hub. Paste their Coral Hub label (hub-user- and eight characters, shown in Coral Hub), then type the name agents should see on their messages. Until you name them, agents see the label.', render }],
         /** Reads the roster. Resolves to the values, or `values: null` with the reason when the server does not give it to this page (the group is then removed). */
         async load() {
-            const r = await boardFetch(team, '/guide-roster').catch(() => null);
+            const r = await boardFetch(team, '/guide-roster', { cache: 'no-store' }).catch(() => null);
             if (!r || !r.ok) return { refusal: r ? await refusalOf(r, answeredLocally(team)) : 'Unavailable', values: null };
-            const j = await r.json().catch(() => ({}));
+            const j = await r.json().catch(() => null);
+            if (!j || typeof j !== 'object') return { refusal: 'Unavailable', values: null };
+            revision = revisionOf(j);
             rows = Object.entries(j.roster || {}).map(([l, n]) => [l, String(n)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
             setGuideRoster(team, j.roster || {}); // the Board names a guide's posts by it
             draw();
@@ -70,12 +74,21 @@ export function createGuideRoster(team) {
         /** Saves the roster whole (the route takes it whole) and shows what the server kept. */
         async save() {
             const roster = Object.fromEntries(rows.filter(([, n]) => n.trim()).map(([l, n]) => [l, n.trim()]));
-            const r = await boardFetch(team, '/guide-roster', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ roster }) });
+            const headers = { 'Content-Type': 'application/json' };
+            if (revision) headers['If-Match'] = `"${revision}"`;
+            const r = await boardFetch(team, '/guide-roster', { method: 'PUT', headers, body: JSON.stringify({ roster }) });
+            if (r.status === 412 || r.status === 428) {
+                // Never retry the old draft with a newer revision. Read both together.
+                const latest = await this.load();
+                if (!latest.values) throw new Error('Could not refresh the guide roster. Reload Team Settings before trying again.');
+                throw Object.assign(new Error('Guide roster conflict. The latest roster was reloaded. Review it and reapply your changes.'), { rosterReloaded: true });
+            }
             if (!r.ok) {
                 const j = await r.json().catch(() => ({}));
                 throw new Error(await reasonOf(j, refusalText(r.status, j, answeredLocally(team)))); // a code in j.error is never shown as it is (#28946)
             }
             const j = await r.json().catch(() => ({ roster }));
+            revision = revisionOf(j);
             rows = Object.entries(j.roster || roster).map(([l, n]) => [l, String(n)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
             setGuideRoster(team, j.roster || roster);
             draw();
