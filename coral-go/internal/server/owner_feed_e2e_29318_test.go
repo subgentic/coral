@@ -240,17 +240,15 @@ func TestRealConnectorOwnerFeedCarriesPendingReviewsAndNoOtherDialDoes(t *testin
 
 	// no owner was seen on any of these dials: with the label gone, this computer's own "who would Confirm owner trust" answer names nobody (the relink candidate is every Hub user
 	// stamped as the owner in the last hour)
-	res, err := http.Get(local.URL + "/api/cloud/owner-label")
-	require.NoError(t, err)
-	defer res.Body.Close()
-	require.Equal(t, http.StatusOK, res.StatusCode)
+	res := call(r.srv.Router(), "GET", "/api/cloud/owner-label", "", map[string]string{"Content-Type": "application/json"})
+	require.Equal(t, http.StatusOK, res.Code, res.Body.String())
 	var label struct {
 		LabelMissing bool   `json:"label_missing"`
 		Candidate    string `json:"candidate"`
 		SeenAt       string `json:"candidate_seen_at"`
 		Several      bool   `json:"several"`
 	}
-	require.NoError(t, json.NewDecoder(res.Body).Decode(&label))
+	require.NoError(t, json.Unmarshal(res.Body.Bytes(), &label), res.Body.String())
 	require.True(t, label.LabelMissing, "the candidate is shown only while no label is recorded")
 	assert.Empty(t, label.Candidate, "no relink candidate: the owner feed recorded no one as the owner")
 	assert.Empty(t, label.SeenAt)
