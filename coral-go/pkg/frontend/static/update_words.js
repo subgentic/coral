@@ -5,3 +5,4 @@ export const HUB_RELAUNCH_OFF_AT_LAUNCH = 'Off until the next start: this Coral 
 export const HUB_RELAUNCH_OFF_TOAST_AT_LAUNCH = 'Saved. Coral Hub may not relaunch Coral until the next start: --allow-hub-update or CORAL_ALLOW_HUB_UPDATE turns it on again then.';
 export const HUB_RELAUNCH_OFF = 'Off: updates install only when someone at this computer chooses to.';
 export const HUB_RELAUNCH_WINDOWS = 'Not on Windows: installing an update needs someone at this computer to approve it, so Coral Hub cannot do it. Use Install update here.';
+export const HUB_RELAUNCH_COLLAB_NOTE = 'When on, collaborators with Launch access on Coral Hub inherit remote update permission (updates and restarts Coral only; tmux agents keep running, non-tmux agents stop; does not reboot the computer).';

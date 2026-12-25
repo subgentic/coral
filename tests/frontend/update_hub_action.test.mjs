@@ -38,8 +38,34 @@ assert.match(A.reasonText('relink_needed'), /Link it to Coral Hub again/);
 // the requests: the status of a computer behind the hub goes through its proxy, the check is a POST with no body
 const sent = [];
 globalThis.fetch = async (url, o = {}) => { sent.push([String(url), (o.method || 'GET'), o.body]); return Response.json({ hub_state: 'staged', enabled: true, state: 'staged', staged: { version: '1.4.131', verified: true }, relaunch: { available: true } }, { status: o.method === 'POST' ? 202 : 200 }); };
-const s = await A.fetchUpdateStatusOf('box-2');
+const { status: s } = await A.fetchUpdateStatusChecked('box-2');
 assert.equal(s.hubState, 'staged'); assert.equal(sent[0][0], '/api/remote/box-2/api/system/update');
 const r = await A.requestHubCheck('box-2');
 assert.equal(r.ok, true); assert.deepEqual(sent[1], ['/api/remote/box-2/api/system/update/check-hub', 'POST', undefined], 'one POST, no body, no query');
+
+// Slice B (#29425): closed refusal surfacing on status reads, hub checks, and relaunch (revoked grant, stale ack, mode_too_low, hub_relaunch_off, Windows local approval)
+for (const code of ['revoked', 'collab_revoked', 'access_revoked']) {
+    assert.match(A.reasonText(code), /revoked or is no longer allowed/i, `${code} gets closed revocation text`);
+}
+assert.match(A.reasonText('stale_ack'), /expired or your access changed/i);
+assert.match(A.reasonText('owner_only'), /owner.*Launch access/i);
+assert.match(A.reasonText('local_approval_needed'), /Windows.*approve/i);
+globalThis.fetch = async () => Response.json({ error: '<script>pwn</script>' }, { status: 403 });
+const statusRevoked = await A.fetchUpdateStatusChecked('box-2');
+assert.equal(statusRevoked.status, null);
+assert.equal(statusRevoked.code, 'access_revoked', '403 status read without code falls back to closed access_revoked');
+assert.ok(!/<script>/.test(A.reasonText(statusRevoked.code)), 'raw server error text never echoed');
+const checkRevoked = await A.requestHubCheck('box-2');
+assert.equal(checkRevoked.ok, false);
+assert.equal(checkRevoked.code, 'access_revoked', '403 check-hub without code falls back to closed access_revoked');
+const relaunchRevoked = await A.requestRelaunch('ack-1', { server: 'box-2' });
+assert.equal(relaunchRevoked.ok, false);
+assert.equal(relaunchRevoked.code, 'access_revoked', '403 relaunch without code falls back to closed access_revoked');
+globalThis.fetch = async () => Response.json({ reason: 'mode_too_low' }, { status: 403 });
+assert.equal((await A.fetchUpdateStatusChecked('box-2')).code, 'mode_too_low', '403 status read preserves closed reason');
+assert.equal((await A.requestHubCheck('box-2')).code, 'mode_too_low', '403 check-hub reads reason field too');
+globalThis.fetch = async () => Response.json({}, { status: 404 });
+assert.equal((await A.fetchUpdateStatusChecked('box-2')).code, '', '404 status read leaves code empty for generic fallback');
+globalThis.fetch = async () => Response.json({ code: 'stale_ack' }, { status: 409 });
+assert.equal((await A.requestRelaunch('ack-1', { server: 'box-2' })).code, 'stale_ack');
 console.log('update_hub_action: ok');

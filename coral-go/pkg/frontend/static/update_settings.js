@@ -11,7 +11,7 @@ import { isCloud } from './server_base.js';
 import { mountSettingsView } from './settings_view.js';
 import { el as mk } from './dom_el.js'; // the pane's rows (a startup module: the Settings rows draw from it)
 const { actName, releaseNotesUrl, RELEASES_REPO, ageTier, canStart, installsLocally, notAvailable, reasonText, notReadyText, foundText, fetchHubRelaunch, hubRelaunchSetAtLaunch, requestCheckNow, checkingWords, checkAnswerToast, savePrefs, saveChannel, saveAutoInstall, serverHas } = await importOnce('./update_api.js');
-const { HUB_RELAUNCH_ON, HUB_RELAUNCH_OFF, HUB_RELAUNCH_WINDOWS, HUB_RELAUNCH_AT_LAUNCH, HUB_RELAUNCH_OFF_AT_LAUNCH } = await importOnce('./update_words.js');
+const { HUB_RELAUNCH_ON, HUB_RELAUNCH_OFF, HUB_RELAUNCH_WINDOWS, HUB_RELAUNCH_AT_LAUNCH, HUB_RELAUNCH_OFF_AT_LAUNCH, HUB_RELAUNCH_COLLAB_NOTE } = await importOnce('./update_words.js');
 const { failureNotice, getUpdateStatus, refreshUpdateStatus, relaunchOffered } = await importOnce('./update_ui.js');
 const { rememberAutosave } = await importOnce('./settings_autosave.js');
 
@@ -230,7 +230,7 @@ export async function showUpdatesPane() {
                 if (windowsInstall(s)) return;
                 const go = mk('button', 'btn btn-small settings-section-link', 'Change in Coral Hub and remote access'); go.type = 'button';
                 go.addEventListener('click', () => window.showSettingsModal && window.showSettingsModal('network'));
-                slot.append(go);
+                slot.append(go, mk('p', 'settings-hint sv-help update-hub-collab-note', HUB_RELAUNCH_COLLAB_NOTE));
             },
         });
     }

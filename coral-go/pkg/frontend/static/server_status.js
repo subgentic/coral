@@ -7,7 +7,7 @@
 
 import { state } from './state.js';
 import { MORE_DOTS_SVG, escapeHtml } from './html_escape.js';
-import { LOCAL_SERVER, normServer, isHub, keyLabel, splitKey, isCloud, personalInboxAllowed } from './server_base.js';
+import { LOCAL_SERVER, normServer, isHub, keyLabel, splitKey, isCloud, personalInboxAllowed, sharedComputersOn } from './server_base.js';
 import { launchBlockReason } from './launch_server.js';
 import { OUTCOME_UNKNOWN_LINE, isOutcomeUnknown } from './outcome_unknown.js';
 /** What the list of remote computers says on a Coral that is not a hub (its route answers 404): the Computers page shows nothing for it, not a red error (#11400). */
@@ -115,6 +115,27 @@ export function updateBadgeHtml(e) {
 export function serverVersion(e) {
     const v = e && (e.coral_version || e.version);
     return typeof v === 'string' ? v.trim() : '';
+}
+
+export const COLLAB_UPDATE_CAP = 'server_collab_update/1';
+
+/** True only when the computer's advertised capabilities array includes `cap` (fail-closed on missing or malformed lists).
+ *  Prefers the authoritative registry row `server` when it carries a capabilities array; falls back to `live` otherwise. */
+export function serverHasCapability(server, cap, live = null) {
+    const caps = Array.isArray(server?.capabilities) ? server.capabilities
+        : Array.isArray(live?.capabilities) ? live.capabilities
+        : null;
+    return !!caps && caps.every(c => typeof c === 'string') && caps.includes(cap);
+}
+
+/** True when a shared non-owner computer (`owner !== true`, `shared === true`) is eligible for remote Update controls:
+ *  sharedComputers feature flag on, online, effective grant is `launch` (never `view` or `interact`), and computer advertises `server_collab_update/1`. */
+export function sharedCollabUpdateAllowed(server, live = null, { sharedOn = sharedComputersOn(), effective = '' } = {}) {
+    if (sharedOn !== true || !server || server.shared !== true || server.owner === true || live?.owner === true) return false;
+    if (server.online !== true || live?.online === false) return false;
+    const mode = effective || server.effective_mode || live?.effective_mode || '';
+    if (mode !== 'launch') return false;
+    return serverHasCapability(server, COLLAB_UPDATE_CAP, live);
 }
 
 /** Multi-line hover text for a server: status, address, agent count, last seen. */

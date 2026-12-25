@@ -22,7 +22,7 @@ const { heldByPerson, drawnMarkup, pollMark } = await importOnce('./poll_hold.js
 import { rememberFocus } from './dom_morph.js';
 import { importOnce } from './import_once.js';
 import { h } from './cloud.js';
-import { formatLastSeen, updateNotice, RELEASES_URL, DOWNLOAD_URL, serverVersion, serverAgentCount, belowMinimumText } from './server_status.js';
+import { formatLastSeen, updateNotice, RELEASES_URL, DOWNLOAD_URL, serverVersion, serverAgentCount, belowMinimumText, sharedCollabUpdateAllowed } from './server_status.js';
 import { accessChanged } from './hub_access.js';
 import { state } from './state.js';
 const { joinGuidance } = await importOnce('./hub_join_words.js');
@@ -96,7 +96,8 @@ export const serverView = {
         });
         syncComputers();
         if (before) for (const s of servers) { const was = before.get(s.id); if (was !== undefined && was !== (s.online === true)) announceNotice(`${s.label || 'A computer'} is ${s.online === true ? 'online' : 'offline'}`); }
-        loaded = true; loadError = ''; syncRelaunchReads(registered, render);
+        loaded = true; loadError = '';
+        syncRelaunchReads(registered.concat(sharedRows.filter(s => sharedCollabUpdateAllowed(s, liveOf(s), { effective: effectiveOf(s) }))), render);
         refreshPending().then(changed => { if (changed) render(); }).catch(() => {}); // approved computers that have not connected yet (#11463 F2)
     },
     fail(error, status) {
@@ -139,13 +140,17 @@ async function startUpdate(id, button) {
     button.disabled = true;
     try {
         const A = await importOnce('./update_api.js'), { showToast } = await importOnce('./utils.js');
-        let s = await A.fetchUpdateStatusOf(id), act = A.hubUpdateAction(s);
+        let res = await A.fetchUpdateStatusChecked(id);
+        if (!res.status && res.code) { showToast(A.reasonText(res.code)); return; }
+        let s = res.status, act = A.hubUpdateAction(s);
         if (act.kind === 'check') {
             const r = await A.requestHubCheck(id);
             if (!r.ok && r.code !== 'busy' && r.code !== 'too_soon') { showToast(A.reasonText(r.code)); return; }
             for (let i = 0; i < 18; i++) { // the check runs on that computer: looked at again every 5 s, for 90 s
                 await new Promise(res => setTimeout(res, 5000)); // sleep-ok: the computer's own check takes as long as it takes
-                s = await A.fetchUpdateStatusOf(id); act = A.hubUpdateAction(s);
+                res = await A.fetchUpdateStatusChecked(id);
+                if (!res.status && res.code) { showToast(A.reasonText(res.code)); return; }
+                s = res.status; act = A.hubUpdateAction(s);
                 if (act.kind !== 'wait' && !(act.kind === 'check' && i < 17 && s && s.hubState === 'not_checked')) break;
             }
             if (act.kind === 'check') act = { kind: 'hint', text: 'That computer found no update to install.' };
@@ -172,7 +177,11 @@ function updateBadge(e, id) {
 
 const updating = new Set();
 function listUpdate(s, live) {
-    if (s.shared || s.owner === false || live?.owner === false || s.online !== true || effectiveOf(s) !== 'launch') return updateMark(live);
+    const eff = effectiveOf(s);
+    const allowed = isShared(s)
+        ? sharedCollabUpdateAllowed(s, live, { effective: eff })
+        : (s.owner !== false && live?.owner !== false && s.online === true && eff === 'launch');
+    if (!allowed) return updateMark(live);
     const button = updateBadge(live, s.id);
     if (button && s.label) button.setAttribute('aria-label', button.getAttribute('aria-label') + ' (' + s.label + ')');
     return button;
@@ -357,7 +366,8 @@ const startFor = s => computerStart(s, (tag, cls, text) => h(tag, { className: c
 function machinePage(s) {
     const live = liveOf(s), online = s.online === true, isBusy = busy.has(s.id);
     const helpId = `${rowId(s.id)}-access-help`;
-    const upd = (s.shared || s.owner === false || live?.owner === false) ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
+    const collabUpdate = isShared(s) && sharedCollabUpdateAllowed(s, live, { effective: effectiveOf(s) });
+    const upd = collabUpdate ? updateBadge(live, s.id) : (s.shared || s.owner === false || live?.owner === false) ? updateMark(live) : updateBadge(live, s.id), version = serverVersion(live);
     const n = needsCount(s);
     const fact = (label, ...value) => [h('dt', { text: label }), h('dd', {}, ...value)];
     const page = h('section', { className: 'servers-page cs-page', id: rowId(s.id), tabindex: '-1', 'data-id': s.id, 'aria-labelledby': 'cs-page-name' },
