@@ -151,14 +151,18 @@ A diff where only the reviews changed: one of the two was decided, then the last
 
 ### People invited to a server: goal rules and the lifecycle log (`server_collab_governance/1`)
 
-A Coral that lists `server_collab_governance/1` in `Hello.Capabilities` serves a server collaborator (the stream's `server_collab_id` and `collab_epoch`) on two more things. A Coral without it answers both `403 owner_only`, so offer them to a collaborator only where the capability is listed. There is no switch of its own on the computer: a collaborator the owner gave Launch has them, under the limits the computer already has.
+A Coral that lists `server_collab_governance/1` in `Hello.Capabilities` serves a server collaborator (the stream's `server_collab_id` and `collab_epoch`) on three more things. A Coral without it answers each `403 owner_only`, so offer them to a collaborator only where the capability is listed. There is no switch of its own on the computer: a collaborator the owner gave Launch has them, under the limits the computer already has.
 
 1. **The two goal rules.** `PUT /api/board/{project}/settings` with `require_goal` or `goal_requests` (Launch). The body may also carry the settings a collaborator could already change. A body that names any `cross_team_*` setting is refused whole, `403 owner_only`.
    - The computer's own lock applies as it does to the owner through the Hub: `403 hub_changes_off` when "Coral Hub may change cross-team settings" is off or cannot be read, and `429 hub_switch_rate_limited` over the limit.
    - The change is recorded as the collaborator's: `collab:<id>` in the team's settings log and in the Operator-actions row, a `collab_action` row (`team_rules`) in the owner's Activity, and a notice on the team's board that says a server collaborator, not the Operator, made it.
 2. **The lifecycle log.** `GET /api/board/{project}/lifecycle-log` (Launch): what agents did to the team's agents. A collaborator gets every row without its `note`, no row that names the owner's Chief team, and `403 owner_only` for the Chief team's own log. When the computer cannot read which team is Chief's, a collaborator gets `403 owner_only`.
 
-What stays the owner's own, with this capability too: the four `/cross-team/` switch routes, `/orchestrator-grant`, `/guide-roster`, `/keep-full-access`, a file's `/private` and `/comments/lock`, and writing a working-mode preset (a preset is text for agents and has no author yet).
+3. **The guides' names.** `GET` and `PUT /api/board/{project}/guide-roster` (Launch): which name a team's agents read for each guide. The roster gives nobody access; a guide reaches a team by their own grant on the Hub.
+   - The checks of the list are the owner's: the whole roster in one `PUT`, at most 20 entries, a label of the form `hub-user-<8 hex>`, no `@`, link or address in a name; anything else is `400`.
+   - A change is told to the team's Orchestrator with the old and new names, as the change of a server collaborator and not of the Operator (`collab:<id>`), and is a `collab_action` row (`guide_roster`) in the owner's Activity.
+
+What stays the owner's own, with this capability too: the four `/cross-team/` switch routes, `/orchestrator-grant`, `/keep-full-access`, a file's `/private` and `/comments/lock`, and writing a working-mode preset (a preset is text for agents and has no author yet).
 
 Revocation is the stream's: a request with an epoch below the collaborator's floor never reaches the computer.
 

@@ -101,7 +101,9 @@ var collabDeniedPrefixes = []string{
 }
 
 // "/lifecycle-log" is NOT here since "server_collab_governance/1" (task #29428): a read, stamped so that the handler can leave out what is not a collaborator's to read.
-var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
+// "/guide-roster" is NOT here either (task #29451, same capability): the names a team's agents read for its guides grant nobody anything, and a collaborator's change of them is told and
+// recorded under their own id.
+var collabDeniedParts = []string{"/orchestrator-grant", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
 	// "/working-mode/presets" is NOT here (task #29372, Security's #29370 finding 6): a preset is instruction text for agents with no author on it, the owner's alone, and the handler says so. The one preset
 	// route a guest reaches is POST at Interact (an OwnerSees route); a collaborator on it is stamped so that refuseCollabInstructions answers 403 owner_only. Unstamped, a collaborator was downgraded to an
 	// ordinary Hub guest and that refusal never ran. The other preset routes (the PUT and the reset) are never for a guest, so they are not stamped whatever is listed here.

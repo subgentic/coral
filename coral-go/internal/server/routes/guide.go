@@ -315,7 +315,8 @@ func (h *BoardHandler) artifactOnBoard(ctx context.Context, digest, project stri
 	return false
 }
 
-// GuideRoster: GET and PUT /api/board/{project}/guide-roster. Which name goes with which guide, in the text agents read: the Operator's or, through Coral Hub, the owner's alone.
+// GuideRoster: GET and PUT /api/board/{project}/guide-roster. Which name goes with which guide, in the text agents read: the Operator's or, through Coral Hub, the owner's; a server collaborator's too
+// ("server_collab_governance/1", task #29451), under the same checks of the list, told to the team and recorded under their own id. The roster gives nobody access: a guide reaches a team by their own Hub grant.
 // PUT body: {"roster": {"hub-user-<8 hex>": "Name"}} (the whole roster; at most 20; no @, link or address in a name).
 func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) {
@@ -353,6 +354,7 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noteSettingsChange(h.bs, r, project, guideRosterShown(priorRoster), guideRosterShown(roster))
+	noteCollabAction("guide_roster", project, project, "Guide names", "", r) // a server collaborator's change is a row of the Operator's Activity under their own id (task #29451); nothing for the owner
 	writeJSON(w, http.StatusOK, map[string]any{"roster": roster})
 }
 

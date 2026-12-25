@@ -18,7 +18,7 @@ func TestTheGovernanceCapabilityIsAdvertisedByItsName(t *testing.T) {
 
 // What the capability stamps (the settings save, already stamped since #28860, and the lifecycle log read, new), at the levels they always had, and what stays the owner's own with everything on.
 func TestGovernanceStampsTwoRoutesAndNothingOfTheOwnersOwn(t *testing.T) {
-	for _, c := range []struct{ m, p string }{{"PUT", "/api/board/b/settings"}, {"GET", "/api/board/b/lifecycle-log"}} {
+	for _, c := range []struct{ m, p string }{{"PUT", "/api/board/b/settings"}, {"GET", "/api/board/b/lifecycle-log"}, {"GET", "/api/board/b/guide-roster"}, {"PUT", "/api/board/b/guide-roster"}} { // the roster: task #29451
 		assert.True(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p)
 		assert.Equal(t, TierLaunch, Classify(c.m, c.p, ""), c.m+" "+c.p+": Launch, as for the owner")
 		_, mode := OwnerRoute(c.m, c.p)
@@ -31,7 +31,7 @@ func TestGovernanceStampsTwoRoutesAndNothingOfTheOwnersOwn(t *testing.T) {
 	}
 	for _, c := range []struct{ m, p string }{
 		{"POST", "/api/board/b/cross-team/enable"}, {"POST", "/api/board/b/cross-team/disable"}, {"POST", "/api/board/b/cross-team/files/enable"}, {"POST", "/api/board/b/cross-team/files/disable"},
-		{"GET", "/api/board/b/orchestrator-grant"}, {"PUT", "/api/board/b/orchestrator-grant"}, {"GET", "/api/board/b/guide-roster"}, {"PUT", "/api/board/b/guide-roster"},
+		{"GET", "/api/board/b/orchestrator-grant"}, {"PUT", "/api/board/b/orchestrator-grant"},
 		{"POST", "/api/sessions/live/a/keep-full-access"}, {"PUT", "/api/artifacts/" + hex64Sample + "/private"}, {"GET", "/api/artifacts/" + hex64Sample + "/private"}, {"PUT", "/api/artifacts/" + hex64Sample + "/comments/lock"},
 		{"PUT", "/api/board/b/working-mode/presets/p"}, {"POST", "/api/board/b/working-mode/presets/p/reset"},
 	} {
@@ -59,7 +59,8 @@ func TestACollaboratorsGovernanceRequestsNeedLaunchAndALiveEpoch(t *testing.T) {
 		defer mu.Unlock()
 		return append([]http.Header(nil), *got...)
 	}
-	routes := []struct{ m, p, body string }{{"PUT", "/api/board/b/settings", `{"require_goal":true}`}, {"GET", "/api/board/b/lifecycle-log", ""}}
+	routes := []struct{ m, p, body string }{{"PUT", "/api/board/b/settings", `{"require_goal":true}`}, {"GET", "/api/board/b/lifecycle-log", ""},
+		{"GET", "/api/board/b/guide-roster", ""}, {"PUT", "/api/board/b/guide-roster", `{"roster":{}}`}}
 	refused := func(c context.Context, why string) {
 		t.Helper()
 		before := len(seen())
@@ -82,7 +83,7 @@ func TestACollaboratorsGovernanceRequestsNeedLaunchAndALiveEpoch(t *testing.T) {
 		require.Equal(t, 200, st, r.p)
 	}
 	hs := seen()
-	require.Len(t, hs, 2)
+	require.Len(t, hs, len(routes))
 	for _, h := range hs {
 		assert.Equal(t, []string{collabA}, h.Values(HubServerCollabHeader))
 		assert.Equal(t, []string{"3"}, h.Values(HubCollabEpochHeader))
@@ -96,8 +97,8 @@ func TestACollaboratorsGovernanceRequestsNeedLaunchAndALiveEpoch(t *testing.T) {
 		require.NoError(t, err, r.p)
 	}
 	hs = seen()
-	require.Len(t, hs, 4)
-	for _, h := range hs[2:] {
+	require.Len(t, hs, 2*len(routes))
+	for _, h := range hs[len(routes):] {
 		assert.Empty(t, h.Values(HubServerCollabHeader))
 		assert.Empty(t, h.Values(HubCollabEpochHeader))
 		assert.Empty(t, h.Values(HubRoleHeader))
@@ -112,6 +113,6 @@ func TestACollaboratorsGovernanceRequestsNeedLaunchAndALiveEpoch(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 200, st)
 	hs = seen()
-	require.Len(t, hs, 5)
-	assert.Equal(t, []string{"4"}, hs[4].Values(HubCollabEpochHeader))
+	require.Len(t, hs, 2*len(routes)+1)
+	assert.Equal(t, []string{"4"}, hs[2*len(routes)].Values(HubCollabEpochHeader))
 }
