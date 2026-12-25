@@ -2,7 +2,9 @@ package board
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,54 +58,118 @@ func ValidGuideLabel(s string) bool { return guideLabelRe.MatchString(s) }
 
 // GetGuideRoster returns the roster of a board: label to name (an empty map when none is kept). A stored entry that is not valid any more is left out.
 func (s *Store) GetGuideRoster(ctx context.Context, project string) (map[string]string, error) {
-	var raw string
-	err := s.db.GetContext(ctx, &raw, `SELECT value FROM board_settings WHERE project = ? AND key = ?`, project, settingGuideRoster)
+	roster, _, _, err := s.guideRosterStored(ctx, project)
+	return roster, err
+}
+
+// guideRosterStored is the roster as GetGuideRoster answers it, with the stored text it was read from and whether a row is kept at all (what a conditional write compares, SetGuideRosterIf).
+func (s *Store) guideRosterStored(ctx context.Context, project string) (roster map[string]string, raw string, kept bool, err error) {
+	err = s.db.GetContext(ctx, &raw, `SELECT value FROM board_settings WHERE project = ? AND key = ?`, project, settingGuideRoster)
 	out := map[string]string{}
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return out, nil
+			return out, "", false, nil
 		}
-		return nil, err
+		return nil, "", false, err
 	}
 	var stored map[string]string
 	if json.Unmarshal([]byte(raw), &stored) != nil {
-		return out, nil
+		return out, raw, true, nil
 	}
 	for label, name := range stored {
 		if n := CleanGuideName(name); ValidGuideLabel(label) && n != "" {
 			out[label] = n
 		}
 	}
-	return out, nil
+	return out, raw, true, nil
 }
 
-// SetGuideRoster replaces the roster whole. The caller has decided who may write it (the Operator or the Hub owner). Every entry must be a label and a name that CleanGuideName keeps unchanged.
-func (s *Store) SetGuideRoster(ctx context.Context, project string, roster map[string]string) (map[string]string, error) {
-	if len(roster) > MaxGuideRoster {
-		return nil, fmt.Errorf("%w: at most %d guides", ErrGuideRoster, MaxGuideRoster)
+// GuideRosterRevision is the revision of a roster (task #29451): the SHA-256 of the roster as JSON with its labels in order, 64 lowercase hex digits. It is the same for the same labels
+// and names and differs for any other roster; the empty roster has one too. A reader sends it back with a write (If-Match) so that the write is refused when someone else changed the
+// roster in between.
+func GuideRosterRevision(roster map[string]string) string {
+	if roster == nil {
+		roster = map[string]string{}
 	}
-	clean := make(map[string]string, len(roster))
+	b, _ := json.Marshal(roster) // a map of strings: keys in sorted order, and it cannot fail
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// ErrGuideRosterStale is a conditional write refused because the roster is not the one the writer read.
+var ErrGuideRosterStale = errors.New("the guide roster changed since it was read")
+
+// SetGuideRoster replaces the roster whole. The caller has decided who may write it (the Operator, the Hub owner or a server collaborator). Every entry must be a label and a name that CleanGuideName keeps unchanged.
+func (s *Store) SetGuideRoster(ctx context.Context, project string, roster map[string]string) (map[string]string, error) {
+	clean, _, err := s.SetGuideRosterIf(ctx, project, roster, nil)
+	return clean, err
+}
+
+// SetGuideRosterIf is SetGuideRoster for a writer that says which roster it read (task #29451): with revisions it writes only while the stored roster still has one of them, and otherwise
+// answers ErrGuideRosterStale with the roster as it is now, having written nothing. The comparison and the write are one statement (the stored text must still be the one whose revision
+// matched), so two writers who read the same roster cannot both succeed. With no revisions it replaces the roster whatever it is, as before. prior is the roster the write replaced, or on
+// ErrGuideRosterStale the current one.
+func (s *Store) SetGuideRosterIf(ctx context.Context, project string, roster map[string]string, revisions []string) (clean, prior map[string]string, err error) {
+	if len(roster) > MaxGuideRoster {
+		return nil, nil, fmt.Errorf("%w: at most %d guides", ErrGuideRoster, MaxGuideRoster)
+	}
+	clean = make(map[string]string, len(roster))
 	for label, name := range roster {
 		if !ValidGuideLabel(label) {
-			return nil, fmt.Errorf("%w: %q is not a guide's label (hub-user- and 8 hex digits)", ErrGuideRoster, shortLabel(label))
+			return nil, nil, fmt.Errorf("%w: %q is not a guide's label (hub-user- and 8 hex digits)", ErrGuideRoster, shortLabel(label))
 		}
 		n := CleanGuideName(name)
 		if n == "" {
-			return nil, fmt.Errorf("%w: the name for %s is empty or not a name (no @, link or address; at most %d characters)", ErrGuideRoster, label, MaxGuideName)
+			return nil, nil, fmt.Errorf("%w: the name for %s is empty or not a name (no @, link or address; at most %d characters)", ErrGuideRoster, label, MaxGuideName)
 		}
 		if taken, err := s.guideNameTaken(ctx, project, n); err != nil {
-			return nil, err
+			return nil, nil, err
 		} else if taken {
-			return nil, fmt.Errorf("%w: the name for %s is a member's id or job title on this board", ErrGuideRoster, label)
+			return nil, nil, fmt.Errorf("%w: the name for %s is a member's id or job title on this board", ErrGuideRoster, label)
 		}
 		clean[label] = n
 	}
 	b, err := json.Marshal(clean)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	_, err = s.db.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?) ON CONFLICT (project, key) DO UPDATE SET value = excluded.value`, project, settingGuideRoster, string(b))
-	return clean, err
+	prior, raw, kept, err := s.guideRosterStored(ctx, project)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(revisions) == 0 {
+		_, err = s.db.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?) ON CONFLICT (project, key) DO UPDATE SET value = excluded.value`, project, settingGuideRoster, string(b))
+		return clean, prior, err
+	}
+	stale := func() (map[string]string, map[string]string, error) {
+		now, _, _, err := s.guideRosterStored(ctx, project)
+		if err != nil {
+			return nil, nil, err
+		}
+		return nil, now, ErrGuideRosterStale
+	}
+	matched, have := false, GuideRosterRevision(prior)
+	for _, r := range revisions {
+		matched = matched || r == have
+	}
+	if !matched {
+		return stale()
+	}
+	var res sql.Result
+	if kept {
+		res, err = s.db.ExecContext(ctx, `UPDATE board_settings SET value = ? WHERE project = ? AND key = ? AND value = ?`, string(b), project, settingGuideRoster, raw)
+	} else {
+		res, err = s.db.ExecContext(ctx, `INSERT INTO board_settings (project, key, value) VALUES (?, ?, ?) ON CONFLICT (project, key) DO NOTHING`, project, settingGuideRoster, string(b))
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return nil, nil, err
+	} else if n == 0 {
+		return stale() // someone wrote between the read and this statement
+	}
+	return clean, prior, nil
 }
 
 // RejectGuideProposals declines every proposal a guide's label left waiting on a board (the grant ended): one statement, idempotent, and it returns how many it took back. Approved ones stay: the

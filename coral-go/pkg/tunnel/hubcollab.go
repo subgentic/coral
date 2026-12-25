@@ -29,6 +29,12 @@ const CapServerCollab = "server_collab/1"
 // the same word for both. (A preset's text stays the owner's: a stamped collaborator gets 403 owner_only, task #29372.)
 const CapServerCollabControls = "server_collab_controls/1"
 
+// CapServerCollabGovernance is the capability "server_collab_governance/1" in Hello.Capabilities (task #29428): on this Coral a server collaborator at Launch changes a team's two goal rules
+// (require_goal, goal_requests) through PUT /api/board/{project}/settings, recorded under collab:<id> in the board's settings log, the Operator's Activity and a notice on the board, and reads a
+// team's lifecycle log (GET /api/board/{project}/lifecycle-log) without its notes and without the Operator's own Chief team. A Coral without it answers both 403 owner_only to a collaborator. It
+// opens nothing else: the cross-team links and switches, the Orchestrator's access, the guide roster, "keep full access", private files and locked comments stay the owner's own.
+const CapServerCollabGovernance = "server_collab_governance/1"
+
 // ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
 // the connection, nothing of the Hub's or of any collaborator.
 func (c *ClientSession) ServerCollab() bool { return c.advertised(CapServerCollab) }
@@ -93,7 +99,11 @@ var collabDeniedPrefixes = []string{
 	"/api/device-keys/", "/api/custom-models", "/api/custom-modes", "/api/chief", "/api/away", "/api/resource", "/api/sessions/record-agents",
 	"/api/system/", "/api/hub", "/api/activity", "/api/search-access/", "/api/dropbox/", "/api/teams/detail/{name}/daily-knowledge", PromptInspectionPath, UpdateRelaunchPath, UpdateCheckPath,
 }
-var collabDeniedParts = []string{"/orchestrator-grant", "/guide-roster", "/lifecycle-log", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
+
+// "/lifecycle-log" is NOT here since "server_collab_governance/1" (task #29428): a read, stamped so that the handler can leave out what is not a collaborator's to read.
+// "/guide-roster" is NOT here either (task #29451, same capability): the names a team's agents read for its guides grant nobody anything, and a collaborator's change of them is told and
+// recorded under their own id.
+var collabDeniedParts = []string{"/orchestrator-grant", "/keep-full-access", "/comments/lock", "/trust-preview", "/private", "/cross-team/",
 	// "/working-mode/presets" is NOT here (task #29372, Security's #29370 finding 6): a preset is instruction text for agents with no author on it, the owner's alone, and the handler says so. The one preset
 	// route a guest reaches is POST at Interact (an OwnerSees route); a collaborator on it is stamped so that refuseCollabInstructions answers 403 owner_only. Unstamped, a collaborator was downgraded to an
 	// ordinary Hub guest and that refusal never ran. The other preset routes (the PUT and the reset) are never for a guest, so they are not stamped whatever is listed here.

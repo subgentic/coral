@@ -30,6 +30,8 @@ A owner-only GET /api/board/{project}/glossary/{id}
 A owner-only GET /api/board/{project}/goal-requests
 A owner-only GET /api/board/{project}/groups
 A owner-only GET /api/board/{project}/groups/{groupID}/members
+A owner-only GET /api/board/{project}/guide-roster
+A owner-only GET /api/board/{project}/lifecycle-log
 A owner-only GET /api/board/{project}/messages/check
 A owner-only GET /api/board/{project}/peek
 A owner-only GET /api/board/{project}/proposals
@@ -124,6 +126,7 @@ A owner-only POST /api/system/update/relaunch
 A owner-only PUT /api/artifacts/{hex64}/star
 A owner-only PUT /api/board/{project}/artifacts/{id}/review
 A owner-only PUT /api/board/{project}/artifacts/{id}/tags
+A owner-only PUT /api/board/{project}/guide-roster
 A owner-only PUT /api/board/{project}/settings
 A owner-sees DELETE /api/artifacts/{hex64}/comments/{id}
 A owner-sees DELETE /api/board/{project}/archive
@@ -190,8 +193,6 @@ D owner-only GET /api/analytics/task-costs
 D owner-only GET /api/artifacts/{hex64}/private
 D owner-only GET /api/artifacts/{hex64}/trust-preview
 D owner-only GET /api/away
-D owner-only GET /api/board/{project}/guide-roster
-D owner-only GET /api/board/{project}/lifecycle-log
 D owner-only GET /api/board/{project}/orchestrator-grant
 D owner-only GET /api/chief
 D owner-only GET /api/custom-models
@@ -211,7 +212,6 @@ D owner-only POST /api/teams/detail/{name}/daily-knowledge/revert
 D owner-only PUT /api/artifacts/{hex64}/comments/lock
 D owner-only PUT /api/artifacts/{hex64}/private
 D owner-only PUT /api/artifacts/{hex64}/trust-preview
-D owner-only PUT /api/board/{project}/guide-roster
 D owner-only PUT /api/board/{project}/orchestrator-grant
 D owner-only PUT /api/custom-models
 D owner-only PUT /api/custom-modes

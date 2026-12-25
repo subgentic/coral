@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/subgentic/coral/internal/timefmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -315,7 +316,8 @@ func (h *BoardHandler) artifactOnBoard(ctx context.Context, digest, project stri
 	return false
 }
 
-// GuideRoster: GET and PUT /api/board/{project}/guide-roster. Which name goes with which guide, in the text agents read: the Operator's or, through Coral Hub, the owner's alone.
+// GuideRoster: GET and PUT /api/board/{project}/guide-roster. Which name goes with which guide, in the text agents read: the Operator's or, through Coral Hub, the owner's; a server collaborator's too
+// ("server_collab_governance/1", task #29451), under the same checks of the list, told to the team and recorded under their own id. The roster gives nobody access: a guide reaches a team by their own Hub grant.
 // PUT body: {"roster": {"hub-user-<8 hex>": "Name"}} (the whole roster; at most 20; no @, link or address in a name).
 func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) {
@@ -331,7 +333,7 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 			errInternalServer(w, "could not read the roster")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"roster": roster})
+		writeGuideRoster(w, roster)
 		return
 	}
 	var in struct {
@@ -342,9 +344,21 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, `send {"roster": {"hub-user-<8 hex>": "Name"}}`)
 		return
 	}
-	priorRoster, _ := h.bs.GetGuideRoster(r.Context(), project) // what the Orchestrator is told changed (#13221)
-	roster, err := h.bs.SetGuideRoster(r.Context(), project, in.Roster)
+	revisions, ok := ifMatchRevision(r)
+	if !ok {
+		errBadRequest(w, `If-Match must be one revision as the roster's read answered it: 64 lowercase hex digits, in quotes or not`)
+		return
+	}
+	// priorRoster is what the Orchestrator is told changed (#13221): the roster this write replaced, read with the write.
+	roster, priorRoster, err := h.bs.SetGuideRosterIf(r.Context(), project, in.Roster, revisions)
 	if err != nil {
+		if errors.Is(err, board.ErrGuideRosterStale) {
+			// Nothing was written, so nothing is told or recorded; the answer carries the current revision and no name (task #29451).
+			rev := board.GuideRosterRevision(priorRoster)
+			w.Header().Set("ETag", `"`+rev+`"`)
+			writeErrorWith(w, http.StatusPreconditionFailed, "stale_revision", map[string]any{"revision": rev})
+			return
+		}
 		if strings.Contains(err.Error(), board.ErrGuideRoster.Error()) {
 			errBadRequest(w, err.Error())
 			return
@@ -353,7 +367,37 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	noteSettingsChange(h.bs, r, project, guideRosterShown(priorRoster), guideRosterShown(roster))
-	writeJSON(w, http.StatusOK, map[string]any{"roster": roster})
+	noteCollabAction("guide_roster", project, project, "Guide names", "", r) // a server collaborator's change is a row of the Operator's Activity under their own id (task #29451); nothing for the owner
+	writeGuideRoster(w, roster)
+}
+
+// writeGuideRoster answers a roster with its revision, in the body and as the ETag (task #29451): what a later PUT sends back as If-Match.
+func writeGuideRoster(w http.ResponseWriter, roster map[string]string) {
+	rev := board.GuideRosterRevision(roster)
+	w.Header().Set("ETag", `"`+rev+`"`)
+	writeJSON(w, http.StatusOK, map[string]any{"roster": roster, "revision": rev})
+}
+
+var guideRevisionRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// ifMatchRevision is the revision a PUT's If-Match names, without its quotes or weak mark: none when the header is absent (the write is then unconditional, as before revisions existed).
+// ok is false for anything that is not one revision of the exact form: several values, "*", another length or alphabet.
+func ifMatchRevision(r *http.Request) (revisions []string, ok bool) {
+	lines := r.Header.Values("If-Match")
+	if len(lines) == 0 {
+		return nil, true
+	}
+	if len(lines) != 1 || len(lines[0]) > 80 {
+		return nil, false
+	}
+	v := strings.TrimPrefix(strings.TrimSpace(lines[0]), "W/")
+	if len(v) >= 2 && v[0] == '"' && v[len(v)-1] == '"' {
+		v = v[1 : len(v)-1]
+	}
+	if !guideRevisionRe.MatchString(v) {
+		return nil, false
+	}
+	return []string{v}, true
 }
 
 // guideRosterShown is the guides' names as the settings notice compares them: one setting per Hub user.

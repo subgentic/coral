@@ -177,6 +177,11 @@ func textHubSettingsNotice(hubUser string, what string) string {
 	return "Coral Hub's owner (" + hubUser + ") changed " + what + " for this team. See " + teamSettingsMessaging + "."
 }
 
+// textCollabSettingsNotice is the board's notice of a goal rule a server collaborator changed (task #29428): it names them by their own id and says they are not the Operator.
+func textCollabSettingsNotice(collabID string, what string) string {
+	return "A server collaborator, a person the owner invited and not the Operator (collab:" + collabID + "), changed " + what + " for this team. See " + teamSettingsMessaging + "."
+}
+
 // joinRefusals is one refusal sentence for a send some teams of which are on only by default (unset) and some off.
 func joinRefusals(notSet func([]string) string, unset []string, off func([]string) string, offTeams []string) string {
 	var parts []string
