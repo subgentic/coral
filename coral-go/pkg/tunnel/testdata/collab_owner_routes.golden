@@ -119,6 +119,8 @@ A owner-only POST /api/sessions/live/{name}/notices/resume
 A owner-only POST /api/sessions/live/{name}/skills
 A owner-only POST /api/sessions/live/{name}/waiting/dismiss
 A owner-only POST /api/sessions/live/{name}/waiting/send
+A owner-only POST /api/system/update/check-hub
+A owner-only POST /api/system/update/relaunch
 A owner-only PUT /api/artifacts/{hex64}/star
 A owner-only PUT /api/board/{project}/artifacts/{id}/review
 A owner-only PUT /api/board/{project}/artifacts/{id}/tags
@@ -179,6 +181,7 @@ A owner-sees PUT /api/board/{project}/tasks/{id}/goal
 A owner-sees PUT /api/board/{project}/working-mode
 A owner-sees PUT /api/sessions/live/{name}/display-name
 A owner-sees PUT /api/sessions/live/{name}/icon
+A owner-update GET /api/system/update
 D owner-only DELETE /api/artifacts/{hex64}
 D owner-only DELETE /api/artifacts/{hex64}/comments/lock
 D owner-only DELETE /api/artifacts/{hex64}/trust-preview
@@ -203,8 +206,6 @@ D owner-only POST /api/board/{project}/operator-artifacts/message
 D owner-only POST /api/live/links/{id}/stop
 D owner-only POST /api/sessions/live/{name}/keep-full-access
 D owner-only POST /api/sessions/record-agents
-D owner-only POST /api/system/update/check-hub
-D owner-only POST /api/system/update/relaunch
 D owner-only POST /api/teams/detail/{name}/daily-knowledge/accept
 D owner-only POST /api/teams/detail/{name}/daily-knowledge/revert
 D owner-only PUT /api/artifacts/{hex64}/comments/lock
@@ -227,4 +228,3 @@ D owner-only-hub POST /api/dropbox/shared
 D owner-only-hub POST /api/hub-auto-accept
 D owner-sees POST /api/scheduled/runs/{id}/seen
 D owner-sees POST /api/workflows/runs/{id}/seen
-D owner-update GET /api/system/update
