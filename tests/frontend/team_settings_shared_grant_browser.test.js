@@ -1,0 +1,70 @@
+// Task #29374 (Hub #378280): on a computer the person was GIVEN (a shared, non-owner row of the computer list) the Team settings page saves only what was changed, never a field the computer refuses whole
+// (the goal rule and the cross-team switches are the actual owner's, 403 owner_only): they read as the owner's, and a real edit to the open-goals limit sends that one field and is taken. Run against an isolated dev server.
+const assert = require('node:assert/strict');
+const { safePaused } = require('./helpers/paused');
+const { connect } = require('./agent_view_harness');
+const { removeBoards } = require('./helpers/board_cleanup');
+const { coralReady } = require('./helpers/wait');
+
+(async () => {
+    const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    const { Fetch, Network } = client;
+    const ok = name => console.log(`   ✓ ${name}`);
+    const NAME = 'settings-grant-' + Date.now().toString(36);
+    const GRANT = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+    const TEAM = '@' + GRANT + '/' + NAME;
+    try {
+        await Page.enable();
+        await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
+        await Emulation.setDeviceMetricsOverride({ width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+        await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install(); await coralReady(ev);
+        for (const [id, title] of [['Boss', 'Orchestrator'], ['Dev One', 'Developer']]) {
+            const r = await ev(`fetch('/api/board/${NAME}/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: ${JSON.stringify(id)}, job_title: ${JSON.stringify(title)}, session_name: ${JSON.stringify(id.toLowerCase().replace(' ', '-') + '-' + NAME)} }) }).then(r => r.status)`);
+            assert.ok(r < 300, `subscribe ${id}: ${r}`);
+        }
+        // A Hub session whose computer list has one shared, non-owner row; the computer's own routes are answered by this server (the remote prefix is dropped).
+        await Network.enable(); await Network.setBypassServiceWorker({ bypass: true });
+        await Fetch.enable({ patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Response' }, { urlPattern: '*/auth/session', requestStage: 'Request' }] });
+        safePaused(client, async e => {
+            if (e.request.url.endsWith('/auth/session')) {
+                return Fetch.fulfillRequest({ requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+                    body: Buffer.from(JSON.stringify({ authenticated: true, email: 'qa@example.com', csrf: 'qa-csrf' })).toString('base64') });
+            }
+            if (e.responseStatusCode !== 200) return Fetch.continueRequest({ requestId: e.requestId });
+            const { body, base64Encoded } = await Fetch.getResponseBody({ requestId: e.requestId });
+            const html = (base64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body).replace(/"mode":\s*"local"/, '"mode":"cloud"');
+            const headers = (e.responseHeaders || []).filter(h => !/^content-length$/i.test(h.name));
+            return Fetch.fulfillRequest({ requestId: e.requestId, responseCode: 200, responseHeaders: headers, body: Buffer.from(html).toString('base64') });
+        });
+        await Page.navigate({ url: process.env.CORAL_TEST_URL + '/' }); await Page.loadEventFired(); await install();
+        assert.equal(await ev(`JSON.parse(document.getElementById('coral-boot').textContent).mode`), 'cloud');
+        await ev(`window.__puts = []; { const w = window.fetch; const prefix = '/api/remote/${GRANT}'; window.fetch = (u, o = {}) => { let url = String(u);
+            if (/\\/api\\/servers$/.test(url)) return Promise.resolve(new Response(JSON.stringify({ servers: [{ id: '${GRANT}', shared: true, owner: false, online: true, effective_mode: 'launch' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+            if (url.startsWith(prefix)) url = url.slice(prefix.length);
+            if ((o.method || 'GET') === 'PUT' && /\\/api\\/board\\/[^/]+\\/settings$/.test(url)) { window.__puts.push(JSON.parse(o.body)); return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })); }
+            return w(url, o); }; } true`);
+        await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
+        await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the settings page to load', 15000);
+        const locked = n => ev(`(() => { const e = document.querySelector('#team-settings-workspace input[name=${n}]'); return e ? (e.disabled || e.readOnly || e.getAttribute('aria-disabled') === 'true') : null; })()`);
+        assert.equal(await locked('require_goal'), true, 'the goal rule is the owner\'s: read-only on a given computer');
+        assert.equal(await locked('roles_only'), false, 'the workers-only switch is open to a Launch collaborator');
+        assert.match(await ev(`document.getElementById('team-settings-workspace').textContent`), /Only the owner of this computer can change this\./);
+        ok('shared computer: the goal rule reads as the owner\'s, the other switches are open');
+
+        // A real edit to the open-goals limit: one PUT carrying that field (and the subscriber), taken cleanly.
+        await ev(`(() => { const e = document.querySelector('#team-settings-workspace #tsr-max-goals'); e.focus(); e.value = '7'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); })(); true`);
+        await ev(`document.querySelector('#team-settings-workspace .sv-save').click(); true`);
+        await waitFor(`window.__puts.length >= 1`, 'the save to be sent', 10000);
+        const puts = await ev(`window.__puts`);
+        assert.deepEqual(puts, [{ subscriber_id: 'Operator', max_open_goals: 7 }], 'only the changed, permitted field is sent');
+        await waitFor(`/Saved/.test(document.querySelector('#team-settings-workspace .sv-status')?.textContent || '')`, 'the save to be said', 10000);
+        assert.doesNotMatch(await ev(`document.getElementById('team-settings-workspace').textContent`), /linked to can do that|Could not save/);
+        ok('shared computer: editing the open-goals limit sends only that field and is saved');
+    } catch (e) {
+        console.error(e);
+        process.exitCode = 1;
+    } finally {
+        await removeBoards(ev, [NAME]);
+        await client.close();
+    }
+})();
