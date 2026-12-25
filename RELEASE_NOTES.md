@@ -1,5 +1,24 @@
 # Release Notes
 
+## v2.2.9 — Every collaborator action keeps its author, presets get an author, and tasks can start later
+
+Task numbers in brackets. Built on v2.2.8. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Scheduled starts and hand-off deadlines** (#29401): `coral-board task add` takes `--start-after` (`not_before`) so a task is not offered before its time, and `--handoff-by` (`handoff_deadline`) for a task that must pass to another agent by a time. Both show in the task's JSON.
+- **Every collaborator action keeps its author** (#29459): the six places that still recorded the Operator when a server collaborator acted now record `collab:<id>`: artifact edit and send, ask close, settle and claim, the goal edit line, and the review question. A task's `closed_by` also shows `collab:<id>`.
+
+#### Security
+
+- **Working-mode presets by a collaborator** (#29462): a collaborator with Launch can create, edit and reset a team's working-mode presets; each is stored and shown with `collab:<id>` as its author, the owner's presets and older ones stay the owner's, and `server_collab_presets/1` is documented. A Coral without that capability refuses as before.
+
+#### Fixes
+
+- **The Hub handshake no longer drops capabilities** (#29491): a Coral with a device key and an owner cert sent 17 capabilities in v2.2.8, and a Hub that reads at most 16 (for example one pinned to v2.2.0) read that as none, so collaborator features, goal links, link snapshots and device-key routes were missing for that Coral. The first 16 now stay in `Capabilities` and the newest ones (`server_collab_workspace/1`, `server_collab_presets/1`) go in `extra_capabilities`; a reader takes up to 32 in all, and a test keeps the longest handshake inside both limits.
+
 ## v2.2.8 — People invited to a server: their own identity, remote Update, team rules, guide names, people lists and workspace launches
 
 Task numbers in brackets. Built on v2.2.7. A prerelease until the Operator promotes it.
