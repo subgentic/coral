@@ -151,6 +151,9 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 	closer := "Operator"
 	if hubOwnerRequest(r).Collab {
 		closer = "a server collaborator" // never the Operator's name (#28585)
+		if id, ok := collabCaller(r); ok {
+			closer = "collab:" + id // and, with their id, the person themselves (task #29459)
+		}
 	}
 	if err := h.bs.CloseAsk(ctx, project, askID, closer, "answered with a button: "+claimed.Label); err != nil {
 		writeError(w, http.StatusInternalServerError, "close_failed", "the reply was posted, but the question could not be closed: it stays in Needs you until you close it")
@@ -252,7 +255,7 @@ func (h *BoardHandler) SettleAskButton(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	note := strings.TrimSpace("answered with a button: " + b.Label)
-	if err := h.bs.CloseAsk(ctx, project, askID, "Operator", note); err != nil {
+	if err := h.bs.CloseAsk(ctx, project, askID, collabAuthor(r, "Operator"), note); err != nil { // a server collaborator's settle is stored as theirs (task #29459)
 		writeError(w, http.StatusInternalServerError, "close_failed", "it ran, but the question could not be closed: it stays in Needs you until you close it")
 		return
 	}

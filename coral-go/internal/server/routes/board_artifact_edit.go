@@ -249,10 +249,14 @@ func (h *BoardHandler) SaveArtifactEdit(w http.ResponseWriter, r *http.Request) 
 	}
 	// The version is stored under the session of the newest one (it is listed with the same agent), but it is the TEAM's and the Operator's: the record names the board, the owner of the file's record and
 	// the Operator, whether or not that agent is still running.
+	uploader, role, uploadedBy := board.OperatorName, "operator", uploadedByOwner
+	if id, ok := collabCaller(r); ok { // a server collaborator's save is theirs (task #29459): the record names them, never the Operator; Source stays "edit", which Send and the series read as "a person's save"
+		uploader, role, uploadedBy = "collab:"+id, "collaborator", "collaborator"
+	}
 	meta, _, serr := storeArtifactFileAs(coralDir, latest.Session, base.Name, mediaType, tmpPath, hexID, int64(len(body)), &plan.stamp, 0, func(rec *agentUploadRecord) {
 		rec.Board, rec.OwnerKind, rec.OwnerID = project, base.OwnerKind, base.OwnerID
-		rec.Uploader, rec.Role = board.OperatorName, "operator"
-		rec.UploadedBy, rec.Source = "owner", sourceOperatorEdit
+		rec.Uploader, rec.Role = uploader, role
+		rec.UploadedBy, rec.Source = uploadedBy, sourceOperatorEdit
 	})
 	if errors.Is(serr, errStoreFull) {
 		artifactRefusal(w, http.StatusRequestEntityTooLarge, "artifact_quota", "store", "the artifact store is full: delete old artifacts or raise the limit (Settings > Storage and backup)")

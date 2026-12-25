@@ -103,7 +103,7 @@ func (h *BoardHandler) CloseAsk(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "reopened": reopened})
 		return
 	}
-	if err := h.bs.CloseAsk(r.Context(), project, id, actor, note); err != nil {
+	if err := h.bs.CloseAsk(r.Context(), project, id, collabAuthor(r, actor), note); err != nil { // a server collaborator's close is stored as theirs (task #29459); the permission checks above saw the Operator
 		if errors.Is(err, board.ErrAskUnknown) {
 			errNotFound(w, "no question of this board has that message id")
 			return

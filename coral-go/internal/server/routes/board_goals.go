@@ -574,7 +574,7 @@ func (h *BoardHandler) UpdateGoal(w http.ResponseWriter, r *http.Request) {
 	} else if body.Driver != nil {
 		h.announceGoalDriver(project, actor, g, before)
 	}
-	if line := goalEditedLine(actor, g, wasTitle, wasOutcome, wasDoneWhen); line != "" && g.State != board.GoalProposed { // a backlog goal's words are not put before the team (#23898)
+	if line := goalEditedLine(collabAuthor(r, actor), g, wasTitle, wasOutcome, wasDoneWhen); line != "" && g.State != board.GoalProposed { // a backlog goal's words are not put before the team (#23898)
 		h.postGoalLine(r, project, actor, line)
 	}
 	h.markMadeByOrchestrator(r.Context(), project, g)
@@ -587,7 +587,9 @@ func (h *BoardHandler) postGoalLine(r *http.Request, project, actor, content str
 	var err error
 	// The line quotes a goal's title and words, which agents write: a mention in them must not call anyone (#15284, Security's SHOULD), so it is cleaned and defused here and stored as given.
 	user := hubOperatorUser(r)
-	if cloud.Tunneled(r) && user != "" {
+	if cid, ok := collabCaller(r); ok { // a server collaborator's goal line is theirs (task #29459): sent by collab:<id>, an ordinary origin, never the Operator's hub_operator one
+		_, err = h.bs.PostDefusedMessage(r.Context(), project, "collab:"+cid, board.DefuseMentions(clitext.Clean(content), h.bs.BoardMentionNames(r.Context(), project)))
+	} else if cloud.Tunneled(r) && user != "" {
 		_, err = h.bs.PostHubDefusedMessage(r.Context(), project, user, board.DefuseMentions(clitext.Clean(HubOperatorPrefix(user)+content), h.bs.BoardMentionNames(r.Context(), project)), true)
 	} else { // not through the Hub, or a Hub write with no Hub user to name (the guard has one for every write that reaches here): the actor's own post
 		_, err = h.bs.PostDefusedMessage(r.Context(), project, actor, board.DefuseMentions(clitext.Clean(content), h.bs.BoardMentionNames(r.Context(), project)))
