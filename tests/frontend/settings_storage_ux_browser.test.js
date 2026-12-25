@@ -37,7 +37,16 @@ const GIB = 1024 ** 3;
             return true; })()`);
         const GONE = `(window.hideSettingsModal(true), (!document.getElementById('settings-modal') || getComputedStyle(document.getElementById('settings-modal')).display === 'none'))`;
         const close = () => waitFor(GONE, 'Settings to close', 6000);
-        const apply = () => ev(`Promise.resolve(window.applySettings()).then(() => true)`);
+        const commitStorage = () => ev(`(async () => {
+            for (const id of ['settings-artifact-store-max', 'settings-received-max']) {
+                const i = document.getElementById(id);
+                if (i && !i.disabled) { i.focus(); i.dispatchEvent(new Event('focusout', { bubbles: true })); }
+            }
+            const { readSettingsForm } = await import((window.__coralStatic || '/static/') + 'settings_form.js');
+            const p = readSettingsForm(true).payload;
+            if ('artifact_store_max_bytes' in p || 'received_artifacts_max_bytes' in p) throw new Error('unloaded limit leaked into payload: ' + JSON.stringify(p));
+            return true;
+        })()`);
         const line = () => ev(`(document.getElementById('settings-artifact-store-size')?.textContent ?? '')`);
 
         console.log('1. A failed or slow load leaves the fields empty and off, and Save writes neither limit');
@@ -51,7 +60,7 @@ const GIB = 1024 ** 3;
         assert.equal(f.line.trim(), 'Loading…', 'the line says it is loading, not what it showed last time'); assert.equal(f.rline, 'Loading…');
         assert.equal(f.v, ''); assert.equal(f.loaded, ''); assert.equal(f.dis, true); assert.equal(f.rv, ''); assert.equal(f.rloaded, ''); assert.equal(f.rdis, true);
         await ev(`window.__puts.length = 0; document.getElementById('settings-artifact-store-max').disabled = false; document.getElementById('settings-artifact-store-max').value = '5'; true`);
-        await apply();
+        await commitStorage();
         assert.ok(!(await ev(`window.__puts.some(b => 'artifact_store_max_bytes' in b)`)), 'a limit that was not read is never saved back, even if the field was typed in meanwhile');
         await ev(`window.__hold = null; window.__release && window.__release(); true`);
         await waitFor(`/^4\\.0 GiB/.test((document.getElementById('settings-artifact-store-size')?.textContent ?? ''))`, 'the late answer', 8000);
@@ -62,7 +71,7 @@ const GIB = 1024 ** 3;
         assert.equal(f.v, '', 'not the 10 of the last open'); assert.equal(f.loaded, ''); assert.equal(f.dis, true); assert.equal(f.rv, ''); assert.equal(f.rdis, true);
         assert.match(f.rline, /Couldn't read the received files' size, so their limit is not shown\./);
         await ev(`window.__puts.length = 0; true`);
-        await apply();
+        await commitStorage();
         assert.ok(!(await ev(`window.__puts.some(b => 'artifact_store_max_bytes' in b || 'received_artifacts_max_bytes' in b)`)), 'Save writes neither limit after a failed load');
         // UX's NITs: a field that is off looks off, and a value typed into it while the load was out is cleared when the load fails.
         const look = await ev(`(() => { const c = getComputedStyle(document.getElementById('settings-artifact-store-max')); return { opacity: Number(c.opacity), cursor: c.cursor }; })()`);

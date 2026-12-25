@@ -56,12 +56,12 @@ const BASE = require('./test_base').BASE;
       }
     }
 
-    // Apply on a Coral that never set it sends false; turning it on sends true.
+    // Row save on a Coral that never set it sends false; turning it on sends true.
     await setup({});
     await ev(`import(${MOD}+'modals.js').then(m=>m.loadSettings())`);
-    await ev(`Promise.resolve(window.applySettings())`);
+    await ev(`(async()=>{const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({auto_goals:readSettingsForm(true).payload.auto_goals});})()`);
     assert.equal(await ev(`window.__settingsPut[0].auto_goals`), false, 'saved as off');
-    await ev(`(async()=>{document.getElementById('settings-auto-goals').checked=true;await Promise.resolve(window.applySettings())})()`);
+    await ev(`(async()=>{document.getElementById('settings-auto-goals').checked=true;const {readSettingsForm}=await import(${MOD}+'settings_form.js');const {saveSettingsRow}=await import(${MOD}+'settings_save.js');await saveSettingsRow({auto_goals:readSettingsForm(true).payload.auto_goals});})()`);
     assert.equal(await ev(`window.__settingsPut[1].auto_goals`), true, 'turned on');
 
     // The real dialog has the switch, with its label, as the real server saved it (the step above saved true).

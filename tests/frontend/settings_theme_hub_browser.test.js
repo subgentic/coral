@@ -38,8 +38,8 @@ const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self'", "sty
         await waitFor(`!!document.getElementById('settings-theme') && document.getElementById('settings-theme').options.length > 0`, 'the theme control', 15000);
         await new Promise(r => setTimeout(r, 800)); // sleep-ok: the custom themes list finishes after the dialog opens
         assert.equal(await ev(`document.getElementById('settings-theme').value`), 'dark', 'nothing stored shows Dark');
-        // a Save that leaves the theme alone: change another field so there is something to save, as a person would
-        await ev(`(() => { const f = document.getElementById('settings-terminal-font-size'); if (f) { f.value = f.value === '14' ? '13' : '14'; f.dispatchEvent(new Event('change', { bubbles: true })); } window.applySettings(); return true; })()`);
+        // a row save that leaves the theme alone: change another Hub setting on the same pane so there is something to save, as a person would
+        await ev(`(() => { const f = document.getElementById('settings-agent-type'); if (f) { f.focus(); f.value = f.value === 'codex' ? 'claude' : 'codex'; f.dispatchEvent(new Event('change', { bubbles: true })); } return true; })()`);
         await waitFor(`true`, 'settle', 100);
         await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the save and its effects finish
         assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'dark', 'the page stays dark after Save');
@@ -48,7 +48,7 @@ const CSP = ["default-src 'self'", "script-src 'self'", "style-src 'self'", "sty
         for (const body of puts) assert.ok(!('theme' in body) && !('custom_theme' in body), 'no theme is stored by the save: ' + JSON.stringify(body));
         // picking Light (Dark is what nothing stored already is) does write it
         puts.length = 0;
-        await ev(`(() => { const s = document.getElementById('settings-theme'); s.value = 'light'; s.dispatchEvent(new Event('change', { bubbles: true })); window.applySettings(); return true; })()`);
+        await ev(`(() => { const s = document.getElementById('settings-theme'); s.focus(); s.value = 'light'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
         await new Promise(r => setTimeout(r, 1500)); // sleep-ok: the save and its effects finish
         assert.ok(puts.some(b => b.theme === 'light'), 'picking Light is saved: ' + JSON.stringify(puts));
         assert.equal(await ev(`document.documentElement.getAttribute('data-theme')`), 'light', 'and the page goes light');
