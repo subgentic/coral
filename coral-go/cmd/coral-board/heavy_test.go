@@ -374,7 +374,7 @@ func TestHeavyRunOnThisComputerRunsThePreludeOnceAndARefusingOneStopsIt(t *testi
 		t.Fatalf("the slot is given back: %v", s.reqs)
 	}
 	counter := filepath.Join(t.TempDir(), "count")
-	ok := &heavyStub{grants: []string{macGrant}, prelude: "echo x >> " + counter + "; export FROM_PRELUDE=yes"}
+	ok := &heavyStub{grants: []string{macGrant}, prelude: "echo x >> " + filepath.ToSlash(counter) + "; export FROM_PRELUDE=yes"}
 	out, code = runHeavy(t, ok, "run", "--", "echo got-$FROM_PRELUDE")
 	if code != 0 || !strings.Contains(out, "got-yes") {
 		t.Fatalf("a passing prelude's exports reach the command: code=%d out=%q", code, out)

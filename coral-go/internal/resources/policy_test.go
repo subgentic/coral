@@ -3,6 +3,7 @@ package resources
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -80,7 +81,9 @@ func TestThePolicySurvivesARestartAndABrokenFileIsAnErrorNotAnEmptyPolicy(t *tes
 	assert.Equal(t, 3000, again.Get().Veto.MinMemMB)
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" { // Windows has no permission bits to keep private
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 
 	_, err = s.Set(Policy{Enforce: []string{"emacs"}})
 	assert.Error(t, err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 
@@ -62,7 +63,9 @@ func TestTheSettingsAreKeptAcrossARestartAndTheQueueUsesThem(t *testing.T) {
 	m.Close()
 	info, err := os.Stat(path)
 	require.NoError(t, err)
-	assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	if runtime.GOOS != "windows" { // Windows has no permission bits to keep private
+		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+	}
 
 	m2, err := Open(Options{SettingsPath: path})
 	require.NoError(t, err)
