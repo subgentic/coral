@@ -239,6 +239,7 @@ func Accept(ctx context.Context, c *websocket.Conn, auth AuthFunc, cfg SessionCo
 		seen := hello
 		seen.ServerToken = ""                                // the hook never sees the token
 		seen.Capabilities = slices.Clone(hello.Capabilities) // nor can it change what the handshake goes on to read
+		seen.ExtraCapabilities = slices.Clone(hello.ExtraCapabilities)
 		if err := cfg.CheckHello(seen, identity); err != nil {
 			switch {
 			case errors.Is(err, ErrRetryLater): // as an AuthFunc's refusal is answered, with the wait the hook asked for
@@ -296,7 +297,7 @@ func Accept(ctx context.Context, c *websocket.Conn, auth AuthFunc, cfg SessionCo
 		_ = nc.Close()
 		return nil, err
 	}
-	s := &Session{ys: ys, ws: c, hard: hard, cfg: cfg, cancel: cancel, identity: identity, version: v, coralVer: hello.CoralVersion, peerCaps: wellFormedCapabilities(hello.Capabilities), peerKind: wellFormedOwnerKind(hello.OwnerKind),
+	s := &Session{ys: ys, ws: c, hard: hard, cfg: cfg, cancel: cancel, identity: identity, version: v, coralVer: hello.CoralVersion, peerCaps: wellFormedCapabilities(hello.AllCapabilities()), peerKind: wellFormedOwnerKind(hello.OwnerKind),
 		hooks: hooks, artifactHook: artifactHook, relaySlot: make(chan struct{}, cfg.MaxRelayStreams)}
 	s.localMode.Store(int32(parseLocalMode(hello.LocalMode)))
 	s.bootID, s.startedAt = parsePeerBoot(hello.BootID, hello.StartedAt) // informational (#5855)

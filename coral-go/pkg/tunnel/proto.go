@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strings"
@@ -81,6 +82,9 @@ type Hello struct {
 	// Capabilities are what this Coral can do beyond the base protocol, each "name/version" (#5508): "cross_team_allowlist/1" means it keeps and checks a board's list of allowed senders
 	// by cross-team board id. A hub reads it only from the destination's own Hello (never from a sender's request or message); absent, malformed or another version means unsupported.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// ExtraCapabilities are more capabilities, same shape, for a Coral that says more than a Hub of v2.2.0 and older reads (#29491, Hub #380098): those cap Capabilities at 16 and read a longer list as none.
+	// A Coral therefore keeps len(Capabilities) <= 16 in every combination and puts the rest here; a Hub that does not know the field ignores it. A reader takes both lists as one (AllCapabilities), all or nothing.
+	ExtraCapabilities []string `json:"extra_capabilities,omitempty"`
 	// OwnerKind is what this machine is enrolled as: "personal" or "team" (#7061), echoed to the hub at every connect. Informational for the hub: Coral never trusts what the hub says back about it, it
 	// keeps the kind it recorded at enrolment. Absent from an older Coral, which the hub reads as one that does not know team machines.
 	OwnerKind string `json:"owner_kind,omitempty"`
@@ -111,8 +115,20 @@ const CapCrossTeamLinks = "cross_team_links/1"
 // capabilityShape is a well-formed capability string: a lower-case name, a slash and a whole version.
 var capabilityShape = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}/[0-9]{1,4}$`)
 
-// maxCapabilities bounds how many a Hello may carry.
-const maxCapabilities = 16
+// maxCapabilities bounds how many a Hello may carry in all (Capabilities and ExtraCapabilities together; 16 before #29491). maxLegacyCapabilities is what a Hub of v2.2.0 and older reads from
+// Capabilities alone: a Coral never sends more than that in it.
+const (
+	maxCapabilities       = 32
+	maxLegacyCapabilities = 16
+)
+
+// AllCapabilities is the Hello's capabilities as one list: Capabilities, then ExtraCapabilities. Read it with HasCapability or wellFormedCapabilities, which refuse the whole list when it is over the bound or any entry is malformed.
+func (h Hello) AllCapabilities() []string {
+	if len(h.ExtraCapabilities) == 0 {
+		return h.Capabilities
+	}
+	return append(append(make([]string, 0, len(h.Capabilities)+len(h.ExtraCapabilities)), h.Capabilities...), h.ExtraCapabilities...)
+}
 
 // HasCapability reports whether a Hello's capabilities name want, exactly: a list that is too long, or holds any malformed string, supports nothing (never a partial read).
 func HasCapability(caps []string, want string) bool {
@@ -134,6 +150,7 @@ func HasCapability(caps []string, want string) bool {
 // wellFormedCapabilities is caps when the list is within the bound and every entry has the shape, else nil.
 func wellFormedCapabilities(caps []string) []string {
 	if len(caps) > maxCapabilities {
+		slog.Warn("[tunnel] a Hello lists more capabilities than this Hub reads; the whole list is ignored", "count", len(caps), "limit", maxCapabilities) // counts only: never the strings themselves
 		return nil
 	}
 	for _, c := range caps {
@@ -141,7 +158,16 @@ func wellFormedCapabilities(caps []string) []string {
 			return nil
 		}
 	}
-	return append([]string(nil), caps...)
+	// A name said in both lists (or twice in one) counts once, at its first place: deterministic, and the bound above is on what was sent.
+	out := make([]string, 0, len(caps))
+	seen := make(map[string]bool, len(caps))
+	for _, c := range caps {
+		if !seen[c] {
+			seen[c] = true
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // Welcome is the server's reply to Hello.
