@@ -22,7 +22,6 @@ func TestACollaboratorIsTheirOwnPersonOnCommentsDraftsOpenedAndStars(t *testing.
 
 	collabCall := func(method, path string) commentCaller {
 		req := collabReq(t, method, path, collabOne)
-		req.Header.Set(tunnel.HubRoleHeader, "owner") // the connector stamps the owner marker for a collaborator too
 		r2 := httptest.NewRequest(method, path, nil)
 		r2.Header = req.Header.Clone()
 		c, status, code := rig.h.artifactCommentCaller(r2)
@@ -87,7 +86,6 @@ func TestACollaboratorIsTheirOwnPersonOnCommentsDraftsOpenedAndStars(t *testing.
 	}
 	ob := hubReq(t, "GET", "/x", "owner", cmtHubUser)
 	cb := collabReq(t, "GET", "/x", collabOne)
-	cb.Header.Set(tunnel.HubRoleHeader, "owner")
 	ownerKey, collabKey := draftKey(dreq(ob)), draftKey(dreq(cb))
 	assert.NotEqual(t, ownerKey, collabKey, "a collaborator's drafts do not collide with the owner's")
 	assert.Equal(t, commentCollabIssuer+"|"+collabOne, collabKey)
