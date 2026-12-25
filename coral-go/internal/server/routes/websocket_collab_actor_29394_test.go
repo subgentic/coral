@@ -16,6 +16,7 @@ import (
 	"github.com/subgentic/coral/internal/board/boardtest"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/config"
+	"github.com/subgentic/coral/internal/naming"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/store/storetest"
@@ -65,11 +66,16 @@ func newWSCollabEnv(t *testing.T) *wsCollabEnv {
 	return e
 }
 
+// wsCollabType is the test agents' type: one with no input box Coral knows, so a composer message is typed into the shell at once (Claude's would wait for Claude's input box, which a shell never shows).
+const wsCollabType = "shelltest"
+
 // agent starts a shell in a terminal and registers it as a live agent, and returns the terminal's name.
 func (e *wsCollabEnv) agent(t *testing.T, name, sid string) string {
 	t.Helper()
-	require.NoError(t, e.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: "claude", AgentName: name, WorkingDir: "/tmp/test"}))
-	return spawnTestSession(t, e.tmux, name, sid, "")
+	require.NoError(t, e.ss.RegisterLiveSession(context.Background(), &store.LiveSession{SessionID: sid, AgentType: wsCollabType, AgentName: name, WorkingDir: "/tmp/test"}))
+	require.NoError(t, e.tmux.Spawn(name, wsCollabType, t.TempDir(), sid, "", 80, 24))
+	t.Cleanup(func() { e.tmux.Kill(name) })
+	return naming.SessionName(wsCollabType, sid)
 }
 
 // The headers the connector leaves on a terminal upgrade: a collaborator's (stampCollabWS), the owner's and a guest's (no owner marker: an upgrade is no owner route), and none at this computer.
@@ -116,7 +122,7 @@ func (e *wsCollabEnv) chatSends(t *testing.T) []board.OperatorAction {
 	return rows
 }
 
-func exactQuery(sid string) string { return "agent_type=claude&session_id=" + sid }
+func exactQuery(sid string) string { return "agent_type=" + wsCollabType + "&session_id=" + sid }
 
 func TestWSTerminal_TheInputActorOfACollaboratorIsTheirOwnID(t *testing.T) {
 	assert.Equal(t, "collab:"+collabOne, (&terminalStream{viaHub: true, collab: collabOne}).inputActor(), "never an unnamed Hub person, never the Operator")
@@ -237,7 +243,7 @@ func TestWSTerminal_ACollaboratorsInputNeedsItsExactLiveTarget(t *testing.T) {
 		assert.Equal(t, websocket.StatusPolicyViolation, websocket.CloseStatus(err), why)
 	}
 	refusedAtOpen(names[awake], "", "a terminal name alone")
-	refusedAtOpen(names[awake], "agent_type=claude", "no session_id")
+	refusedAtOpen(names[awake], "agent_type="+wsCollabType, "no session_id")
 	refusedAtOpen(names[awake], "session_id="+awake, "no agent_type")
 	refusedAtOpen(names[awake], exactQuery(other), "another agent's id")
 	refusedAtOpen(names[awake], "agent_type=codex&session_id="+awake, "another agent type")
