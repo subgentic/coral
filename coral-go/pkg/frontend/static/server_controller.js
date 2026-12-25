@@ -25,7 +25,7 @@ export function createServerController(source, view, { fetcher = (...args) => fe
             if (!response.ok) {
                 const error = await source.refused(response);
                 if (current !== generation) return;
-                view.fail(error);
+                view.fail(error, response.status);
             } else {
                 const data = await response.json();
                 if (current !== generation) return;

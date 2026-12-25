@@ -1,3 +1,4 @@
+import { restrictShares } from './shared_computers.js';
 const { liveServer: liveOf, buildServersTable } = await importOnce('./server_table.js');
 const { heldByPerson, drawnMarkup, pollMark } = await importOnce('./poll_hold.js'); // a poll keeps the list the person is using (task #27091)
 /* Servers dialog for the Cloud Hub: the servers enrolled to this account.
@@ -86,13 +87,27 @@ export const serverView = {
         polled.arrived();
         const before = loaded ? new Map(servers.map(s => [s.id, s.online === true])) : null;
         registered = rows.filter(s => !isShared(s));
-        sharedRows = rows.filter(isShared);
+        const watching = restrictShares(rows);
+        const enriched = new Map((state.servers || []).filter(isShared).map(s => [s.id, s]));
+        sharedRows = rows.filter(row => isShared(row) && (!watching || enriched.has(row.id))).map(row => {
+            const live = enriched.get(row.id);
+            if (!row.online || !live) return row;
+            return { ...row, online: live.online, status: live.status, agents: live.agents };
+        });
         syncComputers();
         if (before) for (const s of servers) { const was = before.get(s.id); if (was !== undefined && was !== (s.online === true)) announceNotice(`${s.label || 'A computer'} is ${s.online === true ? 'online' : 'offline'}`); }
         loaded = true; loadError = ''; syncRelaunchReads(registered, render);
         refreshPending().then(changed => { if (changed) render(); }).catch(() => {}); // approved computers that have not connected yet (#11463 F2)
     },
-    fail: error => { polled.arrived(); loadError = error; },
+    fail(error, status) {
+        polled.arrived();
+        if (status === 401 || status === 403) {
+            restrictShares([]);
+            sharedRows = [];
+            syncComputers();
+        }
+        loadError = error;
+    },
     expand: id => { openPage(id, true); },
     collapse: () => { if (openId !== null) closePage(true); },
     render,
