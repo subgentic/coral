@@ -482,9 +482,14 @@ var routeTable = cat(
 			"/api/board/{project}/subscribe",
 			"/api/board/{project}/tasks",
 			"/api/board/{project}/goals",
-			"/api/board/{project}/working-mode/presets",
 		),
 		rules(http.MethodPut, TierInteract, "/api/board/{project}/working-mode"),
+	),
+	// A team's working-mode presets (task #29462, "server_collab_presets/1"): instruction text typed into the team's agents, so writing one is Launch like the launch that picks it, and the handler lets only the
+	// owner and a stamped server collaborator through (403 owner_only to any other Hub caller). The collaborator's name is stored on what they write. Create, edit, and reset a built-in.
+	owner(OwnerSees,
+		rules(http.MethodPost, TierLaunch, "/api/board/{project}/working-mode/presets", "/api/board/{project}/working-mode/presets/{presetID}/reset"),
+		rules(http.MethodPut, TierLaunch, "/api/board/{project}/working-mode/presets/{presetID}"),
 	),
 	// One team's cross-team switches, the lock and who changed them last, for Coral Hub's guided setup (#5636): the Hub owner's alone, refused to everyone else and to this computer.
 	owner(OwnerHubOnly, rules(http.MethodGet, TierView, "/api/board/{project}/cross-team/settings")),

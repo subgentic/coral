@@ -22,6 +22,29 @@ type WorkflowPreset struct {
 	DefaultInstructions string `json:"default_instructions"`
 	Instructions        string `json:"instructions" db:"instructions"`
 	Overridden          bool   `json:"overridden"`
+	// Author is who wrote the stored text (task #29462): "collab:<id>" for a server collaborator, empty for the owner, a built-in's default and any preset saved before this field (never migrated).
+	Author string `json:"author,omitempty" db:"author"`
+}
+
+// presetAuthor is the author a preset write stores: the collaborator's name when the context carries one (WithStoredActor), else empty, the owner's.
+func presetAuthor(ctx context.Context) string {
+	if v, _ := ctx.Value(storedActorKey{}).(string); strings.HasPrefix(v, "collab:") {
+		return v
+	}
+	return ""
+}
+
+// ensurePresetAuthor adds board_workflow_presets.author; rows from before it stay empty, the owner's.
+func (s *Store) ensurePresetAuthor(ctx context.Context) error {
+	var n int
+	if err := s.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM pragma_table_info('board_workflow_presets') WHERE name = 'author'`); err != nil {
+		return err
+	}
+	if n == 0 {
+		_, err := s.db.ExecContext(ctx, `ALTER TABLE board_workflow_presets ADD COLUMN author TEXT NOT NULL DEFAULT ''`)
+		return err
+	}
+	return nil
 }
 
 // taskQueueInstructions is the Task queue mode's guidance: how work moves through the queue and its reviews. It names no repository, folder, person or date, so it reads the same on any team.
@@ -57,8 +80,9 @@ func loadWorkflowPreset(ctx context.Context, db sqlx.QueryerContext, project, id
 		ID           string `db:"id"`
 		Name         string `db:"name"`
 		Instructions string `db:"instructions"`
+		Author       string `db:"author"`
 	}
-	err := sqlx.GetContext(ctx, db, &row, "SELECT id,name,instructions FROM board_workflow_presets WHERE board_id=? AND id=?", project, id)
+	err := sqlx.GetContext(ctx, db, &row, "SELECT id,name,instructions,author FROM board_workflow_presets WHERE board_id=? AND id=?", project, id)
 	if err == sql.ErrNoRows && builtin {
 		return p, nil
 	}
@@ -75,6 +99,7 @@ func loadWorkflowPreset(ctx context.Context, db sqlx.QueryerContext, project, id
 		p.Overridden = true
 	}
 	p.Instructions = row.Instructions
+	p.Author = row.Author
 	return p, nil
 }
 func (s *Store) ListWorkflowPresets(ctx context.Context, project string) ([]WorkflowPreset, error) {
@@ -90,13 +115,14 @@ func (s *Store) ListWorkflowPresets(ctx context.Context, project string) ([]Work
 		ID           string `db:"id"`
 		Name         string `db:"name"`
 		Instructions string `db:"instructions"`
+		Author       string `db:"author"`
 	}
-	if err := s.reader().SelectContext(ctx, &rows, "SELECT id,name,instructions FROM board_workflow_presets WHERE board_id=? ORDER BY id", project); err != nil {
+	if err := s.reader().SelectContext(ctx, &rows, "SELECT id,name,instructions,author FROM board_workflow_presets WHERE board_id=? ORDER BY id", project); err != nil {
 		return nil, err
 	}
 	for _, row := range rows {
 		if _, builtin := builtinWorkflowPreset(row.ID); !builtin {
-			result = append(result, WorkflowPreset{ID: row.ID, Name: row.Name, Instructions: row.Instructions})
+			result = append(result, WorkflowPreset{ID: row.ID, Name: row.Name, Instructions: row.Instructions, Author: row.Author})
 		}
 	}
 	return result, nil
@@ -118,7 +144,7 @@ func (s *Store) SaveWorkflowPreset(ctx context.Context, project, id, name, instr
 		return WorkflowPreset{}, fmt.Errorf("name must be 1–80 bytes and instructions at most 4096 UTF-8 bytes")
 	}
 	if create {
-		res, err := s.db.ExecContext(ctx, "INSERT INTO board_workflow_presets(board_id,id,name,instructions) VALUES(?,?,?,?) ON CONFLICT(board_id,id) DO NOTHING", project, id, name, instructions)
+		res, err := s.db.ExecContext(ctx, "INSERT INTO board_workflow_presets(board_id,id,name,instructions,author) VALUES(?,?,?,?,?) ON CONFLICT(board_id,id) DO NOTHING", project, id, name, instructions, presetAuthor(ctx))
 		if err != nil {
 			return WorkflowPreset{}, err
 		}
@@ -130,11 +156,11 @@ func (s *Store) SaveWorkflowPreset(ctx context.Context, project, id, name, instr
 			return WorkflowPreset{}, ErrPresetExists
 		}
 	} else if isBuiltin {
-		if _, err := s.db.ExecContext(ctx, "INSERT INTO board_workflow_presets(board_id,id,name,instructions) VALUES(?,?,?,?) ON CONFLICT(board_id,id) DO UPDATE SET instructions=excluded.instructions", project, id, name, instructions); err != nil {
+		if _, err := s.db.ExecContext(ctx, "INSERT INTO board_workflow_presets(board_id,id,name,instructions,author) VALUES(?,?,?,?,?) ON CONFLICT(board_id,id) DO UPDATE SET instructions=excluded.instructions,author=excluded.author", project, id, name, instructions, presetAuthor(ctx)); err != nil {
 			return WorkflowPreset{}, err
 		}
 	} else {
-		res, err := s.db.ExecContext(ctx, "UPDATE board_workflow_presets SET name=?,instructions=? WHERE board_id=? AND id=?", name, instructions, project, id)
+		res, err := s.db.ExecContext(ctx, "UPDATE board_workflow_presets SET name=?,instructions=?,author=? WHERE board_id=? AND id=?", name, instructions, presetAuthor(ctx), project, id)
 		if err != nil {
 			return WorkflowPreset{}, err
 		}

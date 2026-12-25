@@ -100,20 +100,18 @@ func TestCollabIsNeverStampedOnTheOperatorVoiceRoutes(t *testing.T) {
 	}
 }
 
-// Task #29372 (Security's #29370 finding 6): POST a preset is stamped for a server collaborator, so the handler can refuse them (403 owner_only); the PUT and the reset are never stamped; and a plain
-// Interact guest (no collaborator fields) gets no stamp and keeps the route at Interact, as before.
-func TestCollabIsStampedOnPresetCreateAndAGuestIsUnchanged(t *testing.T) {
+// Task #29372, changed by task #29462: the three preset writes are stamped for a server collaborator (the handler stores their name; hubcollab_presets_29462_test.go), a plain guest carries no stamp, and the
+// create is a Launch route now, not Interact.
+func TestCollabIsStampedOnPresetWritesAndAGuestIsUnchanged(t *testing.T) {
 	collab := Header{ServerCollabID: "hub-uid-0123456789abcdef0123456789abcdef", CollabEpoch: "3"}
-	out := http.Header{}
-	stampCollab(out, collab, "POST", "/api/board/b/working-mode/presets")
-	assert.Equal(t, collab.ServerCollabID, out.Get(HubServerCollabHeader), "the collaborator is stamped on a preset create")
-	assert.Equal(t, "3", out.Get(HubCollabEpochHeader))
-	for _, c := range []struct{ m, p string }{{"PUT", "/api/board/b/working-mode/presets/p"}, {"POST", "/api/board/b/working-mode/presets/p/reset"}} {
-		assert.False(t, CollabStampRoute(c.m, c.p), c.m+" "+c.p+": never for a guest, so never stamped")
+	for _, c := range []struct{ m, p string }{{"POST", "/api/board/b/working-mode/presets"}, {"PUT", "/api/board/b/working-mode/presets/p"}, {"POST", "/api/board/b/working-mode/presets/p/reset"}} {
+		out := http.Header{}
+		stampCollab(out, collab, c.m, c.p)
+		assert.Equal(t, collab.ServerCollabID, out.Get(HubServerCollabHeader), c.m+" "+c.p)
+		assert.Equal(t, "3", out.Get(HubCollabEpochHeader))
+		guest := http.Header{}
+		stampCollab(guest, Header{HubUser: "hub-user-1234abcd"}, c.m, c.p)
+		assert.Empty(t, guest.Get(HubServerCollabHeader), "a plain guest carries no collaborator stamp")
 	}
-	guest := http.Header{}
-	stampCollab(guest, Header{HubUser: "hub-user-1234abcd"}, "POST", "/api/board/b/working-mode/presets")
-	assert.Empty(t, guest.Get(HubServerCollabHeader), "a plain guest carries no collaborator stamp")
-	assert.Empty(t, guest.Get(HubCollabEpochHeader))
-	assert.Equal(t, TierInteract, Classify("POST", "/api/board/b/working-mode/presets", ""), "a guest at Interact still reaches it")
+	assert.Equal(t, TierLaunch, Classify("POST", "/api/board/b/working-mode/presets", ""))
 }

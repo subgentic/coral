@@ -45,28 +45,3 @@ func TestGetSettingsKeepsHealthForAStampedCollaboratorOnly(t *testing.T) {
 		assert.Contains(t, out, "cross_team_messaging", name+": the rest is unchanged")
 	}
 }
-
-// Task #29372: with the connector now stamping POST a preset for a collaborator, the handler refuses them 403 owner_only and saves nothing, while a plain Interact guest (no collaborator stamp) is unchanged.
-func TestAStampedCollaboratorIsRefusedAPresetCreateAndAGuestIsNot(t *testing.T) {
-	holdSettingsNotices(t)
-	withLabel(t, "hub-user-1234abcd", nil)
-	_, h := setupBoardTestServer(t)
-	ctx := context.Background()
-	_, err := h.bs.Subscribe(ctx, "wm", "Lead", "Orchestrator", "", nil, "all")
-	require.NoError(t, err)
-	router := collabBoardRouter(h)
-	const body = `{"id":"theirs","name":"Theirs","instructions":"Review nothing"}`
-
-	w := hubCall(t, router, collabReq(t, "POST", "/api/board/wm/working-mode/presets", collabOne), body)
-	assert.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
-	assert.Contains(t, w.Body.String(), "owner_only")
-	presets, err := h.bs.ListWorkflowPresets(ctx, "wm")
-	require.NoError(t, err)
-	for _, p := range presets {
-		assert.NotEqual(t, "theirs", p.ID, "a refused collaborator saved nothing")
-	}
-
-	guest := hubReq(t, "POST", "/api/board/wm/working-mode/presets", "", "hub-user-9999ffff") // a plain Hub guest: no role, no collaborator stamp
-	w = hubCall(t, router, guest, body)
-	assert.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-}

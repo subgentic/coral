@@ -94,6 +94,8 @@ var pairRecordedRoutes = routes.PairRecorded{
 	"POST /api/board/{project}/tasks/{taskID}/reminder":                    true,
 	"POST /api/board/{project}/tasks/{taskID}/reply":                       true,
 	"POST /api/board/{project}/working-mode/presets":                       true,
+	"PUT /api/board/{project}/working-mode/presets/{presetID}":             true, // a Launch collaborator's or the owner's preset write (#29462)
+	"POST /api/board/{project}/working-mode/presets/{presetID}/reset":      true,
 	"PUT /api/board/{project}/artifacts/{id}/review":                       true,
 	"PUT /api/board/{project}/artifacts/{id}/tags":                         true,
 	"PUT /api/board/{project}/guide-roster":                                true,

@@ -159,6 +159,7 @@ A owner-sees POST /api/board/{project}/tasks/{id}/nudge
 A owner-sees POST /api/board/{project}/tasks/{id}/publish
 A owner-sees POST /api/board/{project}/tasks/{id}/reminder
 A owner-sees POST /api/board/{project}/working-mode/presets
+A owner-sees POST /api/board/{project}/working-mode/presets/{presetID}/reset
 A owner-sees POST /api/pinned-folders
 A owner-sees POST /api/sessions/launch
 A owner-sees POST /api/sessions/launch-team
@@ -185,6 +186,7 @@ A owner-sees POST /api/workflows/runs/{id}/kill
 A owner-sees POST /api/workflows/{id}/trigger
 A owner-sees PUT /api/board/{project}/tasks/{id}/goal
 A owner-sees PUT /api/board/{project}/working-mode
+A owner-sees PUT /api/board/{project}/working-mode/presets/{presetID}
 A owner-sees PUT /api/sessions/live/{name}/display-name
 A owner-sees PUT /api/sessions/live/{name}/icon
 A owner-update GET /api/system/update

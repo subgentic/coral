@@ -1196,7 +1196,7 @@
     },
     {
       "name": "board_workflow_presets",
-      "sql": "CREATE TABLE board_workflow_presets (board_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, instructions TEXT NOT NULL, PRIMARY KEY(board_id,id))",
+      "sql": "CREATE TABLE board_workflow_presets (board_id TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, instructions TEXT NOT NULL, author TEXT NOT NULL DEFAULT '', PRIMARY KEY(board_id,id))",
       "tbl_name": "board_workflow_presets",
       "type": "table"
     },
@@ -8555,6 +8555,15 @@
           "dflt_value": null,
           "hidden": 0,
           "name": "instructions",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": "''",
+          "hidden": 0,
+          "name": "author",
           "notnull": 1,
           "pk": 0,
           "type": "TEXT"

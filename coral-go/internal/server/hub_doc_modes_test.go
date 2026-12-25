@@ -50,9 +50,9 @@ func TestHubDocModesMatchTheRouteTable(t *testing.T) {
 	require.Contains(t, kill, "stay at Interact")
 
 	// The team's working mode: Interact; a preset's edit and reset are not reachable through the tunnel.
-	routes("interact", "PUT /api/board/{project}/working-mode", "POST /api/board/{project}/working-mode/presets")
-	routes("never", "PUT /api/board/{project}/working-mode/presets/{presetID}", "POST /api/board/{project}/working-mode/presets/{presetID}/reset")
-	require.Contains(t, row("`PUT /api/board/{p}/working-mode`"), "never reachable through the tunnel")
+	routes("interact", "PUT /api/board/{project}/working-mode")
+	routes("launch", "POST /api/board/{project}/working-mode/presets", "PUT /api/board/{project}/working-mode/presets/{presetID}", "POST /api/board/{project}/working-mode/presets/{presetID}/reset")
+	require.Contains(t, row("`POST /api/board/{p}/working-mode/presets`"), "server collaborator")
 
 	// Pause and resume need Launch, a reminder Interact; reassign is never reachable.
 	routes("launch", "POST /api/board/{project}/pause", "POST /api/board/{project}/resume", "DELETE /api/board/{project}", "POST /api/tasks/run")
