@@ -1,5 +1,23 @@
 # Release Notes
 
+## v2.2.5 — Shared computers, collaborator areas, and two fixes you will see in Queues and Needs you
+
+Task numbers in brackets. Built on v2.2.4. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Shared computers on the dashboard** (#29334, #29351): computers a Hub shares with you show on the dashboard, a person who owns no computer starts cleanly, and when a shared area is refused the dashboard says why. It names an older server only when every area is unavailable, and says plainly when the owner switched the area off.
+- **Collaborator areas** (#29335): a server collaborator can use analytics, resources, queues and automations. All four are on by default, each has a local switch, and turning the local Automations collaborator switch off now also refuses a collaborator's workflow trigger and kill.
+- **Needs you no longer shows a phantom unread count** (#29338): the waiting count judges the newest version of a file, the way the list does.
+- **Queues: Task pools read clearly** (#29339): each pool leads with its team name, quiet pools fold away, and agent counts separate active from offline.
+
+#### Windows and tests
+
+- **Windows and a flake** (#29333, #29331): team Stop controls stay in place and phone headers are measured after the counts load, and the terminal first-screen suite waits for the last row to be painted.
+- **Census** (#29354): the shared computers read is listed in the Hub shell census.
+
 ## v2.2.4 — The Hub owner feed, the two held settings changes, and a quieter test suite
 
 Task numbers in brackets. Built on v2.2.3. A prerelease until the Operator promotes it.
