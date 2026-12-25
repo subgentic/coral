@@ -1,4 +1,5 @@
 import { responseUpdateError } from './server_base.js';
+import { settlePut, unconfirmedSave, unappliedSave } from './request_json.js';
 // The team page's Settings tab (#7744): the page is a settings_view, so its nav, rows, help, errors and save bar are the component's; this module is what is the team's own: what it loads, the
 // shapes it saves, the presets editor, the Health check and Messaging parts (their own forms and Saves, held by the bar) and the read-only prompt preview.
 import { importOnce } from './import_once.js';
@@ -266,7 +267,7 @@ function loadSettings(st) {
     };
 }
 
-function saveSettings(st) {
+export function saveSettings(st) { // exported for put_settled_502.test.mjs
         // What changed since the page loaded (the working mode is saved whole: what the server has now, with only the fields changed here, #4423).
     return async (changes, { before, values }) => {
         const modeChanged = MODE_KEYS.some(k => k in changes);
@@ -279,15 +280,22 @@ function saveSettings(st) {
                 const fresh = await current.json();
                 const body = rebaseChanges(pick(before), pick(values), { mode: fresh.mode || 'none', dependency_guidance: Boolean(fresh.dependency_guidance), asks_are_tasks: Boolean(fresh.asks_are_tasks), custom_instructions: fresh.custom_instructions || '' });
                 const response = await fetch(st.workingModeURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                if (!response.ok) failures.push(await jsonError(response, 'Could not save working mode.'));
-                else { st.workingMode = await response.json(); saved.push(...MODE_KEYS); }
+                const settled = await settlePut(response, () => fetch(st.workingModeURL, { cache: 'no-store' }), j => (j.mode || 'none') === (body.mode || 'none') && Boolean(j.dependency_guidance) === Boolean(body.dependency_guidance) && Boolean(j.asks_are_tasks) === Boolean(body.asks_are_tasks) && (j.custom_instructions || '') === (body.custom_instructions || ''));
+                if (settled.state === 'ok') { st.workingMode = await response.json(); saved.push(...MODE_KEYS); }
+                else if (settled.state === 'confirmed') { st.workingMode = { ...st.workingMode, ...settled.saved }; saved.push(...MODE_KEYS); }
+                else if (settled.state === 'different') failures.push(unappliedSave('the working mode'));
+                else if (settled.state === 'unconfirmed') failures.push(unconfirmedSave('the working mode'));
+                else failures.push(await jsonError(response, 'Could not save working mode.'));
             } catch (error) { failures.push(error.message); }
         }
         for (const [key, words] of [['require_goal', 'require a goal'], ['goal_requests', 'goal requests'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
             try {
                 const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', [key]: values[key] }) });
-                if (!response.ok) failures.push(await saveRefusal(response, `Could not save ${words}.`));
-                else saved.push(key);
+                const settled = await settlePut(response, () => fetch(st.boardSettingsURL, { cache: 'no-store' }), j => Boolean(j[key]) === Boolean(values[key]));
+                if (settled.state === 'ok' || settled.state === 'confirmed') saved.push(key);
+                else if (settled.state === 'different') failures.push(unappliedSave(words));
+                else if (settled.state === 'unconfirmed') failures.push(unconfirmedSave(words));
+                else failures.push(await saveRefusal(response, `Could not save ${words}.`));
             } catch (error) { failures.push(error.message); }
         }
         const PLAN_KEYS = ['max_open_goals', 'goals_need_approval', 'tasks_need_approval']; // the planning limits (#11389): the cap and the two approval switches, one save
@@ -296,8 +304,11 @@ function saveSettings(st) {
                 const body = { subscriber_id: 'Operator' };
                 for (const k of PLAN_KEYS) if (k in changes) body[k] = k === 'max_open_goals' ? Math.max(0, Math.min(1000, Math.round(Number(values[k]) || 0))) : Boolean(values[k]);
                 const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                if (!response.ok) failures.push(await saveRefusal(response, 'Could not save the planning limits.'));
-                else saved.push(...PLAN_KEYS.filter(k => k in changes));
+                const settled = await settlePut(response, () => fetch(st.boardSettingsURL, { cache: 'no-store' }), j => PLAN_KEYS.filter(k => k in changes).every(k => k === 'max_open_goals' ? Number(j[k]) === body[k] : Boolean(j[k]) === body[k]));
+                if (settled.state === 'ok' || settled.state === 'confirmed') saved.push(...PLAN_KEYS.filter(k => k in changes));
+                else if (settled.state === 'different') failures.push(unappliedSave('the planning limits'));
+                else if (settled.state === 'unconfirmed') failures.push(unconfirmedSave('the planning limits'));
+                else failures.push(await saveRefusal(response, 'Could not save the planning limits.'));
             } catch (error) { failures.push(error.message); }
         }
         if (HEALTH_KEYS.some(k => k in changes)) {

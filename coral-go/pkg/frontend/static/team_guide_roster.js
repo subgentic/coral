@@ -1,7 +1,7 @@
 // The team's Guides group of Team settings (#11457, the guide role's roster): the name agents see on each guide's messages. A guide is a person the owner gave a guide grant on this board in Coral Hub; this page only
 // names them (and cannot grant or cut anyone's access: that is Coral Hub's). The values are GET and PUT /api/board/{project}/guide-roster, `{"roster": {"hub-user-<8 hex>": "Name"}}`, at most 20 guides and 40 characters
 // a name; access depends on the computer, so a page that may not read it has no group (the server decides who may write; this page draws what it is told and says what the server refused). Labels are the only thing the Hub sends: no email.
-import { reasonOf } from './request_json.js';
+import { reasonOf, settlePut, unconfirmedSave, unappliedSave } from './request_json.js';
 import { importOnce } from './import_once.js';
 import { boardFetch } from './server_base.js';
 import { setGuideRoster } from './guide_names.js';
@@ -83,11 +83,16 @@ export function createGuideRoster(team) {
                 if (!latest.values) throw new Error('Could not refresh the guide roster. Reload Team Settings before trying again.');
                 throw Object.assign(new Error('Guide roster conflict. The latest roster was reloaded. Review it and reapply your changes.'), { rosterReloaded: true });
             }
-            if (!r.ok) {
+            // A 502 is read back (GET, the PUT is never repeated): the saved roster is what was submitted, or it is not; a failed read keeps the rows as typed (task #29487).
+            const sameRoster = j => { const a = Object.entries(j.roster || {}).sort(), b = Object.entries(roster).sort(); return a.length === b.length && a.every(([l, n], i) => l === b[i][0] && n === b[i][1]); };
+            const settled = await settlePut(r, () => boardFetch(team, '/guide-roster', { cache: 'no-store' }), sameRoster);
+            if (settled.state === 'different') throw new Error(unappliedSave('the guide names'));
+            if (settled.state === 'unconfirmed') throw new Error(unconfirmedSave('the guide names'));
+            if (settled.state === 'refused') {
                 const j = await r.json().catch(() => ({}));
                 throw new Error(await reasonOf(j, refusalText(r.status, j, answeredLocally(team)))); // a code in j.error is never shown as it is (#28946)
             }
-            const j = await r.json().catch(() => ({ roster }));
+            const j = settled.state === 'confirmed' ? settled.saved : await r.json().catch(() => ({ roster }));
             revision = revisionOf(j);
             rows = Object.entries(j.roster || roster).map(([l, n]) => [l, String(n)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
             setGuideRoster(team, j.roster || roster);
