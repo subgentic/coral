@@ -45,7 +45,12 @@ func TestRecordActorsHubViewerGetsOpaqueKeysAndTimes(t *testing.T) {
 			row := rows[0].(map[string]any)
 			require.Equal(t, person, row["person"])
 			require.Equal(t, localRows[0].(map[string]any)["at"], row["at"], "a Hub viewer sees when (task #25443)")
-			require.Len(t, row, 5, "only kind, ref, detail, at and opaque person")
+			if strings.Contains(query, "terminal_input") {
+				require.Len(t, row, 4, "only kind, ref, at and opaque person: what was typed is never in a Hub reply (task #29454)")
+				require.NotContains(t, row, "detail")
+			} else {
+				require.Len(t, row, 5, "only kind, ref, detail, at and opaque person")
+			}
 			if strings.Contains(query, "terminal_input") {
 				require.Equal(t, []any{person}, out["people"])
 			}
