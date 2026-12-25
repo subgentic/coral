@@ -294,6 +294,9 @@ type Header struct {
 	// Fields of the stream like HubRole, set from the hub's context only.
 	ServerCollabID string `json:"hub_server_collab,omitempty"`
 	CollabEpoch    string `json:"hub_collab_epoch,omitempty"`
+	// HubOwnerFeed marks the Hub's own background feed for the owner (hubownerfeed.go, task #29318): a WebSocket to /ws/coral?feed=hub with a tier and no identity at all. A field of the stream like
+	// HubRole, set by Session.DialOwnerFeed only.
+	HubOwnerFeed bool `json:"hub_owner_feed,omitempty"`
 }
 
 // ResponseHeader answers a Header (connector to hub).
@@ -412,6 +415,9 @@ func (h *Header) validate(l Limits) error {
 	}
 	if h.HubService && (h.ServerCollabID != "" || h.CollabEpoch != "") {
 		return fmt.Errorf("%w: hub service with a collaborator", ErrBadHeader)
+	}
+	if !h.ownerFeedStreamOK() {
+		return fmt.Errorf("%w: hub owner feed", ErrBadHeader) // only the background feed's own request, and never beside an identity: refused, not downgraded
 	}
 	if h.HubTeamRole != "" && h.HubOrg == "" {
 		return fmt.Errorf("%w: hub team role without an org", ErrBadHeader)

@@ -42,6 +42,7 @@ func (l *LocalHandler) serveWS(ctx context.Context, s *Stream) {
 	stampGuide(hdr, h, http.MethodGet, dec) // a guide's WebSocket never gets here (checkRequest); this removes any client copy of the headers
 	stampTeam(hdr, h, http.MethodGet, dec)
 	stampCollab(hdr, h, http.MethodGet, dec)
+	stampOwnerFeed(hdr, h) // the Hub's background feed for the owner (hubownerfeed.go); any other stream loses the header
 	stampLink(hdr, l.LinkID)
 	stampActorWS(hdr, h) // an upgrade is a GET, but its stream can carry input: the person is stamped so the computer records the pair (#20405)
 	if l.Authorize != nil {

@@ -689,7 +689,12 @@ func (b *hubBody) Close() error {
 // path under /ws/ or /api/. A failed handshake returns *StreamError (with the
 // upstream status in Status when there was one).
 func (s *Session) DialWS(ctx context.Context, path, rawQuery string, protocols []string) (*WSConn, error) {
-	hs, err := s.OpenStream(ctx, Header{Kind: KindWS, Method: http.MethodGet, Path: path, Query: rawQuery, Protocols: protocols, HubUser: hubUserFrom(ctx), HubTier: hubTierFrom(ctx)})
+	return s.dialWS(ctx, Header{Kind: KindWS, Method: http.MethodGet, Path: path, Query: rawQuery, Protocols: protocols, HubUser: hubUserFrom(ctx), HubTier: hubTierFrom(ctx)})
+}
+
+// dialWS opens the WebSocket stream hdr describes (DialWS, DialOwnerFeed).
+func (s *Session) dialWS(ctx context.Context, hdr Header) (*WSConn, error) {
+	hs, err := s.OpenStream(ctx, hdr)
 	if err != nil {
 		return nil, err
 	}

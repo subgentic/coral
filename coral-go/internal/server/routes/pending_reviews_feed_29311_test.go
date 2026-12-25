@@ -18,6 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/board/boardtest"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/config"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/internal/timefmt"
 	"github.com/subgentic/coral/pkg/tunnel"
@@ -302,4 +303,138 @@ func TestTheKeyHashKeepsItsFieldsApartAndTheSecretIsPrivate(t *testing.T) {
 	}
 	_, err = pendingReviewSecret("")
 	assert.Error(t, err)
+}
+
+// Task #29318: the Hub's background feed for the owner. The connector marks it (X-Coral-Hub-Owner-Feed: 1) on /ws/coral?feed=hub with nobody named; it is given the list on a personal
+// computer with an owner label, through the Hub the computer is enrolled to, and is never an owner.
+
+func backgroundFeedReq(t *testing.T) *http.Request {
+	t.Helper()
+	r, err := http.NewRequest("GET", "/ws/coral?feed=hub", nil)
+	require.NoError(t, err)
+	r.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
+	r.Header.Set(tunnel.HubOwnerFeedHeader, "1")
+	return r
+}
+
+func prRecord(t *testing.T, kind, org string, err error) {
+	t.Helper()
+	old := routekit.HubOwnerRecord
+	routekit.HubOwnerRecord = func(context.Context) (string, string, error) { return kind, org, err }
+	t.Cleanup(func() { routekit.HubOwnerRecord = old })
+}
+
+func TestTheBackgroundFeedOfAPersonalComputerIsGivenThePendingReviews(t *testing.T) {
+	withLabel(t, prOwner, nil)
+	prRecord(t, tunnel.OwnerKindPersonal, "", nil)
+	r := backgroundFeedReq(t)
+	assert.True(t, pendingReviewsOwner(r))
+
+	// and it is not an owner: every owner check answers no for it
+	id := hubOwnerRequest(r)
+	assert.False(t, id.Owner)
+	assert.False(t, id.IsActualOwner())
+	assert.True(t, hubGuest(r), "to every other route it is ordinary Hub traffic")
+	_, collab := collabCaller(r)
+	assert.False(t, collab)
+}
+
+func TestAMarkThatIsNotExactlyTheConnectorsGetsNothing(t *testing.T) {
+	withLabel(t, prOwner, nil)
+	prRecord(t, tunnel.OwnerKindPersonal, "", nil)
+	for name, mod := range map[string]func(r *http.Request){
+		"0":                  func(r *http.Request) { r.Header.Set(tunnel.HubOwnerFeedHeader, "0") },
+		"true":               func(r *http.Request) { r.Header.Set(tunnel.HubOwnerFeedHeader, "true") },
+		"empty":              func(r *http.Request) { r.Header.Set(tunnel.HubOwnerFeedHeader, "") },
+		"1 with a space":     func(r *http.Request) { r.Header.Set(tunnel.HubOwnerFeedHeader, "1 ") },
+		"twice":              func(r *http.Request) { r.Header.Add(tunnel.HubOwnerFeedHeader, "1") },
+		"once and a zero":    func(r *http.Request) { r.Header.Add(tunnel.HubOwnerFeedHeader, "0") },
+		"no connector stamp": func(r *http.Request) { r.Header.Del(tunnel.ViaHeader) },
+		"a forged stamp":     func(r *http.Request) { r.Header.Set(tunnel.ViaHeader, "not-the-connector") },
+		"no feed=hub":        func(r *http.Request) { r.URL.RawQuery = "" },
+		"a longer query":     func(r *http.Request) { r.URL.RawQuery = "feed=hub&diff=fields" },
+		"another path":       func(r *http.Request) { r.URL.Path = "/ws/terminal/x" },
+		"a hub user":         func(r *http.Request) { r.Header.Set(tunnel.HubUserHeader, prOwner) },
+		"an empty hub user":  func(r *http.Request) { r.Header.Set(tunnel.HubUserHeader, "") },
+		"the owner role":     func(r *http.Request) { r.Header.Set(tunnel.HubRoleHeader, "owner") },
+		"the owner role and user": func(r *http.Request) {
+			r.Header.Set(tunnel.HubRoleHeader, "owner")
+			r.Header.Set(tunnel.HubUserHeader, prOwner)
+		},
+		"a collaborator": func(r *http.Request) {
+			r.Header.Set(tunnel.HubServerCollabHeader, collabOne)
+			r.Header.Set(tunnel.HubCollabEpochHeader, "3")
+		},
+		"an organisation":  func(r *http.Request) { r.Header.Set(tunnel.HubOrgHeader, "0123abcd-0123-4abc-8abc-0123456789ab") },
+		"a team user id":   func(r *http.Request) { r.Header.Set(tunnel.HubUserIDHeader, collabOne) },
+		"a guide":          func(r *http.Request) { r.Header.Set(tunnel.HubGuideBoardHeader, "team-a") },
+		"the Hub service":  func(r *http.Request) { r.Header.Set(tunnel.HubServiceHeader, "1") },
+		"a stamped person": func(r *http.Request) { r.Header.Set(tunnel.ActorHeader, prOwner) },
+	} {
+		r := backgroundFeedReq(t)
+		mod(r)
+		assert.False(t, pendingReviewsOwner(r), name)
+	}
+
+	// an agent's token on it
+	agent := backgroundFeedReq(t)
+	agent = agent.WithContext(context.WithValue(agent.Context(), verifiedSessionKey{}, &store.SessionTokenOwner{SessionID: "s1", SessionName: "claude-s1"}))
+	assert.False(t, pendingReviewsOwner(agent))
+
+	// the owner's own connection carrying a wrong mark gets nothing either
+	owner := hubReq(t, "GET", "/ws/coral", "owner", prOwner)
+	require.True(t, pendingReviewsOwner(owner))
+	owner.Header.Set(tunnel.HubOwnerFeedHeader, "0")
+	assert.False(t, pendingReviewsOwner(owner))
+}
+
+func TestTheBackgroundFeedFailsClosedOnTheEnrolment(t *testing.T) {
+	withLabel(t, prOwner, nil)
+	prRecord(t, tunnel.OwnerKindPersonal, "", nil)
+	require.True(t, pendingReviewsOwner(backgroundFeedReq(t)))
+
+	// the same computer enrolled again as an organisation's: nothing from then on
+	prRecord(t, tunnel.OwnerKindTeam, "0123abcd-0123-4abc-8abc-0123456789ab", nil)
+	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)), "an organisation's computer")
+	prRecord(t, "", "", fmt.Errorf("unreadable"))
+	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)), "a record that cannot be read")
+	prRecord(t, "something-new", "", fmt.Errorf("a kind this code does not know"))
+	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)))
+
+	prRecord(t, tunnel.OwnerKindPersonal, "", nil)
+	withLabel(t, "", nil)
+	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)), "no owner label recorded")
+	withLabel(t, "", fmt.Errorf("unreadable"))
+	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)), "a label that cannot be read")
+}
+
+func TestTheBackgroundFeedOfAnAddedHubLinkIsGivenNothing(t *testing.T) {
+	withLabel(t, prOwner, nil)
+	prRecord(t, tunnel.OwnerKindPersonal, "", nil)
+	old := routekit.HubLinkAdded
+	t.Cleanup(func() { routekit.HubLinkAdded = old })
+	routekit.HubLinkAdded = func(context.Context) bool { return true }
+	assert.False(t, pendingReviewsOwner(backgroundFeedReq(t)))
+	routekit.HubLinkAdded = func(context.Context) bool { return false }
+	assert.True(t, pendingReviewsOwner(backgroundFeedReq(t)))
+}
+
+// Nothing but pendingReviewsOwner reads the mark: the header's name is in this package's code once, in the gate.
+func TestOnlyThePendingReviewsGateReadsTheOwnerFeedMark(t *testing.T) {
+	var uses []string
+	for _, dir := range []string{".", "routekit"} {
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		require.NoError(t, err)
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			b, err := os.ReadFile(f)
+			require.NoError(t, err)
+			if n := strings.Count(string(b), "HubOwnerFeedHeader") + strings.Count(string(b), tunnel.HubOwnerFeedHeader); n > 0 {
+				uses = append(uses, fmt.Sprintf("%s:%d", f, n))
+			}
+		}
+	}
+	assert.Equal(t, []string{"pending_reviews_feed.go:1"}, uses)
 }

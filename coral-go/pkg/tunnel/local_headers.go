@@ -212,6 +212,7 @@ func scrub(h http.Header, method, decodedPath string) http.Header {
 	// Never from the hub: the connector's own (stampLink, stampActor).
 	out.Del(LinkHeader)
 	out.Del(ActorHeader)
+	out.Del(HubOwnerFeedHeader) // set on the background feed's WebSocket alone (stampOwnerFeed)
 	// Never from the hub: the connector's own, below (stampLinks).
 	out.Del(HubLinksSessionHeader)
 	out.Del(HubLinksCapHeader)

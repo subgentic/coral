@@ -17,7 +17,9 @@ import (
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
 	"github.com/subgentic/coral/internal/safefs"
+	"github.com/subgentic/coral/internal/server/routes/routekit"
 	"github.com/subgentic/coral/internal/timefmt"
+	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 // The pending reviews of the Hub owner's feed (task #29311, coral-hub #29308): /ws/coral tells the owner's Hub which reviews wait for them, so the Hub can notify them, as
@@ -35,7 +37,7 @@ import (
 // the board, the file and the time it was sent, so it cannot be turned back into any of them, it is the same on every connection and after a restart, and a file sent again for a new
 // round gets a new one.
 //
-// It goes to the owner alone, through the connector: not to a server collaborator, a guide or any other Hub user, not to a ?feed=hub connection that did not come through the tunnel,
+// It goes to the owner alone, through the connector: on the owner's own connection, and on the Hub's background feed for the owner of a personal computer (pendingReviewsBackgroundFeed). Not to a server collaborator, a guide or any other Hub user, not to a ?feed=hub connection that did not come through the tunnel,
 // not to a dashboard and not to an agent. A connection whose owner cannot be told gets no key at all.
 
 // pendingReviewsMax bounds the items of one snapshot.
@@ -70,8 +72,41 @@ func pendingReviewsOwner(r *http.Request) bool {
 	if _, guide := guideOf(r); guide {
 		return false
 	}
+	if marks := r.Header.Values(tunnel.HubOwnerFeedHeader); len(marks) != 0 {
+		return len(marks) == 1 && marks[0] == "1" && pendingReviewsBackgroundFeed(r) // a mark that is not exactly the connector's gets nothing, on either path
+	}
 	id := hubOwnerRequest(r)
 	return id.IsActualOwner() && (!id.Team || id.TeamOwner)
+}
+
+// pendingReviewsIdentityHeaders are the headers that say who a tunnelled request is for: the background feed carries none of them.
+var pendingReviewsIdentityHeaders = []string{
+	tunnel.HubUserHeader, tunnel.HubRoleHeader, tunnel.HubOrgHeader, tunnel.HubTeamRoleHeader, tunnel.HubUserIDHeader,
+	tunnel.HubGuideBoardHeader, tunnel.HubGuideLabelHeader, tunnel.HubGuideSinceHeader,
+	tunnel.HubServiceHeader, tunnel.HubAskServerHeader, tunnel.HubAskBoardHeader,
+	tunnel.HubServerCollabHeader, tunnel.HubCollabEpochHeader, tunnel.ActorHeader,
+}
+
+// pendingReviewsBackgroundFeed reports whether a request the connector marked as the Hub's background feed for the owner (task #29318, pkg/tunnel/hubownerfeed.go) is given the list: exactly
+// /ws/coral?feed=hub, no identity of any kind, through the Hub this computer is enrolled to (not an added link: the connector's own stamp of the link says which), on a personal computer
+// with an owner label recorded. A team's or an organisation's computer, and a record or a label that cannot be read, get nothing. The caller has checked the connector's stamp and the mark.
+// This is not an owner: nothing else reads the mark, and every owner check (hubOwnerRequest, IsActualOwner) answers no for this connection.
+func pendingReviewsBackgroundFeed(r *http.Request) bool {
+	if r.URL.Path != tunnel.OwnerFeedPath || r.URL.RawQuery != tunnel.OwnerFeedQuery {
+		return false
+	}
+	for _, n := range pendingReviewsIdentityHeaders {
+		if len(r.Header.Values(n)) != 0 {
+			return false
+		}
+	}
+	if routekit.ViaAddedLink(r.Context()) {
+		return false
+	}
+	if routekit.MachineIsTeam(r.Context(), routekit.HubOwnerRecord) {
+		return false
+	}
+	return routekit.OwnerLabelRecordedWith(r, routekit.HubOwnerLabel)
 }
 
 // pendingReviewKey is the opaque key of one occurrence: a keyed hash of the board, the file and the sent time, each with its length so no two triples share an input.
