@@ -9,10 +9,11 @@ const CapDeviceKey = "device_key/1"
 // "Run scripts" unsigned-safe only where it reads this. It is sent in extra_capabilities, never in the first 16 (#29491).
 const CapTrustPreviewSigned = "trust_preview_signed/1"
 
-// CapPeopleSelfNameHub is the capability "people_self_name_hub/1" in Hello.extra_capabilities (task #29611, Hub #382364): on this Coral a Coral Hub person (an owner or a collaborator) names themselves with
-// PUT /api/people/me/name and GET /api/people/me and GET /api/people answer that name, with the name rules of #29611 (no address, no reserved role, no agent's or another person's name; a name the person at
-// this computer set is not replaced: 409 name_set_here; five writes an hour). No route or tier changed.
-const CapPeopleSelfNameHub = "people_self_name_hub/1"
+// CapPeopleSelfNameID is the capability "people_self_name_id/1" in Hello.extra_capabilities (task #29631, Hub #382644): on this Coral a Coral Hub person names themselves with PUT /api/people/me/name, keyed by the
+// versioned 128-bit person id the Hub stamps (hub-person-v1-<32 hex>) and signed with the relayed kind person-self-name-id (v4); GET /api/people/me and GET /api/people answer that name, with the name rules of #29611
+// (no address, no reserved role, no agent's or another person's name; a name the person at this computer set is not replaced: 409 name_set_here; five writes an hour; 409 too_many_people at the row caps). A request with
+// no valid person id is 403 person_id_required: the 8-hex label is never a fallback. No route or tier changed. It replaces people_self_name_hub/1, which was never released.
+const CapPeopleSelfNameID = "people_self_name_id/1"
 
 // CapChatPersonNames is the capability "chat_person_names/1" in Hello.extra_capabilities (task #29611): a chat row and a human_input frame for a person's dashboard carry person_name, person_from, person_kind and person_n
 // beside person (the Hub-safe fields of GET /api/people; person_from is a fixed text of the kind).

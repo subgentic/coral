@@ -116,7 +116,7 @@ func (g *integ) hub(role, user, method, path, body string, header map[string]str
 	g.t.Helper()
 	ctx := context.Background()
 	if user != "" {
-		ctx = tunnel.WithHubUser(ctx, user)
+		ctx = tunnel.WithHubPerson(tunnel.WithHubUser(ctx, user), integPerson) // a Hub that names the person's id (task #29631)
 	}
 	if role != "" {
 		ctx = tunnel.WithHubRole(ctx, role)
@@ -341,3 +341,6 @@ func TestV146CrossTeamRoutesThroughTheRealConnectorAndTheRealRouter(t *testing.T
 	assert.Equal(t, http.StatusNotFound, code, "a server the team does not take, one answer: %s", body)
 	assert.Contains(t, body, "no such team")
 }
+
+// integPerson is the 128-bit id a test Hub sends beside every user label.
+const integPerson = "hub-person-v1-0123456789abcdef0123456789abcdef"

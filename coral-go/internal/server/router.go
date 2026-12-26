@@ -777,6 +777,7 @@ func (s *Server) registerCloud(r *chi.Mux) {
 	r.Delete("/api/cloud/computer-certificate", s.cloudHandler.OwnComputerCertClear)
 	r.Put("/api/cloud/relay-require-signed", s.cloudHandler.SetRelayRequireSigned)
 	r.Get("/api/device-keys/list", s.cloudHandler.TunnelDevices)                              // the owner's read-only display list through the Hub (#19971); owner only, Launch tier, in the tunnel table
+	r.Get("/api/device-keys/self", s.cloudHandler.TunnelSelf)                                 // the arrival link, this computer's key id and whether the stamp named the person by their 128-bit id, for a Hub person to sign their own name (task #29631)
 	r.Get("/api/device-keys/link", s.cloudHandler.TunnelLink)                                 // the link this request arrived on, for the Hub owner to name in a signed text (#20903); owner only, Launch tier, in the tunnel table
 	r.Put("/api/cloud/hub-relaunch", s.cloudHandler.SetHubRelaunch)                           // #5280
 	r.Put("/api/cloud/collab-area", s.cloudHandler.SetCollabArea)                             // task #29335: the person here only

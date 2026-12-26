@@ -317,6 +317,11 @@ func (s *Store) SetSelfPersonName(ctx context.Context, linkID, hubUser, name str
 	if linkID == "" || hubUser == "" {
 		return errors.New("people: no person")
 	}
+	if strings.HasPrefix(hubUser, HubPersonPrefix) { // a person's own row by their 128-bit id: the number of such rows is bounded (task #29631)
+		if err := s.checkSelfNamedRoom(ctx, linkID, hubUser); err != nil {
+			return err
+		}
+	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO hub_people (link_id, hub_user, name, updated_at, set_by) VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (link_id, hub_user) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at, set_by = excluded.set_by WHERE hub_people.set_by != ?`,
 		linkID, hubUser, name, time.Now().UTC().Format(timefmt.Layout), NameSetBySelf, NameSetHere)
@@ -520,4 +525,38 @@ func (s *Store) ForgetHubPersonName(ctx context.Context, linkID, hubUser string)
 func (s *Store) ForgetHubPeopleOfLink(ctx context.Context, linkID string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM hub_people WHERE link_id = ?`, linkID)
 	return err
+}
+
+// HubPersonPrefix starts a Hub person's 128-bit id (hub-person-v1-<32 hex>); a hub_people row whose person starts with it is keyed by that id, never by the 8-hex label.
+const HubPersonPrefix = "hub-person-v1-"
+
+// The most self-named rows keyed by a person id: per link, and over every link (task #29631). A Hub that makes up ids cannot grow the table without bound; a row that is there can always be renamed.
+const (
+	MaxSelfNamedPerLink = 500
+	MaxSelfNamedOverall = 2000
+)
+
+// ErrTooManyPeople is code too_many_people: the room for self-named people on a link, or over every link, is used up.
+var ErrTooManyPeople = errors.New("people: too many named people")
+
+// checkSelfNamedRoom refuses a new id-keyed self-named row when the caps are reached. A row that already exists (a rename, or one the person at this computer named) needs no room. Only id-keyed rows set by self are counted.
+func (s *Store) checkSelfNamedRoom(ctx context.Context, linkID, person string) error {
+	var have int
+	if err := s.db.GetContext(ctx, &have, `SELECT COUNT(*) FROM hub_people WHERE link_id = ? AND hub_user = ?`, linkID, person); err != nil {
+		return err
+	}
+	if have > 0 {
+		return nil
+	}
+	var perLink, overall int
+	if err := s.db.GetContext(ctx, &perLink, `SELECT COUNT(*) FROM hub_people WHERE link_id = ? AND hub_user LIKE 'hub-person-v1-%' AND set_by = ?`, linkID, NameSetBySelf); err != nil {
+		return err
+	}
+	if err := s.db.GetContext(ctx, &overall, `SELECT COUNT(*) FROM hub_people WHERE hub_user LIKE 'hub-person-v1-%' AND set_by = ?`, NameSetBySelf); err != nil {
+		return err
+	}
+	if perLink >= MaxSelfNamedPerLink || overall >= MaxSelfNamedOverall {
+		return ErrTooManyPeople
+	}
+	return nil
 }

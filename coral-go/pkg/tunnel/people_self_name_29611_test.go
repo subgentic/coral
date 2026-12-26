@@ -18,7 +18,7 @@ func TestTheSelfNameRoutesKeepTheirTiersAndNamingByKeyHasNoRow(t *testing.T) {
 	assert.Equal(t, TierView, Classify(http.MethodGet, "/api/people", ""))
 	assert.Equal(t, TierNever, Classify(http.MethodPut, "/api/people/p-0123456789abcdef/name", ""), "the dashboard's alone")
 	assert.Equal(t, TierNever, Classify(http.MethodDelete, "/api/people/me/name", ""))
-	assert.Equal(t, "people_self_name_hub/1", CapPeopleSelfNameHub)
+	assert.Equal(t, "people_self_name_id/1", CapPeopleSelfNameID)
 	assert.Equal(t, "chat_person_names/1", CapChatPersonNames)
 }
 
@@ -70,12 +70,13 @@ func TestTheHubSeesTheSelfNameCapabilitiesInExtraAndNotFromAnOlderPeer(t *testin
 	t.Cleanup(func() { cs.Close() })
 	sess := hub.next(t)
 	assert.LessOrEqual(t, len(seen.Capabilities), 16, "the primary list never grows past what a v2.2.0 Hub reads")
-	for _, c := range []string{CapPeopleSelfNameHub, CapChatPersonNames} {
+	for _, c := range []string{CapPeopleSelfNameID, CapChatPersonNames} {
 		assert.NotContains(t, seen.Capabilities, c)
 		assert.Contains(t, seen.ExtraCapabilities, c)
 		assert.True(t, sess.HasPeerCapability(c), c)
 		assert.Contains(t, sess.PeerCapabilities(), c)
 	}
+	assert.NotContains(t, seen.AllCapabilities(), "people_self_name_hub/1", "the unreleased capability is gone (task #29631)")
 	assert.LessOrEqual(t, len(seen.Capabilities)+len(seen.ExtraCapabilities), maxCapabilities)
 	raw, err := json.Marshal(seen)
 	require.NoError(t, err)
@@ -89,16 +90,16 @@ func TestTheHubSeesTheSelfNameCapabilitiesInExtraAndNotFromAnOlderPeer(t *testin
 		require.NoError(t, json.Unmarshal(b, &back))
 		return wellFormedCapabilities(back.AllCapabilities())
 	}
-	assert.Subset(t, read(seen), []string{CapPeopleSelfNameHub, CapChatPersonNames, CapTrustPreviewSigned})
+	assert.Subset(t, read(seen), []string{CapPeopleSelfNameID, CapChatPersonNames, CapTrustPreviewSigned})
 	older := seen
 	older.ExtraCapabilities = nil
 	for _, c := range seen.ExtraCapabilities {
-		if c != CapPeopleSelfNameHub && c != CapChatPersonNames {
+		if c != CapPeopleSelfNameID && c != CapChatPersonNames {
 			older.ExtraCapabilities = append(older.ExtraCapabilities, c)
 		}
 	}
 	got := read(older)
-	assert.NotContains(t, got, CapPeopleSelfNameHub)
+	assert.NotContains(t, got, CapPeopleSelfNameID)
 	assert.NotContains(t, got, CapChatPersonNames)
 	assert.Contains(t, got, CapTrustPreviewSigned, "the others stay")
 	assert.Len(t, got, len(read(seen))-2)

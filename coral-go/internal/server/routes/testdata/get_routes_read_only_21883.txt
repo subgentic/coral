@@ -74,6 +74,7 @@ GET /api/custom-models view
 GET /api/custom-modes view
 GET /api/device-keys/link launch
 GET /api/device-keys/list launch
+GET /api/device-keys/self interact
 GET /api/filesystem/is-git launch
 GET /api/filesystem/list launch
 GET /api/folder-tags view

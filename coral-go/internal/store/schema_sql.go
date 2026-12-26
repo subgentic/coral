@@ -1346,6 +1346,8 @@ CREATE TABLE IF NOT EXISTS device_keys (
  mode TEXT NOT NULL, origin TEXT NOT NULL CHECK (origin IN ('pairing','bootstrap','noproof')), kind TEXT NOT NULL CHECK (kind IN ('device','passkey')),
  created_at INTEGER NOT NULL, last_used_at INTEGER, removed_at INTEGER, removed_reason TEXT CHECK (removed_reason IS NULL OR removed_reason IN ('removed','expired'))
 );
+-- The owner pin's person (task #29631): the Hub person id of a link's confirmed owner, written once when the owner's own pairing arrives with a person stamp and never replaced. One row per link.
+CREATE TABLE IF NOT EXISTS owner_person_pin (link TEXT PRIMARY KEY, hub_user TEXT NOT NULL, hub_person TEXT NOT NULL, pinned_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS device_nonces (nonce TEXT PRIMARY KEY, kid TEXT NOT NULL, accepted_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_device_nonces_kid_expires ON device_nonces(kid, expires_at);
 CREATE INDEX IF NOT EXISTS idx_device_nonces_expires ON device_nonces(expires_at);

@@ -31,7 +31,7 @@ const (
 	HubAutoAccept           Kind = "hub-auto-accept"
 	OrchestratorGrant       Kind = "orchestrator-grant"
 	TrustPreview            Kind = "trust-preview"
-	PersonSelfName          Kind = "person-self-name" // #29611: a Coral Hub person's own display name, PUT /api/people/me/name
+	PersonSelfNameID        Kind = "person-self-name-id" // #29631 (v4): a Coral Hub person's own display name, PUT /api/people/me/name, signed with the person's 128-bit id
 	DailyKnowledgeTeam      Kind = "daily-knowledge-team"
 	DailyKnowledgeAutoApply Kind = "daily-knowledge-auto-apply"
 	DailyKnowledgeAccept    Kind = "daily-knowledge-accept"
@@ -48,7 +48,7 @@ const (
 )
 
 // RelayedKinds is every relayed kind.
-var RelayedKinds = []Kind{GuideRoster, GrantMember, InputGrant, KeepFullAccess, HubAutoAccept, OrchestratorGrant, TrustPreview, PersonSelfName, DailyKnowledgeTeam, DailyKnowledgeAutoApply, DailyKnowledgeAccept, DailyKnowledgeRevert, SendToAgent, BoardPost, AllowLink, MakeLinkKey, RevokeLinkKey, DenyLink, HubWrite}
+var RelayedKinds = []Kind{GuideRoster, GrantMember, InputGrant, KeepFullAccess, HubAutoAccept, OrchestratorGrant, TrustPreview, PersonSelfNameID, DailyKnowledgeTeam, DailyKnowledgeAutoApply, DailyKnowledgeAccept, DailyKnowledgeRevert, SendToAgent, BoardPost, AllowLink, MakeLinkKey, RevokeLinkKey, DenyLink, HubWrite}
 
 // relayedLabel starts every v3 signing input, so a v3 signature is never a v2 one and the reverse.
 const relayedLabel = "coral-hub/device-keys/3/"
@@ -96,10 +96,27 @@ type Relayed struct {
 	Method     string // the HTTP method the Hub relays: GET, POST, PUT, PATCH or DELETE
 	Path       string // the request URI exactly as the computer received it: path and query, from /api/, printable ASCII, at most 512 bytes
 	BodySHA256 string // lower-case hex SHA-256 of the exact body bytes, 64 chars
+	HubPerson  string // v4 kinds only: hub-person-v1- and 32 lower-case hex, the person's id on the link (task #29631); empty for every v3 kind
 }
 
 // relayedKeys is the one order of every v3 body.
 var relayedKeys = []string{"kid", "computer", "ts", "nonce", "link", "hub_user", "method", "path", "body_sha256"}
+
+// relayedKeys4 is the one order of every v4 body (task #29631): the v3 body with the person's versioned 128-bit id before the label. Both are signed: the id is the authority, and the label must agree with the stamp's.
+var relayedKeys4 = []string{"kid", "computer", "ts", "nonce", "link", "hub_person", "hub_user", "method", "path", "body_sha256"}
+
+// relayedLabel4 starts every v4 signing input, so a v4 signature is never a v3 or a v2 one.
+const relayedLabel4 = "coral-hub/device-keys/4/"
+
+// V4 reports whether k is signed in the v4 form, with the person's 128-bit id in the text (task #29631).
+func V4(k Kind) bool { return k == PersonSelfNameID }
+
+func keysOf(k Kind) []string {
+	if V4(k) {
+		return relayedKeys4
+	}
+	return relayedKeys
+}
 
 // BodySHA256 is the lower-case hex SHA-256 of the exact body bytes, as the signed text carries it.
 func BodySHA256(body []byte) string {
@@ -148,6 +165,12 @@ func hubUserOK(s string) bool {
 	return lowerHex(s[len(p):], len(s)-len(p))
 }
 
+// hubPersonOK is the Hub person id of the one version this computer knows: hub-person-v1- and 32 lower-case hex digits.
+func hubPersonOK(s string) bool {
+	const p = "hub-person-v1-"
+	return len(s) == len(p)+32 && s[:len(p)] == p && lowerHex(s[len(p):], 32)
+}
+
 func methodOK(s string) bool {
 	switch s {
 	case "GET", "POST", "PUT", "PATCH", "DELETE":
@@ -190,6 +213,9 @@ func (m Relayed) validate() error {
 	if !linkOK(m.Link) || !hubUserOK(m.HubUser) || !lowerHex(m.BodySHA256, 64) {
 		return ErrBadForm
 	}
+	if V4(m.Kind) != (m.HubPerson != "") || (V4(m.Kind) && !hubPersonOK(m.HubPerson)) { // a v4 kind names a person of a known version; a v3 kind names none
+		return ErrBadForm
+	}
 	return nil
 }
 
@@ -205,6 +231,8 @@ func (m *Relayed) strField(k string) *string {
 		return &m.Link
 	case "hub_user":
 		return &m.HubUser
+	case "hub_person":
+		return &m.HubPerson
 	case "method":
 		return &m.Method
 	case "path":
@@ -222,7 +250,7 @@ func (m Relayed) Canonical() ([]byte, error) {
 	}
 	var b bytes.Buffer
 	b.WriteByte('{')
-	for i, k := range relayedKeys {
+	for i, k := range keysOf(m.Kind) {
 		if i > 0 {
 			b.WriteByte(',')
 		}
@@ -240,8 +268,12 @@ func (m Relayed) Canonical() ([]byte, error) {
 
 // RelayedSigningInput is what the device key signs for a relayed kind: the v3 label, the kind, one zero byte, then the canonical text.
 func RelayedSigningInput(k Kind, canonical []byte) []byte {
-	out := make([]byte, 0, len(relayedLabel)+len(k)+1+len(canonical))
-	out = append(out, relayedLabel...)
+	label := relayedLabel
+	if V4(k) {
+		label = relayedLabel4
+	}
+	out := make([]byte, 0, len(label)+len(k)+1+len(canonical))
+	out = append(out, label...)
 	out = append(out, k...)
 	out = append(out, 0)
 	return append(out, canonical...)
@@ -258,7 +290,7 @@ func ParseRelayed(k Kind, raw []byte) (Relayed, error) {
 		return Relayed{}, ErrBadForm
 	}
 	m := Relayed{Kind: k}
-	for _, want := range relayedKeys {
+	for _, want := range keysOf(k) {
 		kt, err := dec.Token()
 		if key, ok := kt.(string); err != nil || !ok || key != want {
 			return Relayed{}, ErrBadForm

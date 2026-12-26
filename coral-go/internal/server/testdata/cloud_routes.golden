@@ -218,6 +218,7 @@ GET /api/custom-models view
 GET /api/custom-modes view
 GET /api/device-keys/link launch
 GET /api/device-keys/list launch
+GET /api/device-keys/self interact
 GET /api/dropbox/artifact/{digest} never
 GET /api/dropbox/removals never
 GET /api/dropbox/share-contacts never

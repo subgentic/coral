@@ -20,6 +20,9 @@ import (
 
 // CloudHandler serves the "Connect to Coral Hub" settings section.
 type CloudHandler struct {
+	// selfNameLim is the five-an-hour limit on a Hub person naming themselves (task #29611), made on first use.
+	selfNameMu  sync.Mutex
+	selfNameLim *nameLimiter
 	// notices is the dashboard notice store, set by SetNotificationStore; nil in a test without it (#24095).
 	notices *NotificationStore
 	// dbx is the Dropbox sign-in (#14609), set by SetDropbox; nil in a build or test without it.

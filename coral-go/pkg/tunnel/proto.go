@@ -293,6 +293,9 @@ type Header struct {
 	// per-user limits only (#3642). It is a field of the stream, not an HTTP header, so it never
 	// reaches the local API; an old hub doesn't send it.
 	HubUser string `json:"hub_user,omitempty"`
+	// HubPerson is the person's versioned 128-bit id on this link (hub-person-v1-<32 hex>, task #29631): the identity a person's own name, their rate limit and their signed name change are keyed by, since the
+	// 32-bit label above is not unique. A field of the stream like HubUser, set from the hub's context only; the connector turns it into PersonHeader beside ActorHeader. An old hub does not send it.
+	HubPerson string `json:"hub_person,omitempty"`
 	// HubTier is the viewer's effective tier ("view", "interact" or "launch"), set from the
 	// hub's context (WithHubTier): it decides whether answers are redacted and the highest
 	// request and terminal frame the viewer may make (hubtier.go, #7076). Missing is held only by

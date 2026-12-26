@@ -71,6 +71,9 @@ type Verifier struct {
 	// HubOrigin is the Hub address this computer is configured with, its Manager HubURL (https://host, no path; set by Coral, never read from a request): a passkey certificate's origin must equal it and its rp id is its host. Empty refuses every certificate.
 	HubOrigin string
 
+	// OwnerPerson, when set, says the person id pinned for the owner of a link whose confirmed label is given ("" when none): what the owner key's person is for a v4 kind (task #29631). Unset, an owner key has no person.
+	OwnerPerson func(ctx context.Context, link, hubUser string) string
+
 	// Refuse, when set, is asked first of all: while it returns true (a device-key clear is pending) every message is refused with ErrListUnavailable before anything of it is read.
 	Refuse func() bool
 
@@ -328,12 +331,12 @@ func (v *Verifier) apply(ctx context.Context, m Message, signer, target store.De
 	switch m.Action {
 	case ApproveDevice:
 		raw, _ := b64.DecodeString(m.TargetPK)
-		_, err := v.Store.AddDeviceKey(ctx, store.DeviceKey{KID: m.TargetKID, PK: raw, Label: m.Label, Mode: mode.String(), Origin: store.DeviceOriginPairing, Kind: store.DeviceKindDevice, Link: signer.Link, HubUser: signer.HubUser, ApprovedBy: signer.KID}, now)
+		_, err := v.Store.AddDeviceKey(ctx, store.DeviceKey{KID: m.TargetKID, PK: raw, Label: m.Label, Mode: mode.String(), Origin: store.DeviceOriginPairing, Kind: store.DeviceKindDevice, Link: signer.Link, HubUser: signer.HubUser, HubPerson: signer.HubPerson, ApprovedBy: signer.KID}, now)
 		return mapStoreErr(err)
 	case TrustPasskey:
 		raw, _ := b64.DecodeString(m.PasskeyPK)
 		s := sha256.Sum256(raw)
-		_, err := v.Store.AddDeviceKey(ctx, store.DeviceKey{KID: base64.RawURLEncoding.EncodeToString(s[:]), PK: raw, Label: m.Label, Mode: tunnel.TierView.String(), Origin: store.DeviceOriginPairing, Kind: store.DeviceKindPasskey, Link: signer.Link, HubUser: signer.HubUser, ApprovedBy: signer.KID}, now)
+		_, err := v.Store.AddDeviceKey(ctx, store.DeviceKey{KID: base64.RawURLEncoding.EncodeToString(s[:]), PK: raw, Label: m.Label, Mode: tunnel.TierView.String(), Origin: store.DeviceOriginPairing, Kind: store.DeviceKindPasskey, Link: signer.Link, HubUser: signer.HubUser, HubPerson: signer.HubPerson, ApprovedBy: signer.KID}, now)
 		return mapStoreErr(err)
 	case RaiseMode:
 		return mapStoreErr(v.Store.SetDeviceMode(ctx, m.TargetKID, mode.String(), signer.KID, now))

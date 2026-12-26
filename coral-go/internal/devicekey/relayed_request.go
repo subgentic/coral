@@ -2,6 +2,7 @@ package devicekey
 
 import (
 	"context"
+	"crypto/subtle"
 	"strconv"
 	"time"
 
@@ -17,10 +18,12 @@ import (
 // headers, Body the exact bytes received.
 type RelayedRequest struct {
 	Link, HubUser, Method, Target string
-	KID, Sig, Ts, Nonce           string
-	Revoke                        string // the Coral-Device-Revoke header (an anchor epoch statement); "" when the request carried none
-	Cert                          string // the Coral-Device-Cert header (sign once, #21889); "" when the request carried none
-	Body                          []byte
+	// HubPerson is the person's 128-bit id from this computer's own stamp (task #29631), "" when the stamp had none; PinPerson is the owner pin's person for this link ("" when none was bound). A v4 kind needs HubPerson.
+	HubPerson, PinPerson string
+	KID, Sig, Ts, Nonce  string
+	Revoke               string // the Coral-Device-Revoke header (an anchor epoch statement); "" when the request carried none
+	Cert                 string // the Coral-Device-Cert header (sign once, #21889); "" when the request carried none
+	Body                 []byte
 	// StreamHash is the Coral-Device-Body-Sha256 header (#21917): set only for a hub-write whose body the guard streams and hashes itself, then Body is nil and the signed body_sha256 is this value. The guard compares
 	// it with the hash of the bytes it received, constant time, before any handler runs.
 	StreamHash string
@@ -56,6 +59,17 @@ func (v *Verifier) HandleRelayedRequest(ctx context.Context, in RelayedRequest, 
 		return Relayed{}, ErrBadForm
 	}
 	m := Relayed{Kind: k, KID: in.KID, Computer: v.Computer, Ts: ts, Nonce: in.Nonce, Link: in.Link, HubUser: in.HubUser, Method: in.Method, Path: in.Target, BodySHA256: BodySHA256(in.Body)}
+	if V4(k) {
+		if in.HubPerson == "" {
+			return Relayed{}, ErrOutsidePair
+		}
+		if in.PinPerson == "" && v.OwnerPerson != nil && pin != nil {
+			if label, ok := pin(in.Link); ok && label != "" {
+				in.PinPerson = v.OwnerPerson(ctx, in.Link, label)
+			}
+		}
+		m.HubPerson = in.HubPerson // the signed text is built from this computer's own stamp: a signature made for any other person cannot verify
+	}
 	if in.StreamHash != "" {
 		m.BodySHA256 = in.StreamHash
 	}
@@ -63,7 +77,7 @@ func (v *Verifier) HandleRelayedRequest(ctx context.Context, in RelayedRequest, 
 	if err != nil {
 		return Relayed{}, err
 	}
-	return v.handleRelayed(ctx, in.Link, in.Method, in.Target, k, canon, in.Body, in.StreamHash != "", in.Sig, in.Cert, in.Revoke, now, trustedSigner(in.RequireTrusted || linkKind(k), GrantMemberAuthorizer(in.HubUser, pin, in.Body)))
+	return v.handleRelayed(ctx, in.Link, in.Method, in.Target, k, canon, in.Body, in.StreamHash != "", in.Sig, in.Cert, in.Revoke, now, trustedSigner(in.RequireTrusted || linkKind(k), personAuthorizer(in, GrantMemberAuthorizer(in.HubUser, pin, in.Body))))
 }
 
 type relayedKey struct{}
@@ -94,5 +108,29 @@ func trustedSigner(on bool, authorize func(Relayed, store.DeviceKey) error) func
 			return ErrSignerNoProof
 		}
 		return authorize(m, signer)
+	}
+}
+
+// personAuthorizer adds the v4 rule of task #29631 to base: the key that signs a person's own name belongs to that person. The signed hub_person is this computer's own stamp (HandleRelayedRequest builds the text from it), and
+// the key's own hub_person column must be the same one, and for an owner key the link's owner pin must name that person too. A key with no person (every key made before the id, a label-only bound key) is outside_pair, whatever its label is;
+// nothing converts one, and the label is never enough. Every refusal is outside_pair.
+func personAuthorizer(in RelayedRequest, base func(Relayed, store.DeviceKey) error) func(Relayed, store.DeviceKey) error {
+	return func(m Relayed, signer store.DeviceKey) error {
+		if err := base(m, signer); err != nil {
+			return err
+		}
+		if !V4(m.Kind) {
+			return nil
+		}
+		if m.HubPerson == "" || m.HubPerson != in.HubPerson {
+			return ErrOutsidePair
+		}
+		if signer.HubPerson == "" || subtle.ConstantTimeCompare([]byte(signer.HubPerson), []byte(m.HubPerson)) != 1 { // the key's own person, always: a legacy key never qualifies by a link-wide pin
+			return ErrOutsidePair
+		}
+		if owner, _ := signer.PairState(); owner && (in.PinPerson == "" || subtle.ConstantTimeCompare([]byte(in.PinPerson), []byte(m.HubPerson)) != 1) { // and an owner key also needs the link's owner pin to name the same person
+			return ErrOutsidePair
+		}
+		return nil
 	}
 }

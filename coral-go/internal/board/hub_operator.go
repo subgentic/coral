@@ -37,6 +37,17 @@ type HubOperatorAction struct {
 type ActionVia struct {
 	LinkID  string
 	HubUser string
+	// HubPerson is the person's versioned 128-bit id on this link (hub-person-v1-<32 hex>, task #29631), "" when the stream carried none (an old Hub). The 32-bit label is not unique; the id is, so everything
+	// keyed by "who is this person" (their name, their chat rows, their rate limit) uses PersonID. Attribution only, never authority.
+	HubPerson string
+}
+
+// PersonID is who this stamp's person is for names and bylines: the 128-bit id when the stamp has one, else the short label (a Hub that sends no id; those people stay as they were, never merged).
+func (v ActionVia) PersonID() string {
+	if v.HubPerson != "" {
+		return v.HubPerson
+	}
+	return v.HubUser
 }
 
 type actionViaKey struct{}

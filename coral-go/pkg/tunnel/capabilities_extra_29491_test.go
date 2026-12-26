@@ -119,7 +119,7 @@ func TestTheSenderKeepsCapabilitiesWithinSixteenInEveryCombination(t *testing.T)
 		assert.Contains(t, seen.ExtraCapabilities, CapTrustPreviewSigned, c.name+": said in extra_capabilities (task #29582)")
 		assert.NotContains(t, seen.Capabilities, CapTrustPreviewSigned, c.name+": never in the 16 a legacy Hub reads")
 		assert.True(t, sess.HasPeerCapability(CapTrustPreviewSigned), c.name)
-		for _, nc := range []string{CapPeopleSelfNameHub, CapChatPersonNames} {
+		for _, nc := range []string{CapPeopleSelfNameID, CapChatPersonNames} {
 			assert.Contains(t, seen.ExtraCapabilities, nc, c.name+": said in extra_capabilities (task #29611)")
 			assert.NotContains(t, seen.Capabilities, nc, c.name+": never in the 16 a legacy Hub reads")
 			assert.True(t, sess.HasPeerCapability(nc), c.name)
@@ -144,7 +144,7 @@ func TestTheSenderKeepsCapabilitiesWithinSixteenInEveryCombination(t *testing.T)
 		assert.NotContains(t, old, CapServerCollabWorkspace, c.name)
 		assert.NotContains(t, old, CapServerCollabControlsActor, c.name)
 		assert.NotContains(t, old, CapTrustPreviewSigned, c.name)
-		assert.NotContains(t, old, CapPeopleSelfNameHub, c.name)
+		assert.NotContains(t, old, CapPeopleSelfNameID, c.name)
 		assert.NotContains(t, old, CapChatPersonNames, c.name)
 		if c.deviceKey != nil {
 			assert.Contains(t, old, CapDeviceKey, c.name)
