@@ -175,6 +175,7 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
         console.log('   \u2713');
         console.log('6. Settings: your name, everyone who has used this Coral, and renaming a person (1280, dark)');
         await open(1280, 900, false, 'dark');
+        assert.equal((await sender(3)).name, 'Alex Kim', 'local byline already open before Settings');
         await ev(`(async () => { window.__errs = []; addEventListener('error', e => window.__errs.push(String(e.message))); addEventListener('unhandledrejection', e => window.__errs.push(String(e.reason))); await window.showSettingsModal('general'); return true; })()`);
         await waitFor(`document.querySelectorAll('#settings-people .people-row:not(.people-th)').length === 5`, 'the people list', { timeout: 10000, diag: `(async () => ({ errs: window.__errs, mod: await import(${S} + 'people_settings.js').then(m => m.drawPeopleSettings()).then(() => 'drew', e => 'ERR ' + e), st: await import(${S} + 'people.js').then(m => ({ me: m.people().me, shared: m.people().shared, n: m.people().list.length })), root: (document.getElementById('settings-people')?.outerHTML || 'no root').slice(0, 300) }))()` });
         assert.equal(await ev(`document.getElementById('people-own-name').value`), 'Alex Kim');
@@ -187,6 +188,40 @@ const NAMES = [['lnk-25340a01', 'hub-user-0000a001', 'Maya Chen'], ['lnk-25340a0
             'Operator | Hub team-hub, person 2 | not set',
         ]);
         await shot('people-settings-1280-dark');
+        // #29635: keep the same page and board post throughout both local name changes.
+        const ownInput = '#people-own-name[data-key="local"]';
+        const ownRow = '#settings-people .people-row[data-person="local"] .people-who';
+        const renameSelf = async (name, detachPane = false) => {
+            await ev(`(() => {
+                const field = document.querySelector('${ownInput}');
+                window.__peopleChanged = false;
+                document.addEventListener('coral:people', () => { window.__peopleChanged = true; }, { once:true });
+                field.value = ${JSON.stringify(name)};
+                field.dispatchEvent(new Event('change', { bubbles:true }));
+                if (${detachPane}) {
+                    const pane = document.getElementById('settings-pane-general');
+                    const slot = document.createComment('settings pane');
+                    pane.replaceWith(slot);
+                    window.__restorePane = () => slot.replaceWith(pane);
+                }
+                return true;
+            })()`);
+            await waitFor(`window.__peopleChanged && ${rowOf(3)}?.querySelector('.mb-row-sender .by[data-person="local"] b')?.textContent === ${JSON.stringify(name)}`,
+                'already-open local byline repaints to ' + name + ' on coral:people', { timeout: 5000 });
+            assert.equal((await sender(3)).you, true);
+        };
+        await renameSelf('Alex Rivera');
+        await waitFor(`document.querySelector('#settings-people .people-status')?.textContent === 'Saved.'`, 'local rename saved', { timeout: 5000 });
+        assert.equal(await ev(`document.querySelector('${ownInput}').value`), 'Alex Rivera');
+        assert.equal(await ev(`document.querySelector('${ownRow} b').textContent`), 'Alex Rivera');
+        assert.equal(await ev(`document.querySelector('${ownRow} i').textContent`), '(you)');
+        assert.equal((await sender(3)).mark, 'AR');
+
+        // drawPeopleSettings also refreshes the directory. Detach the pane during the
+        // restore to prove saveOwn itself repaints the open post without that second read.
+        await renameSelf('Alex Kim', true);
+        await ev(`window.__restorePane(); delete window.__restorePane; window.showSettingsModal('general')`);
+        await waitFor(`document.querySelector('${ownRow} b')?.textContent === 'Alex Kim'`, 'local name restored', { timeout: 5000 });
         const unnamedRow = `[...document.querySelectorAll('#settings-people .people-row')].find(r => /team-hub, person 2/.test(r.textContent))`;
         await ev(`${unnamedRow}.querySelector('.people-rename').click(); true`);
         await waitFor(`!!document.querySelector('#settings-people .people-rename-input')`, 'the rename field', { timeout: 3000 });
