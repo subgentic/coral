@@ -159,7 +159,7 @@ func (s *Store) PoolsOverview(ctx context.Context) ([]PoolOverview, error) {
 	}
 	// One statement for every pool: the window functions number each pool's pickups newest first and count its totals, so the cap cuts the list and not the counts.
 	if err := rd.SelectContext(ctx, &picked,
-		`SELECT * FROM (
+		`SELECT pool_id, id, title, priority, agent, status, outcome, goal_id, goal_title, picked_up_at, completed_at, total, completed, failed FROM (
 		   SELECT pp.pool_id AS pool_id, t.id AS id, t.title AS title, t.priority AS priority, pp.agent AS agent, t.status AS status, COALESCE(w.lst_outcome, '') AS outcome,
 		          t.goal_id AS goal_id, g.title AS goal_title, pp.picked_up_at AS picked_up_at, t.completed_at AS completed_at,
 		          ROW_NUMBER() OVER (PARTITION BY pp.pool_id ORDER BY pp.picked_up_at DESC, pp.id DESC) AS rn,
