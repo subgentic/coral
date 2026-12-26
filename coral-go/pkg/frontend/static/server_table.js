@@ -2,7 +2,11 @@
 import { state } from './state.js';
 
 export function liveServer(server) {
-    return { ...server, ...((state.servers || []).find(row => row && row.id === server.id) || {}) };
+    const live = (state.servers || []).find(row => row && row.id === server.id);
+    if (!live) return { ...server };
+    const out = { ...server, ...live };
+    if (live.trust_preview_signed !== true) delete out.trust_preview_signed;
+    return out;
 }
 
 export function buildServersTable(DT, options, { rowId, tableClass } = {}) {

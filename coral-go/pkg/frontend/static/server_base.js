@@ -545,12 +545,78 @@ export function artifactScriptsOn() {
     return !isCloud() || bootConfig().artifact_scripts === true;
 }
 
-/** True when HTML artifact scripts may run interactively for `server`: always locally, and in Cloud Hub only when BOTH `bootConfig().artifact_scripts === true` AND `server`'s live inventory confirms ownership (`owner === true && shared !== true`). */
+let _serversFeedEpoch = 0;
+let _hasWsServersFeed = false;
+
+/** Monotonic epoch bumped on every live WS server inventory update or WS disconnect (#29588). */
+export function serversFeedEpoch() {
+    return _serversFeedEpoch;
+}
+
+function _stripTrustPreviewSigned(rows) {
+    return (rows || []).map(s => {
+        if (!s || !('trust_preview_signed' in s)) return s;
+        const copy = { ...s };
+        delete copy.trust_preview_signed;
+        return copy;
+    });
+}
+
+function _isLiveServerRow(row) {
+    return (row?.status === 'online' || (row?.status === undefined && row?.online === true)) && row?.online !== false;
+}
+
+/** Apply an authoritative live WS server inventory snapshot (`coral_update`). Replaces rows wholesale so omitted fields clear stale values (#29588). */
+export function applyWsServers(servers) {
+    _serversFeedEpoch++;
+    _hasWsServersFeed = true;
+    state.servers = Array.isArray(servers) ? servers : [];
+    state.serversKnown = true;
+}
+
+/** Clear stale `trust_preview_signed` on WS disconnect / socket replacement and bump the feed epoch so in-flight HTTP responses cannot restore obsolete `true` (#29588). */
+export function clearWsServerTrustPreviewSigned() {
+    _serversFeedEpoch++;
+    _hasWsServersFeed = false;
+    if (!Array.isArray(state.servers) || !state.servers.some(s => s && 'trust_preview_signed' in s)) return false;
+    state.servers = _stripTrustPreviewSigned(state.servers);
+    return true;
+}
+
+/** Reconcile an HTTP server inventory response (`GET /api/servers` or `GET /api/sessions/live`) captured at `startEpoch` against live WS state (#29588):
+ *  - If a WS update or disconnect happened since `startEpoch`: never overwrite live WS state and never restore obsolete `trust_preview_signed: true`.
+ *  - If live WS already delivered inventory at `startEpoch`: preserve a live WS row's `trust_preview_signed: true` when another Hub node omits it on HTTP, as long as the row stays owned, unshared, and live. */
+export function applyHttpServers(servers, startEpoch, { onlyIfUnknown = false } = {}) {
+    const incoming = Array.isArray(servers) ? servers : [];
+    if (onlyIfUnknown && state.serversKnown) return false;
+    if (startEpoch !== _serversFeedEpoch) {
+        if (state.serversKnown) return false;
+        state.servers = _stripTrustPreviewSigned(incoming);
+        state.serversKnown = true;
+        return true;
+    }
+    if (_hasWsServersFeed) {
+        const wsTrusted = new Set((state.servers || []).filter(s => s && s.owner === true && s.shared !== true && s.trust_preview_signed === true && _isLiveServerRow(s)).map(s => normServer(s.id)));
+        state.servers = incoming.map(s => {
+            if (!s || s.trust_preview_signed === true) return s;
+            if (s.owner === true && s.shared !== true && _isLiveServerRow(s) && wsTrusted.has(normServer(s.id))) return { ...s, trust_preview_signed: true };
+            return s;
+        });
+        state.serversKnown = true;
+        return true;
+    }
+    state.servers = incoming;
+    state.serversKnown = true;
+    return true;
+}
+
+/** True when HTML artifact scripts may run interactively for `server`: always locally, and in Cloud Hub only when ALL FOUR hold:
+ *  `bootConfig().artifact_scripts === true`, `owner === true`, `shared !== true`, and `trust_preview_signed === true` on a live row (#29573, #29588). */
 export function artifactScriptsAllowed(server) {
     if (!isCloud()) return true;
     if (bootConfig().artifact_scripts !== true) return false;
     const row = serverRow(server);
-    return row?.owner === true && row?.shared !== true;
+    return row?.owner === true && row?.shared !== true && row?.trust_preview_signed === true && _isLiveServerRow(row);
 }
 
 /** True on the Cloud Hub. */

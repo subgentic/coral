@@ -19,7 +19,7 @@ export function addToggle(body, opts) {
             if (options.scripts && opened && !ctx.isStale()) await scripts(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
             if (!ctx.isStale()) {
                 body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true }));
-                addToggle(body, opts);
+                if (!body.querySelector('.artifact-html-source-btn')) addToggle(body, opts);
             }
         });
         body.insertBefore(back, body.firstChild);

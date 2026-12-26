@@ -1,6 +1,6 @@
 /* A viewer's source is captured once, before deferred navigation or asynchronous reads (#13838). */
 import { state } from './state.js';
-import { contextServer, normServer, splitKey, LOCAL_SERVER, isCloud, serverFetch } from './server_base.js';
+import { contextServer, normServer, splitKey, LOCAL_SERVER, isCloud, serverFetch, serversFeedEpoch, applyHttpServers } from './server_base.js';
 
 export function resolveArtifactSource(opts = {}) {
     const explicit = opts.server != null;
@@ -23,11 +23,14 @@ let inventoryRead = null;
 /** One authoritative registry read, shared by clicks during startup. Never probe an unlisted computer. */
 export function loadArtifactInventory() {
     if (state.serversKnown) return Promise.resolve();
-    if (!inventoryRead) inventoryRead = serverFetch(LOCAL_SERVER, '/api/servers', { cache: 'no-store' }).then(async r => {
-        if (!r.ok) throw new Error('The computer list could not be loaded. Please try opening the file again.');
-        const data = await r.json(), registryEntries = Array.isArray(data) ? data : data?.servers;
-        if (!Array.isArray(registryEntries) || registryEntries.some(s => !s || typeof s.id !== 'string' || !s.id)) throw new Error('The computer list could not be loaded. Please try opening the file again.');
-        if (!state.serversKnown) { state.servers = registryEntries; state.serversKnown = true; } // a newer live/feed answer wins
-    }).finally(() => { inventoryRead = null; });
+    if (!inventoryRead) {
+        const startEpoch = serversFeedEpoch();
+        inventoryRead = serverFetch(LOCAL_SERVER, '/api/servers', { cache: 'no-store' }).then(async r => {
+            if (!r.ok) throw new Error('The computer list could not be loaded. Please try opening the file again.');
+            const data = await r.json(), registryEntries = Array.isArray(data) ? data : data?.servers;
+            if (!Array.isArray(registryEntries) || registryEntries.some(s => !s || typeof s.id !== 'string' || !s.id)) throw new Error('The computer list could not be loaded. Please try opening the file again.');
+            if (applyHttpServers(registryEntries, startEpoch, { onlyIfUnknown: true }) && typeof document !== 'undefined') document.dispatchEvent(new Event('coral:servers-updated')); // a newer live/feed answer or disconnect wins (#29588)
+        }).finally(() => { inventoryRead = null; });
+    }
     return inventoryRead;
 }

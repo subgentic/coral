@@ -18,7 +18,7 @@ import { scheduleLiveSessionsRender, updateSessionStatus, updateSessionSummary, 
 import { renderLiveJobs } from './live_jobs.js';
 import { updateChangedFileCount, followChangedFiles } from './changed_files.js';
 import { showWorkflowNotification, showAlertNotification, dbg } from './utils.js';
-import { serverWsBase, identityKey, sessionServer, isCloud } from './server_base.js';
+import { serverWsBase, identityKey, sessionServer, isCloud, applyWsServers, clearWsServerTrustPreviewSigned } from './server_base.js';
 import { updateHeaderContext } from './header_context.js';
 import { deriveSessionState } from './session_state.js';
 import { isPopout, popoutAllowsToastFor, popoutUpdateFromSession, popoutHandleSessionsTick, formatTerminalLabel } from './popout.js';
@@ -121,7 +121,7 @@ async function recheckSignIn() {
 
 let _serversSig = '';
 function _noteServersChanged() {
-    const sig = JSON.stringify((state.servers || []).map(s => [s?.id, s?.owner, s?.shared, s?.label]));
+    const sig = JSON.stringify((state.servers || []).map(s => [s?.id, s?.owner, s?.shared, s?.label, s?.trust_preview_signed === true, s?.status, s?.online]));
     if (sig === _serversSig) return;
     _serversSig = sig;
     document.dispatchEvent(new CustomEvent('coral:servers-updated'));
@@ -144,16 +144,18 @@ export function connectCoralWs() {
 
     // A second call must not stack sockets (#5367): the old one is detached and closed first, so its late close neither redraws the feed state nor schedules a second reconnect.
     const old = state.coralWs;
-    if (old) { old.onmessage = old.onclose = old.onerror = null; try { old.close(); } catch { /* already closed */ } }
+    if (old) { old.onmessage = old.onclose = old.onerror = null; state.coralWs = null; try { old.close(); } catch { /* already closed */ } if (isCloud() && clearWsServerTrustPreviewSigned()) _noteServersChanged(); }
     let ws;
     try {
         ws = state.coralWs = new WebSocket(url);
     } catch (e) { dbg('coralWs new', e); state.coralWs = null; scheduleFeedReconnect(); return; }
     const current = () => state.coralWs === ws;
+    let disconnectCleared = false;
+    const clearOnDisconnect = () => { if (disconnectCleared || !current()) return; disconnectCleared = true; if (isCloud() && clearWsServerTrustPreviewSigned()) _noteServersChanged(); };
     ws.addEventListener('open', () => { if (current()) markReady('feed'); }); // window.__coralReady (#3118)
     // The machine-health card shows unknown while the feed is down (#3446).
     ws.addEventListener('open', () => { if (current()) document.dispatchEvent(new CustomEvent('coral:feed-state')); });
-    ws.addEventListener('close', () => { if (current()) { document.dispatchEvent(new CustomEvent('coral:feed-state')); } });
+    ws.addEventListener('close', () => { if (current()) { clearOnDisconnect(); document.dispatchEvent(new CustomEvent('coral:feed-state')); } });
     ws.addEventListener('open', () => { if (current()) feedUp(); });
 
     ws.onmessage = (event) => {
@@ -163,6 +165,7 @@ export function connectCoralWs() {
 
     ws.onclose = (ev) => {
         dbg('coralWs CLOSE', { code: ev.code, reason: ev.reason });
+        clearOnDisconnect();
         feedDown(); // from the handler, not a listener: a test page that detaches the feed (agent_view_harness) says nothing
         if (ev.code === FEED_CLOSE_SESSION_ENDED) { recheckSignIn(); return; }
         scheduleFeedReconnect();
@@ -519,9 +522,8 @@ export function handleCoralMessage(data) {
         if (data.type === "coral_update") {
             // Per-server status ([{id,label,status}]) is only sent when remotes exist.
             const inventory = withShares(state.hub && Array.isArray(data.servers) ? data.servers : [], data.sessions);
-            state.servers = inventory.servers;
+            applyWsServers(inventory.servers);
             data.sessions = inventory.sessions;
-            state.serversKnown = true;
             _noteServersChanged();
             updateServersTabVisibility();
             _toastNewlyWaiting(data);

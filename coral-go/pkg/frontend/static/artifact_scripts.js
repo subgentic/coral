@@ -6,7 +6,7 @@
  * localStorage is also handed to Coral, which keeps it for this exact version of the file in the dashboard's own storage under a key of its own (the page never reads that storage, task #23398).
  * Its own policy (header and meta) blocks every request; the file's HTML is posted into it ONCE, after Coral has hashed the bytes it fetched and found them equal to the
  * digest that was trusted. Any other answer (a failed read of the trust, a different hash, a file over the preview budget, no way to hash) leaves scripts OFF, with the plain preview. */
-import { serverFetch, isCloud, serverRow } from './server_base.js';
+import { serverFetch, isCloud, serverRow, artifactScriptsAllowed } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal, isPlainObject } from './safe_storage.js';
 
@@ -90,6 +90,7 @@ export async function readTrust(hex, server, fetchFn = serverFetch) {
 const SCRIPT_LIMITS = 'Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file.';
 const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still reach the internet through browser features we cannot block.';
 const CLOUD_UNPAIRED_MSG = 'Pair this browser on the computer to turn scripts on.';
+const CLOUD_UPDATE_NEEDED_MSG = 'Update Coral on this computer to use Run scripts. Nothing was changed.';
 const SIGNED_HEADER_NAMES = ['Coral-Device-Key', 'Coral-Device-Sig', 'Coral-Device-Ts', 'Coral-Device-Nonce'];
 
 let _signerLoad = null;
@@ -138,10 +139,13 @@ export async function writeTrustResult(hex, server, on, fetchFn = serverFetch) {
     const method = on ? 'PUT' : 'DELETE';
     let headers, signer = null;
     if (isCloud()) {
+        if (on && !artifactScriptsAllowed(server)) return { trusted: null, message: '' };
         try {
             signer = await ensureCloudSigner();
+            if (on && !artifactScriptsAllowed(server)) return { trusted: null, message: '' };
             const label = serverRow(server)?.label || server;
             const prep = await signer.prepare(server, label, 'trust-preview', method, `/api/artifacts/${hex}/trust-preview`, new Uint8Array(0));
+            if (on && !artifactScriptsAllowed(server)) return { trusted: null, message: '' };
             if (prep?.mode === 'signed') {
                 headers = extractSignedHeaders(prep);
                 if (!headers) return { trusted: null, message: '' };
@@ -161,8 +165,11 @@ export async function writeTrustResult(hex, server, on, fetchFn = serverFetch) {
         const init = headers ? { method, headers } : { method };
         const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview`, init);
         if (!resp.ok) {
+            const body = isCloud() ? await resp.json().catch(() => null) : null;
+            if (isCloud() && on && resp.status === 409 && (body?.code === 'update_needed' || body?.error === 'update_needed')) {
+                return { trusted: null, message: CLOUD_UPDATE_NEEDED_MSG };
+            }
             if (signer && typeof signer.failureOf === 'function') {
-                const body = await resp.json().catch(() => null);
                 const line = signerLine(signer, signer.failureOf(resp.status, body));
                 if (line) return { trusted: null, message: line };
             }
@@ -343,10 +350,16 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
     // One press allows (task #24409, the Operator: "Clicking allow scripts shouldn't open up another allow scripts confirmation"): the button is the consent, and what Coral limits is in its hover and
     // description now and in the bar the moment scripts are on (SCRIPT_LIMITS, the same sentence). The ⋯ menu's item clicks this same button, so there is one control and one path (task #23400).
     const ask = button('Allow scripts', 'btn-small artifact-scripts-ask', async () => {
+        if (isCloud() && !artifactScriptsAllowed(server)) return;
+        const wasConnected = wrapper.isConnected;
         ask.disabled = true;
         const fr = wrapper.querySelector('iframe'), n = wrapper.querySelector('.artifact-linked-notice');
         hold = { at: Date.now(), folded: !isPhoneLayout() && (!n || n.hidden || !n.getClientRects().length), top: fr ? fr.getBoundingClientRect().top : null };
         const { trusted: on, message } = await writeTrustResult(hex, server, true, fetchFn);
+        if ((wasConnected && (!ask.isConnected || !wrapper.isConnected)) || (isCloud() && !artifactScriptsAllowed(server))) {
+            hold = null;
+            return; // capability cleared or preview replaced/closed while PUT was in flight: ignore stale reply (#29588)
+        }
         if (on === true) { onTrusted(); return; }
         hold = null; ask.disabled = false;
         let msg = wrapper.querySelector('.artifact-scripts-msg');

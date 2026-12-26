@@ -35,7 +35,7 @@ import { historyFetch, historyServer } from './history_source.js';
 import { state, loadSessionDrafts } from './state.js';
 import { renderLiveSessions, renderHistorySessions, liveListFailed } from './render.js';
 import { buildApiParams } from './search_filters.js';
-import { initHub, fetchValidated, isCloud, sharedComputersOn } from './server_base.js';
+import { initHub, fetchValidated, isCloud, sharedComputersOn, serversFeedEpoch, applyHttpServers } from './server_base.js';
 import { updateServersTabVisibility } from './servers_tab.js';
 import { updateInboxTab } from './inbox_tab.js';
 import { ageOutStored } from './local_store.js';
@@ -86,6 +86,7 @@ async function _loadLiveSessions(onFailure) {
     try {
         // /api/health (is this a hub?) and the list are asked for together: the list used to wait for the health answer, one more round trip
         // before the first paint (#4326). The list is read only once the flag is known.
+        const startEpoch = serversFeedEpoch();
         const hubReady = initHub();
         const raw = await apiFetchValidated(isCloud() ? "/api/sessions/live" : "/api/sessions/live?compact=1"); // without the keys whose value is null (#13186); this list replaces the last one, it is not merged into it. Served through Coral Hub it is the exact path: the Hub stamps only that, and does not take the query yet
         await hubReady;
@@ -94,8 +95,7 @@ async function _loadLiveSessions(onFailure) {
         if (!sessions) throw new SyntaxError('Invalid live session list');
         const servers = state.hub && Array.isArray(raw?.servers) ? raw.servers : [];
         const inventory = sharedComputersOn() ? withShares(servers, sessions) : { servers, sessions };
-        state.servers = inventory.servers;
-        state.serversKnown = true;
+        applyHttpServers(inventory.servers, startEpoch);
         updateServersTabVisibility();
         state.liveSessions = inventory.sessions;
         syncSigninLine(); // the sign-in line is about Claude agents: it follows the list (#6407)

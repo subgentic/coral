@@ -17,9 +17,12 @@ const HEX_V1 = crypto.createHash('sha256').update(HTML_V1).digest('hex');
 const HTML_V2 = '<h1>Hub v2</h1><p id="o">idle</p><script>document.getElementById("o").textContent = "RAN-V2";</script>';
 const HEX_V2 = crypto.createHash('sha256').update(HTML_V2).digest('hex');
 const OWNER_SRV = '11111111-1111-4111-8111-111111111111';
+const OWNER_NOCAP_SRV = '12121212-1212-4121-8121-121212121212';
+const OWNER_STRCAP_SRV = '13131313-1313-4131-8131-131313131313';
 const SHARED_SRV = '22222222-2222-4222-8222-222222222222';
 const NO_OWNER_SRV = '33333333-3333-4333-8333-333333333333';
 const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still reach the internet through browser features we cannot block.';
+const CLOUD_UPDATE_NEEDED_MSG = 'Update Coral on this computer to use Run scripts. Nothing was changed.';
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
@@ -105,9 +108,11 @@ const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still re
             await ev(`(async () => {
                 const { state } = await import(${S} + 'state.js');
                 state.servers = [
-                    { id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', online: true, effective_mode: 'interact' },
-                    { id: ${JSON.stringify(SHARED_SRV)}, label: 'SharedBox', owner: false, shared: true, status: 'online', online: true, effective_mode: 'interact' },
-                    { id: ${JSON.stringify(NO_OWNER_SRV)}, label: 'NoOwnerBox', status: 'online', online: true, effective_mode: 'interact' },
+                    { id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', online: true, effective_mode: 'interact', trust_preview_signed: true },
+                    { id: ${JSON.stringify(OWNER_NOCAP_SRV)}, label: 'OwnerNoCapBox', owner: true, status: 'online', online: true, effective_mode: 'interact' },
+                    { id: ${JSON.stringify(OWNER_STRCAP_SRV)}, label: 'OwnerStrCapBox', owner: true, status: 'online', online: true, effective_mode: 'interact', trust_preview_signed: 'true' },
+                    { id: ${JSON.stringify(SHARED_SRV)}, label: 'SharedBox', owner: false, shared: true, status: 'online', online: true, effective_mode: 'interact', trust_preview_signed: true },
+                    { id: ${JSON.stringify(NO_OWNER_SRV)}, label: 'NoOwnerBox', status: 'online', online: true, effective_mode: 'interact', trust_preview_signed: true },
                 ];
                 state.serversKnown = true;
                 window.__trust = new Set();
@@ -117,7 +122,13 @@ const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still re
                 window.__blockedReason = 'changed';
                 window.__failureCode = null;
                 window.__putFail = false;
+                window.__put409Body = null;
                 window.__delFail = false;
+                window.__trustGate = null;
+                window.__httpServersResp = null;
+                window.__httpServersGate = null;
+                window.__httpLiveResp = null;
+                window.__httpLiveGate = null;
                 window.__versions = [];
                 window.__reviewApproved = new Set();
                 window.HubDeviceSign = {
@@ -149,11 +160,26 @@ const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still re
                     if (t) {
                         const hdrs = o && o.headers ? (o.headers instanceof Headers ? Object.fromEntries(o.headers.entries()) : { ...o.headers }) : {};
                         window.__trustCalls.push({ method, url, headers: hdrs });
-                        if (method === 'PUT' && window.__putFail) return json({ error: 'forbidden' }, 403);
-                        if (method === 'DELETE' && window.__delFail) return json({ error: 'boom' }, 500);
-                        if (method === 'PUT') window.__trust.add(t[1]);
-                        if (method === 'DELETE') window.__trust.delete(t[1]);
-                        return json({ id: t[1], trusted: window.__trust.has(t[1]) });
+                        const respond = () => {
+                            if (method === 'PUT' && window.__put409Body) return json(window.__put409Body, 409);
+                            if (method === 'PUT' && window.__putFail) return json({ error: 'forbidden' }, 403);
+                            if (method === 'DELETE' && window.__delFail) return json({ error: 'boom' }, 500);
+                            if (method === 'PUT') window.__trust.add(t[1]);
+                            if (method === 'DELETE') window.__trust.delete(t[1]);
+                            return json({ id: t[1], trusted: window.__trust.has(t[1]) });
+                        };
+                        if (window.__trustGate) { const g = window.__trustGate; window.__trustGate = null; return g.then(respond); }
+                        return respond();
+                    }
+                    if (url.endsWith('/api/servers') && window.__httpServersResp) {
+                        const resp = () => json(window.__httpServersResp);
+                        if (window.__httpServersGate) { const g = window.__httpServersGate; window.__httpServersGate = null; return g.then(resp); }
+                        return resp();
+                    }
+                    if (/\\/api\\/sessions\\/live(\\?|$)/.test(url) && window.__httpLiveResp) {
+                        const resp = () => json(window.__httpLiveResp);
+                        if (window.__httpLiveGate) { const g = window.__httpLiveGate; window.__httpLiveGate = null; return g.then(resp); }
+                        return resp();
                     }
                     const rev = /\\/api\\/artifacts\\/([a-f0-9]{64})\\/review/.exec(url);
                     if (rev) return json({ status: window.__reviewApproved.has(rev[1]) ? 'approved' : 'pending' });
@@ -231,7 +257,35 @@ const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still re
             assert.deepEqual(st.calls, [], `${label}: zero trust-preview requests`);
             assert.equal(await waitChildText(false), 'idle', `${label}: no script ran`);
         }
-        console.log('2. cloud non-owner (shared/unknown, pre-trusted digest): ok');
+        // 2b. Mixed computers (#29588): owned WITHOUT trust_preview_signed (omitted / non-boolean) -> plain preview, neutral copy (never claims outdated), zero trust-preview requests, View source round-trip
+        for (const [label, srv] of [['owned missing trust_preview_signed', OWNER_NOCAP_SRV], ['owned string "true"', OWNER_STRCAP_SRV]]) {
+            await ev(`window.__trustCalls.length = 0; true`);
+            await open(HEX_V1, srv);
+            await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-line')`, `missing-cap line (${label})`, 5000);
+            const st = await ev(`(() => ({
+                line: document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent || '',
+                ask: !!document.querySelector('#artifact-viewer .artifact-scripts-ask'),
+                bar: !!document.querySelector('#artifact-viewer .artifact-scripts-bar'),
+                sandbox: document.querySelector('#artifact-viewer .artifact-linked-preview iframe')?.getAttribute('sandbox'),
+                calls: window.__trustCalls.slice(),
+            }))()`);
+            assert.equal(st.line, 'Scripts are not available through the Hub.', `${label}: neutral unavailable copy`);
+            assert.ok(!/update|outdated/i.test(st.line), `${label}: does not claim computer is outdated`);
+            assert.equal(st.ask, false, `${label}: no Allow scripts button`);
+            assert.equal(st.bar, false, `${label}: stays plain preview even for trusted digest`);
+            assert.equal(st.sandbox, '', `${label}: empty sandbox`);
+            assert.deepEqual(st.calls, [], `${label}: zero trust-preview requests`);
+            assert.equal(await waitChildText(false), 'idle', `${label}: no script ran`);
+            if (srv === OWNER_NOCAP_SRV) {
+                await waitFor(`!!document.querySelector('#artifact-viewer .artifact-html-source-btn')`, 'View source on disabled owned row', 5000);
+                await ev(`document.querySelector('#artifact-viewer .artifact-html-source-btn').click(); true`);
+                await waitFor(`!!document.querySelector('#artifact-viewer .artifact-html-back')`, 'HTML preview back button', 5000);
+                await ev(`document.querySelector('#artifact-viewer .artifact-html-back').click(); true`);
+                await waitFor(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'disabled owned copy preserved after View source round-trip', 5000);
+                assert.equal(await ev(`window.__trustCalls.length`), 0, 'disabled owned View source round-trip sends zero trust-preview requests');
+            }
+        }
+        console.log('2b. cloud owned missing/non-boolean trust_preview_signed + View source round-trip: ok');
 
         // 3. Cloud mode + artifact_scripts: true + owner -> offer note, unsigned/blocked/failed/ok PUT, opaque host origin (#o=), View source round-trip, changed-version, WS owner refresh, failed & succeeded Turn off
         await ev(`window.__trust.clear(); window.__trustCalls.length = 0; window.__signerCalls.length = 0; window.__signerMode = 'unsigned'; true`);
@@ -265,6 +319,15 @@ const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still re
         assert.equal(failedPut.length, 1, 'failed signed PUT sends exactly one request');
         assert.equal(failedPut[0].headers['Coral-Device-Key'] || failedPut[0].headers['coral-device-key'], 'k1', 'signed PUT carried Coral-Device-Key header');
         assert.equal(await ev(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`), false, 'failed PUT does not start scripts');
+
+        // 3b2. Paired PUT returning 409 update_needed (both code and error shapes) -> exact copy, single request (zero retries)
+        for (const bodyShape of [{ code: 'update_needed' }, { error: 'update_needed' }]) {
+            await ev(`window.__putFail = false; window.__put409Body = ${JSON.stringify(bodyShape)}; window.__trustCalls.length = 0; document.querySelector('#artifact-viewer .artifact-scripts-ask').click(); true`);
+            await waitFor(`document.querySelector('#artifact-viewer .artifact-scripts-msg')?.textContent === ${JSON.stringify(CLOUD_UPDATE_NEEDED_MSG)}`, '409 update_needed exact copy', 5000);
+            assert.equal(await ev(`window.__trustCalls.filter(c => c.method === 'PUT').length`), 1, '409 update_needed sends exactly ONE PUT (no retry)');
+            assert.equal(await ev(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`), false, '409 update_needed leaves scripts off');
+        }
+        await ev(`window.__put409Body = null; true`);
 
         // 3c. Paired successful PUT -> runs in opaque /static/artifact_host.html#o=<origin>, verified ancestorOrigins & no-referrer
         await ev(`window.__putFail = false; document.querySelector('#artifact-viewer .artifact-scripts-ask').click(); true`);
@@ -313,14 +376,111 @@ const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still re
         assert.equal(await ev(`window.__trust.has(${JSON.stringify(HEX_V1)})`), false, 'DELETE removed v1 trust');
         assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent || ''`), CLOUD_OFFER_NOTE, 'cloud offer note back after Turn off');
 
-        // 3h. Owner availability updates cleanly after WS inventory refresh (owner absent -> owner:true -> offer appears)
-        await ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.servers = [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', status: 'online', online: true }]; return true; })()`);
+        // 3h. WS row replacement, disconnect, stale async replies, and reconnect recovery (#29588)
+        await ev(`(async () => { const { state } = await import(${S} + 'state.js'); state.hub = true; state.servers = [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', status: 'online', online: true }]; return true; })()`);
         await open(HEX_V1, OWNER_SRV);
         await waitFor(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Only the owner can turn scripts on.'`, 'before WS refresh fails closed', 5000);
+        // Owned without trust_preview_signed -> neutral unavailable copy
         await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online' }], sessions: [] }); return true; })()`);
-        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, 'offer appears after WS inventory confirms owner', 5000);
+        await waitFor(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'owned without trust_preview_signed stays plain', 5000);
+        // Owned WITH trust_preview_signed: true -> offer appears
+        await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] }); return true; })()`);
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-ask')`, 'offer appears after WS inventory confirms owner + trust_preview_signed', 5000);
         assert.equal(await ev(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent || ''`), CLOUD_OFFER_NOTE, 'cloud offer note appears after WS refresh');
-        console.log('3. cloud owner (offer, unsigned/blocked/failed/ok PUT, opaque host #o=, View source round-trip, changed-version, WS owner refresh, Turn off): ok');
+
+        // Stale async PUT completing after WS row replacement omits trust_preview_signed -> ignored
+        await ev(`window.__trustCalls.length = 0; window.__trustGate = new Promise(r => { window.__releasePut = r; }); document.querySelector('#artifact-viewer .artifact-scripts-ask').click(); true`);
+        await waitFor(`window.__trustCalls.some(c => c.method === 'PUT')`, 'in-flight PUT observed', 5000);
+        await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online' }], sessions: [] }); window.__releasePut(); return true; })()`);
+        await waitFor(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'replacement cleared capability during in-flight PUT', 5000);
+        assert.equal(await ev(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`), false, 'stale in-flight PUT did not start scripted frame');
+        assert.equal(await waitChildText(false), 'idle', 'plain preview stays idle after stale PUT');
+
+        // Reconnect with trust_preview_signed: true + trusted digest -> active scripted frame starts; WS disconnect stops it and clears stale flag; reconnect recovers
+        await ev(`window.__trust.add(${JSON.stringify(HEX_V1)}); true`);
+        await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] }); return true; })()`);
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'scripted frame recovered on trust_preview_signed:true', 10000);
+        let ran2 = null;
+        for (let i = 0; i < 120 && ran2 !== 'RAN-V1'; i++) { const v = await evalInChild(true); ran2 = v && v.text; if (ran2 !== 'RAN-V1') await sleep(50); }
+        assert.equal(ran2, 'RAN-V1', 'recovered scripted frame ran');
+        await ev(`(async () => {
+            const { state } = await import(${S} + 'state.js');
+            const ws = await import(${S} + 'websocket.js');
+            const fake = new EventTarget(); fake.close = () => {};
+            const Orig = window.WebSocket;
+            window.WebSocket = function () { return fake; };
+            try {
+                ws.connectCoralWs();
+                ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] });
+                window.__fakeWs = fake;
+            } finally { window.WebSocket = Orig; }
+            return true;
+        })()`);
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'active scripted frame before WS close', 5000);
+        await ev(`window.__fakeWs.dispatchEvent(new Event('close')); true`);
+        await waitFor(`!document.querySelector('#artifact-viewer .artifact-scripts-bar') && document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'WS close stopped active frame and cleared stale trust_preview_signed', 5000);
+        assert.equal(await ev(`import(${S} + 'state.js').then(m => m.state.servers.find(s => s.id === ${JSON.stringify(OWNER_SRV)})?.trust_preview_signed)`), undefined, 'state.servers cleared trust_preview_signed on disconnect');
+        assert.equal(await waitChildText(false), 'idle', 'reverted plain preview runs no script after disconnect');
+        // Reconnect recovers cleanly
+        await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] }); return true; })()`);
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'reconnect restored scripted frame', 10000);
+
+        // 3i. Cross-node HTTP vs WS reconciliation + loss of live state (#382137):
+        // (1) Loss of live state (status !== 'online') clears readiness immediately and stops active frame
+        await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'offline', trust_preview_signed: true }], sessions: [] }); return true; })()`);
+        await waitFor(`!document.querySelector('#artifact-viewer .artifact-scripts-bar') && document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'loss of live state stopped active frame', 5000);
+
+        // (2) HTTP GET /api/servers omitting field -> WS trust_preview_signed:true -> ready without reconnect
+        await ev(`(async () => {
+            const { state } = await import(${S} + 'state.js');
+            const src = await import(${S} + 'artifact_source.js');
+            state.servers = []; state.serversKnown = false;
+            window.__httpServersResp = { servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, online: true }] };
+            await src.loadArtifactInventory();
+            return true;
+        })()`);
+        await open(HEX_V1, OWNER_SRV);
+        await waitFor(`document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'HTTP omitting field starts plain', 5000);
+        await ev(`(async () => { const ws = await import(${S} + 'websocket.js'); ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] }); return true; })()`);
+        await waitFor(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`, 'WS after HTTP enables without reconnect', 10000);
+
+        // (3) WS trust_preview_signed:true -> delayed HTTP omitting field -> MUST NOT erase WS readiness
+        await ev(`(async () => {
+            window.__httpLiveResp = { servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online' }], sessions: [] };
+            window.__httpLiveGate = new Promise(r => { window.__relLive = r; });
+            window.__liveReq = window._coralLoadLiveSessions();
+            const ws = await import(${S} + 'websocket.js');
+            ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] });
+            window.__relLive();
+            await window.__liveReq;
+            return true;
+        })()`);
+        assert.equal(await ev(`!!document.querySelector('#artifact-viewer .artifact-scripts-bar')`), true, 'delayed HTTP omitting field did not erase WS readiness');
+
+        // (4) Disconnect between HTTP request start and HTTP response arrival -> MUST NOT restore obsolete true
+        await ev(`(async () => {
+            const ws = await import(${S} + 'websocket.js');
+            const fake = new EventTarget(); fake.close = () => {};
+            const Orig = window.WebSocket;
+            window.WebSocket = function () { return fake; };
+            try {
+                ws.connectCoralWs();
+                ws.handleCoralMessage({ type: 'coral_update', servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] });
+                window.__httpLiveResp = { servers: [{ id: ${JSON.stringify(OWNER_SRV)}, label: 'OwnerBox', owner: true, status: 'online', trust_preview_signed: true }], sessions: [] };
+                window.__httpLiveGate = new Promise(r => { window.__relStale = r; });
+                const req = window._coralLoadLiveSessions();
+                fake.dispatchEvent(new Event('close'));
+                window.__relStale();
+                await req;
+            } finally {
+                window.WebSocket = Orig;
+                window.__httpServersResp = null; window.__httpLiveResp = null;
+            }
+            return true;
+        })()`);
+        await waitFor(`!document.querySelector('#artifact-viewer .artifact-scripts-bar') && document.querySelector('#artifact-viewer .artifact-scripts-line')?.textContent === 'Scripts are not available through the Hub.'`, 'disconnect between HTTP start and response stays stopped', 5000);
+        assert.equal(await ev(`import(${S} + 'state.js').then(m => m.state.servers.find(s => s.id === ${JSON.stringify(OWNER_SRV)})?.trust_preview_signed)`), undefined, 'delayed HTTP across disconnect did not restore obsolete true');
+        console.log('3. cloud owner (offer, unsigned/blocked/409 update_needed/failed/ok PUT, opaque host #o=, View source round-trip, changed-version, WS replacement/disconnect/stale-reply/reconnect + cross-node HTTP/WS reconciliation, Turn off): ok');
 
         // 4. Direct /static/artifact_host.html opaque-origin tests (#381897):
         await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
