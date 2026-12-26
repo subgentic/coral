@@ -53,6 +53,11 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
                     if (m) {
                         const [, srv, path] = m;
                         if (path === '/api/sessions/live') return json({ sessions: [] });
+                        if (srv === SHARED_CAP && path === '/api/people') return json({ me:'p-viewer', people: [
+                            { key:'p-first', n:1, kind:'coral-hub', from:'pro', ...window.__first },
+                            { key:'p-second', n:2, kind:'coral-hub', from:'pro', ...window.__second },
+                        ] });
+                        if (path === '/api/record-actors' && p.searchParams.get('ref') === 'shared-chat') return json({ people:['p-first','p-second'] });
                         if (path === '/api/record-actors' || path === '/api/people/me' || path === '/api/people/me/name') {
                             window.__peopleCalls.push({ srv, method, path, search: p.search });
                         }
@@ -133,6 +138,61 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
         assert.equal(promptResults.selfHosted, true, 'self-hosted owned interact caller still gets prompt');
         assert.equal(promptResults.dlgOpen, true, 'prompt dialog opens for supported self-hosted caller');
         assert.deepEqual(await ev(`window.__cspViolations`), [], 'zero CSP violations');
+        // Real chat renderer, with the same opaque person keys in history and live messages.
+        for (const width of [1280, 390]) {
+            await Emulation.setDeviceMetricsOverride({ width, height: 844, mobile: width === 390, deviceScaleFactor: 1 });
+            await Page.reload({ ignoreCache: true });
+            await Page.loadEventFired();
+            await coralReady(ev, 'startup', 'liveList');
+            await ev(`(async () => {
+                const { state } = await import(${S} + 'state.js');
+                const { renderMessage } = await import(${S} + 'chat_messages.js');
+                const { loadStyles } = await import(${S} + 'lazy_styles.js');
+                await loadStyles('chat.css');
+                const server = '${SHARED_CAP}';
+                state.currentSession = { server, session_id: 'shared-chat' };
+                const chat = document.createElement('section');
+                chat.id = 'sender-fixture';
+                chat.className = 'chat-content chat-messages chat-prose';
+                chat.style.cssText = 'position:fixed;inset:0;z-index:50;background:var(--bg-primary)';
+                document.body.append(chat);
+                window.__append = person => renderMessage({ type:'user', person, timestamp:'2026-12-26T16:05:00Z', content:'Same text' }, chat);
+                window.__first = { display_name:'  Sky Blue  ', email:'hidden@example.invalid' };
+                window.__second = { display_name:'River Green' };
+                window.__append('p-first');
+                return true;
+            })()`);
+            const labels = '#sender-fixture .chat-person-label';
+            await waitFor(`document.querySelectorAll('${labels}').length === 1`, 'history byline', 10000);
+            await ev(`window.__append('p-second'); true`);
+            await waitFor(`document.querySelectorAll('${labels}').length === 2`, 'live byline', 10000);
+            const read = () => ev(`[...document.querySelectorAll('${labels}')].map(l => {
+                const by = l.querySelector('.by'), via = by.querySelector('.via'), time = l.querySelector('.message-time'), mark = by.querySelector('.pav');
+                return { key: by.dataset.person, name: by.querySelector('b').textContent, initials: mark.textContent,
+                    color: getComputedStyle(mark).backgroundColor, source: via.textContent, time: time.textContent,
+                    fits: via.clientWidth >= via.scrollWidth && via.getBoundingClientRect().right < time.getBoundingClientRect().left && time.getBoundingClientRect().right <= innerWidth };
+            })`);
+            const check = async expected => {
+                const rows = await read();
+                assert.deepEqual(rows.map(r => [r.key, r.name, r.initials]), expected);
+                assert.notEqual(rows[0].color, rows[1].color);
+                assert.ok(rows.every(r => r.source === 'pro' && r.time && r.fits), JSON.stringify(rows));
+                assert.ok(await ev('document.documentElement.scrollWidth <= innerWidth && document.getElementById("sender-fixture").scrollWidth <= innerWidth'));
+            };
+            await check([['p-first', 'Sky Blue', 'SB'], ['p-second', 'River Green', 'RG']]);
+            const refresh = (first, second) => ev(`(async () => {
+                window.__first = ${JSON.stringify(first)};
+                window.__second = ${JSON.stringify(second)};
+                await (await import(${S} + 'people.js')).loadPeople(true, '${SHARED_CAP}');
+                return true;
+            })()`);
+            const longName = 'Sky ' + 'Blue'.repeat(30);
+            const email = 'river.' + 'green'.repeat(25) + '@example.invalid';
+            await refresh({ display_name:longName }, { display_name:'  ', email });
+            await check([['p-first', longName, 'SB'], ['p-second', email, 'RG']]);
+            await refresh({}, {});
+            await check([['p-first', 'Operator 1', 'O1'], ['p-second', 'Operator 2', 'O2']]);
+        }
         console.log('PASS people_collab_gating_browser: record-actors gating and people_prompt unsupported caller suppression pass');
     } finally {
         await client.close();

@@ -13,6 +13,7 @@ window.HTMLElement.prototype.showModal = function showModal() { this.open = true
 window.HTMLElement.prototype.close = function close() { this.open = false; };
 
 const calls = [];
+let roster;
 let meReply = { name: '', from: 'team-hub', kind: 'self-hosted', max: 40, computer: 'box-1' };
 let actorsReply = { by_ref: { 'c-1': [{ kind: 'artifact_comment', ref: 'c-1', at: '2026-12-25T19:00:00Z', person: 'p-0123456789abcdef' }] } };
 globalThis.fetch = async (url, init = {}) => {
@@ -20,6 +21,7 @@ globalThis.fetch = async (url, init = {}) => {
     const method = (init.method || 'GET').toUpperCase();
     calls.push({ method, url: u, body: init.body || null });
     if (u.includes('/api/record-actors')) return Response.json(actorsReply);
+    if (u.endsWith('/api/people')) return Response.json(roster);
     if (u.endsWith('/api/people/me')) return Response.json(meReply);
     if (u.endsWith('/api/people/me/name')) return Response.json({ name: 'Alice' });
     return Response.json({});
@@ -118,5 +120,23 @@ meReply = { name: '', from: 'team-hub', kind: 'self-hosted', max: 40, computer: 
 assert.equal(await askName(OWNED_INTERACT, { again: true }), true, 'self-hosted owned interact caller sees prompt');
 assert.ok(document.getElementById('people-name-dialog'), 'prompt dialog rendered');
 document.getElementById('people-name-dialog').remove();
+
+const { loadPeople, onlyMe } = await import(src + 'people.js');
+const hub = { kind: 'coral-hub', from: 'pro' };
+roster = { me:'one', people: [
+    { ...hub, key:'one', n:1, display_name:'  Sky Blue ', email:'other@example.invalid' },
+    { ...hub, key:'two', n:2, display_name:' ', email:' river.green@example.invalid ' },
+    { ...hub, key:'three', n:3, name:'Local Override', display_name:'Other' },
+    { ...hub, key:'four', n:4, display_name:'Sky Blue' },
+    { kind:'local', key:'local', name:'Local', display_name:'Ignored' },
+    { kind:'self-hosted', key:'self', name:'Self', email:'ignored@example.invalid' },
+] };
+const names = async () => (await loadPeople(true, SHARED_CAP)).list.map(p => [p.name, p.initials]);
+assert.deepEqual(await names(), [['Sky Blue','SB'], ['river.green@example.invalid','RG'], ['Local Override','LO'], ['Sky Blue','SB'], ['Local','Lo'], ['Self','Se']]);
+assert.equal(onlyMe(['one','four'], SHARED_CAP), false, 'matching display names do not merge different Hub keys');
+roster.people = [{ ...hub, key:'one', n:1 }, { ...hub, key:'two', n:2 }];
+assert.deepEqual(await names(), [['Operator 1','O1'], ['Operator 2','O2']]);
+roster.people.pop();
+assert.deepEqual(await names(), [['Operator','Op']]);
 
 console.log('people_collab_gating: ok');
