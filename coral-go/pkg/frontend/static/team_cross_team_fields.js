@@ -8,6 +8,7 @@
  * the switches. The page's one Save saves the switches (PUT /api/board/{team}/settings with only what changed, as the Operator; through Coral Hub the owner only, a refusal told in our words). */
 import { escapeHtml, escapeAttr, copyText } from './utils.js';
 import { boardFetch, isCloud } from './server_base.js';
+import { readAccount } from './account_info.js';
 import { importOnce } from './import_once.js';
 const { refusalOf, answeredLocally } = await importOnce('./owner_refusal.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
 
@@ -51,7 +52,7 @@ export function createMessaging(team) {
     const hub = _hubForTests === null ? isCloud() : _hubForTests;
     const hubLinksUrl = hub ? CLOUD_HUB_LINKS_URL : HUB_LINKS_URL;
     const local = answeredLocally(team);
-    let view = null, state = null, info = { settings: null }, saved = { cross_team_messaging: false, cross_team_artifacts: false }, kept = { cross_team_messaging: false, cross_team_artifacts: false }, serverId = '', how = false; // kept: the owner set the switch (to either value), as against the default (the server's cross_team_*_set, #11708)
+    let view = null, state = null, info = { settings: null }, saved = { cross_team_messaging: false, cross_team_artifacts: false }, kept = { cross_team_messaging: false, cross_team_artifacts: false }, serverId = '', how = false, relayAvailable = !hub; // kept: the owner set the switch (to either value), as against the default (the server's cross_team_*_set, #11708); relayAvailable: in Cloud Hub mode, strict readAccount()?.relay_available === true (#29643)
     const draws = []; // what each line of text draws itself from (state, the switches): redrawn after a load, a change and a save
     const available = () => !!info.settings;
     const draft = () => { const v = view ? view.values() : {}; return { messaging: !!v.cross_team_messaging, files: !!v.cross_team_artifacts }; };
@@ -75,6 +76,7 @@ export function createMessaging(team) {
         if (st.state === 'off') return '<button type="button" class="btn btn-primary xt-primary" data-act="turn-on">Turn on cross-team messaging</button>';
         if (st.state === 'stale') return '<button type="button" class="btn btn-primary xt-primary" data-act="check-hub">Check the Coral Hub connection</button>';
         if (st.state === 'old') return '<button type="button" class="btn btn-primary xt-primary" data-act="new-team">Create a new team</button>';
+        if (!relayAvailable) return '';
         return `<a class="btn xt-primary" href="${escapeAttr(hubLinksUrl)}" target="_blank" rel="noopener noreferrer">Link a team on another Coral<span class="sr-only"> (opens Coral Hub in a new tab)</span></a>`;
     };
     // One line for the other reach, teams on this computer (#11788): they need the owner's explicit on, for messaging and for files; the switches themselves say on or off and nothing else.
@@ -92,7 +94,7 @@ export function createMessaging(team) {
         if (!links.length) return '';
         // while the snapshot is stale the rows are the last known ones and nothing is admitted: the heading must not say they can message this team
         const linksHeading = st.state === 'stale' ? 'Last known links (not active until Coral Hub reconnects)' : 'Linked teams that can message this one';
-        return `<div class="xt-links"><div class="xt-h-row"><h3 class="xt-h">${escapeHtml(linksHeading)}</h3> <a href="${escapeAttr(hubLinksUrl)}" class="update-link" target="_blank" rel="noopener noreferrer">Manage in Coral Hub</a></div>
+        return `<div class="xt-links"><div class="xt-h-row"><h3 class="xt-h">${escapeHtml(linksHeading)}</h3>${relayAvailable ? ` <a href="${escapeAttr(hubLinksUrl)}" class="update-link" target="_blank" rel="noopener noreferrer">Manage in Coral Hub</a>` : ''}</div>
           <ul class="xt-teams">${links.map(l => `<li><span><b>${escapeHtml(l.team)}</b></span><span class="xt-sub">${[l.machine && escapeHtml(l.machine), l.sid && 'computer ' + escapeHtml(l.sid), l.refreshed && 'confirmed ' + escapeHtml(l.refreshed)].filter(Boolean).join(' \u00b7 ')}</span></li>`).join('')}</ul></div>`;
     }
     const howHTML = () => `<details class="xt-how"${how ? ' open' : ''}><summary>How this works</summary>
@@ -169,6 +171,12 @@ export function createMessaging(team) {
             saved = { cross_team_messaging: !!(info.settings && info.settings.cross_team_messaging), cross_team_artifacts: !!(info.settings && info.settings.cross_team_artifacts) };
             kept = { cross_team_messaging: !!(info.settings && info.settings.cross_team_messaging_set), cross_team_artifacts: !!(info.settings && info.settings.cross_team_artifacts_set) };
             serverId = '';
+            if (hub) {
+                const acct = await readAccount(); // page-cached GET /api/account (account_info.js); strict boolean gate (#29643)
+                relayAvailable = !!acct && acct.relay_available === true;
+            } else {
+                relayAvailable = true;
+            }
             if (!hub && info.settings) { // this computer's Coral Hub id, for the "How this works" line (text only, and only when it has the shape of an id)
                 try { const r = await fetch('/api/cloud/status'); if (r.ok) { const st = await r.json(); if (['connecting', 'connected', 'retrying'].includes(st.state) && SERVER_ID.test(String(st.server_id || ''))) serverId = String(st.server_id); } } catch { /* no id shown */ }
             }

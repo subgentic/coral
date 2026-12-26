@@ -15,6 +15,7 @@
  * GET /api/sessions/live is read once when the dialog opens, with no query: only its servers[] (id, label, version, coral_version, below_minimum, min_coral) is looked at, sessions[] is ignored and
  * kept nowhere; a failed read means "version unknown" and does not block the form (the Hub enforces its minimum version either way). */
 import { splitKey, isCloud, keyLabel } from './server_base.js';
+import { readAccount } from './account_info.js';
 import { importOnce } from './import_once.js';
 import { el as mk } from './dom_el.js';
 
@@ -172,8 +173,15 @@ async function renderLocal(body, own) {
         for (const l of links) { const li = mk('li', 'team-link-row'); li.append(mk('span', 'team-link-name', String(pick(l, 'team_label', 'team_id') || 'A team')), mk('span', 'team-link-where', String(pick(l, 'server_label', 'server_id')))); list.append(li); }
         if (links.length) body.append(list);
     }
-    const a = mk('a', 'btn btn-primary team-link-manage', 'Manage in Coral Hub'); a.href = hubLinksUrl(cloudOrigin); a.target = '_blank'; a.rel = 'noopener noreferrer';
-    body.append(a);
+    let showManage = true;
+    if (cloudOrigin) {
+        const acct = await readAccount(); // page-cached account read (account_info.js); strict boolean gate (#29643)
+        showManage = !!acct && acct.relay_available === true;
+    }
+    if (showManage) {
+        const a = mk('a', 'btn btn-primary team-link-manage', 'Manage in Coral Hub'); a.href = hubLinksUrl(cloudOrigin); a.target = '_blank'; a.rel = 'noopener noreferrer';
+        body.append(a);
+    }
 }
 
 async function renderCloud(body, own, teamName) {
