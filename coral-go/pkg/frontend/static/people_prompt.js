@@ -57,7 +57,7 @@ export async function saveMyName(name, server) {
     if (isCloud()) refreshGate();
     const before = generation;
     const current = () => before === generation && canSaveMyName(server);
-    const path = '/api/people/me/name';
+    const put = { path: '/api/people/me/name', method: 'PUT' }; // one place for the route and its method, so the Hub shell census reads it as the PUT it is
     const headers = { 'Content-Type': 'application/json' };
     let body = JSON.stringify({ name });
     let signer, signerLine;
@@ -68,13 +68,13 @@ export async function saveMyName(name, server) {
             signerLine = signing.signerLine;
             if (!current()) return unavailable;
             body = new TextEncoder().encode(body);
-            const prep = await signer.prepare(server, serverRow(server).label || server, 'person-self-name', 'PUT', path, body);
+            const prep = await signer.prepare(server, serverRow(server).label || server, 'person-self-name', put.method, put.path, body);
             if (!current()) return unavailable;
             const signed = prep?.mode === 'signed' && signing.extractSignedHeaders(prep);
             if (!signed) return { ok:false, why:signerLine(signer, prep?.reason) || errors.get('device_required') };
             Object.assign(headers, signed);
         }
-        const r = await serverFetch(server, path, { method: 'PUT', headers, body });
+        const r = await serverFetch(server, put.path, { method: put.method, headers, body });
         if (!current()) return unavailable;
         if (isCloud() && r.ok) {
             const me = await myPerson(server);
