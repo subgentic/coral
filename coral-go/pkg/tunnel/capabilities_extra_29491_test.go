@@ -113,6 +113,9 @@ func TestTheSenderKeepsCapabilitiesWithinSixteenInEveryCombination(t *testing.T)
 		assert.ElementsMatch(t, all, sess.PeerCapabilities(), c.name+": the new reader sees them all")
 		assert.True(t, sess.HasPeerCapability(CapServerCollabWorkspace), c.name)
 		assert.Contains(t, seen.ExtraCapabilities, CapServerCollabWorkspace, c.name)
+		assert.Contains(t, seen.ExtraCapabilities, CapServerCollabControlsActor, c.name+": said in extra_capabilities (task #29516)")
+		assert.NotContains(t, seen.Capabilities, CapServerCollabControlsActor, c.name+": never in the 16 a legacy Hub reads")
+		assert.True(t, sess.HasPeerCapability(CapServerCollabControlsActor), c.name)
 		assert.Equal(t, c.deviceKey != nil, sess.HasPeerCapability(CapDeviceKey), c.name)
 
 		// a legacy reader: a struct without the new field, and the old bound of 16 on Capabilities
@@ -131,6 +134,7 @@ func TestTheSenderKeepsCapabilitiesWithinSixteenInEveryCombination(t *testing.T)
 			assert.Contains(t, old, want, c.name+": a Hub that reads 16 keeps it")
 		}
 		assert.NotContains(t, old, CapServerCollabWorkspace, c.name)
+		assert.NotContains(t, old, CapServerCollabControlsActor, c.name)
 		if c.deviceKey != nil {
 			assert.Contains(t, old, CapDeviceKey, c.name)
 		}
@@ -157,6 +161,8 @@ func TestTheLongestHelloStaysWithinBothBoundsAndTheByteLimit(t *testing.T) {
 	hub.next(t)
 	assert.LessOrEqual(t, len(seen.Capabilities), 16, "a Hub of v2.2.0 and older reads more than 16 as none: add the next capability to the extras in client.go")
 	assert.LessOrEqual(t, len(seen.Capabilities)+len(seen.ExtraCapabilities), 32)
+	assert.Equal(t, 19, len(seen.Capabilities)+len(seen.ExtraCapabilities), "16 in Capabilities and 3 in extra_capabilities: a new capability is a decision, update this with it (task #29516)")
+	assert.Contains(t, seen.ExtraCapabilities, CapServerCollabControlsActor)
 	raw, err := json.Marshal(seen)
 	require.NoError(t, err)
 	assert.Less(t, len(raw), maxHandshakeBytes)

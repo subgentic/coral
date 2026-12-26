@@ -45,6 +45,11 @@ const CapServerCollabWorkspace = "server_collab_workspace/1"
 // working-mode presets, each stored with their name ("collab:<id>") as its author and shown with it; the owner's presets and every older one stay the owner's. Each earlier list is unchanged.
 const CapServerCollabPresets = "server_collab_presets/1"
 
+// CapServerCollabControlsActor is the capability "server_collab_controls_actor/1" (task #29516, Hub #380496), said in Hello.ExtraCapabilities only (never in Capabilities, which a Hub of v2.2.0 and older
+// reads at most 16 of): on this Coral a server collaborator's agent and team controls (task #29395) and the board writes of task #29459 are recorded as the collaborator, "collab:<id>", in the Operator's
+// Activity and, where the write keeps an author, in the stored row. It signals attribution ONLY and grants no access: every route keeps the tier it had. The list of /1 never changes (CollabAttributionMatrix).
+const CapServerCollabControlsActor = "server_collab_controls_actor/1"
+
 // ServerCollab reports whether the Hub advertised CapServerCollab on this connection: the same fact every collaborator stream of it is checked against (Stream.collabCap). A yes or no about
 // the connection, nothing of the Hub's or of any collaborator.
 func (c *ClientSession) ServerCollab() bool { return c.advertised(CapServerCollab) }

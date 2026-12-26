@@ -286,7 +286,7 @@ func Dial(ctx context.Context, rawURL, token string, o ClientOptions) (*ClientSe
 	}
 	c.SetReadLimit(maxHandshakeBytes)
 	caps := []string{CapCrossTeamAllowlist, CapCrossTeamLinks, CapabilityLocalMode, CapGoals, CapGoalLinks, CapTeamOwner, CapGuideRole, CapServerCollab, CapServerCollabControls, CapServerCollabAreas, CapServerCollabWSActor, CapServerCollabUpdate, CapServerCollabGovernance, CapServerCollabPeople}
-	extra := []string{CapServerCollabWorkspace, CapServerCollabPresets} // beyond the 16 a Hub of v2.2.0 and older reads from Capabilities (#29491); the next capability is appended here
+	extra := []string{CapServerCollabWorkspace, CapServerCollabPresets, CapServerCollabControlsActor} // beyond the 16 a Hub of v2.2.0 and older reads from Capabilities (#29491); the next capability is appended here
 	if o.DeviceKey != nil && o.DeviceKey() {
 		caps = append(caps, CapDeviceKey) // only when this Coral has a device key AND the steps that use it are built (the Hub's ruling, #16726)
 		if o.OwnerCert != nil && o.OwnerCert() {
