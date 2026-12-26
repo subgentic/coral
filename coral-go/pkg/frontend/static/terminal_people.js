@@ -1,4 +1,5 @@
 // Decorations are browser DOM only; no attribution text enters the PTY stream.
+import { isCloud } from './server_base.js';
 import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 import { screenElement } from './xterm_internals.js';
@@ -36,9 +37,14 @@ function layoutsFor(terminal) {
 export async function decorateInput(terminal, marker, input, server, session) {
     const [{ inlinePerson, bylineNode, personOf, loadPeople }, { hasMultipleWriters, loadWriters, noteWriter, writersNeeded }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
     const inline = inlinePerson(input, server);
-    noteWriter(session, server, input.person);
-    // Read only once someone other than this computer's own person typed here (task #25446); the marks drawn before then paint when the writers arrive (coral:agent-writers).
-    if (inline || writersNeeded(session, server)) await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
+    const cloud = isCloud();
+    if (cloud) {
+        await Promise.all([loadStyles('people.css'), loadStyles('chat_people.css')]);
+    } else {
+        noteWriter(session, server, input.person);
+        // Read only once someone other than this computer's own person typed here (task #25446); the marks drawn before then paint when the writers arrive (coral:agent-writers).
+        if (inline || writersNeeded(session, server)) await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
+    }
     if (!marker || marker.isDisposed) return;
     const decoration = terminal.registerDecoration({ marker, width: terminal.cols, layer: 'top' });
     if (!decoration) { marker.dispose(); return; }
@@ -85,8 +91,8 @@ export async function decorateInput(terminal, marker, input, server, session) {
     };
     const paint = () => {
         if (!element || marker.isDisposed) return;
-        const person = personOf(input.person, server) || inline;
-        element.hidden = (!inline && !hasMultipleWriters(session, server)) || !person;
+        const person = cloud ? inline : personOf(input.person, server) || inline;
+        element.hidden = (!cloud && !inline && !hasMultipleWriters(session, server)) || !person;
         if (element.hidden) return;
         element.classList.add('terminal-person-rule');
         const viewport = terminal.element.closest('#xterm-container') || terminal.element.parentElement;

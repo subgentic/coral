@@ -53,10 +53,7 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
                     if (m) {
                         const [, srv, path] = m;
                         if (path === '/api/sessions/live') return json({ sessions: [] });
-                        if (srv === SHARED_CAP && path === '/api/people') return json({ ...(window.__viewer ?? { me:'p-viewer' }), people: [
-                            { key:'p-first', n:1, kind:'coral-hub', from:'pro', ...window.__first },
-                            { key:'p-second', n:2, kind:'coral-hub', from:'pro', ...window.__second },
-                        ] });
+                        if (path === '/api/people') { window.__directoryReads++; return json({},403); }
                         if (path === '/api/record-actors' && p.searchParams.get('ref') === 'shared-chat') return json({ people:['p-first','p-second'] });
                         if (path === '/api/record-actors' || path === '/api/people/me' || path === '/api/people/me/name') {
                             window.__peopleCalls.push({ srv, method, path, search: p.search });
@@ -158,9 +155,9 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
                 chat.className = 'chat-content chat-messages chat-prose';
                 chat.style.cssText = 'position:fixed;inset:0;z-index:50;background:var(--bg-primary)';
                 document.body.append(chat);
-                window.__append = person => renderMessage({ type:'user', person, timestamp:'2026-12-26T16:05:00Z', content:'Same text' }, chat);
-                window.__first = { display_name:'  Sky Blue  ', email:'hidden@example.invalid' };
-                window.__second = { display_name:'River Green' };
+                window.__directoryReads = 0;
+                window.__append = person => renderMessage({ type:'user', person, person_kind:'coral-hub', person_n:person==='p-first'?1:2,
+                    person_name:person==='p-first'?'Sky Blue':'River Green', timestamp:'2026-12-26T16:05:00Z', content:'Same text' }, chat);
                 window.__append('p-first');
                 return true;
             })()`);
@@ -178,34 +175,11 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
                 const rows = await read();
                 assert.deepEqual(rows.map(r => [r.key, r.name, r.initials]), expected);
                 assert.notEqual(rows[0].color, rows[1].color);
-                assert.ok(rows.every(r => r.source === 'pro' && r.time && r.fits), JSON.stringify(rows));
+                assert.ok(rows.every(r => r.source === 'Coral Hub' && r.time && r.fits), JSON.stringify(rows));
                 assert.ok(await ev('document.documentElement.scrollWidth <= innerWidth && document.getElementById("sender-fixture").scrollWidth <= innerWidth'));
             };
             await check([['p-first', 'Sky Blue', 'SB'], ['p-second', 'River Green', 'RG']]);
-            const refresh = (first, second, viewer = { me:'p-viewer' }) => ev(`(async () => {
-                window.__viewer = ${JSON.stringify(viewer)};
-                window.__first = ${JSON.stringify(first)};
-                window.__second = ${JSON.stringify(second)};
-                await (await import(${S} + 'people.js')).loadPeople(true, '${SHARED_CAP}');
-                return true;
-            })()`);
-            const longName = 'Sky ' + 'Blue'.repeat(30);
-            const email = 'river.' + 'green'.repeat(25) + '@example.invalid';
-            await refresh({ display_name:longName }, { display_name:'  ', email });
-            await check([['p-first', longName, 'SB'], ['p-second', email, 'RG']]);
-            await refresh({}, {});
-            await check([['p-first', 'Operator 1', 'O1'], ['p-second', 'Operator 2', 'O2']]);
-            // #29608: both Hub responses without a viewer key keep history and live attribution.
-            const times = (await read()).map(row => row.time);
-            for (const viewer of [{}, { me: '' }]) {
-                await refresh({ name:'Local Override' }, {}, viewer);
-                await check([['p-first', 'Local Override', 'LO'], ['p-second', 'Operator', 'Op']]);
-                assert.deepEqual((await read()).map(row => row.time), times);
-                await refresh({}, {}, viewer);
-                await check([['p-first', 'Operator 1', 'O1'], ['p-second', 'Operator 2', 'O2']]);
-                assert.deepEqual((await read()).map(row => row.time), times);
-                assert.equal(await ev(`document.querySelector('#sender-fixture .by i') !== null`), false, 'neither key is the viewer');
-            }
+            assert.equal(await ev('window.__directoryReads'),0);
         }
         console.log('PASS people_collab_gating_browser: record-actors gating and people_prompt unsupported caller suppression pass');
     } finally {

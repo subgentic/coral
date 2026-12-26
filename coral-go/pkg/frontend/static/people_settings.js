@@ -103,9 +103,10 @@ async function saveOwn(input) {
     if (key === 'me' && (!input.isConnected || !canSaveMyName(input.dataset.server))) return;
     if (!r.ok) { say(r.why); return; }
     if (key === 'me') input.value = r.name;
-    await loadPeople(true, input.dataset.server);
-    if (key === 'me' && !input.isConnected) return;
-    if (key !== 'me') await drawPeopleSettings();
+    else {
+        await loadPeople(true);
+        await drawPeopleSettings();
+    }
     document.getElementById('people-own-name')?.focus();
     say('Saved.');
 }

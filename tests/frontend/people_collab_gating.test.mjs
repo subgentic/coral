@@ -233,4 +233,19 @@ for (const type of ['user','human_input']) {
         }
     }
 }
+// Cloud chat must ignore the directory loaded above, even for a matching key.
+calls.length = 0;
+const { decorateBubble } = await import(src+'chat_people.js');
+const bubble = document.createElement('div');
+bubble.className = 'chat-bubble human';
+const label = document.createElement('div');
+label.className = 'role-label';
+bubble.append(label);
+document.body.append(bubble);
+await decorateBubble(bubble, {person:'one',person_kind:'coral-hub',person_name:'Inline Only'}, SHARED_CAP, 'chat');
+document.dispatchEvent(new CustomEvent('coral:people'));
+assert.equal(label.querySelector('b').textContent, 'Inline Only');
+await decorateBubble(bubble, {person:'one'}, SHARED_OLD, 'old');
+assert.equal(label.querySelector('b').textContent, 'Operator');
+assert.equal(calls.filter(c=>c.url.endsWith('/api/people')).length,0);
 console.log('people_collab_gating: ok');

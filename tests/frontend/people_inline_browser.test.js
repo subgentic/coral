@@ -30,11 +30,21 @@ const { coralReady } = require('./helpers/wait');
                 };
                 window.__select(srv);
                 const prefix = '/api/remote/'+server;
+                const people = await import(root+'people.js');
+                window.__directoryReads = [];
+                window.__seed = id => people.people(id).byKey.set('p1', {
+                    key:'p1', server:id, name:'Stale Override', initials:'SO', via:'private', color:4
+                });
+                window.__seed(server);
                 const old = window.fetch;
                 const calls = window.__calls = [];
                 const fields = ${role==='older'?'{}':"{person_kind:'coral-hub',person_name:'Typed Name',person_n:2}"};
                 const response = data => Promise.resolve(Response.json(data));
                 window.fetch = (url, init = {}) => {
+                    if (new URL(url,location.href).pathname.endsWith('/api/people')) {
+                        window.__directoryReads.push(String(url));
+                        return Promise.resolve(Response.json({}, {status:403}));
+                    }
                     if (!String(url).startsWith(prefix)) return old(url,init);
                     const path = String(url).slice(prefix.length).split('?')[0];
                     if (path === '/api/people/me') {
@@ -47,9 +57,6 @@ const { coralReady } = require('./helpers/wait');
                         sessionStorage.setItem('qa-name','Normalized');
                         return response({});
                     }
-                    if (path === '/api/people') return ${owner} ? response({people:[
-                        {key:'p1',kind:'coral-hub',name:sessionStorage.getItem('qa-name') || 'Directory',display_name:'Account Label',from:'pro'}
-                    ]}) : Promise.resolve(Response.json({}, {status:403}));
                     if (path === '/api/record-actors') return response({people:[]});
                     if (path.endsWith('/chat')) return response({messages:[{type:'user',person:'p1',content:'hello',timestamp:'2026-12-26T20:05:00Z',
                         ...fields,person_from:'alice@example.com'}, {type:'user',person:'p2',content:'again',timestamp:'2026-12-26T20:06:00Z',
@@ -74,9 +81,8 @@ const { coralReady } = require('./helpers/wait');
                 await (await import(root+'vendor_loader.js')).loadXterm();
                 const x = await import(root+'xterm_renderer.js');
                 x.createTerminal(term);
-                const Real = window.WebSocket;
                 window.WebSocket = class extends EventTarget { constructor(){super();window.__ws=this;} close(){} send(){} };
-                try { window.connectTerminalWs('test','claude','test-chat',server); } finally { window.WebSocket=Real; }
+                window.connectTerminalWs('test','claude','test-chat',server);
                 for (const [id,from] of [['1','Operator'],['2','alice@example.com']]) {
                     await new Promise(resolve=>x.getTerminal().write('\\r\\n',resolve));
                     window.__ws.onmessage({data:JSON.stringify({type:'human_input',kind:'typed',id,person:'p'+id,at:'2026-12-26T20:05:00Z',...fields,person_from:from})});
@@ -88,19 +94,21 @@ const { coralReady } = require('./helpers/wait');
                 await ui.drawPeopleSettings();
                 return true;
             })()`);
-            if (role !== 'older') {
+            {
                 await waitFor(`document.querySelectorAll('#inline-test .terminal-person-label .by').length === 2 && document.querySelectorAll('#inline-test .chat-person-label .by').length === 2`, role+' inline bylines',15000);
-                const expected = owner ? (role==='reload'?'Normalized':'Directory') : 'Typed Name';
+                assert.deepEqual(await ev('window.__directoryReads'), [], role+' directory requests');
+                const older = role === 'older';
+                const expected = older ? 'Operator' : 'Typed Name';
                 for (const sel of ['.terminal-person-label','.chat-person-label']) {
-                    const rows = await ev(`[...document.querySelectorAll('#inline-test ${sel} .by')].map(b=>[b.dataset.person,b.querySelector('b').textContent,b.querySelector('.via').textContent,b.textContent,b.parentElement.querySelector('.message-time,time')?.textContent]).sort()`);
-                    assert.deepEqual(rows[0].slice(0,3),['p1',expected,owner?'pro':'Coral Hub']);
-                    assert.match(rows[0][3],/Unverified name/);
-                    if (owner) assert.match(rows[0][3],/Account Label/);
-                    assert.equal(rows[1][2],'Coral Hub');
-                    assert.equal(rows[1][1],sel.includes('terminal')?'Typed Name':'Operator 2');
+                    const rows = await ev(`[...document.querySelectorAll('#inline-test ${sel} .by')].map(b=>[b.dataset.person,b.querySelector('b').textContent,b.querySelector('.via')?.textContent || '',b.textContent,b.parentElement.querySelector('.message-time,time')?.textContent]).sort()`);
+                    assert.deepEqual(rows[0].slice(0,3),['p1',expected,older?'':'Coral Hub']);
+                    if (!older) assert.match(rows[0][3],/Unverified name/);
+                    assert.doesNotMatch(rows[0][3], /Stale Override/);
+                    assert.equal(rows[1][2],older?'':'Coral Hub');
+                    assert.equal(rows[1][1],older?'Operator':sel.includes('terminal')?'Typed Name':'Operator 2');
                     assert.ok(rows.every(r=>r[4] && !r[3].includes('@') && !r[3].includes('<b>')));
                 }
-            } else assert.equal(await ev(`document.querySelector('#inline-test .role-label').textContent`),'You');
+            }
             assert.equal(await ev('!!document.getElementById("people-own-name")'),eligible);
             if (eligible) {
                 await ev(`(() => { const box=document.getElementById('people-own-name'); box.value='Zoë'; box.dispatchEvent(new Event('change',{bubbles:true})); })();true`);
@@ -108,9 +116,33 @@ const { coralReady } = require('./helpers/wait');
                 assert.deepEqual(await ev('window.__prepared.slice(1)'),['person-self-name','PUT','/api/people/me/name','{"name":"Zoë"}']);
                 assert.deepEqual(await ev('window.__signature'),['PUT','test','{"name":"Zoë"}']);
                 assert.deepEqual(await ev('window.__calls.slice(-2)'),['PUT','GET']);
-                if (owner) await waitFor(`document.querySelector('#inline-test .chat-person-label b').textContent === 'Normalized'`, 'directory repaint',10000);
+                assert.equal(await ev(`document.querySelector('#inline-test .chat-person-label b').textContent`),'Typed Name');
                 assert.equal(await ev(`window.__select({id:'old',online:true,effective_mode:'view'}); !!document.getElementById('people-own-name')`),false);
             } else assert.deepEqual(await ev('window.__calls'),[]);
+            // Change active computers without reloading. Repainting old frames and rendering
+            // another page for the same opaque key must never consult a directory.
+            await ev(`(async () => {
+                const root = window.__coralStatic || '/static/';
+                const { renderTranscript } = await import(root+'chat_messages.js');
+                const x = await import(root+'xterm_renderer.js');
+                const chat = document.querySelector('#inline-test .chat-content');
+                for (const [i,mode] of ['launch','interact','view','legacy'].entries()) {
+                    const id = 'dddddddd-1111-4111-8111-11111111111'+i;
+                    window.__select({id,online:true,effective_mode:mode,owner:i===0,shared:i!==0});
+                    window.__seed(id);
+                    const row = {person:'p1', ...(i===3?{}:{person_name:'Switched',person_kind:'self-hosted'})};
+                    renderTranscript([{...row,type:'user',content:'page'}],chat);
+                    window.connectTerminalWs('next','claude','session-'+i,id);
+                    await new Promise(resolve=>x.getTerminal().write('\\r\\n',resolve));
+                    window.__ws.onmessage({data:JSON.stringify({...row,type:'human_input',kind:'typed',id:'switch-'+i})});
+                    await new Promise(resolve=>x.getTerminal().write('',resolve));
+                    document.dispatchEvent(new CustomEvent('coral:people'));
+                }
+                return true;
+            })()`);
+            await waitFor(`document.querySelectorAll('#inline-test .chat-person-label b').length === 6 && document.querySelector('#inline-test .terminal-person-label b')?.textContent === 'Operator'`, 'switched chat and terminal',10000);
+            assert.deepEqual(await ev(`[...document.querySelectorAll('#inline-test .chat-person-label b')].slice(2).map(b=>b.textContent)`), ['Switched','Switched','Switched','Operator']);
+            assert.deepEqual(await ev('window.__directoryReads'), [], role+' across switches');
             console.log('PASS inline history, human_input and editor',role);
         }
     } finally { await client.close(); }

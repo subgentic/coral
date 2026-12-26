@@ -42,8 +42,11 @@ function visibleName(p) {
 const sources = new Map([['local', 'this computer'], ['coral-hub', 'Coral Hub'], ['self-hosted', 'self-hosted']]);
 export function inlinePerson(row, server) {
     const via = sources.get(row?.person_kind);
-    if (!via || typeof row.person !== 'string' || !row.person) return null;
-    const raw = row.person_name;
+    if (typeof row?.person !== 'string' || !row.person) return null;
+    // A legacy Cloud peer has only an opaque key. Never substitute a directory name
+    // or accept a name without a recognized kind. Keep the local writer threshold.
+    if (!via && !isCloud()) return null;
+    const raw = via ? row.person_name : '';
     const safe = typeof raw === 'string' && Array.from(raw).length <= 40 &&
         !/[\p{C}<>@\u2028\u2029]|:\/\/|[\p{L}\p{N}-][.。．｡][\p{L}\p{N}-]/u.test(raw);
     const name = safe ? raw.trim() : '';
