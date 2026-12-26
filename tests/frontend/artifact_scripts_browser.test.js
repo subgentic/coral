@@ -99,7 +99,7 @@ const OTHER = 'cd'.repeat(32);
                     off: !!bar.querySelector('.artifact-scripts-off'), plainBanner: !!document.querySelector('#artifact-viewer .artifact-linked-notice'), chipHidden: document.querySelector('#artifact-viewer .artifact-viewer-sandbox').hidden }; })()`);
             assert.equal(f.sandbox, 'allow-scripts allow-forms', `${w}: the frame is sandboxed with allow-scripts and allow-forms (a page's own submit handler runs, task #23398) and nothing else`);
             assert.equal(f.allow, '', `${w}: no device or feature is allowed`);
-            assert.equal(f.ref, 'no-referrer'); assert.equal(f.src, '/static/artifact_host.html');
+            assert.equal(f.ref, 'no-referrer'); assert.equal(f.src, '/static/artifact_host.html#o=' + encodeURIComponent(new URL(BASE).origin));
             assert.ok(f.barOutside && /Scripts are on/.test(f.bar) && /no web requests, no cookies, no files/.test(f.bar) && /a form can add to the page but cannot send anything out/.test(f.bar) && /kept here for this version of the file/.test(f.bar) && !/blocks them/.test(f.bar) && f.off, `${w}: the bar is outside the frame, says Scripts are on and holds Turn off: ` + JSON.stringify(f));
             assert.ok(!f.plainBanner && f.chipHidden, `${w}: the plain banner and its chip are gone while scripts are on: ` + JSON.stringify(f));
             await waitFor(`true`, 'tick', 100);

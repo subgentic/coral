@@ -540,6 +540,19 @@ export function testHooksOn() {
 
 export const sharedComputersOn = () => isCloud() && bootConfig().sharedComputers === true;
 
+/** True when HTML artifact scripts are enabled for this page: always locally, and in Cloud Hub only when `#coral-boot` advertises `artifact_scripts === true` (#29573). */
+export function artifactScriptsOn() {
+    return !isCloud() || bootConfig().artifact_scripts === true;
+}
+
+/** True when HTML artifact scripts may run interactively for `server`: always locally, and in Cloud Hub only when BOTH `bootConfig().artifact_scripts === true` AND `server`'s live inventory confirms ownership (`owner === true && shared !== true`). */
+export function artifactScriptsAllowed(server) {
+    if (!isCloud()) return true;
+    if (bootConfig().artifact_scripts !== true) return false;
+    const row = serverRow(server);
+    return row?.owner === true && row?.shared !== true;
+}
+
 /** True on the Cloud Hub. */
 export function isCloud() {
     return bootConfig().mode === 'cloud';

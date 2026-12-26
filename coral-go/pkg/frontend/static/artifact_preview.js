@@ -8,7 +8,7 @@ import { CORAL_ARTIFACT_URI_RE, resolveArtifactSource, manifestDownload } from '
 export { resolveArtifactSource, manifestDownload };
 import { escapeHtml, escapeAttr, renderImagePanes } from './utils.js';
 const { renderJSONReport } = await importOnce('./artifact_report.js'); // lazy, retried if it fails to load
-import { serverUrl, isCloud, artifactPath, boardTeamKey, LOCAL_SERVER, normServer, splitKey } from './server_base.js';
+import { serverUrl, isCloud, artifactPath, boardTeamKey, LOCAL_SERVER, normServer, splitKey, artifactScriptsOn, artifactScriptsAllowed } from './server_base.js';
 import { isSvg, svgDataUrl } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
 import { lockFrame, sandboxedDoc } from './sandbox_frame.js';
@@ -199,12 +199,27 @@ function _renderSandboxed(body, { url, content, name, isStale }) {
     return ready;
 }
 
+function _scriptsNote(wrapper, text) {
+    const note = document.createElement('p');
+    note.className = 'artifact-scripts-line notice notice-info notice-bar';
+    note.setAttribute('role', 'status');
+    note.textContent = text;
+    const first = wrapper.querySelector('.artifact-linked-notice, .artifact-scripts-bar');
+    if (first) first.after(note); else wrapper.prepend(note);
+    return note;
+}
+
 /** The preview of an HTML file with the person's choice about scripts (#14730): trusted (this exact version) runs them in the host frame; otherwise the plain preview gets the "Run scripts…" offer.
- *  Never throws and fails closed: a trust that cannot be read, a hash that does not match or a file over the preview budget leaves the plain preview. */
+ *  Never throws and fails closed: a trust that cannot be read, a hash that does not match or a file over the preview budget leaves the plain preview. In Cloud Hub mode (#29573), requires BOTH
+ *  `bootConfig().artifact_scripts === true` AND owner context (`serverRow(server)?.owner === true`), otherwise stays plain preview with an explicit status line and never reads trust or runs scripts. */
 async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
     try {
         const wrapper = body.querySelector('.artifact-linked-preview');
         if (!wrapper) return;
+        if (isCloud()) {
+            if (!artifactScriptsOn()) { _scriptsNote(wrapper, 'Scripts are not available through the Hub.'); return; }
+            if (!artifactScriptsAllowed(server)) { _scriptsNote(wrapper, 'Only the owner can turn scripts on.'); return; }
+        }
         const scripts = await importOnce('./artifact_scripts.js');
         if (ctx.isStale()) return;
         const plain = (line) => {
@@ -224,11 +239,19 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
             html: content, name, hex, place: placeFrame,
             turnOff: async () => {
                 scripts.forgetStore(hex); // scripts off: what the file kept goes with them (task #23407)
-                const state = await scripts.writeTrust(hex, server, false);
-                if (ctx.isStale()) return;
-                const w = plain(state === false ? '' : 'Scripts are off here, but Coral could not save that. They may run again next time.');
+                // Stop locally first (#381926) so the scripted frame is torn down immediately even if DELETE is slow or fails;
+                // start writeTrustResult before redrawing so local sync fetch stubs observe DELETE immediately.
+                const deleting = scripts.writeTrustResult(hex, server, false);
+                wrapper.querySelector('iframe')?.coralDetach?.();
+                const w = plain('');
                 scripts.drawOffer(w, { hex, server, onTrusted: () => { _scriptsFor(body, { hex, content, name, server, board, ctx }); } });
                 redrawn();
+                const res = await deleting;
+                if (ctx.isStale() || res.trusted === false) return;
+                const cur = body.querySelector('.artifact-linked-preview');
+                if (cur) scripts.drawNote(cur, res.message || (isCloud()
+                    ? 'Preview stopped. Could not turn off saved script permission.'
+                    : 'Scripts are off here, but Coral could not save that. They may run again next time.'));
             },
         });
         redrawn();
@@ -238,6 +261,29 @@ async function _scriptsFor(body, { hex, content, name, server, board, ctx }) {
     } catch { /* the plain preview stays */ }
 }
 
+
+function _watchCloudScriptsOwner(body, { content, filename, artifactPath, source, ctx, options, opened }) {
+    if (!isCloud() || !artifactScriptsOn() || !options.scripts || !opened) return;
+    let allowed = artifactScriptsAllowed(source.server);
+    const stop = () => { document.removeEventListener('coral:servers-updated', onServers); };
+    const onServers = async () => {
+        if (ctx.isStale() || !body.isConnected || ctx.signal?.aborted) { stop(); return; }
+        const next = artifactScriptsAllowed(source.server);
+        if (next === allowed) return;
+        allowed = next;
+        const wrap = body.querySelector('.artifact-linked-preview');
+        if (!wrap) return; // View source is currently open; returning to HTML preview will re-evaluate _scriptsFor
+        wrap.querySelector('iframe')?.coralDetach?.();
+        await _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
+        if (ctx.isStale() || !body.isConnected) { stop(); return; }
+        await _scriptsFor(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
+        if (ctx.isStale() || !body.isConnected) { stop(); return; }
+        body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true }));
+        if (ctx.renderContent) importOnce('./artifact_html_source.js').then(m => m.addToggle(body, { content, filename, path: artifactPath, source, ctx, options, opened, render: _renderSandboxed, scripts: _scriptsFor })).catch(() => {});
+    };
+    document.addEventListener('coral:servers-updated', onServers);
+    ctx.signal?.addEventListener('abort', stop, { once: true });
+}
 
 /** A .diff or .patch file (#26349), by its name or type, that holds a file diff. The test is cheap; the module that draws diffs loads only when it passes. */
 function _isPatch(names, types, content) {
@@ -365,9 +411,10 @@ async function _renderArtifactInto(body, uri, options, ctx, source, kind) {
             if (isHTML) {
                 await _renderSandboxed(body, { content, name: filename, isStale: ctx.isStale });
                 rendered = true;
-                // Scripts: where the host passes options.scripts (the single-artifact viewer, the goal page's file pane: task #25096), for a stored file, on a computer that is not the Hub (#14730: its host header is not live there yet).
-                if (options.scripts && opened && !isCloud() && !ctx.isStale()) await _scriptsFor(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
-                if (!ctx.isStale() && ctx.renderContent) importOnce('./artifact_html_source.js').then(m => m.addToggle(body, { content, filename, path: artifactPath, source, ctx, options, opened, render: _renderSandboxed, scripts: _scriptsFor, isCloud })).catch(() => {});
+                // Scripts: where the host passes options.scripts (the single-artifact viewer, the goal page's file pane, the preview pane: task #25096), for a stored file; in Cloud Hub gated by boot capability and computer ownership (#29573).
+                if (options.scripts && opened && !ctx.isStale()) await _scriptsFor(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
+                if (!ctx.isStale()) _watchCloudScriptsOwner(body, { content, filename, artifactPath, source, ctx, options, opened });
+                if (!ctx.isStale() && ctx.renderContent) importOnce('./artifact_html_source.js').then(m => m.addToggle(body, { content, filename, path: artifactPath, source, ctx, options, opened, render: _renderSandboxed, scripts: _scriptsFor })).catch(() => {});
                 return;
             }
             const delimited = [type, declaredType].some(v => v === 'text/tab-separated-values') || filenameHints.some(n => /\.tsv$/i.test(n)) ? 'tsv'

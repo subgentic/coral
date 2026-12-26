@@ -119,11 +119,20 @@ async function recheckSignIn() {
     scheduleFeedReconnect();
 }
 
+let _serversSig = '';
+function _noteServersChanged() {
+    const sig = JSON.stringify((state.servers || []).map(s => [s?.id, s?.owner, s?.shared, s?.label]));
+    if (sig === _serversSig) return;
+    _serversSig = sig;
+    document.dispatchEvent(new CustomEvent('coral:servers-updated'));
+}
+
 export function connectCoralWs() {
     dbg('connectCoralWs: establishing connection');
     if (sharedComputersOn()) watchShares(() => {
         const data = withShares(state.servers || [], state.liveSessions || []);
         state.servers = data.servers;
+        _noteServersChanged();
         updateServersTabVisibility();
         _publishSessions(data);
         _syncViewedSession(data);
@@ -513,6 +522,7 @@ export function handleCoralMessage(data) {
             state.servers = inventory.servers;
             data.sessions = inventory.sessions;
             state.serversKnown = true;
+            _noteServersChanged();
             updateServersTabVisibility();
             _toastNewlyWaiting(data);
 

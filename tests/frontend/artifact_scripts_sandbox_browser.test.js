@@ -64,11 +64,13 @@ const base = require('./test_base').BASE;
         const m = await import((window.__coralStatic||'/static/')+'artifact_scripts.js');
         window.as = m; window.runs = []; window.stray = [];
         window.addEventListener('message', e => { const r = window.runs.find(x => x.frame.contentWindow === e.source); if (r) (r.msgs = r.msgs || []).push(JSON.parse(JSON.stringify(e.data === undefined ? null : e.data))); if (!r) { window.stray.push(e.data && e.data.type); return; } if (e.data && e.data.type === 'coral-artifact-navigated') r.navigated = true; else if (!e.data || !['coral-artifact-host-ready', 'coral-artifact-height', 'coral-artifact-storage', 'coral-artifact-blocked-form'].includes(e.data.type)) r.unexpected = e.data && e.data.type; });
-        window.runFile = (name, html, hostUrl, outerSandbox) => {
+        window.runFile = async (name, html, hostUrl, outerSandbox) => {
             const wrapper = document.createElement('div'); document.body.appendChild(wrapper);
-            const frame = m.drawScripted(wrapper, { html, name, turnOff() {} });
-            if (outerSandbox) frame.setAttribute('sandbox', outerSandbox); if (hostUrl) frame.src = hostUrl;
-            window.runs.push({ name, frame, wrapper });
+            const hex = await m.sha256Hex(html);
+            const frame = m.drawScripted(wrapper, { html, name, hex, turnOff() {} });
+            if (outerSandbox) frame.setAttribute('sandbox', outerSandbox);
+            if (hostUrl) frame.src = hostUrl + '#o=' + encodeURIComponent(location.origin);
+            window.runs.push({ name, frame, wrapper, hex });
         };
         window.clearRuns = () => { for (const r of window.runs) { r.frame.coralDetach && r.frame.coralDetach(); r.wrapper.remove(); } window.runs.length = 0; };
     })()`);
@@ -138,14 +140,15 @@ const base = require('./test_base').BASE;
             const CHILD_CSP_WORDS = ["default-src 'none'", "connect-src 'none'", "frame-src 'none'", "form-action 'none'", "base-uri 'none'", "object-src 'none'"];
             // a file that asks for a huge, fractional height AND adds a field: only ONE whole number, clamped to 20000, reaches the dashboard (kills: the host forwards the file's message whole; the MAX_HEIGHT clamp removed)
             await ev(`window.runFile('clamp', ${JSON.stringify(page("parent.postMessage({ type: 'coral-artifact-height', height: 99999.7, leak: 'secret', nested: { a: 1 } }, '*');"))}, '', '')`);
+            const clampHex = await ev(`window.runs[window.runs.length - 1].hex`);
             const msgs = await until(async () => { const m = await ev(`(window.runs[window.runs.length - 1].msgs || []).filter(x => x && x.type === 'coral-artifact-height')`); return m.length ? m : null; }, 'the clamped height');
-            assert.deepEqual(msgs[0], { type: 'coral-artifact-height', height: 20000 }, 'the host relays the file\'s height as exactly one whole number, clamped to 20000, and nothing else of its message');
+            assert.deepEqual(msgs[0], { type: 'coral-artifact-height', height: 20000, hex: clampHex }, 'the host relays the file\'s height as exactly one whole number, clamped to 20000, with its digest and nothing else of its message');
             // the file's frame carries its own csp attribute with the full policy (kills: the child's csp attribute removed; the srcdoc's meta alone would hide it)
             const attr = await until(() => inHost(`(document.querySelector('iframe') || {getAttribute(){return ''}}).getAttribute('csp')`), 'the file frame\'s csp attribute');
             for (const w of CHILD_CSP_WORDS) assert.ok(attr.includes(w), 'the file frame\'s csp attribute has ' + w + ': ' + attr);
             assert.equal(await inHost(`document.querySelector('iframe').getAttribute('sandbox')`), 'allow-scripts allow-forms', 'the file frame is sandboxed with allow-scripts and allow-forms (a page\'s own submit handler runs, task #23398) and nothing else');
             // a second load message is refused: the file is loaded ONCE (kills: !started removed)
-            await ev(`window.runs[window.runs.length - 1].frame.contentWindow.postMessage({ type: 'coral-artifact-load', html: '<p>second</p>' }, '*'); true`);
+            await ev(`(async () => { window.runs[window.runs.length - 1].frame.contentWindow.postMessage({ type: 'coral-artifact-load', html: '<p>second</p>', hex: await window.as.sha256Hex('<p>second</p>') }, '*'); return true; })()`);
             await sleep(600); // sleep-ok: a negative: a second frame would have been added by now
             assert.equal(await inHost(`document.querySelectorAll('iframe').length`), 1, 'a second coral-artifact-load did not start a second file frame');
             await ev(`window.clearRuns()`);

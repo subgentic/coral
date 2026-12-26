@@ -241,6 +241,14 @@
       "coral-go/pkg/frontend/static/operator_ask_dialog.js",
       "coral-go/pkg/frontend/static/state.js"
     ],
+    "artifact_scripts_cloud_gating.test.mjs": [
+      "coral-go/pkg/frontend/static/artifact_host.html",
+      "coral-go/pkg/frontend/static/artifact_preview.js",
+      "coral-go/pkg/frontend/static/artifact_scripts.js",
+      "coral-go/pkg/frontend/static/server_base.js",
+      "coral-go/pkg/frontend/static/state.js",
+      "coral-go/pkg/frontend/static/websocket.js"
+    ],
     "artifact_tag_rules_unit.test.mjs": [
       "coral-go/pkg/frontend/static/artifact_tag_rules.js"
     ],

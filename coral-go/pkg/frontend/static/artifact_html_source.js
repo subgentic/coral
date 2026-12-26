@@ -1,5 +1,5 @@
 export function addToggle(body, opts) {
-    const { content, filename, path, source, ctx, options, opened, render, scripts, isCloud } = opts;
+    const { content, filename, path, source, ctx, options, opened, render, scripts } = opts;
     const wrapper = body.querySelector('.artifact-linked-preview');
     if (!wrapper) return;
     const bar = wrapper.querySelector('.artifact-scripts-bar') || wrapper.querySelector('.artifact-linked-notice');
@@ -16,8 +16,11 @@ export function addToggle(body, opts) {
         back.addEventListener('click', async () => {
             render(body, { content, name: filename, isStale: ctx.isStale });
             if (ctx.resetContent) ctx.resetContent();
-            if (options.scripts && opened && !isCloud() && !ctx.isStale()) await scripts(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
-            if (!ctx.isStale()) addToggle(body, opts);
+            if (options.scripts && opened && !ctx.isStale()) await scripts(body, { hex: opened[1], content, name: filename, server: source.server, board: options.board || '', ctx });
+            if (!ctx.isStale()) {
+                body.dispatchEvent(new CustomEvent('coral-preview-redrawn', { bubbles: true }));
+                addToggle(body, opts);
+            }
         });
         body.insertBefore(back, body.firstChild);
     });

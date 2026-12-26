@@ -11,18 +11,65 @@
 (function () {
   'use strict';
   var CHILD_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  var PLAIN_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+  var HEX_RE = /^[a-f0-9]{64}$/;
   var MAX_HTML = 64 * 1024 * 1024 + 16 * 1024, MAX_HEIGHT = 20000;
-  var child = null, started = false, loads = 0, storeWindow = 0, storeCount = 0, formSaid = false, MAX_STORE = 256 * 1024;
-  function up(m) { window.parent.postMessage(m, '*'); }
+  var child = null, started = false, scriptsEnabled = false, loads = 0, storeWindow = 0, storeCount = 0, formSaid = false, MAX_STORE = 256 * 1024;
+  var parentOrigin = '', loadedHex = '';
+  function parseExpectedOrigin() {
+    try {
+      var hash = String(location.hash || '');
+      if (hash.charAt(0) === '#') hash = hash.slice(1);
+      var raw = new URLSearchParams(hash).get('o');
+      if (!raw || raw === 'null') return '';
+      var u = new URL(raw);
+      if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.origin !== raw || u.origin === 'null') return '';
+      if (location.ancestorOrigins && location.ancestorOrigins.length > 0 && location.ancestorOrigins[0] !== u.origin) return '';
+      return u.origin;
+    } catch (e) { return ''; }
+  }
+  var expectedOrigin = parseExpectedOrigin();
+  if (!expectedOrigin) return; // fail closed: missing/invalid #o= or mismatched ancestorOrigins[0]
+  function up(m) {
+    if (!parentOrigin) return;
+    if (loadedHex) m.hex = loadedHex;
+    window.parent.postMessage(m, parentOrigin);
+  }
+  function sha256Hex(s) {
+    if (!window.crypto || !crypto.subtle) return Promise.resolve('');
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+      var bytes = new Uint8Array(buf), out = '';
+      for (var i = 0; i < bytes.length; i++) out += (bytes[i] < 16 ? '0' : '') + bytes[i].toString(16);
+      return out;
+    }, function () { return ''; });
+  }
   window.addEventListener('message', function (e) {
     var m = e.data;
     if (!m || typeof m !== 'object') return;
     if (e.source === window.parent) {
-      if (m.type === 'coral-artifact-load' && !started && typeof m.html === 'string' && m.html.length <= MAX_HTML) { started = true; start(m.html, cleanSeed(m.storage)); }
+      if (m.type !== 'coral-artifact-load' || started || typeof m.html !== 'string' || m.html.length > MAX_HTML) return;
+      if (!e.origin || e.origin === 'null' || e.origin !== expectedOrigin) return;
+      var runScripts = m.scripts === undefined ? true : m.scripts === true;
+      var hex = typeof m.hex === 'string' ? m.hex : (typeof m.digest === 'string' ? m.digest : '');
+      if (runScripts) {
+        if (!HEX_RE.test(hex)) return; // fail closed: scripted load requires valid 64-hex SHA-256
+      } else if ((m.hex !== undefined || m.digest !== undefined) && !HEX_RE.test(hex)) {
+        return; // malformed digest fails closed even on plain load
+      }
+      started = true;
+      parentOrigin = e.origin;
+      scriptsEnabled = runScripts;
+      loadedHex = hex;
+      var seed = runScripts ? cleanSeed(m.storage) : {};
+      if (runScripts || hex) {
+        sha256Hex(m.html).then(function (sum) { if (sum === hex) start(m.html, seed, runScripts); });
+      } else {
+        start(m.html, seed, false);
+      }
       return;
     }
     // What the file may send out, each rebuilt here from checked fields (nothing else of its message is kept, and the dashboard checks again): a whole number (its height), a change to its localStorage, a notice that a form was stopped.
-    if (!child || e.source !== child.contentWindow) return;
+    if (!child || !scriptsEnabled || e.source !== child.contentWindow) return;
     if (m.type === 'coral-artifact-height' && typeof m.height === 'number' && isFinite(m.height)) {
       up({ type: 'coral-artifact-height', height: Math.max(0, Math.min(MAX_HEIGHT, Math.floor(m.height))) });
     } else if (m.type === 'coral-artifact-storage' && typeof m.key === 'string' && m.key.length <= 256 && (m.op === 'remove' || (m.op === 'set' && typeof m.value === 'string' && m.value.length <= MAX_STORE))) {
@@ -59,18 +106,25 @@
   function shimFor(seed) { // the seed is data, written as a JSON literal that cannot close the script element
     return '<script>(' + childShim.toString() + ')(' + JSON.stringify(seed).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029') + ')<\/script>';
   }
-  function start(html, seed) {
+  function start(html, seed, runScripts) {
     var f = document.createElement('iframe');
-    f.setAttribute('sandbox', 'allow-scripts allow-forms');
-    f.setAttribute('csp', CHILD_CSP);
+    if (runScripts) {
+      f.setAttribute('sandbox', 'allow-scripts allow-forms');
+      f.setAttribute('csp', CHILD_CSP);
+    } else {
+      f.setAttribute('sandbox', '');
+      f.setAttribute('csp', PLAIN_CSP);
+    }
     f.setAttribute('allow', '');
     f.referrerPolicy = 'no-referrer';
     // A document can navigate ITSELF; this host's CSP (frame-src about:) forbids it, and a second load removes the frame.
     f.addEventListener('load', function () { if (++loads > 1) { f.remove(); child = null; up({ type: 'coral-artifact-navigated' }); } });
-    f.srcdoc = '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + CHILD_CSP + '">' + shimFor(seed) + html;
+    f.srcdoc = runScripts
+      ? '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + CHILD_CSP + '">' + shimFor(seed) + html
+      : '<!doctype html><meta http-equiv="Content-Security-Policy" content="' + PLAIN_CSP + '">' + html;
     child = f;
     document.body.appendChild(f);
   }
-  up({ type: 'coral-artifact-host-ready' });
+  window.parent.postMessage({ type: 'coral-artifact-host-ready' }, expectedOrigin);
 })();
 </script></body></html>

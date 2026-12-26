@@ -6,11 +6,12 @@
  * localStorage is also handed to Coral, which keeps it for this exact version of the file in the dashboard's own storage under a key of its own (the page never reads that storage, task #23398).
  * Its own policy (header and meta) blocks every request; the file's HTML is posted into it ONCE, after Coral has hashed the bytes it fetched and found them equal to the
  * digest that was trusted. Any other answer (a failed read of the trust, a different hash, a file over the preview budget, no way to hash) leaves scripts OFF, with the plain preview. */
-import { serverFetch } from './server_base.js';
+import { serverFetch, isCloud, serverRow } from './server_base.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { browserLocal, isPlainObject } from './safe_storage.js';
 
 const HOST_URL = '/static/artifact_host.html';
+const hostUrl = () => `${HOST_URL}#o=${encodeURIComponent(location.origin)}`;
 const MAX_HEIGHT = 20000;
 export const HEIGHT_GAP_MS = 250;
 const HEX_RE = /^[a-f0-9]{64}$/;
@@ -87,15 +88,89 @@ export async function readTrust(hex, server, fetchFn = serverFetch) {
 /** PUT (on) or DELETE (off) the trust of this digest; the answer is the stored state, or null when the call failed. */
 /** What a trusted page can and cannot do, said once: the question before scripts run and the bar while they do read the same words (task #23603; the saved data is task #23398's). */
 const SCRIPT_LIMITS = 'Coral limits what they can reach: no web requests, no cookies, no files, and a form can add to the page but cannot send anything out. What it keeps in the browser is kept here for this version of the file.';
+const CLOUD_OFFER_NOTE = 'Scripts cannot use your Hub account. They may still reach the internet through browser features we cannot block.';
+const CLOUD_UNPAIRED_MSG = 'Pair this browser on the computer to turn scripts on.';
+const SIGNED_HEADER_NAMES = ['Coral-Device-Key', 'Coral-Device-Sig', 'Coral-Device-Ts', 'Coral-Device-Nonce'];
 
-export async function writeTrust(hex, server, on, fetchFn = serverFetch) {
-    if (!HEX_RE.test(hex)) return null;
+let _signerLoad = null;
+function loadClassicScript(src) {
+    return new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src; s.async = false;
+        s.onload = () => resolve();
+        s.onerror = () => { s.remove(); reject(new Error(`failed to load ${src}`)); };
+        (document.head || document.documentElement).append(s);
+    });
+}
+async function ensureCloudSigner() {
+    if (globalThis.HubDeviceSign && typeof globalThis.HubDeviceSign.prepare === 'function') return globalThis.HubDeviceSign;
+    if (!_signerLoad) {
+        _signerLoad = (async () => {
+            await loadClassicScript('/pairing/devicekey.js');
+            await loadClassicScript('/pairing/devicesign.js');
+            if (!globalThis.HubDeviceSign || typeof globalThis.HubDeviceSign.prepare !== 'function') throw new Error('HubDeviceSign unavailable');
+            return globalThis.HubDeviceSign;
+        })().catch(err => { _signerLoad = null; throw err; });
+    }
+    return _signerLoad;
+}
+function signerLine(signer, code) {
+    const lines = signer && signer.LINES;
+    return (typeof code === 'string' && code && lines && Object.hasOwn(lines, code) && typeof lines[code] === 'string' && lines[code])
+        ? lines[code] : '';
+}
+function extractSignedHeaders(res) {
+    const raw = res && typeof res === 'object' ? res.headers : null;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {};
+    for (const k of SIGNED_HEADER_NAMES) {
+        if (typeof raw[k] !== 'string' || !raw[k]) return null;
+        out[k] = raw[k];
+    }
+    return out;
+}
+
+/** Write trust (`PUT` on / `DELETE` off) and return `{ trusted, message }`.
+ *  In Cloud Hub mode (#381911/#381926/#381937): signs via `HubDeviceSign.prepare` (PUT never falls back unsigned;
+ *  unpaired DELETE sends one unsigned DELETE; signed failures never retry unsigned; surfaces fixed `HubDeviceSign.LINES`). */
+export async function writeTrustResult(hex, server, on, fetchFn = serverFetch) {
+    if (!HEX_RE.test(hex)) return { trusted: null, message: '' };
+    const method = on ? 'PUT' : 'DELETE';
+    let headers, signer = null;
+    if (isCloud()) {
+        try {
+            signer = await ensureCloudSigner();
+            const label = serverRow(server)?.label || server;
+            const prep = await signer.prepare(server, label, 'trust-preview', method, `/api/artifacts/${hex}/trust-preview`, new Uint8Array(0));
+            if (prep?.mode === 'signed') {
+                headers = extractSignedHeaders(prep);
+                if (!headers) return { trusted: null, message: '' };
+            } else if (prep?.mode === 'unsigned') {
+                if (on) return { trusted: null, message: CLOUD_UNPAIRED_MSG }; // PUT never falls back unsigned (#381911)
+                // Unpaired DELETE (and ONLY DELETE) may send the existing unsigned DELETE once (#381926).
+            } else if (prep?.mode === 'blocked') {
+                return { trusted: null, message: signerLine(signer, prep.reason) };
+            } else {
+                return { trusted: null, message: '' };
+            }
+        } catch {
+            return { trusted: null, message: '' };
+        }
+    }
     try {
-        const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview`, { method: on ? 'PUT' : 'DELETE' });
-        if (!resp.ok) return null;
+        const init = headers ? { method, headers } : { method };
+        const resp = await fetchFn(server, `/api/artifacts/${hex}/trust-preview`, init);
+        if (!resp.ok) {
+            if (signer && typeof signer.failureOf === 'function') {
+                const body = await resp.json().catch(() => null);
+                const line = signerLine(signer, signer.failureOf(resp.status, body));
+                if (line) return { trusted: null, message: line };
+            }
+            return { trusted: null, message: '' };
+        }
         const data = await resp.json();
-        return data && typeof data.trusted === 'boolean' ? data.trusted : null;
-    } catch { return null; }
+        return { trusted: data && typeof data.trusted === 'boolean' ? data.trusted : null, message: '' };
+    } catch { return { trusted: null, message: '' }; }
 }
 
 /** The SHA-256 of `html` (as the UTF-8 bytes the server stored), in lower-case hex; '' when this page cannot hash (an insecure connection). */
@@ -184,12 +259,18 @@ function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull 
         if (!frame) { detach(); return; }
         if (frame.isConnected) frame.coralSeen = true; else if (frame.coralSeen) { detach(); return; }
         if (e.source !== frame.contentWindow) return; // only this host
+        if (e.origin !== 'null') return; // host is always sandboxed without allow-same-origin
         const m = e.data;
         if (!m || typeof m !== 'object') return;
         if (m.type === 'coral-artifact-host-ready') {
             if (ready) sent = false; // the host frame was reloaded (a move, Expand): hand the HTML over again
             ready = true;
-            if (!sent && frame.contentWindow) { sent = true; frame.contentWindow.postMessage({ type: 'coral-artifact-load', html: frame.coralHtml, storage: readStore(hex) }, '*'); }
+            if (!sent && frame.contentWindow) {
+                sent = true;
+                frame.contentWindow.postMessage({ type: 'coral-artifact-load', html: frame.coralHtml, storage: readStore(hex), scripts: true, hex }, '*');
+            }
+        } else if (m.hex !== hex) {
+            return; // non-ready host messages must match this frame's digest (#381897)
         } else if (m.type === 'coral-artifact-height') {
             // the file's one message: a whole number, never taller than the window, and at most one every 250 ms (a file that asks over and over is ignored, not obeyed)
             const now = Date.now();
@@ -202,7 +283,7 @@ function scriptFrame(html, name, { hex, onNavigated, onBlockedForm, onStoreFull 
         else if (m.type === 'coral-artifact-storage') { const kept = applyStoreChange(hex, m); if (kept === 'quota') onStoreFull('quota'); else if (!kept) onStoreFull(); }
     };
     window.addEventListener('message', handler); liveFrames.add(entry);
-    frame.src = HOST_URL;
+    frame.src = hostUrl();
     frame.coralDetach = detach;
     return frame;
 }
@@ -217,9 +298,12 @@ const OFF_WORDS = 'Scripts are off for this file.'; // the plain preview's own w
 const SHORT_WORDS = 'Scripts are on for this version, within Coral\u2019s limits. ';
 export function drawScripted(wrapper, { html, name, hex, turnOff, line, place = (w, f) => w.append(f) }) {
     const h = hold && Date.now() - hold.at < 15000 ? hold : null; hold = null;
+    const onWords = isCloud()
+        ? `Scripts are on for this version of the file. ${CLOUD_OFFER_NOTE} Preview only: styles and scripts from the folder are not loaded.`
+        : ON_WORDS;
     const short = !h || h.folded; // the whole words once, right after the press; a redraw of a version already allowed (a send-back, a new status, a reopen) is the one line (task #25098, the v2.1.31 phone walk L4: six lines after a send-back)
-    const strip = bar('artifact-scripts-bar', short ? SHORT_WORDS : `${ON_WORDS} `);
-    if (short) { strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); }
+    const strip = bar('artifact-scripts-bar', short ? SHORT_WORDS : `${onWords} `);
+    if (short) { strip.title = onWords; strip.setAttribute('aria-description', onWords); strip.classList.add('artifact-scripts-bar-short'); }
     strip.setAttribute('role', 'status');
     const off = button('Turn off', 'artifact-scripts-off', () => { off.disabled = true; turnOff(); });
     strip.append(off);
@@ -241,7 +325,7 @@ export function drawScripted(wrapper, { html, name, hex, turnOff, line, place = 
     place(wrapper, frame); // artifact_preview.js placeFrame: in its zoom box before it loads: moved there later, the host frame loaded twice (task #26132)
     if (frame.isConnected) frame.coralSeen = true; // on the page now: when it is off the page, its listener goes (a frame that never sent a word would otherwise stay)
     if (h && h.top != null) { // one press allows (task #24409): what stood there (the notice line or the offer row) is the height the bar keeps, so the page does not move under the pointer
-        const shorten = () => { if (strip.classList.contains('artifact-scripts-bar-short')) return; strip.firstChild.nodeValue = SHORT_WORDS; strip.title = ON_WORDS; strip.setAttribute('aria-description', ON_WORDS); strip.classList.add('artifact-scripts-bar-short'); };
+        const shorten = () => { if (strip.classList.contains('artifact-scripts-bar-short')) return; strip.firstChild.nodeValue = SHORT_WORDS; strip.title = onWords; strip.setAttribute('aria-description', onWords); strip.classList.add('artifact-scripts-bar-short'); };
         const lowered = () => h.top - frame.getBoundingClientRect().top; // the frame's place on screen before the press, less where it is now (the header's Scripts on chip counts too)
         const fit = () => {
             if (lowered() < -1) { shorten(); const d = -lowered(); if (d > 1) strip.style.paddingBlock = `${Math.max(0, 8 - Math.ceil(d / 2))}px`; if (lowered() < -1) { off.classList.add('btn-small'); strip.style.paddingBlock = '0px'; } }
@@ -262,14 +346,15 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
         ask.disabled = true;
         const fr = wrapper.querySelector('iframe'), n = wrapper.querySelector('.artifact-linked-notice');
         hold = { at: Date.now(), folded: !isPhoneLayout() && (!n || n.hidden || !n.getClientRects().length), top: fr ? fr.getBoundingClientRect().top : null };
-        const on = await writeTrust(hex, server, true, fetchFn);
+        const { trusted: on, message } = await writeTrustResult(hex, server, true, fetchFn);
         if (on === true) { onTrusted(); return; }
         hold = null; ask.disabled = false;
         let msg = wrapper.querySelector('.artifact-scripts-msg');
         if (!msg) { msg = document.createElement('p'); msg.className = 'artifact-scripts-msg notice notice-warn'; msg.setAttribute('role', 'status'); row.append(msg); if (!row.isConnected) (wrapper.querySelector('.artifact-linked-notice') || wrapper).after(row); }
-        msg.textContent = 'Could not turn scripts on. Nothing was changed.';
+        msg.textContent = message || 'Could not turn scripts on. Nothing was changed.';
     });
-    ask.title = `This file can run scripts. ${SCRIPT_LIMITS} Do not trust a file you would not open.`; ask.setAttribute('aria-description', ask.title);
+    const cloud = isCloud();
+    ask.title = `This file can run scripts. ${cloud ? CLOUD_OFFER_NOTE : SCRIPT_LIMITS} Do not trust a file you would not open.`; ask.setAttribute('aria-description', ask.title);
     // The offer is a button on the notice's own line, not a row of its own: a row above the frame took 60 px of an HTML file's preview (artifact_viewer_slim_footer: the frame fell under 75% of the dialog, #14916).
     // When the notice is hidden the button moves to its own slim row so it stays reachable (#16735). A phone keeps the row: its notice is folded behind the header's Sandboxed chip.
     const notice = wrapper.querySelector('.artifact-linked-notice');
@@ -282,5 +367,6 @@ export function drawOffer(wrapper, { hex, server, onTrusted, fetchFn = serverFet
             mo.observe(notice, { attributes: true, attributeFilter: ['hidden'] });
         }
     } else if (notice) { row.append(ask); notice.after(row); } else { row.append(ask); wrapper.prepend(row); }
+    if (cloud) drawNote(wrapper, CLOUD_OFFER_NOTE);
     return row;
 }

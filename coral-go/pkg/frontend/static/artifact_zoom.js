@@ -36,7 +36,7 @@ export function attachArtifactZoom(dialog) {
         if (current && !body.contains(current.frame)) { resize?.disconnect(); current = null; zoomPercent = 100; }
         // The renderers put the frame in its zoom box before it loads (artifact_preview.js placeFrame, task #26132): it is adopted here, never moved (moving a connected frame loads its document again)
         const stage = body.querySelector('.artifact-linked-preview > .artifact-zoom-viewport > .artifact-zoom-stage'), frame = stage?.querySelector(':scope > iframe');
-        if (frame && frame !== current?.frame && (frame.hasAttribute('srcdoc') || frame.getAttribute('src') === '/static/artifact_host.html')) {
+        if (frame && frame !== current?.frame && (frame.hasAttribute('srcdoc') || (frame.getAttribute('src') || '').split('#')[0] === '/static/artifact_host.html')) {
             resize?.disconnect();
             current = { frame, viewport: stage.parentElement, stage }; zoomPercent = 100;
             resize = new ResizeObserver(paint); resize.observe(current.viewport); paint();
