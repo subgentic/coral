@@ -1,5 +1,19 @@
 # Release Notes
 
+## v2.2.12 — Task pools show who picked up what, and an idle agent page asks for less
+
+Task numbers in brackets. Built on v2.2.11. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Task pools list their recent pickups** (#29527, #29528): the Queue tab's Task pools overview has a Recent pickups section with the picked-up, completed and failed counts, a link to each task and agent, a status pill and how long it took. `GET /api/task-pools` carries `recent_pickups`, `picked_up_count`, `completed_count` and `failed_count`, kept in a new `board_pool_pickups` table that is filled once from the existing pool history.
+
+#### Fixes
+
+- **An idle agent page makes fewer requests** (#29546): the page sent about 51 requests a minute while idle and now sends about 40, by fixing the causes in `websocket.js` and `agent_bar_entries.js` instead of raising the limit of 50; a test pins it.
+
 ## v2.2.11 — A Coral tells its Hub that it records who made each collaborator control change
 
 Task numbers in brackets. Built on v2.2.10. A prerelease until the Operator promotes it.
