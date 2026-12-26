@@ -19,6 +19,8 @@ import { importOnce } from './import_once.js';
 import { el as mk } from './dom_el.js';
 
 export const HUB_LINKS_URL = 'https://app.coralhub.dev/team-links'; // the constant of team_cross_team_fields.js: the Hub refuses a query on it
+/** Destination for "Manage in Coral Hub": same-origin '/team-links' in Cloud mode (no query, fragment, account, team, or token data); public Hub constant locally (#29642). */
+export const hubLinksUrl = (cloud = isCloud()) => (cloud ? '/team-links' : HUB_LINKS_URL);
 export const NOT_DELIVERED_SENTENCE = "That team isn't on that computer (it may have been deleted). Revoke this link, and link the team again if it was re-created."; // coral-hub Security's exact words (corrected 06:32: a re-created board does not revive a link, links name generated ids)
 /** The first release that ships links (the operator, #9875 point 1): a computer on an older one is never a link target, it needs an update; the Hub also caps which computers connect by a minimum version. */
 const LINK_MIN_VERSION = '2.0.3';
@@ -161,7 +163,8 @@ function say(body, text, cls = 'team-link-note') { const p = mk('p', cls, text);
 async function renderLocal(body, own) {
     body.replaceChildren();
     say(body, 'Links to teams on other computers are made in Coral Hub.');
-    const r = await call('GET', `/api/board/${encodeURIComponent(own.team)}/cross-team-state`);
+    const cloudOrigin = isCloud();
+    const r = cloudOrigin ? { ok: false, status: 0 } : await call('GET', `/api/board/${encodeURIComponent(own.team)}/cross-team-state`);
     if (r.ok && r.data) {
         const st = r.data.status && r.data.status.text; if (st) say(body, String(st), 'team-link-state');
         const links = Array.isArray(r.data.links) ? r.data.links : [];
@@ -169,7 +172,7 @@ async function renderLocal(body, own) {
         for (const l of links) { const li = mk('li', 'team-link-row'); li.append(mk('span', 'team-link-name', String(pick(l, 'team_label', 'team_id') || 'A team')), mk('span', 'team-link-where', String(pick(l, 'server_label', 'server_id')))); list.append(li); }
         if (links.length) body.append(list);
     }
-    const a = mk('a', 'btn btn-primary team-link-manage', 'Manage in Coral Hub'); a.href = HUB_LINKS_URL; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    const a = mk('a', 'btn btn-primary team-link-manage', 'Manage in Coral Hub'); a.href = hubLinksUrl(cloudOrigin); a.target = '_blank'; a.rel = 'noopener noreferrer';
     body.append(a);
 }
 

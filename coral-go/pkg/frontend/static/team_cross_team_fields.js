@@ -12,7 +12,9 @@ import { importOnce } from './import_once.js';
 const { refusalOf, answeredLocally } = await importOnce('./owner_refusal.js'); // lazy modules load the others they need through importOnce, so a failed load is retried
 
 // Coral Hub's page where a team on another Coral is linked ("Coral Hub > Team links"). A constant: the hub refuses a query on it, so nothing is preselected.
+// In Cloud Hub mode, use same-origin '/team-links' (no query, fragment, account, team, or token data); locally preserve the public Hub URL (#29642).
 const HUB_LINKS_URL = 'https://app.coralhub.dev/team-links';
+const CLOUD_HUB_LINKS_URL = '/team-links';
 let _hubForTests = null; // a test says it is Coral Hub without booting the Hub page
 export function _setHubForTests(v) { _hubForTests = v; }
 export const XT_KEYS = ['cross_team_messaging', 'cross_team_artifacts'];
@@ -47,6 +49,7 @@ function cleanLinks(list) {
 /** The Messaging group of one team. Build it with the page's mount; give it the view once mounted (bind), what the page read (load), and ask it for the group's fields (fields). */
 export function createMessaging(team) {
     const hub = _hubForTests === null ? isCloud() : _hubForTests;
+    const hubLinksUrl = hub ? CLOUD_HUB_LINKS_URL : HUB_LINKS_URL;
     const local = answeredLocally(team);
     let view = null, state = null, info = { settings: null }, saved = { cross_team_messaging: false, cross_team_artifacts: false }, kept = { cross_team_messaging: false, cross_team_artifacts: false }, serverId = '', how = false; // kept: the owner set the switch (to either value), as against the default (the server's cross_team_*_set, #11708)
     const draws = []; // what each line of text draws itself from (state, the switches): redrawn after a load, a change and a save
@@ -72,7 +75,7 @@ export function createMessaging(team) {
         if (st.state === 'off') return '<button type="button" class="btn btn-primary xt-primary" data-act="turn-on">Turn on cross-team messaging</button>';
         if (st.state === 'stale') return '<button type="button" class="btn btn-primary xt-primary" data-act="check-hub">Check the Coral Hub connection</button>';
         if (st.state === 'old') return '<button type="button" class="btn btn-primary xt-primary" data-act="new-team">Create a new team</button>';
-        return `<a class="btn xt-primary" href="${escapeAttr(HUB_LINKS_URL)}" target="_blank" rel="noopener noreferrer">Link a team on another Coral<span class="sr-only"> (opens Coral Hub in a new tab)</span></a>`;
+        return `<a class="btn xt-primary" href="${escapeAttr(hubLinksUrl)}" target="_blank" rel="noopener noreferrer">Link a team on another Coral<span class="sr-only"> (opens Coral Hub in a new tab)</span></a>`;
     };
     // One line for the other reach, teams on this computer (#11788): they need the owner's explicit on, for messaging and for files; the switches themselves say on or off and nothing else.
     const hereState = () => { const d = draft(), keys = [d.messaging && 'cross_team_messaging', d.files && 'cross_team_artifacts'].filter(Boolean); return keys.length ? { keys, ok: keys.every(k => saved[k] && kept[k]) } : null; };
@@ -89,7 +92,7 @@ export function createMessaging(team) {
         if (!links.length) return '';
         // while the snapshot is stale the rows are the last known ones and nothing is admitted: the heading must not say they can message this team
         const linksHeading = st.state === 'stale' ? 'Last known links (not active until Coral Hub reconnects)' : 'Linked teams that can message this one';
-        return `<div class="xt-links"><div class="xt-h-row"><h3 class="xt-h">${escapeHtml(linksHeading)}</h3> <a href="${escapeAttr(HUB_LINKS_URL)}" class="update-link" target="_blank" rel="noopener noreferrer">Manage in Coral Hub</a></div>
+        return `<div class="xt-links"><div class="xt-h-row"><h3 class="xt-h">${escapeHtml(linksHeading)}</h3> <a href="${escapeAttr(hubLinksUrl)}" class="update-link" target="_blank" rel="noopener noreferrer">Manage in Coral Hub</a></div>
           <ul class="xt-teams">${links.map(l => `<li><span><b>${escapeHtml(l.team)}</b></span><span class="xt-sub">${[l.machine && escapeHtml(l.machine), l.sid && 'computer ' + escapeHtml(l.sid), l.refreshed && 'confirmed ' + escapeHtml(l.refreshed)].filter(Boolean).join(' \u00b7 ')}</span></li>`).join('')}</ul></div>`;
     }
     const howHTML = () => `<details class="xt-how"${how ? ' open' : ''}><summary>How this works</summary>

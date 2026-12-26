@@ -556,3 +556,4 @@ node operator_asks_buttons_policy.test.mjs
 node people_collab_gating.test.mjs
 node put_settled_502.test.mjs
 node artifact_scripts_cloud_gating.test.mjs
+node cloud_team_links_origin.test.mjs
