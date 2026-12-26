@@ -6,7 +6,7 @@ import { importOnce } from './import_once.js';
 import { isCloud, serverFetch } from './server_base.js';
 import { pollEvery } from './overload.js';
 import { whenText } from './when_text.js';
-const { poolKey, idleCount, plural, liveCount, poolTitle } = await importOnce('./task_pools_data.js');
+const { poolKey, idleCount, plural, liveCount, poolTitle, pickupSummary, pickupStatus, pickupDuration } = await importOnce('./task_pools_data.js');
 const V = await importOnce('./analytics_viz.js');
 const { agentLink } = await importOnce('./agent_link.js');
 const { el } = V;
@@ -113,6 +113,44 @@ export function createTaskPoolsView() {
         host.append(sec);
     }
 
+    function pickups(host, p) {
+        const sec = el('section', 'queue-pool-section');
+        const h = el('h3', 'queue-pool-h', 'Recent pickups');
+        h.id = 'queue-pool-pickups-h';
+        sec.setAttribute('aria-labelledby', h.id);
+        sec.append(h);
+        host.append(sec);
+        const summary = pickupSummary(p);
+        if (summary) sec.append(el('p', 'queue-pool-summary', words(summary)));
+        const items = Array.isArray(p.recent_pickups) ? p.recent_pickups : [];
+        if (!items.length) {
+            note(sec, summary ? 'Pickup details are unavailable.' : 'No tasks have been picked up from this pool yet.');
+            return;
+        }
+        const list = el('ul', 'queue-pool-tasks');
+        for (const item of items) {
+            const li = el('li', 'queue-pool-pickup');
+            const task = el('span', 'queue-pool-task');
+            task.append(taskLink(p, item.id, item.title), ` ${words(item.title)}`);
+            const who = el('span', 'queue-pool-cell');
+            who.append(agentLink(item.agent, { board: p.board }));
+            const status = pickupStatus(item);
+            const pill = el('span', 'queue-pool-state', status);
+            if (status === 'Done') pill.classList.add('queue-pool-state-idle');
+            if (status === 'Failed') pill.classList.add('queue-pool-failed');
+            const age = el('span', 'queue-pool-cell queue-pool-age');
+            const when = el('time', null, whenText(item.picked_up_at));
+            when.dateTime = when.title = words(item.picked_up_at);
+            age.append(when);
+            const duration = pickupDuration(item);
+            if (duration) age.append(` · ${duration}`);
+            li.append(task, who, pill, age);
+            list.append(li);
+        }
+        sec.append(list);
+        if (p.picked_up_count > items.length) note(sec, `Showing the ${items.length} most recent of ${words(p.picked_up_count)} picked-up tasks.`);
+    }
+
     function queued(host, p) {
         const sec = el('section', 'queue-pool-section'); sec.setAttribute('aria-labelledby', 'queue-pool-queued-h');
         const h = el('h3', 'queue-pool-h', 'Waiting for a free member'); h.id = 'queue-pool-queued-h'; sec.append(h);
@@ -157,7 +195,7 @@ export function createTaskPoolsView() {
                 else note(host, 'There is no such task pool.');
                 return;
             }
-            header(host, p); members(host, p); queued(host, p);
+            header(host, p); members(host, p); queued(host, p); pickups(host, p);
         },
     };
 }

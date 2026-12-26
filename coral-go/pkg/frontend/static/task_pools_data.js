@@ -36,3 +36,29 @@ export function poolNavItems(list) {
     });
     return [...rows.filter(r => !r.quiet), ...rows.filter(r => r.quiet)];
 }
+
+// in_progress_count includes unrelated work by pool members. Only these totals describe pickups.
+export function pickupSummary(p) {
+    if (!(p.picked_up_count > 0)) return '';
+    return `${p.picked_up_count} picked up · ${p.completed_count || 0} done` + (p.failed_count > 0 ? ` · ${p.failed_count} failed` : '');
+}
+
+export function pickupStatus(item) {
+    if (item.outcome === 'failed') return 'Failed';
+    switch (item.status) {
+        case 'completed': return 'Done';
+        case 'review_pending': return 'In review';
+        case 'in_progress': return 'In progress';
+        case 'cancelled': return 'Cancelled';
+        default: return 'Pending';
+    }
+}
+
+export function pickupDuration(item) {
+    const seconds = Math.floor((Date.parse(item.completed_at) - Date.parse(item.picked_up_at)) / 1000);
+    if (!Number.isFinite(seconds) || seconds < 0) return '';
+    if (seconds < 60) return `${seconds}s`;
+    const minutes = Math.floor(seconds / 60);
+    if (minutes < 60) return `${minutes}m`;
+    return `${Math.floor(minutes / 60)}h` + (minutes % 60 ? ` ${minutes % 60}m` : '');
+}
