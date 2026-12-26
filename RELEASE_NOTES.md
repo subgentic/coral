@@ -1,5 +1,15 @@
 # Release Notes
 
+## v2.2.11 — A Coral tells its Hub that it records who made each collaborator control change
+
+Task numbers in brackets. Built on v2.2.10. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### Security
+
+- **The handshake names the author-recording capability** (#29516): a Coral now offers `server_collab_controls_actor/1` in `extra_capabilities`, so a Hub can tell that the 20 collaborator controls (#29395) and the 7 routes (#29459) record `collab:<id>` as their author. `Capabilities` stays at 16 or fewer in every combination (19 in all, under the 32 a reader takes), and tests pin the exact control and route list.
+
 ## v2.2.10 — Guide-roster saves are checked for staleness, and Hub settings saves are read back
 
 Task numbers in brackets. Built on v2.2.9. A prerelease until the Operator promotes it.
