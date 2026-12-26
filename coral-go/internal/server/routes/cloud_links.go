@@ -40,6 +40,14 @@ type HubRevoker interface {
 // SetLinkStore sets where the links are kept (the server's own store) and SetLinkRevoker the Hub call; until the Hub's call exists the default says the Hub still lists this computer.
 func (h *CloudHandler) SetLinkStore(cs *store.CloudStore) {
 	h.links = cs
+	setLinkKindsOf(func(ctx context.Context) (map[string]store.CloudLink, error) {
+		ls, err := cs.ListLinks(ctx)
+		out := make(map[string]store.CloudLink, len(ls))
+		for _, l := range ls {
+			out[l.LinkID] = l
+		}
+		return out, err
+	})
 	linkOriginOf = func(ctx context.Context, id string) string {
 		if ls, err := cs.ListLinks(ctx); err == nil {
 			for _, l := range ls {

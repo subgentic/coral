@@ -3,6 +3,7 @@ package routes
 import (
 	"context"
 	"encoding/json"
+	"github.com/subgentic/coral/internal/devicekey"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -27,6 +28,7 @@ type peopleRig struct {
 	h      *CloudHandler
 	bs     *board.Store
 	r      chi.Router
+	db     *store.DB
 	bsPath string // the board database file (task #29454: a test makes a grant expire by writing its expiry)
 }
 
@@ -58,7 +60,7 @@ func newPeopleRig(t *testing.T) *peopleRig {
 	r.Put("/api/people/{key}/name", h.SetPersonName)
 	r.Get("/api/people/me", h.MyPerson)
 	r.Put("/api/people/me/name", h.SetMyPersonName)
-	return &peopleRig{h: h, bs: bs, r: r, bsPath: bsPath}
+	return &peopleRig{h: h, bs: bs, r: r, bsPath: bsPath, db: db}
 }
 
 // peopleStamped is a request the connector stamped for (link, hub user).
@@ -80,7 +82,12 @@ func (p *peopleRig) do(t *testing.T, r *http.Request) (int, map[string]any) {
 }
 
 func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
+	freshLimiter(t)
 	p := newPeopleRig(t)
+	signedPut := func(r *http.Request, link, user string) *http.Request { // the guard verified the person-self-name signature (task #29611)
+		r = peopleStamped(r, link, user)
+		return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfName, Method: "PUT", Path: "/api/people/me/name"}))
+	}
 	put := func(name string) *http.Request {
 		return httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
 	}
@@ -105,7 +112,7 @@ func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, "", out["name"], "no name yet: the dashboard asks for one")
 	require.Equal(t, "Acme Hub", out["from"])
-	code, out = p.do(t, peopleStamped(put("  Dana   Kim "), selfLink, "hub-user-0000000a"))
+	code, out = p.do(t, signedPut(put("  Dana   Kim "), selfLink, "hub-user-0000000a"))
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, "Dana Kim", out["name"])
 	n, _ := p.bs.HubPersonName(context.Background(), selfLink, "hub-user-0000000a")
@@ -115,15 +122,15 @@ func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
 
 	// The rules, and no way to clear or pose.
 	for _, bad := range []string{"", "Operator", "<img src=x>", strings.Repeat("x", 41), "Dana\u202e", "a\nb"} {
-		code, out = p.do(t, peopleStamped(put(bad), selfLink, "hub-user-0000000a"))
+		freshLimiter(t) // a refused name counts toward the five writes an hour, so each try starts fresh
+		code, out = p.do(t, signedPut(put(bad), selfLink, "hub-user-0000000a"))
 		require.Equal(t, http.StatusBadRequest, code, "%q", bad)
 		require.Equal(t, "bad_name", out["code"])
 	}
 
-	// A Coral Hub (managed) person is shown by email: no typed name.
-	code, out = p.do(t, peopleStamped(put("Dana"), managedLink, "hub-user-0000000c"))
-	require.Equal(t, http.StatusConflict, code)
-	require.Equal(t, "hub_shows_email", out["code"])
+	// A Coral Hub (managed) person names themselves too (task #29611); the name is the person's, never an email.
+	code, out = p.do(t, signedPut(put("Dana"), managedLink, "hub-user-0000000c"))
+	require.Equal(t, http.StatusOK, code, out)
 }
 
 func TestPeopleListWholeAtTheDashboardNamesOnlyThroughTheHub(t *testing.T) {
@@ -176,7 +183,7 @@ func TestPeopleListWholeAtTheDashboardNamesOnlyThroughTheHub(t *testing.T) {
 	}
 	require.Equal(t, [5]any{"", "Acme Hub", "self-hosted", float64(1), ""}, pick(unnamed))
 	require.Equal(t, [5]any{"Dana Kim", "Acme Hub", "self-hosted", float64(2), "self"}, pick(dana))
-	require.Equal(t, [5]any{"", "Coral Hub", "coral-hub", float64(1), ""}, pick(managed), "a managed person never shows a typed name")
+	require.Equal(t, [5]any{"Typed Before", "Coral Hub", "coral-hub", float64(1), "self"}, pick(managed), "a Coral Hub person shows the name they gave (task #29611)")
 	require.Equal(t, [5]any{"", "this computer", "local", float64(0), ""}, pick(board.PersonLocal))
 	require.Equal(t, float64(1), byKey[unnamed]["today"])
 	require.NotEmpty(t, byKey[unnamed]["first"])
@@ -201,7 +208,7 @@ func TestPeopleListWholeAtTheDashboardNamesOnlyThroughTheHub(t *testing.T) {
 	}
 	require.Len(t, hubBy, len(byKey))
 	require.Equal(t, "Dana Kim", hubBy[dana]["name"])
-	require.Equal(t, "", hubBy[managed]["name"], "never an email or a self-typed Coral Hub name")
+	require.Equal(t, "Typed Before", hubBy[managed]["name"], "the name the Coral Hub person gave, never an email (task #29611)")
 	raw, _ = json.Marshal(hub)
 	for _, never := range []string{"hub-user-", "lnk-", "first", "last", "today", "set", "@"} {
 		require.NotContains(t, string(raw), never)
@@ -265,9 +272,13 @@ func TestTwoHubPeopleOnOneLinkEachReadTheirOwnKeyAndName(t *testing.T) {
 		return httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
 	}
 	get := func(path string) *http.Request { return httptest.NewRequest(http.MethodGet, path, nil) }
-	code, _ := p.do(t, peopleStamped(put("Dana Kim"), selfLink, dana))
+	signedPut := func(r *http.Request, link, user string) *http.Request {
+		r = peopleStamped(r, link, user)
+		return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfName, Method: "PUT", Path: "/api/people/me/name"}))
+	}
+	code, _ := p.do(t, signedPut(put("Dana Kim"), selfLink, dana))
 	require.Equal(t, http.StatusOK, code)
-	code, _ = p.do(t, peopleStamped(put("Lee Ro"), selfLink, lee))
+	code, _ = p.do(t, signedPut(put("Lee Ro"), selfLink, lee))
 	require.Equal(t, http.StatusOK, code)
 
 	_, danaMe := p.do(t, peopleStamped(get("/api/people/me"), selfLink, dana))

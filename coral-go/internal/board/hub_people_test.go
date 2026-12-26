@@ -14,13 +14,12 @@ import (
 
 func TestCleanPersonNameRules(t *testing.T) {
 	ok := map[string]string{
-		"Dana":                     "Dana",
-		"  Dana   Kim  ":           "Dana Kim",
-		"Ｄａｎａ":                     "Dana", // NFKC folds the fullwidth letters
-		"Zoë O'Neil-Ng":            "Zoë O'Neil-Ng",
-		strings.Repeat("a", 40):    strings.Repeat("a", 40),
-		strings.Repeat("é", 40):    strings.Repeat("é", 40), // characters, not bytes
-		"dana@example.com (admin)": "dana@example.com (admin)",
+		"Dana":                  "Dana",
+		"  Dana   Kim  ":        "Dana Kim",
+		"Ｄａｎａ":                  "Dana", // NFKC folds the fullwidth letters
+		"Zoë O'Neil-Ng":         "Zoë O'Neil-Ng",
+		strings.Repeat("a", 40): strings.Repeat("a", 40),
+		strings.Repeat("é", 40): strings.Repeat("é", 40), // characters, not bytes
 	}
 	for in, want := range ok {
 		got, err := CleanPersonName(in)
