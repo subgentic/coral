@@ -31,6 +31,7 @@ const (
 	HubAutoAccept           Kind = "hub-auto-accept"
 	OrchestratorGrant       Kind = "orchestrator-grant"
 	TrustPreview            Kind = "trust-preview"
+	PersonSelfName          Kind = "person-self-name" // #29611: a Coral Hub person's own display name, PUT /api/people/me/name
 	DailyKnowledgeTeam      Kind = "daily-knowledge-team"
 	DailyKnowledgeAutoApply Kind = "daily-knowledge-auto-apply"
 	DailyKnowledgeAccept    Kind = "daily-knowledge-accept"
@@ -47,7 +48,7 @@ const (
 )
 
 // RelayedKinds is every relayed kind.
-var RelayedKinds = []Kind{GuideRoster, GrantMember, InputGrant, KeepFullAccess, HubAutoAccept, OrchestratorGrant, TrustPreview, DailyKnowledgeTeam, DailyKnowledgeAutoApply, DailyKnowledgeAccept, DailyKnowledgeRevert, SendToAgent, BoardPost, AllowLink, MakeLinkKey, RevokeLinkKey, DenyLink, HubWrite}
+var RelayedKinds = []Kind{GuideRoster, GrantMember, InputGrant, KeepFullAccess, HubAutoAccept, OrchestratorGrant, TrustPreview, PersonSelfName, DailyKnowledgeTeam, DailyKnowledgeAutoApply, DailyKnowledgeAccept, DailyKnowledgeRevert, SendToAgent, BoardPost, AllowLink, MakeLinkKey, RevokeLinkKey, DenyLink, HubWrite}
 
 // relayedLabel starts every v3 signing input, so a v3 signature is never a v2 one and the reverse.
 const relayedLabel = "coral-hub/device-keys/3/"

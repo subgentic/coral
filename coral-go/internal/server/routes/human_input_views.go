@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/logparse"
 )
 
@@ -73,8 +74,24 @@ func (h *SessionsHandler) announceInput(ctx context.Context, session, actor, tex
 	if err != nil || id == 0 {
 		return 0
 	}
-	h.inputViews.announce(session, map[string]any{"type": "human_input", "id": id, "person": person, "kind": kind, "at": time.Now().UTC().Format(time.RFC3339Nano)})
+	frame := h.inputFrame(ctx, id, person, kind)
+	h.inputViews.announce(session, frame)
 	return id
+}
+
+// inputFrame is the human_input frame of one input: who and when, and (task #29611) who they are by the four Hub-safe fields, read from the stamped pair with one stored row and no directory scan.
+func (h *SessionsHandler) inputFrame(ctx context.Context, id int64, person, kind string) map[string]any {
+	frame := map[string]any{"type": "human_input", "id": id, "person": person, "kind": kind, "at": time.Now().UTC().Format(time.RFC3339Nano)}
+	if person != "" {
+		link, user := board.PersonLocal, ""
+		if v, ok := board.ActionViaFrom(ctx); ok && v.LinkID != "" {
+			link, user = v.LinkID, v.HubUser
+		}
+		if p, ok := h.personShownOfPair(ctx, link, user); ok {
+			p.put(frame)
+		}
+	}
+	return frame
 }
 
 // voidInput takes an announced input back: it was held behind a prompt, refused or not delivered. Its record goes too, so it does not count as a writer.

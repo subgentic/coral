@@ -19,6 +19,7 @@ var KindRoutes = map[Kind][]Route{
 	GuideRoster:             {{"PUT", "/api/board/{project}/guide-roster"}},
 	OrchestratorGrant:       {{"PUT", "/api/board/{project}/orchestrator-grant"}},
 	TrustPreview:            {{"PUT", "/api/artifacts/{id}/trust-preview"}, {"DELETE", "/api/artifacts/{id}/trust-preview"}},
+	PersonSelfName:          {{"PUT", "/api/people/me/name"}},
 	DailyKnowledgeTeam:      {{"PUT", "/api/teams/detail/{name}/daily-knowledge"}},
 	DailyKnowledgeAutoApply: {{"PUT", "/api/teams/detail/{name}/daily-knowledge/auto-apply"}},
 	DailyKnowledgeAccept:    {{"POST", "/api/teams/detail/{name}/daily-knowledge/accept"}},
