@@ -1,5 +1,25 @@
 # Release Notes
 
+## v2.2.10 — Guide-roster saves are checked for staleness, and Hub settings saves are read back
+
+Task numbers in brackets. Built on v2.2.9. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **A settings save that Coral Hub answers 502 is read back, never repeated** (#29487): the Team settings page and the guide names say whether the save was confirmed, did not apply, or could not be confirmed, and keep your draft in the last two cases.
+- **The shared Update page copes with a missing reply and a 502 on relaunch** (#29495, #29506): a missing `ack` no longer breaks it, a 502 during the relaunch is read again once without a retry, and the page notes the shared limits.
+- **The "planning approval" preset is offered only when every setting under it can be changed** (#29486): a Launch collaborator no longer sees it unlocked when the approval switches stay the owner's.
+
+#### Security
+
+- **A collaborator's guide-roster save must name the revision it replaces** (#29484, #29485): `PUT /api/board/{project}/guide-roster` needs `If-Match` (428 `precondition_required` without it, 412 `stale_revision` when the roster changed); the page sends it and reloads the latest roster on either answer. The only change in `pkg/tunnel/` is a comment in `hubcollab.go`.
+
+#### Fixes
+
+- **The last update result survives a collaborator relaunch** (#29494): `/api/system/update` keeps `last_result` with the fixed `"by": "collaborator"`.
+
 ## v2.2.9 — Every collaborator action keeps its author, presets get an author, and tasks can start later
 
 Task numbers in brackets. Built on v2.2.8. A prerelease until the Operator promotes it.
