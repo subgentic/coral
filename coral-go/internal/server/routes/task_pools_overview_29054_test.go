@@ -126,3 +126,40 @@ func TestTaskPoolsOverviewRouteDecisions(t *testing.T) {
 		assert.Equal(t, tunnel.TierNever, tunnel.Classify(method, "/api/task-pools", ""), method)
 	}
 }
+
+// Task #29527: the overview carries each pool's pickup history: the latest pickups newest first, and the totals.
+func TestTaskPoolsOverviewCarriesThePoolsPickupHistory(t *testing.T) {
+	g, backend := taskPoolsRig(t)
+	ctx := context.Background()
+	queued, err := g.bs.CreateTask(ctx, "alpha", "Picked from Backend", "", "low", "Operator")
+	require.NoError(t, err)
+	require.NoError(t, g.bs.SetTaskPool(ctx, "alpha", queued.ID, &backend.ID))
+	_, err = g.bs.ClaimTask(ctx, "alpha", "Dev B", queued.ID)
+	require.NoError(t, err)
+
+	code, out := g.do("operator", "GET", "/api/task-pools", nil)
+	require.Equal(t, http.StatusOK, code)
+	byKey := map[string]map[string]any{}
+	for _, p := range out["pools"].([]any) {
+		m := p.(map[string]any)
+		byKey[m["board"].(string)+"/"+m["name"].(string)] = m
+	}
+	b := byKey["alpha/Backend"]
+	for _, field := range []string{"recent_pickups", "picked_up_count", "completed_count", "failed_count"} {
+		assert.Contains(t, b, field, "the agreed shape")
+	}
+	assert.EqualValues(t, 1, b["picked_up_count"])
+	assert.EqualValues(t, 0, b["completed_count"])
+	assert.EqualValues(t, 0, b["failed_count"])
+	pk := b["recent_pickups"].([]any)
+	require.Len(t, pk, 1)
+	p := pk[0].(map[string]any)
+	assert.Equal(t, "Picked from Backend", p["title"])
+	assert.Equal(t, "Dev B", p["agent"])
+	assert.Equal(t, "in_progress", p["status"])
+	assert.Equal(t, "low", p["priority"])
+	assert.NotEmpty(t, p["picked_up_at"])
+	assert.NotContains(t, p, "completed_at")
+	assert.Equal(t, []any{}, byKey["beta/Docs"]["recent_pickups"], "a pool nobody took from lists [], not null")
+	assert.EqualValues(t, 0, byKey["beta/Docs"]["picked_up_count"])
+}

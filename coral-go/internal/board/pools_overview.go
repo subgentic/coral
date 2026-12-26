@@ -4,6 +4,7 @@ package board
 
 import (
 	"context"
+	"strconv"
 	"strings"
 
 	"github.com/subgentic/coral/internal/naming"
@@ -39,6 +40,23 @@ type PoolQueuedTask struct {
 	CreatedAt string `json:"created_at"`
 }
 
+// PoolHistoryMax is how many of a pool's latest pickups the overview lists; PickedUpCount is all of them.
+const PoolHistoryMax = 30
+
+// PoolPickedTask is a task a member of the pool took from it: who, when, and how it stands now (task #29527).
+type PoolPickedTask struct {
+	ID          int64  `json:"id"`
+	Title       string `json:"title"`
+	Priority    string `json:"priority"`
+	Agent       string `json:"agent"`
+	Status      string `json:"status"`
+	Outcome     string `json:"outcome,omitempty"`
+	GoalID      int64  `json:"goal_id,omitempty"`
+	GoalTitle   string `json:"goal_title,omitempty"`
+	PickedUpAt  string `json:"picked_up_at"`
+	CompletedAt string `json:"completed_at,omitempty"`
+}
+
 // PoolOverview is one pool of one board: its members and their states, the tasks that are ready and wait for a free member (highest priority first, then oldest; at most PoolQueuedMax, QueuedCount is all of them),
 // how many of its tasks are parked or held in a backlog goal (ParkedCount: nobody is given those), and how many tasks its members have in progress. ID is 0 for a board's built-in Team pool that has no row
 // yet: the row is made by the board's first pools read, and this read writes nothing.
@@ -54,6 +72,11 @@ type PoolOverview struct {
 	QueuedCount     int                  `json:"queued_count"`
 	ParkedCount     int                  `json:"parked_count"`
 	InProgressCount int                  `json:"in_progress_count"`
+	// The history (task #29527): the pool's latest PoolHistoryMax pickups, newest first ([] when none), and how many pickups it has had in all, how many of those tasks are completed and how many failed.
+	RecentPickups  []PoolPickedTask `json:"recent_pickups"`
+	PickedUpCount  int              `json:"picked_up_count"`
+	CompletedCount int              `json:"completed_count"`
+	FailedCount    int              `json:"failed_count"`
 }
 
 // PoolsOverview reads every board's pools (archived boards left out), ordered by board, then Team first, then name. It reads through the read pool, in a fixed number of statements whatever the number of
@@ -116,6 +139,38 @@ func (s *Store) PoolsOverview(ctx context.Context) ([]PoolOverview, error) {
 		 LEFT JOIN board_goals g ON g.id = board_tasks.goal_id AND g.board_id = board_tasks.board_id
 		 WHERE board_tasks.status = 'pending' AND COALESCE(board_tasks.assigned_to, '') = ''
 		 ORDER BY CASE board_tasks.priority WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END, board_tasks.created_at, board_tasks.id`); err != nil {
+		return nil, err
+	}
+	var picked []struct {
+		PoolID      int64   `db:"pool_id"`
+		ID          int64   `db:"id"`
+		Title       string  `db:"title"`
+		Priority    string  `db:"priority"`
+		Agent       string  `db:"agent"`
+		Status      string  `db:"status"`
+		Outcome     string  `db:"outcome"`
+		GoalID      *int64  `db:"goal_id"`
+		GoalTitle   *string `db:"goal_title"`
+		PickedUpAt  string  `db:"picked_up_at"`
+		CompletedAt *string `db:"completed_at"`
+		Total       int     `db:"total"`
+		Completed   int     `db:"completed"`
+		Failed      int     `db:"failed"`
+	}
+	// One statement for every pool: the window functions number each pool's pickups newest first and count its totals, so the cap cuts the list and not the counts.
+	if err := rd.SelectContext(ctx, &picked,
+		`SELECT * FROM (
+		   SELECT pp.pool_id AS pool_id, t.id AS id, t.title AS title, t.priority AS priority, pp.agent AS agent, t.status AS status, COALESCE(w.lst_outcome, '') AS outcome,
+		          t.goal_id AS goal_id, g.title AS goal_title, pp.picked_up_at AS picked_up_at, t.completed_at AS completed_at,
+		          ROW_NUMBER() OVER (PARTITION BY pp.pool_id ORDER BY pp.picked_up_at DESC, pp.id DESC) AS rn,
+		          COUNT(*) OVER (PARTITION BY pp.pool_id) AS total,
+		          SUM(CASE WHEN t.status = 'completed' AND COALESCE(w.lst_outcome, '') <> 'failed' THEN 1 ELSE 0 END) OVER (PARTITION BY pp.pool_id) AS completed,
+		          SUM(CASE WHEN COALESCE(w.lst_outcome, '') = 'failed' THEN 1 ELSE 0 END) OVER (PARTITION BY pp.pool_id) AS failed
+		   FROM board_pool_pickups pp
+		   JOIN board_tasks t ON t.id = pp.task_id
+		   LEFT JOIN task_workflows w ON w.task_id = t.id
+		   LEFT JOIN board_goals g ON g.id = t.goal_id AND g.board_id = t.board_id
+		 ) WHERE rn <= `+strconv.Itoa(PoolHistoryMax)+` ORDER BY pool_id, rn`); err != nil {
 		return nil, err
 	}
 	archived, err := s.ArchivedBoards(ctx)
@@ -212,7 +267,7 @@ func (s *Store) PoolsOverview(ctx context.Context) ([]PoolOverview, error) {
 		return m
 	}
 	build := func(board string, id int64, name string, builtin bool, template string, auto bool) PoolOverview {
-		o := PoolOverview{Board: board, ID: id, Name: name, Builtin: builtin, Template: template, AutoLaunch: auto, Members: []PoolMemberOverview{}, QueuedTasks: []PoolQueuedTask{}}
+		o := PoolOverview{Board: board, ID: id, Name: name, Builtin: builtin, Template: template, AutoLaunch: auto, Members: []PoolMemberOverview{}, QueuedTasks: []PoolQueuedTask{}, RecentPickups: []PoolPickedTask{}}
 		names := explicit[id]
 		if builtin {
 			names = team[board]
@@ -260,6 +315,25 @@ func (s *Store) PoolsOverview(ctx context.Context) ([]PoolOverview, error) {
 			q.GoalTitle = *w.GoalTitle
 		}
 		out[i].QueuedTasks = append(out[i].QueuedTasks, q)
+	}
+	for _, p := range picked {
+		i, ok := at[p.PoolID]
+		if !ok {
+			continue
+		}
+		o := &out[i]
+		o.PickedUpCount, o.CompletedCount, o.FailedCount = p.Total, p.Completed, p.Failed
+		e := PoolPickedTask{ID: p.ID, Title: p.Title, Priority: p.Priority, Agent: p.Agent, Status: p.Status, Outcome: p.Outcome, PickedUpAt: p.PickedUpAt}
+		if p.GoalID != nil {
+			e.GoalID = *p.GoalID
+		}
+		if p.GoalTitle != nil {
+			e.GoalTitle = *p.GoalTitle
+		}
+		if p.CompletedAt != nil {
+			e.CompletedAt = *p.CompletedAt
+		}
+		o.RecentPickups = append(o.RecentPickups, e)
 	}
 	// A board with members whose Team row is not made yet still has a Team pool: it goes first among that board's pools.
 	for _, b := range boardsWithMembers {

@@ -45,6 +45,10 @@ type Pool struct {
 
 // ensurePoolsSchema adds the pool tables: additive, so a database from an earlier release upgrades with no pools (Team is made on first read).
 func (s *Store) ensurePoolsSchema(ctx context.Context) error {
+	var hadPickups int
+	if err := s.db.GetContext(ctx, &hadPickups, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'board_pool_pickups'`); err != nil {
+		return err
+	}
 	for _, ddl := range []string{
 		`CREATE TABLE IF NOT EXISTS board_pools (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -77,8 +81,32 @@ func (s *Store) ensurePoolsSchema(ctx context.Context) error {
 			WHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to <> ''
 			BEGIN INSERT OR REPLACE INTO board_task_last_pool(task_id, pool_id, released_by)
 				SELECT tp.task_id, tp.pool_id, '' FROM board_task_pools tp JOIN board_pools p ON p.id = tp.pool_id WHERE tp.task_id = NEW.id AND p.builtin = 0; END`,
+		// Every pickup from a pool, named or the built-in Team: who took the task and when, kept after the pool is taken off the task (task #29527, the Queues page's pool history). It runs before the
+		// trigger above takes the pool off, like board_task_pools_remember, and writes only when the task really was in a pool.
+		`CREATE TABLE IF NOT EXISTS board_pool_pickups (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			pool_id INTEGER NOT NULL,
+			task_id INTEGER NOT NULL,
+			agent TEXT NOT NULL,
+			picked_up_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_board_pool_pickups_pool ON board_pool_pickups(pool_id, id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_board_pool_pickups_task ON board_pool_pickups(task_id)`,
+		`CREATE TRIGGER IF NOT EXISTS board_task_pools_picked BEFORE UPDATE OF assigned_to ON board_tasks
+			WHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to <> ''
+			BEGIN INSERT INTO board_pool_pickups(pool_id, task_id, agent, picked_up_at)
+				SELECT tp.pool_id, NEW.id, NEW.assigned_to, strftime('%Y-%m-%dT%H:%M:%SZ', 'now') FROM board_task_pools tp WHERE tp.task_id = NEW.id; END`,
 	} {
 		if _, err := s.db.ExecContext(ctx, ddl); err != nil {
+			return err
+		}
+	}
+	if hadPickups == 0 {
+		// A database from before the history: the pools' past pickups are what board_task_last_pool remembers (a named pool's task that got an assignee), so they show at once. Once only: the table is new.
+		if _, err := s.db.ExecContext(ctx, `INSERT INTO board_pool_pickups(pool_id, task_id, agent, picked_up_at)
+			SELECT lp.pool_id, t.id, COALESCE(NULLIF(t.assigned_to, ''), NULLIF(t.completed_by, ''), ''), COALESCE(NULLIF(t.claimed_at, ''), t.created_at)
+			FROM board_task_last_pool lp JOIN board_tasks t ON t.id = lp.task_id JOIN board_pools p ON p.id = lp.pool_id
+			ORDER BY COALESCE(NULLIF(t.claimed_at, ''), t.created_at), t.id`); err != nil {
 			return err
 		}
 	}
@@ -228,6 +256,7 @@ func (s *Store) DeletePool(ctx context.Context, board string, id int64) error {
 	for _, q := range []string{
 		`DELETE FROM board_task_pools WHERE pool_id = ?`,
 		`DELETE FROM board_task_last_pool WHERE pool_id = ?`,
+		`DELETE FROM board_pool_pickups WHERE pool_id = ?`,
 		`DELETE FROM board_pool_members WHERE pool_id = ?`,
 		`DELETE FROM board_pools WHERE id = ?`,
 	} {
