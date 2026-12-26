@@ -45,4 +45,23 @@ for (const size of [144, 1000]) {
     console.log(size, 'updates, identity reads', result.reads);
     assert.ok(result.reads <= 8 * size, size + ' updates read old identities ' + result.reads + ' times');
 }
+// Silence-clock transitions (starting -> false, not_started -> true at 25 s) must not wake idle agent polls (#29546),
+// while real activity (staleness dropping or working flipping) must still dispatch coral:agent-feed-moved (#27521).
+{
+    let moves = 0;
+    document.addEventListener('coral:agent-feed-moved', () => { moves++; });
+    const base = { server: 'local', session_id: 'idle-wake-1', name: 'idle-wake', agent_type: 'claude', working: false, starting: true, not_started: false, staleness_seconds: 24 };
+    state.currentSession = { type: 'live', session_id: 'idle-wake-1', name: 'idle-wake', server: 'local' };
+    state.liveSessions = [base];
+    ws.handleCoralMessage({ type: 'coral_update', sessions: [base] });
+    moves = 0;
+    ws.handleCoralMessage({ type: 'coral_update', sessions: [{ ...base, starting: false, not_started: true, staleness_seconds: 29 }] });
+    assert.equal(moves, 0, 'not_started/starting silence-clock flip does not wake backed-off polls');
+    ws.handleCoralMessage({ type: 'coral_update', sessions: [{ ...base, starting: false, not_started: false, staleness_seconds: 901 }] });
+    assert.equal(moves, 0, 'not_started 15-min window expiry does not wake backed-off polls');
+    ws.handleCoralMessage({ type: 'coral_update', sessions: [{ ...base, starting: false, not_started: false, staleness_seconds: 1 }] });
+    assert.equal(moves, 1, 'staleness drop wakes backed-off polls');
+    ws.handleCoralMessage({ type: 'coral_update', sessions: [{ ...base, working: true, starting: false, not_started: false, staleness_seconds: 1 }] });
+    assert.equal(moves, 2, 'working state change wakes backed-off polls');
+}
 console.log('feed_pacing.test.mjs: ok');
