@@ -51,4 +51,6 @@ assert.deepEqual(M.createBody('we', own, other), { src_server_id: 's-own', src_t
 assert.equal(M.createBody('both', own, other).both_directions, true);
 
 assert.match(M.errorWords(404), /not View-only/); assert.match(M.errorWords(409, 'relay_off'), /turned off/); assert.match(M.errorWords(400, 'legacy_board'), /old-style name/); assert.match(M.errorWords(429), /Too many changes/); assert.match(M.errorWords(409, 'link_limit'), /most links it allows. A Both ways link uses two/); assert.match(M.errorWords(0), /Could not reach/);
+assert.equal(M.hubLinksUrl(true), '/team-links', 'Cloud mode resolves Manage in Coral Hub to same-origin /team-links');
+assert.equal(M.hubLinksUrl(false), 'https://app.coralhub.dev/team-links', 'Local mode preserves https://app.coralhub.dev/team-links');
 console.log('team_link_dialog_unit: ok');
