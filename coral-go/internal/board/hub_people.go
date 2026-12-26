@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"github.com/jmoiron/sqlx"
 	"github.com/subgentic/coral/internal/timefmt"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -50,6 +51,12 @@ type HubPerson struct {
 	Last  string `db:"last_at"`
 	Today int    `db:"today"`
 }
+
+// ErrNameSetHere is the answer to a person's own write over a name the person at this computer set (task #29611): here beats self, and only that computer's dashboard changes or clears it.
+var ErrNameSetHere = errors.New("people: the name was set at this computer")
+
+// ErrNameTaken is the answer to a name another person on this computer already goes by, or one that looks like it. It never says whose.
+var ErrNameTaken = errors.New("people: that name is taken")
 
 // ErrPersonName is the answer to a name that breaks the rules; its text says which rule and may be shown to the person.
 type ErrPersonName struct{ Why string }
@@ -189,6 +196,9 @@ func CleanPersonName(raw string) (string, error) {
 		}
 	}
 	n = strings.Join(strings.Fields(n), " ")
+	if looksLikeAddress(n) { // task #29611: no email address, no link, no site name: a name is never somewhere to go or someone's account
+		return "", ErrPersonName{"A name can't be an email address or a web address."}
+	}
 	switch c := utf8.RuneCountInString(n); {
 	case c == 0:
 		return "", ErrPersonName{"Type a name."}
@@ -198,8 +208,44 @@ func CleanPersonName(raw string) (string, error) {
 	return n, nil
 }
 
+// domainLike is a word with a dot inside it and letters after the last dot: "foo.com", "a.co.uk", "sub.domain.org". "J. R. Smith" and "Mr." are not (a space follows each dot).
+var domainLike = regexp.MustCompile(`^[^\s.]+(\.[^\s.]+)*\.\pL{2,}$`)
+
+// looksLikeAddress reports whether a name (already NFKC) has an @, a "://" or a word that reads as a site name. The ideographic full stop is read as a dot (NFKC leaves it).
+func looksLikeAddress(n string) bool {
+	if strings.ContainsAny(n, "@\uFF20") || strings.Contains(n, "://") {
+		return true
+	}
+	for _, w := range strings.Fields(strings.NewReplacer("\u3002", ".", "\uFF61", ".").Replace(n)) {
+		if domainLike.MatchString(w) {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidDisplayName reports whether a stored name may still be shown (task #29611): it passes the static name rules today (the characters, the address rule, the reserved names and their look-alikes), whatever
+// the rules were when it was stored. A name that fails is shown as no name, so the reader falls back to "Operator". It does not look at agents or other people (a stored name is not refused for those).
+func ValidDisplayName(name string) bool {
+	if name == "" {
+		return false
+	}
+	n, err := CleanPersonName(name)
+	if err != nil || n != name {
+		return false
+	}
+	sk := nameSkeleton(n)
+	for _, r := range reservedPersonNames {
+		if sk == nameSkeleton(r) {
+			return false
+		}
+	}
+	return !IsReservedName(n)
+}
+
 // reservedPersonNames may never be a person's name, nor a look-alike of one (nameSkeleton): the names Coral and its agents speak as, written as Coral shows them.
-var reservedPersonNames = []string{"Operator", "Orchestrator", "Coral", "Coral Hub", "this computer", "System", "unknown"}
+var reservedPersonNames = []string{"Operator", "Orchestrator", "Coral", "Coral Hub", "this computer", "System", "unknown",
+	"Admin", "Administrator", "Owner", "Hub", "Guide", "Collaborator", "Moderator", "Everyone", "You"} // the last nine: roles a person could pass themselves off as (task #29611)
 
 // nameSkeleton is the form two names are compared in to see whether one passes for the other (task #25376): normalizeName (case, spacing, invisible characters, fullwidth letters and letters of other
 // scripts that look like Latin ones, from Unicode's confusables table, with combining marks dropped), after NFKC and asciiLookalikes (a capital I, a 1 and a bar read as l; a 0 as o), and "rn" read as "m"
@@ -240,6 +286,60 @@ func (s *Store) CheckPersonName(ctx context.Context, raw string) (string, error)
 		}
 	}
 	return n, nil
+}
+
+// CheckPersonNameFor is CheckPersonName and one rule more: no other person on this computer, at any link or at this one, goes by the name or a look-alike of it (nameSkeleton). The person behind (linkID, hubUser)
+// may keep or change their own name. The refusal is ErrNameTaken: it never says whose name it is.
+func (s *Store) CheckPersonNameFor(ctx context.Context, raw, linkID, hubUser string) (string, error) {
+	n, err := s.CheckPersonName(ctx, raw)
+	if err != nil {
+		return "", err
+	}
+	var rows []HubPerson
+	if err := s.db.SelectContext(ctx, &rows, `SELECT link_id, hub_user, name FROM hub_people WHERE name != ''`); err != nil {
+		return "", err
+	}
+	sk := nameSkeleton(n)
+	for _, p := range rows {
+		if p.LinkID == linkID && p.HubUser == hubUser {
+			continue
+		}
+		if nameSkeleton(p.Name) == sk {
+			return "", ErrNameTaken
+		}
+	}
+	return n, nil
+}
+
+// SetSelfPersonName stores the name a person gave themselves (task #29611). A name the person at this computer set (set_by here) is never replaced by it: ErrNameSetHere. The name must already have passed
+// CheckPersonNameFor.
+func (s *Store) SetSelfPersonName(ctx context.Context, linkID, hubUser, name string) error {
+	if linkID == "" || hubUser == "" {
+		return errors.New("people: no person")
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO hub_people (link_id, hub_user, name, updated_at, set_by) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (link_id, hub_user) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at, set_by = excluded.set_by WHERE hub_people.set_by != ?`,
+		linkID, hubUser, name, time.Now().UTC().Format(timefmt.Layout), NameSetBySelf, NameSetHere)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNameSetHere
+	}
+	return nil
+}
+
+// HubPersonRow is the stored row of one pair: its name and who gave it ("" with none).
+func (s *Store) HubPersonRow(ctx context.Context, linkID, hubUser string) (name, setBy string, err error) {
+	var r struct {
+		Name  string `db:"name"`
+		SetBy string `db:"set_by"`
+	}
+	err = s.reader().GetContext(ctx, &r, `SELECT name, set_by FROM hub_people WHERE link_id = ? AND hub_user = ?`, linkID, hubUser)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return r.Name, r.SetBy, err
 }
 
 // PersonNameTaken reports whether name, or a look-alike of it (nameSkeleton), is the name a person set on this Coral (task #25376): an agent made later may not go by it. It does not say whose name it is.

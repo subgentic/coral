@@ -252,6 +252,15 @@ func TestVectorsFile(t *testing.T) {
 	require.NoError(t, err)
 	want = append(want, vector{Name: "v3 send-to-agent as the Hub sends it (stripped path, query as sent)", Action: "send-to-agent", Version: 3, Body: string(hc), RequestBody: relayedVectorBody, BodySHA256: devicekey.BodySHA256([]byte(relayedVectorBody)),
 		SigningInputHex: hex.EncodeToString(devicekey.RelayedSigningInput(devicekey.SendToAgent, hc))})
+	// task #29611 (Hub #382410): a Coral Hub person's own name, as the Hub sends it: PUT /api/people/me/name and the exact JSON body
+	const selfNameBody = `{"name":"Dana Kim"}`
+	require.NotContains(t, selfNameBody, "\n", "the exact UTF-8 bytes, no trailing newline")
+	selfName := f.relayed(devicekey.PersonSelfName, selfNameBody)
+	selfName.Method, selfName.Path = "PUT", "/api/people/me/name"
+	sc, err := selfName.Canonical()
+	require.NoError(t, err)
+	want = append(want, vector{Name: "v3 person-self-name as the Hub sends it (PUT /api/people/me/name)", Action: "person-self-name", Version: 3, Body: string(sc), RequestBody: selfNameBody, BodySHA256: devicekey.BodySHA256([]byte(selfNameBody)),
+		SigningInputHex: hex.EncodeToString(devicekey.RelayedSigningInput(devicekey.PersonSelfName, sc))})
 	v3good, _ := f.relayed(devicekey.SendToAgent, relayedVectorBody).Canonical()
 	want = append(want,
 		vector{Name: "v3 refused: body is not the signed one", Action: "send-to-agent", Version: 3, Body: string(v3good), RequestBody: strings.Replace(relayedVectorBody, "run the tests", "run the tests ", 1), BodySHA256: devicekey.BodySHA256([]byte(relayedVectorBody)), Mismatch: true},
