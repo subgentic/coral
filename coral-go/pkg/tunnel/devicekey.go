@@ -56,6 +56,7 @@ var relayedRoutes = []RelayedRoute{
 	{"PUT", "/api/board/{project}/orchestrator-grant"},
 	{"PUT", "/api/artifacts/{id}/trust-preview"},
 	{"DELETE", "/api/artifacts/{id}/trust-preview"},
+	{"PUT", "/api/people/me/name"},
 	{"PUT", "/api/teams/detail/{name}/daily-knowledge"},
 	{"PUT", "/api/teams/detail/{name}/daily-knowledge/auto-apply"},
 	{"POST", "/api/teams/detail/{name}/daily-knowledge/accept"},

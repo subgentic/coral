@@ -4,12 +4,14 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -132,7 +134,8 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		v := personView{Name: p.Name, First: p.First, Last: p.Last, Today: p.Today}
 		if p.LinkID == board.PersonLocal {
 			v.Key, v.From, v.Kind = board.PersonLocal, "this computer", personKindLocal
-			if p.Name != "" {
+			v.Name = displayName(p.Name) // task #29611: a stored name that no longer passes the rules is not shown
+			if v.Name != "" {
 				v.Set = board.NameSetHere
 			}
 			out = append(out, v)
@@ -151,11 +154,11 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		v.From, v.Kind = linkFrom(l)
 		perLink[p.LinkID]++
 		v.N = perLink[p.LinkID]
-		switch {
-		case v.Kind == personKindCoralHub && p.SetBy != board.NameSetHere:
-			v.Name, v.Set = "", "" // shown by account email, which Coral does not receive yet: "Operator · Coral Hub"; only the person at this computer may put a name in its place (mock part 6)
-		case p.Name != "":
+		v.Name = displayName(p.Name) // task #29611: a Coral Hub person's own name (set_by self) is shown too, as the person at this computer's (here) is; one that fails today's rules is not
+		if v.Name != "" {
 			v.Set = p.SetBy
+		} else {
+			v.Set = ""
 		}
 		out = append(out, v)
 	}
@@ -170,12 +173,13 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 	}
 	hub := make([]hubPersonView, 0, len(out))
 	for _, v := range out {
-		hub = append(hub, hubPersonView{Key: v.Key, Name: v.Name, From: v.From, Kind: v.Kind, N: v.N})
+		hub = append(hub, hubPersonView{Key: v.Key, Name: v.Name, From: fromOfKind(v.Kind), Kind: v.Kind, N: v.N}) // task #29611: a Hub viewer reads the kind's fixed text, never a link's label
 	}
 	if !scope.all && !hasPersonKey(hub, me) { // the caller's own key stays, so the dashboard can say who "me" is, even before they have done anything on a team of the grant
 		if l, ok := links[viewer.LinkID]; ok {
 			from, kind := linkFrom(l)
-			hub = append(hub, hubPersonView{Key: me, From: from, Kind: kind, N: perLink[viewer.LinkID] + 1})
+			_ = from
+			hub = append(hub, hubPersonView{Key: me, From: fromOfKind(kind), Kind: kind, N: perLink[viewer.LinkID] + 1})
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"me": me, "people": hub})
@@ -188,6 +192,36 @@ func hasPersonKey(ps []hubPersonView, key string) bool {
 		}
 	}
 	return false
+}
+
+// selfNameLimiter allows a person five name writes an hour (task #29611), kept in memory by their (link, Hub person) pair: a name that flickers in a chat misleads. A restart forgets it.
+var selfNameLimiter = &nameLimiter{max: 5, window: time.Hour}
+
+type nameLimiter struct {
+	mu     sync.Mutex
+	max    int
+	window time.Duration
+	at     map[string][]time.Time
+}
+
+func (l *nameLimiter) allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.at == nil {
+		l.at = map[string][]time.Time{}
+	}
+	keep := l.at[key][:0]
+	for _, t := range l.at[key] {
+		if now.Sub(t) < l.window {
+			keep = append(keep, t)
+		}
+	}
+	if len(keep) >= l.max {
+		l.at[key] = keep
+		return false
+	}
+	l.at[key] = append(keep, now)
+	return true
 }
 
 // SetPersonName is PUT /api/people/{key}/name {"name"}: the person at this computer names anyone, a Coral Hub person too (in place of the email); "" forgets the name.
@@ -249,17 +283,30 @@ func (h *CloudHandler) writePersonName(w http.ResponseWriter, r *http.Request, l
 		writeJSON(w, http.StatusOK, map[string]any{"name": ""})
 		return
 	}
-	name, err := h.bs.CheckPersonName(ctx, raw)
+	name, err := h.bs.CheckPersonNameFor(ctx, raw, link, user)
 	var bad board.ErrPersonName
 	if errors.As(err, &bad) {
 		writeError(w, http.StatusBadRequest, "bad_name", bad.Why)
+		return
+	}
+	if errors.Is(err, board.ErrNameTaken) { // task #29611: never says whose
+		writeError(w, http.StatusConflict, "name_taken", "Someone here already goes by that name, or one that looks like it. Pick another.")
 		return
 	}
 	if err != nil {
 		errInternalServer(w, "could not check the name")
 		return
 	}
-	if err := h.bs.SetHubPersonName(ctx, link, user, name, setBy); err != nil {
+	if setBy == board.NameSetBySelf { // here > self: a name the person at this computer set is theirs to change (task #29611)
+		err = h.bs.SetSelfPersonName(ctx, link, user, name)
+		if errors.Is(err, board.ErrNameSetHere) {
+			writeError(w, http.StatusConflict, "name_set_here", "The person at this computer set your name")
+			return
+		}
+	} else {
+		err = h.bs.SetHubPersonName(ctx, link, user, name, setBy)
+	}
+	if err != nil {
 		errInternalServer(w, "could not save the name")
 		return
 	}
@@ -295,27 +342,28 @@ func (h *CloudHandler) MyPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	from, kind := linkFrom(l)
-	name := ""
-	if kind != personKindCoralHub {
-		n, err := h.bs.HubPersonName(r.Context(), v.LinkID, v.HubUser)
-		if err != nil {
-			errInternalServer(w, "could not read the name")
-			return
-		}
-		name = n
+	n, err := h.bs.HubPersonName(r.Context(), v.LinkID, v.HubUser) // task #29611: a Coral Hub person's own name is read too
+	if err != nil {
+		errInternalServer(w, "could not read the name")
+		return
 	}
+	name := displayName(n)
 	writeJSON(w, http.StatusOK, map[string]any{"name": name, "from": from, "kind": kind, "max": board.PersonNameMax, "computer": hubDisplayName()}) // the computer as the Hub names it (its host name), for "You are connected to <computer> through <Hub>"
 }
 
 // SetMyPersonName is PUT /api/people/me/name {"name"}: the stamped Hub person names themselves. The row is the stamp's pair; the body only carries the name.
 func (h *CloudHandler) SetMyPersonName(w http.ResponseWriter, r *http.Request) {
-	l, v, ok := h.stampedPerson(r)
-	if !ok || h.bs == nil {
+	_, v, ok := h.stampedPerson(r)
+	if !ok || h.bs == nil || v.LinkID == "" || v.HubUser == "" { // task #29611: a stamp with no person is never a link-wide row
 		errForbidden(w, "Only a person who opened Coral through a Coral Hub link can set their name here")
 		return
 	}
-	if _, kind := linkFrom(l); kind == personKindCoralHub {
-		writeError(w, http.StatusConflict, "hub_shows_email", "Coral Hub shows your account email")
+	if _, signed := devicekey.RelayedFrom(r.Context()); !signed { // task #29611 (Hub #382390): a person's own name through the Hub always needs a verified device signature, with hub_require_trusted_device off as well as on
+		deviceReply(w, devicekey.ErrDeviceRequired)
+		return
+	}
+	if !selfNameLimiter.allow(v.LinkID+"|"+v.HubUser, time.Now()) {
+		writeError(w, http.StatusTooManyRequests, "too_many", "You changed your name too often. Try again later.")
 		return
 	}
 	if !requireJSON(w, r) {

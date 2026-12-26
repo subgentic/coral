@@ -76,5 +76,23 @@ func (h *SessionsHandler) withInputPersons(ctx context.Context, session string, 
 	if err != nil || len(actors) == 0 {
 		return msgs
 	}
-	return matchInputPersons(msgs, actors, total == len(msgs))
+	out := matchInputPersons(msgs, actors, total == len(msgs))
+	keys := map[string]bool{}
+	for _, m := range out {
+		if k, _ := m["person"].(string); k != "" {
+			keys[k] = true
+		}
+	}
+	if len(keys) == 0 {
+		return out
+	}
+	shown := h.personsShown(ctx, keys) // task #29611: the person's name and where they come from on the row itself, resolved now, so a rename shows on the next read
+	for _, m := range out {
+		if k, _ := m["person"].(string); k != "" { // a message with a person is a copy made by matchInputPersons: safe to add to
+			if p, ok := shown[k]; ok {
+				p.put(m)
+			}
+		}
+	}
+	return out
 }
