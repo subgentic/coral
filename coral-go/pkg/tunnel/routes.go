@@ -448,6 +448,8 @@ var routeTable = cat(
 	owner(OwnerRefuse, rules(http.MethodGet, TierLaunch, "/api/device-keys/list")),
 	// The arrival link for the Hub owner (#20903, coral-hub #20897): {link: lnk-<8 hex>} from the connector's own stamp, read only, Launch, owner only. Nothing is stored; a local call gets 404.
 	owner(OwnerRefuse, rules(http.MethodGet, TierLaunch, "/api/device-keys/link")),
+	// What a Hub person who may name themselves needs to sign it (task #29631, Hub #382644): the arrival link, this computer's key id and whether the connector's stamp carried the person's 128-bit id; Interact, any Hub person, read only. Nothing is stored; a local call gets 404.
+	rules(http.MethodGet, TierInteract, "/api/device-keys/self"),
 	// ... and so are its changes (#5763, Security's SHOULD 3 on #5761): a bookmark is the owner's own note, so a hub Interact grantee can neither read, create, mark done nor delete one.
 	// Still Interact for the tier (they move no work); the machine also refuses anyone but the owner.
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/saved")),

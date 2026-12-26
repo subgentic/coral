@@ -37,6 +37,9 @@ func newChatRig(t *testing.T) *chatRig {
 }
 
 func via(link, user string) context.Context {
+	if strings.HasPrefix(user, board.HubPersonPrefix) { // a person's 128-bit id beside a short label every account here shares (task #29631)
+		return board.WithActionVia(context.Background(), board.ActionVia{LinkID: link, HubUser: "hub-user-0000face", HubPerson: user})
+	}
 	return board.WithActionVia(context.Background(), board.ActionVia{LinkID: link, HubUser: user})
 }
 

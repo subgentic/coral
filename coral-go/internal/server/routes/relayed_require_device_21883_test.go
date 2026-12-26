@@ -42,7 +42,7 @@ func guardRunFor(on bool, method, target string, headers map[string]string) (rec
 	g := RelayedGuard(func() *devicekey.Verifier { return &devicekey.Verifier{Store: emptyStore{}} }, func(context.Context) (string, error) { return rlOwner, nil }, func(context.Context) bool { return on })
 	r := httptest.NewRequest(method, target, strings.NewReader("{}"))
 	stamp(r)
-	r = r.WithContext(cloud.WithVia(r.Context(), cloud.Via{LinkID: rlLink, HubUser: rlOwner}))
+	r = r.WithContext(cloud.WithVia(r.Context(), cloud.Via{LinkID: rlLink, HubUser: rlOwner, HubPerson: "hub-person-v1-0123456789abcdef0123456789abcdef"}))
 	for k, v := range headers {
 		r.Header.Set(k, v)
 	}

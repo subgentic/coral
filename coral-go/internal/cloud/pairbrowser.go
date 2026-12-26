@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/subgentic/coral/internal/devicekey"
+	"github.com/subgentic/coral/internal/store"
 	"github.com/subgentic/coral/pkg/tunnel"
 )
 
@@ -40,10 +41,12 @@ type pendingBrowser struct {
 	anchorPK []byte // the passkey the browser offers as this computer's anchor (#21889); nil when it offered none
 	anchorCr string
 	asked    time.Time
-	state    string // "waiting" | "allowed" | "denied"
-	reply    []byte
-	mode     string
-	anchor   string // after Allow: "listed" or "not_listed" when an anchor was offered
+	// stampLabel and stampPerson are what the connector's own stamp said of the person who answered, written once when this ask is made and never replaced (task #29631). Allow reads them from here and never asks again.
+	stampLabel, stampPerson string
+	state                   string // "waiting" | "allowed" | "denied"
+	reply                   []byte
+	mode                    string
+	anchor                  string // after Allow: "listed" or "not_listed" when an anchor was offered
 }
 
 type pairBrowser struct {
@@ -205,6 +208,14 @@ func (m *Manager) CancelPairBrowser() {
 // AnswerPairBrowser is the browser's answer, relayed by the Hub (the unsigned route: the MAC over the secret is its only authority). Every failure is one error, ErrPairingMAC, whatever the cause (no hold, another link, a bad
 // MAC or key), so the route cannot be used to learn which. A good answer waits for Allow; the same answer asked again reads the state.
 func (m *Manager) AnswerPairBrowser(arrivedLink, userCode, label string, a devicekey.PairingAnswer) (PairAnswerResult, error) {
+	return m.AnswerPairBrowserStamped(arrivedLink, userCode, label, a, PairStamp{})
+}
+
+// PairStamp is the Hub person the connector's own stamp named on a pairing answer: the label and the 128-bit id, "" for what it did not carry. Never from the body.
+type PairStamp struct{ Label, Person string }
+
+// AnswerPairBrowserStamped is AnswerPairBrowser with the stamp of the request: held with the ask when it is first made, so Allow writes from what the first answer's stamp was.
+func (m *Manager) AnswerPairBrowserStamped(arrivedLink, userCode, label string, a devicekey.PairingAnswer, stamp PairStamp) (PairAnswerResult, error) {
 	pb := &m.pb
 	pb.mu.Lock()
 	defer pb.mu.Unlock()
@@ -237,7 +248,7 @@ func (m *Manager) AnswerPairBrowser(arrivedLink, userCode, label string, a devic
 		}
 		return PairAnswerResult{State: "pending"}, nil
 	}
-	pb.pend = &pendingBrowser{userCode: userCode, label: label, kid: a.KID, mac: a.MAC, pk: pk, anchorPK: anchorPK, anchorCr: anchorCred, asked: now, state: "waiting"}
+	pb.pend = &pendingBrowser{userCode: userCode, label: label, kid: a.KID, mac: a.MAC, pk: pk, anchorPK: anchorPK, anchorCr: anchorCred, asked: now, state: "waiting", stampLabel: stamp.Label, stampPerson: stamp.Person}
 	m.o.Logger.Info("cloud: a browser asked to be trusted", "link", arrivedLink, "kid", short(a.KID), "label", label, "fingerprint", devicekey.DisplayFingerprint(pk))
 	return PairAnswerResult{State: "pending"}, nil
 }
@@ -277,7 +288,8 @@ func (m *Manager) AllowPairBrowser(ctx context.Context, mode string, replaceAnch
 	if err != nil {
 		return ErrPairBrowserNothing
 	}
-	if err := devicekey.AddPairedKey(ctx, m.o.Devices, p.kid, p.pk, p.label, md.String(), now); err != nil {
+	person := m.ownerPersonOfHeldStamp(ctx, pb.link, p, now)
+	if err := devicekey.AddPairedKeyFor(ctx, m.o.Devices, p.kid, p.pk, p.label, md.String(), person, now); err != nil {
 		return err
 	}
 	if p.anchorPK != nil { // Allow is consent to the whole card, including what the anchor grants; a second anchor is listed only when the person also pressed Replace (which drops every Keep)
@@ -311,4 +323,43 @@ func (m *Manager) DenyPairBrowser() error {
 	pb.last = "Refused " + pb.pend.label + "."
 	m.o.Logger.Info("cloud: a browser was refused here", "link", pb.link, "kid", short(pb.pend.kid))
 	return nil
+}
+
+// ownerPersonOfHeldStamp is the person id a key made at Allow holds (task #29631), "" for none: only when the held stamp has a label and a 128-bit id, its label is the link's confirmed owner label, and the owner pin takes
+// that person (it is insert-once: the same person again is fine, another person is refused and the key is label-only). Read from the stamp held with the ask, never from the request, the body or a later answer.
+func (m *Manager) ownerPersonOfHeldStamp(ctx context.Context, link string, p *pendingBrowser, now time.Time) string {
+	if p.stampPerson == "" || p.stampLabel == "" || !tunnel.ValidHubPerson(p.stampPerson) || !tunnel.ValidHubUser(p.stampLabel) {
+		return ""
+	}
+	owner := m.ownerLabelOfLink(ctx, link)
+	pinner, ok := m.o.Devices.(interface {
+		PinOwnerPerson(ctx context.Context, link, hubUser, person string, now time.Time) (bool, error)
+	})
+	if owner == "" || owner != p.stampLabel || !ok {
+		return ""
+	}
+	if _, err := pinner.PinOwnerPerson(ctx, link, p.stampLabel, p.stampPerson, now); err != nil {
+		m.o.Logger.Info("cloud: the owner's person was not pinned; the key is label-only", "link", link)
+		return ""
+	}
+	return p.stampPerson
+}
+
+// ownerLabelOfLink is the owner label confirmed for a link: the added link's own record, or the enrollment's for the enrollment's own link; "" when none.
+func (m *Manager) ownerLabelOfLink(ctx context.Context, link string) string {
+	if m.o.Store == nil || link == "" {
+		return ""
+	}
+	src, user, err := m.o.Store.LinkOwnerOf(ctx, link)
+	if err != nil {
+		return ""
+	}
+	if src == store.LinkSourceAdded {
+		return user
+	}
+	u, err := m.o.Store.OwnerUser(ctx)
+	if err != nil {
+		return ""
+	}
+	return u
 }

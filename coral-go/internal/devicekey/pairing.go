@@ -190,7 +190,12 @@ func CompletePairing(ctx context.Context, st PairingStore, secret []byte, userCo
 
 // AddPairedKey lists an already-verified browser key as a `pairing` device at mode, after the person at the computer said Allow (#21880): the pairing proof was checked by SecretHold.Check and the Allow is the local Operator's. A key already listed as bootstrap or noproof is promoted to pairing with its mode untouched. With CompletePairing, the only callers of the promotion.
 func AddPairedKey(ctx context.Context, st PairingStore, kid string, pk []byte, label, mode string, now time.Time) error {
-	added, err := st.AddDeviceKey(ctx, store.DeviceKey{KID: kid, PK: pk, Label: label, Mode: mode, Origin: store.DeviceOriginPairing, Kind: store.DeviceKindDevice, Link: store.PairOwner, HubUser: store.PairOwner}, now)
+	return AddPairedKeyFor(ctx, st, kid, pk, label, mode, "", now)
+}
+
+// AddPairedKeyFor is AddPairedKey for a pairing whose held stamp named a person (task #29631): a key made now holds that person's 128-bit id. A key that was already listed keeps what it had: nothing here ever puts a person on an existing key.
+func AddPairedKeyFor(ctx context.Context, st PairingStore, kid string, pk []byte, label, mode, person string, now time.Time) error {
+	added, err := st.AddDeviceKey(ctx, store.DeviceKey{KID: kid, PK: pk, Label: label, Mode: mode, Origin: store.DeviceOriginPairing, Kind: store.DeviceKindDevice, Link: store.PairOwner, HubUser: store.PairOwner, HubPerson: person}, now)
 	if err != nil {
 		return mapStoreErr(err)
 	}

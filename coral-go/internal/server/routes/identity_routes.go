@@ -254,6 +254,7 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/device-keys/certificate":              "send a passkey certificate for a new device",                               // #19669
 	"GET /api/device-keys/list":                      "list the trusted browsers and passkeys for the Hub's owner (display only)", // #19971
 	"GET /api/device-keys/link":                      "read which Hub link this request arrived on (only a Hub-forwarded owner)",  // #20903
+	"GET /api/device-keys/self":                      "read the link and computer a Hub person signs their own name with",         // #29631
 	"PUT /api/cloud/allow-auto-accept":               "change whether Coral Hub may turn on auto-accept",
 	"POST /api/hub-auto-accept":                      "change whether Coral Hub may turn on auto-accept (Coral Hub's owner)",        // #5840
 	"PUT /api/cloud/hub-require-trusted-device":      "change whether this computer accepts Hub actions only from a trusted device", // #21883

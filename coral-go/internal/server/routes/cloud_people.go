@@ -2,6 +2,7 @@ package routes
 
 import (
 	"errors"
+	"github.com/subgentic/coral/internal/httputil"
 	"net/http"
 	"net/url"
 	"sync"
@@ -24,6 +25,9 @@ import (
 //     the stamp's pair, never anything in the body, so a person can name only themselves. A Coral Hub (managed) person is shown by their account email, which they cannot change here (409); the person at this computer can put a name in its place.
 //
 // Names are display only and never logged: nothing here writes one to slog or an audit row.
+
+// PersonIDRequiredCode is the code of 403 person_id_required: a person's own name (and the signed write of it) needs the person's 128-bit id from the connector's stamp (task #29631).
+const PersonIDRequiredCode = "person_id_required"
 
 // managedHubOrigin is Coral Hub, the managed Hub: its people are shown by their account email, never by a typed name.
 const managedHubOrigin = "https://app.coralhub.dev"
@@ -166,7 +170,7 @@ func (h *CloudHandler) People(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"me": board.PersonLocal, "people": out})
 		return
 	}
-	me, err := h.bs.PersonKey(ctx, viewer.LinkID, viewer.HubUser)
+	me, err := h.bs.PersonKey(ctx, viewer.LinkID, viewer.PersonID())
 	if err != nil {
 		errInternalServer(w, "could not read the names")
 		return
@@ -194,8 +198,22 @@ func hasPersonKey(ps []hubPersonView, key string) bool {
 	return false
 }
 
-// selfNameLimiter allows a person five name writes an hour (task #29611), kept in memory by their (link, Hub person) pair: a name that flickers in a chat misleads. A restart forgets it.
-var selfNameLimiter = &nameLimiter{max: 5, window: time.Hour}
+// selfNameLimit allows a person five name writes an hour (task #29611), kept in memory on the handler by their (link, Hub person) pair: a name that flickers in a chat misleads. A restart forgets it.
+func (h *CloudHandler) selfNameLimit() *nameLimiter {
+	h.selfNameMu.Lock()
+	defer h.selfNameMu.Unlock()
+	if h.selfNameLim == nil {
+		h.selfNameLim = &nameLimiter{max: 5, window: time.Hour}
+	}
+	return h.selfNameLim
+}
+
+// resetSelfNameLimit forgets every write (a test's way to start a person's hour again).
+func (h *CloudHandler) resetSelfNameLimit() {
+	h.selfNameMu.Lock()
+	h.selfNameLim = nil
+	h.selfNameMu.Unlock()
+}
 
 type nameLimiter struct {
 	mu     sync.Mutex
@@ -299,6 +317,10 @@ func (h *CloudHandler) writePersonName(w http.ResponseWriter, r *http.Request, l
 	}
 	if setBy == board.NameSetBySelf { // here > self: a name the person at this computer set is theirs to change (task #29611)
 		err = h.bs.SetSelfPersonName(ctx, link, user, name)
+		if errors.Is(err, board.ErrTooManyPeople) {
+			writeError(w, http.StatusConflict, "too_many_people", "This computer already has as many named people as it can hold")
+			return
+		}
 		if errors.Is(err, board.ErrNameSetHere) {
 			writeError(w, http.StatusConflict, "name_set_here", "The person at this computer set your name")
 			return
@@ -342,7 +364,7 @@ func (h *CloudHandler) MyPerson(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	from, kind := linkFrom(l)
-	n, err := h.bs.HubPersonName(r.Context(), v.LinkID, v.HubUser) // task #29611: a Coral Hub person's own name is read too
+	n, err := h.bs.HubPersonName(r.Context(), v.LinkID, v.PersonID()) // task #29611: a Coral Hub person's own name is read too
 	if err != nil {
 		errInternalServer(w, "could not read the name")
 		return
@@ -358,12 +380,16 @@ func (h *CloudHandler) SetMyPersonName(w http.ResponseWriter, r *http.Request) {
 		errForbidden(w, "Only a person who opened Coral through a Coral Hub link can set their name here")
 		return
 	}
+	if v.HubPerson == "" { // task #29631: the person's own name is keyed by their 128-bit id; the 8-hex label is never a stand-in, so a stamp without the id (an old Hub) cannot name anyone
+		writeError(w, http.StatusForbidden, PersonIDRequiredCode, "Your Coral Hub did not say which person you are, so your name can't be set here yet")
+		return
+	}
 	if _, signed := devicekey.RelayedFrom(r.Context()); !signed { // task #29611 (Hub #382390): a person's own name through the Hub always needs a verified device signature, with hub_require_trusted_device off as well as on
 		deviceReply(w, devicekey.ErrDeviceRequired)
 		return
 	}
-	if !selfNameLimiter.allow(v.LinkID+"|"+v.HubUser, time.Now()) {
-		writeError(w, http.StatusTooManyRequests, "too_many", "You changed your name too often. Try again later.")
+	if !h.selfNameLimit().allow(v.LinkID+"|"+v.HubPerson, time.Now()) {
+		httputil.WriteActionLimit(w, 3600, "too_many", "You changed your name too often. Try again later.")
 		return
 	}
 	if !requireJSON(w, r) {
@@ -376,5 +402,5 @@ func (h *CloudHandler) SetMyPersonName(w http.ResponseWriter, r *http.Request) {
 		errBadRequest(w, "name is required")
 		return
 	}
-	h.writePersonName(w, r, v.LinkID, v.HubUser, *body.Name, board.NameSetBySelf)
+	h.writePersonName(w, r, v.LinkID, v.HubPerson, *body.Name, board.NameSetBySelf)
 }

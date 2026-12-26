@@ -64,7 +64,7 @@ type actorExec interface {
 // actorFields says who a request's actor is: the Hub pair the context carries, else local for the Operator at this computer, else no one (ok false).
 func actorFields(ctx context.Context, actor string) (link, user *string, local int, ok bool) {
 	if v, has := ActionViaFrom(ctx); has && v.LinkID != "" {
-		l, u := v.LinkID, v.HubUser
+		l, u := v.LinkID, v.PersonID()
 		return &l, &u, 0, true
 	}
 	if strings.EqualFold(strings.TrimSpace(actor), "Operator") {

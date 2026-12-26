@@ -697,6 +697,7 @@ b POST /api/cloud/pair-browser/allow
 b POST /api/cloud/pair-browser/deny
 b GET /api/device-keys/link
 b GET /api/device-keys/list
+b GET /api/device-keys/self
 b PUT /api/custom-models
 b PUT /api/custom-modes
 b PUT /api/system/identity-actor

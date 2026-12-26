@@ -53,7 +53,7 @@ var ownerFeedIdentityHeaders = []string{
 	HubUserHeader, HubRoleHeader, HubOrgHeader, HubTeamRoleHeader, HubUserIDHeader,
 	HubGuideBoardHeader, HubGuideLabelHeader, HubGuideSinceHeader,
 	HubServiceHeader, HubAskServerHeader, HubAskBoardHeader,
-	HubServerCollabHeader, HubCollabEpochHeader, ActorHeader,
+	HubServerCollabHeader, HubCollabEpochHeader, ActorHeader, PersonHeader,
 }
 
 // OwnerFeedRequest reports whether r carries the connector's mark of the background feed exactly as the connector sets it: HubOwnerFeedHeader once with the value "1", on exactly

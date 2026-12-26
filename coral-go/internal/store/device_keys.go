@@ -83,6 +83,9 @@ type DeviceKey struct {
 	// Link and HubUser are the pair the computer set when it made the row (M1, #20514): the Hub link and the Hub label of the person whose key this is. Both empty is the owner's own key, made at this computer.
 	Link    string
 	HubUser string
+	// HubPerson is the Hub person's versioned 128-bit id on that link (hub-person-v1-<32 hex>, task #29631): "" for a key with none (every key made before it, and an owner key, whose person is the owner pin's). Only a key that
+	// holds one can sign person-self-name-id, and it holds one only from an approving key's or passkey's own row or from a pairing's held stamp; nothing converts a label-only key.
+	HubPerson string
 	// ApprovedBy is the kid of the key (or passkey) whose signed message or certificate made this row; empty for a key made at this computer (M3, #20514).
 	ApprovedBy string
 	// ViaPasskey is the passkey kid whose certificate made this device; such a device acts only on itself (M5).
@@ -123,13 +126,13 @@ func (k DeviceKey) formOK() bool {
 	return k.Kind == DeviceKindDevice || k.Kind == DeviceKindPasskey
 }
 
-const deviceCols = `kid, pk, label, mode, origin, kind, created_at, last_used_at, removed_at, removed_reason, link, hub_user, approved_by, via_passkey, changed_at, raised_by`
+const deviceCols = `kid, pk, label, mode, origin, kind, created_at, last_used_at, removed_at, removed_reason, link, hub_user, hub_person, approved_by, via_passkey, changed_at, raised_by`
 
 func scanDeviceKey(row interface{ Scan(...any) error }) (DeviceKey, error) {
 	var k DeviceKey
 	var used, rem sql.NullInt64
 	var reason sql.NullString
-	if err := row.Scan(&k.KID, &k.PK, &k.Label, &k.Mode, &k.Origin, &k.Kind, &k.CreatedAt, &used, &rem, &reason, &k.Link, &k.HubUser, &k.ApprovedBy, &k.ViaPasskey, &k.ChangedAt, &k.RaisedBy); err != nil {
+	if err := row.Scan(&k.KID, &k.PK, &k.Label, &k.Mode, &k.Origin, &k.Kind, &k.CreatedAt, &used, &rem, &reason, &k.Link, &k.HubUser, &k.HubPerson, &k.ApprovedBy, &k.ViaPasskey, &k.ChangedAt, &k.RaisedBy); err != nil {
 		return DeviceKey{}, err
 	}
 	k.LastUsedAt, k.RemovedAt, k.RemovedReason = used.Int64, rem.Int64, reason.String
@@ -186,7 +189,7 @@ func (s *SessionStore) AddDeviceKey(ctx context.Context, k DeviceKey, now time.T
 	if active >= max {
 		return false, ErrKeyLimit
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO device_keys (`+deviceCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, '')`, k.KID, k.PK, k.Label, k.Mode, k.Origin, k.Kind, now.Unix(), k.Link, k.HubUser, k.ApprovedBy, k.ViaPasskey, now.Unix()); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO device_keys (`+deviceCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, '')`, k.KID, k.PK, k.Label, k.Mode, k.Origin, k.Kind, now.Unix(), k.Link, k.HubUser, k.HubPerson, k.ApprovedBy, k.ViaPasskey, now.Unix()); err != nil {
 		return false, err
 	}
 	return true, tx.Commit()
@@ -538,3 +541,44 @@ func (s *SessionStore) RecordRelayNonce(ctx context.Context, nonce, senderSigFP 
 	pool := "relay:"
 	return s.recordNonce(ctx, nonce, pool+senderSigFP, pool, RelayNonceSenderShare, RelayNoncePoolShare, now, window)
 }
+
+// OwnerPersonOf is the person id pinned for the owner of link whose confirmed label is hubUser, "" when none was pinned or the pinned row was made for another label (a pin whose label changed is no pin).
+func (s *SessionStore) OwnerPersonOf(ctx context.Context, link, hubUser string) (string, error) {
+	var p string
+	err := s.db.QueryRowContext(ctx, `SELECT hub_person FROM owner_person_pin WHERE link = ? AND hub_user = ?`, link, hubUser).Scan(&p)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return p, err
+}
+
+// PinOwnerPerson pins person as the owner's on link, once: a row that is there is never replaced or changed (the same person again is a success with no write, any other person is ErrOwnerPersonPinned). One
+// transaction, so two answers at once pin one person and the second sees it. The caller has already checked that hubUser is the link's confirmed owner label and the stamp's.
+func (s *SessionStore) PinOwnerPerson(ctx context.Context, link, hubUser, person string, now time.Time) (pinned bool, err error) {
+	if link == "" || hubUser == "" || person == "" {
+		return false, ErrOwnerPersonPinned
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // a committed transaction ignores it
+	res, err := tx.ExecContext(ctx, `INSERT INTO owner_person_pin (link, hub_user, hub_person, pinned_at) VALUES (?, ?, ?, ?) ON CONFLICT (link) DO NOTHING`, link, hubUser, person, now.Unix())
+	if err != nil {
+		return false, err
+	}
+	if n, _ := res.RowsAffected(); n == 1 {
+		return true, tx.Commit()
+	}
+	var have, haveUser string
+	if err := tx.QueryRowContext(ctx, `SELECT hub_person, hub_user FROM owner_person_pin WHERE link = ?`, link).Scan(&have, &haveUser); err != nil {
+		return false, err
+	}
+	if have == person && haveUser == hubUser {
+		return false, tx.Commit()
+	}
+	return false, ErrOwnerPersonPinned
+}
+
+// ErrOwnerPersonPinned is a pin that is there for another person or another label: never overwritten.
+var ErrOwnerPersonPinned = errors.New("store: the owner's person is already pinned")
