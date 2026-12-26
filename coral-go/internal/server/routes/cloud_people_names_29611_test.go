@@ -18,21 +18,14 @@ import (
 // Task #29611 part B (Hub #382364): a Coral Hub person names themselves; here beats self; the name rules, the stamp pair and the rate limit.
 
 const (
-	nameUserA = "hub-user-00000a0a"
-	nameUserB = "hub-user-00000b0b"
+	nameUserA = "hub-person-v1-00000000000000000000000000000a0a"
+	nameUserB = "hub-person-v1-00000000000000000000000000000b0b"
 )
-
-func freshLimiter(t *testing.T) {
-	t.Helper()
-	old := selfNameLimiter
-	selfNameLimiter = &nameLimiter{max: 5, window: time.Hour}
-	t.Cleanup(func() { selfNameLimiter = old })
-}
 
 func putMe(link, user, name string) *http.Request {
 	b, _ := json.Marshal(map[string]string{"name": name})
 	r := peopleStamped(tunneledHub(httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(string(b)))), link, user)
-	return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfName, Method: "PUT", Path: "/api/people/me/name"})) // the guard verified a signature (the server test proves the guard)
+	return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfNameID, Method: "PUT", Path: "/api/people/me/name"})) // the guard verified a signature (the server test proves the guard)
 }
 
 func putMeUnsigned(link, user, name string) *http.Request {
@@ -45,7 +38,6 @@ func getMe(link, user string) *http.Request {
 }
 
 func TestAnUnsignedHubPutOfAPersonsNameIsRefusedBeforeAnythingIsRead(t *testing.T) {
-	freshLimiter(t)
 	p := newPeopleRig(t)
 	for i := 0; i < 7; i++ { // the refusals do not use up the person's five writes
 		code, out := p.do(t, putMeUnsigned(managedLink, nameUserA, "Dana"))
@@ -63,14 +55,13 @@ func TestAnUnsignedHubPutOfAPersonsNameIsRefusedBeforeAnythingIsRead(t *testing.
 }
 
 func TestACoralHubPersonNamesThemselvesAndOnlyThemselves(t *testing.T) {
-	freshLimiter(t)
 	p := newPeopleRig(t)
 	code, out := p.do(t, putMe(managedLink, nameUserA, "  Dana   Kim "))
 	require.Equal(t, http.StatusOK, code, out)
 	require.Equal(t, "Dana Kim", out["name"])
 	// the other person on the same Hub is untouched, and a body that names a key or a pair changes nothing
 	b := peopleStamped(tunneledHub(httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":"Eli Park","key":"x","link_id":"`+managedLink+`","hub_user":"`+nameUserA+`"}`))), managedLink, nameUserB)
-	b = b.WithContext(devicekey.WithRelayed(b.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfName, Method: "PUT", Path: "/api/people/me/name"}))
+	b = b.WithContext(devicekey.WithRelayed(b.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfNameID, Method: "PUT", Path: "/api/people/me/name"}))
 	code, out = p.do(t, b)
 	require.Equal(t, http.StatusOK, code, out)
 	n, _ := p.bs.HubPersonName(context.Background(), managedLink, nameUserA)
@@ -112,7 +103,6 @@ func rowByKey(t *testing.T, out map[string]any, key string) map[string]any {
 }
 
 func TestTheNameSetAtThisComputerBeatsTheOneAPersonTypes(t *testing.T) {
-	freshLimiter(t)
 	p := newPeopleRig(t)
 	ctx := context.Background()
 	code, _ := p.do(t, putMe(managedLink, nameUserA, "Dana"))
@@ -144,7 +134,6 @@ func mustName(t *testing.T, p *peopleRig, link, user string) string {
 }
 
 func TestASelfNameWriteNeedsAWholeStampAndIsLimited(t *testing.T) {
-	freshLimiter(t)
 	p := newPeopleRig(t)
 	// no person behind the stamp: never a link-wide row
 	code, _ := p.do(t, putMe(managedLink, "", "Dana"))
@@ -178,10 +167,9 @@ func TestASelfNameWriteNeedsAWholeStampAndIsLimited(t *testing.T) {
 }
 
 func TestTheNameRulesAndNoOracleOnTheOtherPersonsName(t *testing.T) {
-	freshLimiter(t)
 	p := newPeopleRig(t)
 	for _, n := range []string{"dana@example.com", "foo.com", "http://x", "Admin", "Owner", "Operator"} {
-		freshLimiter(t) // a refused name counts toward the five writes an hour
+		p.h.resetSelfNameLimit() // a refused name counts toward the five writes an hour
 		code, out := p.do(t, putMe(managedLink, nameUserA, n))
 		require.Equal(t, http.StatusBadRequest, code, n)
 		require.Equal(t, "bad_name", out["code"], n)

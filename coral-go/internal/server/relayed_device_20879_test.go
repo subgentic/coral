@@ -31,6 +31,10 @@ import (
 const (
 	relayPerson = "hub-user-aaaa1111" // the Hub person a bound key belongs to
 	relayOwner  = "hub-user-bbbb2222" // the owner label pinned on the link
+
+	relayPersonID      = "hub-person-v1-00112233445566778899aabbccddeeff" // the 128-bit id of the person a v4 key belongs to (task #29631)
+	relayOtherPersonID = "hub-person-v1-ffeeddccbbaa99887766554433221100" // another account on the same link and with the same short label
+	relayOwnerPersonID = "hub-person-v1-a0a1a2a3a4a5a6a7a8a9aaabacadaeaf" // the owner's
 )
 
 type relayRig struct {
@@ -40,6 +44,10 @@ type relayRig struct {
 	ownK         string
 	bound        *ecdsa.PrivateKey
 	bndK         string
+	boundP       *ecdsa.PrivateKey // a key bound to relayPerson and holding relayPersonID (task #29631)
+	bndPK        string
+	ownerP       *ecdsa.PrivateKey // a new owner key holding relayOwnerPersonID, whose person is pinned for the link
+	ownPK        string
 	n            int
 	sendOverride string // when set, the verb the next request is sent with (what was signed stays q.method)
 }
@@ -63,7 +71,23 @@ func newRelayRig(t *testing.T) *relayRig {
 	g := &relayRig{t: t, d: d}
 	g.owner, g.ownK = g.addKey(store.PairOwner, store.PairOwner)
 	g.bound, g.bndK = g.addKey(testLinkID, relayPerson)
+	g.boundP, g.bndPK = g.addKeyPerson(testLinkID, relayPerson, relayPersonID)
+	g.ownerP, g.ownPK = g.addKeyPerson(store.PairOwner, store.PairOwner, relayOwnerPersonID)
+	_, err = ss.PinOwnerPerson(context.Background(), testLinkID, relayOwner, relayOwnerPersonID, time.Now())
+	require.NoError(t, err)
 	return g
+}
+
+// addKeyPerson is addKey for a key that holds a Hub person's 128-bit id.
+func (g *relayRig) addKeyPerson(link, user, person string) (*ecdsa.PrivateKey, string) {
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(g.t, err)
+	e, _ := priv.ECDH()
+	raw := e.PublicKey().Bytes()
+	kid := rb64.EncodeToString(sha(raw))
+	_, err = g.d.ss.AddDeviceKey(context.Background(), store.DeviceKey{KID: kid, PK: raw, Label: "Phone", Mode: "launch", Origin: store.DeviceOriginPairing, Kind: store.DeviceKindDevice, Link: link, HubUser: user, HubPerson: person}, time.Now().Add(-time.Hour))
+	require.NoError(g.t, err)
+	return priv, kid
 }
 
 func (g *relayRig) addKey(link, user string) (*ecdsa.PrivateKey, string) {
@@ -98,6 +122,9 @@ type relayReq struct {
 	ctype    string   // Content-Type to send, when not JSON
 	afterEOF string   // bytes the wire serves to anyone who reads on after the signed body's end (a body changed after the hash was taken)
 	hashRaw  []string // the Coral-Device-Body-Sha256 values to send as they are (instead of the hash of the signed body)
+	person   string   // the person id the stamp carries (task #29631); for a v4 kind "" means relayPersonID
+	noPerson bool     // send no person stamp at all (an old Hub)
+	signPer  string   // the hub_person in the signed text; "" means person
 }
 
 func (g *relayRig) signed(q relayReq) *httptest.ResponseRecorder {
@@ -126,11 +153,20 @@ func (g *relayRig) signed(q relayReq) *httptest.ResponseRecorder {
 	if q.signed == nil {
 		q.signed = &q.body
 	}
+	if q.person == "" && !q.noPerson {
+		q.person = relayPersonID
+	}
+	if q.signPer == "" {
+		q.signPer = q.person
+	}
 	signTarget := q.target
 	if q.signTgt != "" {
 		signTarget = q.signTgt
 	}
 	m := devicekey.Relayed{Kind: q.kind, KID: q.kid, Computer: q.comp, Ts: q.ts.Unix(), Nonce: q.nonce, Link: q.link, HubUser: q.signAs, Method: q.method, Path: signTarget, BodySHA256: devicekey.BodySHA256([]byte(*q.signed))}
+	if devicekey.V4(q.kind) {
+		m.HubPerson = q.signPer
+	}
 	canon, err := m.Canonical()
 	require.NoError(g.t, err)
 	input := devicekey.RelayedSigningInput(q.kind, canon)
@@ -159,6 +195,9 @@ func (g *relayRig) send(q relayReq, sig string) *httptest.ResponseRecorder {
 		tunnel.DeviceKeyHeader: q.kid, tunnel.DeviceSigHeader: sig, tunnel.DeviceTsHeader: fmt.Sprint(q.ts.Unix()), tunnel.DeviceNonceHeader: q.nonce}
 	if q.ctype != "" {
 		h["Content-Type"] = q.ctype
+	}
+	if q.person != "" {
+		h[tunnel.PersonHeader] = q.person
 	}
 	if q.stream || len(q.hashRaw) > 0 {
 		return g.sendWithHash(q, h)
@@ -194,7 +233,7 @@ func bodyFor(k devicekey.Kind, method, kid string) string {
 	if k == devicekey.GrantMember && method == "POST" {
 		return fmt.Sprintf(`{"signature":{"kid":%q}}`, kid)
 	}
-	if k == devicekey.PersonSelfName {
+	if k == devicekey.PersonSelfNameID {
 		return `{"name":"Dana Kim"}`
 	}
 	return ""
@@ -215,7 +254,10 @@ func TestARelayedSignedRequestIsCheckedOnEveryRouteOfEveryKind(t *testing.T) {
 			}
 			// A new signer every third route: this computer's budget of failed checks is per signer (30 a minute), and each route here fails nine times on purpose (a computer lists at most ten keys).
 			if n%3 == 1 {
-				priv, kid = g.addKey(testLinkID, relayPerson)
+				if kid != "" { // a computer lists at most ten keys: the one before is done
+					require.NoError(t, store.NewSessionStore(g.d.r.db).RemoveDeviceKey(context.Background(), kid, store.DeviceRemoved, time.Now()))
+				}
+				priv, kid = g.addKeyPerson(testLinkID, relayPerson, relayPersonID) // holding the person's 128-bit id, which a v4 kind needs (task #29631); the other kinds do not look at it
 			}
 			actor := relayPerson
 			base := relayReq{kind: k, method: rt.Method, target: target, body: bodyFor(k, rt.Method, kid), priv: priv, kid: kid, actor: actor}

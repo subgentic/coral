@@ -85,7 +85,7 @@ func (h *SessionsHandler) inputFrame(ctx context.Context, id int64, person, kind
 	if person != "" {
 		link, user := board.PersonLocal, ""
 		if v, ok := board.ActionViaFrom(ctx); ok && v.LinkID != "" {
-			link, user = v.LinkID, v.HubUser
+			link, user = v.LinkID, v.PersonID()
 		}
 		if p, ok := h.personShownOfPair(ctx, link, user); ok {
 			p.put(frame)

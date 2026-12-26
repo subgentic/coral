@@ -66,11 +66,12 @@ func LinkStamp(known func(ctx context.Context, linkID string) bool, fn AllowFunc
 			if !TunneledAuthentic(r) {
 				r.Header.Del(tunnel.LinkHeader)
 				r.Header.Del(tunnel.ActorHeader)
+				r.Header.Del(tunnel.PersonHeader)
 				next.ServeHTTP(w, r)
 				return
 			}
 			// More than one value is a stamp the connector never makes.
-			if len(r.Header.Values(tunnel.LinkHeader)) != 1 || len(r.Header.Values(tunnel.ActorHeader)) > 1 ||
+			if len(r.Header.Values(tunnel.LinkHeader)) != 1 || len(r.Header.Values(tunnel.ActorHeader)) > 1 || len(r.Header.Values(tunnel.PersonHeader)) > 1 ||
 				!tunnel.ValidLinkID(id) || known == nil || !known(r.Context(), id) {
 				refuseLink(w)
 				return
@@ -79,6 +80,9 @@ func LinkStamp(known func(ctx context.Context, linkID string) bool, fn AllowFunc
 				actor = ""
 			}
 			v := Via{LinkID: id, HubUser: actor}
+			if p := r.Header.Get(tunnel.PersonHeader); actor != "" && tunnel.ValidHubPerson(p) { // beside a good label only, a known version only (task #29631)
+				v.HubPerson = p
+			}
 			if !allow(fn, r.Context(), v, r.Method, r.URL.EscapedPath()) {
 				refuseLink(w)
 				return

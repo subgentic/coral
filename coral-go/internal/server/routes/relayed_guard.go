@@ -131,6 +131,10 @@ func relayedGuard(verifier func() *devicekey.Verifier, ownerLabel func(context.C
 				next.ServeHTTP(w, r)
 				return
 			}
+			if devicekey.V4(kind) && via.HubPerson == "" { // a person's own name needs the person's 128-bit id from the stamp: the 8-hex label is never a stand-in (task #29631)
+				writeError(w, http.StatusForbidden, PersonIDRequiredCode, "Your Coral Hub did not say which person you are, so your name can't be set here yet")
+				return
+			}
 			any, whole := relayedHeaders(r)
 			now := time.Now()
 			required := relayedRequired[kind] || on // the local switch: every listed kind is required (#21883)
@@ -192,7 +196,7 @@ func relayedGuard(verifier func() *devicekey.Verifier, ownerLabel func(context.C
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
-			m, err := v.HandleRelayedRequest(r.Context(), devicekey.RelayedRequest{Link: via.LinkID, HubUser: via.HubUser, Method: r.Method, Target: target,
+			m, err := v.HandleRelayedRequest(r.Context(), devicekey.RelayedRequest{Link: via.LinkID, HubUser: via.HubUser, HubPerson: via.HubPerson, Method: r.Method, Target: target,
 				KID: kid, Sig: r.Header.Get(tunnel.DeviceSigHeader), Ts: r.Header.Get(tunnel.DeviceTsHeader), Nonce: r.Header.Get(tunnel.DeviceNonceHeader), Cert: certHeader, Revoke: r.Header.Get(tunnel.DeviceRevokeHeader), Body: body, RequireTrusted: on}, pin, now)
 			if err != nil {
 				refuse(key, err)

@@ -117,8 +117,8 @@ func (s *Store) insertMessage(ctx context.Context, project, subscriberID, conten
 	var viaLink, viaUser *string // the Hub link and person behind a tunneled post, from the context's stamp (#20387)
 	if v, ok := ActionViaFrom(ctx); ok && v.LinkID != "" {
 		viaLink = &v.LinkID
-		if v.HubUser != "" {
-			viaUser = &v.HubUser
+		if id := v.PersonID(); id != "" { // the person's 128-bit id when the stamp has one (task #29631), else the label
+			viaUser = &id
 		}
 	}
 	result, err := s.execEnsuringBoard(ctx, project,

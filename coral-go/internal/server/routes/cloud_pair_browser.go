@@ -147,7 +147,11 @@ func (h *CloudHandler) DeviceKeyPair(w http.ResponseWriter, r *http.Request) {
 		pairRefused(w)
 		return
 	}
-	res, err := m.AnswerPairBrowser(arrivalLink(r), req.UserCode, req.Label, devicekey.PairingAnswer{V: 1, KID: req.KID, MAC: req.MAC, PK: req.PK, AnchorPK: req.AnchorPK, AnchorCred: req.AnchorCred})
+	var stamp cloud.PairStamp // the connector's own stamp of the person who answered (task #29631), never the body
+	if v, ok := cloud.ViaFrom(r.Context()); ok {
+		stamp = cloud.PairStamp{Label: v.HubUser, Person: v.HubPerson}
+	}
+	res, err := m.AnswerPairBrowserStamped(arrivalLink(r), req.UserCode, req.Label, devicekey.PairingAnswer{V: 1, KID: req.KID, MAC: req.MAC, PK: req.PK, AnchorPK: req.AnchorPK, AnchorCred: req.AnchorCred}, stamp)
 	if err != nil {
 		deviceMsgLimiter.failed("pair", time.Now())
 		pairRefused(w)

@@ -21,7 +21,11 @@ import (
 // Device signing step 4(b) (#20513, coral-hub #260094): every relayed kind that carries a body signs the SHA-256 of the exact body bytes, and the computer checks it. The four step-2 actions stay byte for byte.
 
 func (f fx) relayed(k devicekey.Kind, body string) devicekey.Relayed {
-	return devicekey.Relayed{Kind: k, KID: f.signerKID, Computer: f.computer, Ts: 1800000000, Nonce: f.nonce, Link: "lnk_1", HubUser: "hub-user-0a1b2c3d", Method: "POST", Path: "/api/x", BodySHA256: devicekey.BodySHA256([]byte(body))}
+	m := devicekey.Relayed{Kind: k, KID: f.signerKID, Computer: f.computer, Ts: 1800000000, Nonce: f.nonce, Link: "lnk_1", HubUser: "hub-user-0a1b2c3d", Method: "POST", Path: "/api/x", BodySHA256: devicekey.BodySHA256([]byte(body))}
+	if devicekey.V4(k) {
+		m.HubPerson = "hub-person-v1-0123456789abcdef0123456789abcdef" // a v4 text names the person's 128-bit id (task #29631)
+	}
+	return m
 }
 
 func TestBodySHA256IsLowerCaseHexOfTheExactBytes(t *testing.T) {

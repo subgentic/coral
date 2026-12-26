@@ -66,8 +66,19 @@ func newPeopleRig(t *testing.T) *peopleRig {
 // peopleStamped is a request the connector stamped for (link, hub user).
 func peopleStamped(r *http.Request, link, user string) *http.Request {
 	r.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
-	return r.WithContext(board.WithActionVia(r.Context(), board.ActionVia{LinkID: link, HubUser: user}))
+	v := board.ActionVia{LinkID: link, HubUser: user}
+	if strings.HasPrefix(user, board.HubPersonPrefix) { // a person named by their 128-bit id (task #29631): the stamp carries the id beside a short label that is the same for everyone here
+		v = board.ActionVia{LinkID: link, HubUser: "hub-user-0000face", HubPerson: user}
+	}
+	return r.WithContext(board.WithActionVia(r.Context(), v))
 }
+
+// Hub person ids of three accounts that share one short label (task #29631).
+const (
+	pidA = "hub-person-v1-0000000000000000000000000000000a"
+	pidB = "hub-person-v1-0000000000000000000000000000000b"
+	pidC = "hub-person-v1-0000000000000000000000000000000c"
+)
 
 func (p *peopleRig) do(t *testing.T, r *http.Request) (int, map[string]any) {
 	t.Helper()
@@ -82,11 +93,10 @@ func (p *peopleRig) do(t *testing.T, r *http.Request) (int, map[string]any) {
 }
 
 func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
-	freshLimiter(t)
 	p := newPeopleRig(t)
 	signedPut := func(r *http.Request, link, user string) *http.Request { // the guard verified the person-self-name signature (task #29611)
 		r = peopleStamped(r, link, user)
-		return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfName, Method: "PUT", Path: "/api/people/me/name"}))
+		return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfNameID, Method: "PUT", Path: "/api/people/me/name"}))
 	}
 	put := func(name string) *http.Request {
 		return httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
@@ -97,39 +107,39 @@ func TestHubPersonNamesOnlyThemselvesOnAStampedRequest(t *testing.T) {
 	require.Equal(t, http.StatusForbidden, code)
 	forged := put("Dana")
 	forged.Header.Set(tunnel.ViaHeader, "not-the-secret")
-	forged = forged.WithContext(board.WithActionVia(forged.Context(), board.ActionVia{LinkID: selfLink, HubUser: "hub-user-0000000a"}))
+	forged = forged.WithContext(board.WithActionVia(forged.Context(), board.ActionVia{LinkID: selfLink, HubUser: pidA}))
 	code, _ = p.do(t, forged)
 	require.Equal(t, http.StatusForbidden, code)
 	half := put("Dana")
 	half.Header.Set(tunnel.ViaHeader, cloud.ViaSecret())
 	code, _ = p.do(t, half)
 	require.Equal(t, http.StatusForbidden, code)
-	code, _ = p.do(t, peopleStamped(put("Dana"), "lnk-0000dead", "hub-user-0000000a")) // a link that is not here
+	code, _ = p.do(t, peopleStamped(put("Dana"), "lnk-0000dead", pidA)) // a link that is not here
 	require.Equal(t, http.StatusForbidden, code)
 
 	// Stamped: the row is the stamp's pair.
-	code, out := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people/me", nil), selfLink, "hub-user-0000000a"))
+	code, out := p.do(t, peopleStamped(httptest.NewRequest(http.MethodGet, "/api/people/me", nil), selfLink, pidA))
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, "", out["name"], "no name yet: the dashboard asks for one")
 	require.Equal(t, "Acme Hub", out["from"])
-	code, out = p.do(t, signedPut(put("  Dana   Kim "), selfLink, "hub-user-0000000a"))
+	code, out = p.do(t, signedPut(put("  Dana   Kim "), selfLink, pidA))
 	require.Equal(t, http.StatusOK, code)
 	require.Equal(t, "Dana Kim", out["name"])
-	n, _ := p.bs.HubPersonName(context.Background(), selfLink, "hub-user-0000000a")
+	n, _ := p.bs.HubPersonName(context.Background(), selfLink, pidA)
 	require.Equal(t, "Dana Kim", n)
-	n, _ = p.bs.HubPersonName(context.Background(), selfLink, "hub-user-0000000b")
+	n, _ = p.bs.HubPersonName(context.Background(), selfLink, pidB)
 	require.Equal(t, "", n, "another person on the same link is untouched")
 
 	// The rules, and no way to clear or pose.
 	for _, bad := range []string{"", "Operator", "<img src=x>", strings.Repeat("x", 41), "Dana\u202e", "a\nb"} {
-		freshLimiter(t) // a refused name counts toward the five writes an hour, so each try starts fresh
-		code, out = p.do(t, signedPut(put(bad), selfLink, "hub-user-0000000a"))
+		p.h.resetSelfNameLimit() // a refused name counts toward the five writes an hour, so each try starts fresh
+		code, out = p.do(t, signedPut(put(bad), selfLink, pidA))
 		require.Equal(t, http.StatusBadRequest, code, "%q", bad)
 		require.Equal(t, "bad_name", out["code"])
 	}
 
 	// A Coral Hub (managed) person names themselves too (task #29611); the name is the person's, never an email.
-	code, out = p.do(t, signedPut(put("Dana"), managedLink, "hub-user-0000000c"))
+	code, out = p.do(t, signedPut(put("Dana"), managedLink, pidC))
 	require.Equal(t, http.StatusOK, code, out)
 }
 
@@ -267,14 +277,14 @@ func peopleJSON(s string) string { b, _ := json.Marshal(s); return string(b) }
 // and neither carries a typed name (shown by email), so a viewer can tell them apart without any personal data leaving this computer.
 func TestTwoHubPeopleOnOneLinkEachReadTheirOwnKeyAndName(t *testing.T) {
 	p := newPeopleRig(t)
-	const dana, lee = "hub-user-0000000a", "hub-user-0000000b"
+	const dana, lee = pidA, pidB
 	put := func(name string) *http.Request {
 		return httptest.NewRequest(http.MethodPut, "/api/people/me/name", strings.NewReader(`{"name":`+peopleJSON(name)+`}`))
 	}
 	get := func(path string) *http.Request { return httptest.NewRequest(http.MethodGet, path, nil) }
 	signedPut := func(r *http.Request, link, user string) *http.Request {
 		r = peopleStamped(r, link, user)
-		return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfName, Method: "PUT", Path: "/api/people/me/name"}))
+		return r.WithContext(devicekey.WithRelayed(r.Context(), devicekey.Relayed{Kind: devicekey.PersonSelfNameID, Method: "PUT", Path: "/api/people/me/name"}))
 	}
 	code, _ := p.do(t, signedPut(put("Dana Kim"), selfLink, dana))
 	require.Equal(t, http.StatusOK, code)

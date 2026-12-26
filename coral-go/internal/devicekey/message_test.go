@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -243,7 +244,11 @@ func TestVectorsFile(t *testing.T) {
 	for _, k := range devicekey.RelayedKinds {
 		c, err := f.relayed(k, relayedVectorBody).Canonical()
 		require.NoError(t, err)
-		want = append(want, vector{Name: "v3 " + string(k), Action: string(k), Version: 3, Body: string(c), RequestBody: relayedVectorBody, BodySHA256: devicekey.BodySHA256([]byte(relayedVectorBody)),
+		ver := 3
+		if devicekey.V4(k) {
+			ver = 4
+		}
+		want = append(want, vector{Name: fmt.Sprintf("v%d %s", ver, k), Action: string(k), Version: ver, Body: string(c), RequestBody: relayedVectorBody, BodySHA256: devicekey.BodySHA256([]byte(relayedVectorBody)),
 			SigningInputHex: hex.EncodeToString(devicekey.RelayedSigningInput(k, c))})
 	}
 	hubStyle := f.relayed(devicekey.SendToAgent, relayedVectorBody)
@@ -252,15 +257,15 @@ func TestVectorsFile(t *testing.T) {
 	require.NoError(t, err)
 	want = append(want, vector{Name: "v3 send-to-agent as the Hub sends it (stripped path, query as sent)", Action: "send-to-agent", Version: 3, Body: string(hc), RequestBody: relayedVectorBody, BodySHA256: devicekey.BodySHA256([]byte(relayedVectorBody)),
 		SigningInputHex: hex.EncodeToString(devicekey.RelayedSigningInput(devicekey.SendToAgent, hc))})
-	// task #29611 (Hub #382410): a Coral Hub person's own name, as the Hub sends it: PUT /api/people/me/name and the exact JSON body
+	// task #29631 (Hub #382644, v4): a Coral Hub person's own name signed with their 128-bit id, as the Hub sends it: PUT /api/people/me/name and the exact JSON body
 	const selfNameBody = `{"name":"Dana Kim"}`
 	require.NotContains(t, selfNameBody, "\n", "the exact UTF-8 bytes, no trailing newline")
-	selfName := f.relayed(devicekey.PersonSelfName, selfNameBody)
+	selfName := f.relayed(devicekey.PersonSelfNameID, selfNameBody)
 	selfName.Method, selfName.Path = "PUT", "/api/people/me/name"
 	sc, err := selfName.Canonical()
 	require.NoError(t, err)
-	want = append(want, vector{Name: "v3 person-self-name as the Hub sends it (PUT /api/people/me/name)", Action: "person-self-name", Version: 3, Body: string(sc), RequestBody: selfNameBody, BodySHA256: devicekey.BodySHA256([]byte(selfNameBody)),
-		SigningInputHex: hex.EncodeToString(devicekey.RelayedSigningInput(devicekey.PersonSelfName, sc))})
+	want = append(want, vector{Name: "v4 person-self-name-id as the Hub sends it (PUT /api/people/me/name)", Action: "person-self-name-id", Version: 4, Body: string(sc), RequestBody: selfNameBody, BodySHA256: devicekey.BodySHA256([]byte(selfNameBody)),
+		SigningInputHex: hex.EncodeToString(devicekey.RelayedSigningInput(devicekey.PersonSelfNameID, sc))})
 	v3good, _ := f.relayed(devicekey.SendToAgent, relayedVectorBody).Canonical()
 	want = append(want,
 		vector{Name: "v3 refused: body is not the signed one", Action: "send-to-agent", Version: 3, Body: string(v3good), RequestBody: strings.Replace(relayedVectorBody, "run the tests", "run the tests ", 1), BodySHA256: devicekey.BodySHA256([]byte(relayedVectorBody)), Mismatch: true},
@@ -273,7 +278,7 @@ func TestVectorsFile(t *testing.T) {
 		Keys    map[string]string `json:"keys"`
 		Vectors []vector          `json:"vectors"`
 	}{
-		Note:    "Device keys step 2 (coral-hub wire format draft 7, section 10). Signing input = \"coral-hub/device-keys/2/\" + action + 0x00 + body. Version 3 (step 4(b), relayed kinds with a body): signing input = \"coral-hub/device-keys/3/\" + kind + 0x00 + body, the body's keys being kid, computer, ts, nonce, link, hub_user, method, path (the request URI exactly as the computer received it), body_sha256 (lower-case hex SHA-256 of the exact received body, request_body here; a kind with no body signs the empty-body hash); the link is the one the message arrived on and the pair of its signer; the five-minute window; the computer refuses a request body whose hash is not the signed one (body_hash). Keys: P-256 points from fixed scalars (byte i = seed+i, first byte & 0x7f), computer = base64url SHA-256 of the 32 X25519 public bytes of the private key \"0123456789abcdef0123456789abcdef\".",
+		Note:    "Device keys step 2 (coral-hub wire format draft 7, section 10). Signing input = \"coral-hub/device-keys/2/\" + action + 0x00 + body. Version 3 (step 4(b), relayed kinds with a body): signing input = \"coral-hub/device-keys/3/\" + kind + 0x00 + body, the body's keys being kid, computer, ts, nonce, link, hub_user, method, path (the request URI exactly as the computer received it), body_sha256 (lower-case hex SHA-256 of the exact received body, request_body here; a kind with no body signs the empty-body hash); the link is the one the message arrived on and the pair of its signer; Version 4 (person-self-name-id, task #29631): signing input = \"coral-hub/device-keys/4/\" + kind + 0x00 + body, the keys being kid, computer, ts, nonce, link, hub_person (hub-person-v1- and 32 lower-case hex), hub_user, method, path, body_sha256; the five-minute window; the computer refuses a request body whose hash is not the signed one (body_hash). Keys: P-256 points from fixed scalars (byte i = seed+i, first byte & 0x7f), computer = base64url SHA-256 of the 32 X25519 public bytes of the private key \"0123456789abcdef0123456789abcdef\".",
 		Keys:    map[string]string{"signer_pk": f.signerPK, "signer_kid": f.signerKID, "target_pk": f.targetPK, "target_kid": f.targetKID, "passkey_pk": f.passkeyPK, "computer": f.computer, "nonce": f.nonce},
 		Vectors: want,
 	}
@@ -288,7 +293,7 @@ func TestVectorsFile(t *testing.T) {
 	assert.Equal(t, string(out)+"\n", string(have), "regenerate with DEVICEKEY_VECTORS_UPDATE=1 only when the format is meant to change")
 	// every refused vector is refused, every other one parses
 	for _, v := range want {
-		if v.Version == 3 {
+		if v.Version >= 3 {
 			m, err := devicekey.ParseRelayed(devicekey.Kind(v.Action), []byte(v.Body))
 			if v.Refused {
 				assert.ErrorIs(t, err, devicekey.ErrBadForm, v.Name)

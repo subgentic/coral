@@ -16,6 +16,7 @@ import (
 var columnMigrations = []struct {
 	table, column, definition string
 }{
+	{"device_keys", "hub_person", "TEXT NOT NULL DEFAULT ''"},    // task #29631: the Hub person's 128-bit id a key belongs to; '' is a key with none (never backfilled, never converted)
 	{"device_keys", "approved_by", "TEXT NOT NULL DEFAULT ''"},   // #20515 M3: the kid of the signer or passkey that made the key; '' is a key made at this computer
 	{"device_keys", "via_passkey", "TEXT NOT NULL DEFAULT ''"},   // #20515 M5: the passkey whose certificate made the device; it acts only on itself
 	{"device_keys", "raised_by", "TEXT NOT NULL DEFAULT ''"},     // #20515 M4: the kid of the signer that last raised the key (PairOwner for a raise at this computer), for the owner's notice

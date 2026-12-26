@@ -98,6 +98,26 @@ func (h *CloudHandler) TunnelLink(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
+// TunnelSelf: GET /api/device-keys/self (task #29631, Hub #382644): the link this request arrived on, this computer's own key id, and whether the connector's stamp carried the person's 128-bit id (person). It is for any Hub
+// person at Interact, so the person who signs their own name has the two values a signed text names. It returns no label, no person id, no key and nothing of anyone else; a call that did not come through a Hub is 404.
+func (h *CloudHandler) TunnelSelf(w http.ResponseWriter, r *http.Request) {
+	v, ok := cloud.ViaFrom(r.Context())
+	if !cloud.TunneledAuthentic(r) || !ok || !tunnel.ValidLinkID(v.LinkID) || r.URL.RawQuery != "" {
+		errNotFound(w, "no link: this request did not come through a Hub")
+		return
+	}
+	out := struct {
+		Link     string `json:"link"`
+		Computer string `json:"computer,omitempty"`
+		Person   bool   `json:"person"`
+	}{Link: v.LinkID, Person: v.HubPerson != ""}
+	if m := h.manager(); m != nil {
+		out.Computer = m.ComputerID()
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
+}
+
 // sprintfClock is the notice for a clock behind the last accepted device message: it says what the clock was compared with and how to fix it.
 func sprintfClock(mark time.Time) string {
 	return "This computer's clock is behind the last time it accepted a device message (" + mark.Local().Format("2006-01-02 15:04") + "). Set the clock right. If the clock is right and the old time was wrong, run: coral cloud devices clear-clock"

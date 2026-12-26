@@ -88,6 +88,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if vs := r.Header.Values(tunnel.HubUserHeader); len(vs) == 1 {
 		r = r.WithContext(tunnel.WithHubUser(r.Context(), vs[0]))
 	}
+	// The person's versioned 128-bit id (task #29631) goes the same way, as Header.HubPerson; a value of an unknown version or form is dropped here and again by the connector.
+	if vs := r.Header.Values(tunnel.PersonHeader); len(vs) == 1 {
+		r = r.WithContext(tunnel.WithHubPerson(r.Context(), vs[0]))
+	}
 	id := chi.URLParam(r, "server")
 	rawPath, ok := upstreamPath(r)
 	if id == "" || !ok {

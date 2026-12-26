@@ -41,6 +41,17 @@ func (m *Manager) NewDeviceVerifier(st devicekey.Store) *devicekey.Verifier {
 		Audit:     devicekey.AuditLine(m.o.Logger),
 		AuditCert: devicekey.AuditCertLine(m.o.Logger),
 	}
+	if op, ok := st.(interface {
+		OwnerPersonOf(ctx context.Context, link, hubUser string) (string, error)
+	}); ok { // the owner key's person is the owner pin's (task #29631)
+		v.OwnerPerson = func(ctx context.Context, link, hubUser string) string {
+			p, err := op.OwnerPersonOf(ctx, link, hubUser)
+			if err != nil {
+				return ""
+			}
+			return p
+		}
+	}
 	if os, ok := st.(devicekey.OwnerStore); ok { // sign once (#21889): the anchor, epochs and certified browsers live in the same store; the setting is the person's own and defaults to off
 		v.Owner = os
 		if acc, ok := st.(interface {
