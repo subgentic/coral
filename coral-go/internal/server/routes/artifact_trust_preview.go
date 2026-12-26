@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/devicekey"
 )
 
 // trustPreviewRoute: GET, PUT and DELETE /api/artifacts/{id}/trust-preview (#14730, design v3, Security's conditions).
@@ -23,6 +26,12 @@ func (h *SessionsHandler) trustPreviewRoute(w http.ResponseWriter, r *http.Reque
 	}
 	if refuseNonOwner(w, r) { // through Coral Hub the owner's alone
 		return
+	}
+	if r.Method == http.MethodPut && cloud.Tunneled(r) { // #29582 (Hub #29581): a Hub's PUT is trusted only with a verified device signature, whatever hub_require_trusted_device says (the guard verified it; with none, it let the request through here). Refused as the switch refuses (403 device_required), inside the route so the Hub write is recorded like any other. The DELETE only turns scripts off and keeps the switch's rule.
+		if _, signed := devicekey.RelayedFrom(r.Context()); !signed {
+			deviceReply(w, devicekey.ErrDeviceRequired)
+			return
+		}
 	}
 	id := chi.URLParam(r, "id")
 	if len(id) != 64 || strings.ToLower(id) != id || !objectNameRe.MatchString(id) {
