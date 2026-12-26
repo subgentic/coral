@@ -101,7 +101,8 @@ const shown = st => st.o >= 0.99 && st.pe !== 'none', hidden = st => st.o < 0.01
                 const session = 'zz-' + ${JSON.stringify(name)}.replace(/ /g, '-'), bub = document.createElement('div');
                 bub.className = 'chat-bubble human'; bub.innerHTML = '<div class="role-label">You</div><div class="message-text">Hello</div>'; document.body.append(bub);
                 const CP = await import(${S} + 'chat_people.js');
-                await CP.decorateBubble(bub, 'lnk-zz:hub-zz', undefined, session); await CP.decorateBubble(bub, 'local', undefined, session);
+                await CP.decorateBubble(bub, { person: 'lnk-zz:hub-zz' }, undefined, session);
+                await CP.decorateBubble(bub, { person: 'local' }, undefined, session);
                 await (await import(${S} + 'agent_writers.js')).loadWriters(session, undefined, true);
                 document.dispatchEvent(new CustomEvent('coral:agent-writers'));
                 const agent = bub.querySelector('.role-label').textContent.replace(/\\s+/g, ' ').trim(); bub.remove();
