@@ -1,5 +1,5 @@
 /* Who sent what on a shared Coral (task #25340, the approved mock "who-sent-what" v2). One byline everywhere a person's work shows: a square mark with their initials, their name (the one they typed on
- * a self-hosted Hub, their account email on Coral Hub, "Operator" when there is none), then where they come from in small grey ("this computer", or the Hub's name as Coral knows it).
+ * a self-hosted Hub, their verified name or viewer-visible email on Coral Hub, "Operator" when there is none), then where they come from in small grey ("this computer", or the Hub's name as Coral knows it).
  *
  * A message carries only an opaque key (m.person, set by the server); the names come from GET /api/people of the computer the board is on: this computer's dashboard reads it whole, and the Hub's
  * dashboard reads each computer's through the Hub (names and where from only, Security 05:56Z). Agents never see a name. A Coral with no
@@ -28,8 +28,20 @@ export function initialsOf(name) {
     return (chars[0] || '?').toUpperCase() + (chars[1] || '').toLowerCase();
 }
 
+// Stamped Coral Hub rows omit set. A nonempty name is already a local override.
+// Only use viewer-visible fields from this read, never from a message or a previous viewer.
+function visibleName(p) {
+    if (p.kind !== 'coral-hub' || !isCloud()) return String(p.name || '');
+    for (const value of [p.name, p.display_name, p.email]) {
+        if (typeof value === 'string' && value.trim()) return value.trim();
+    }
+    return '';
+}
+
 function build(data, server) {
-    const list = Array.isArray(data?.people) ? data.people : [];
+    const list = Array.isArray(data?.people) ? data.people.map(p => ({
+        ...p, name: visibleName(p), hubLabel: p.kind === 'coral-hub' && !p.name && isCloud(),
+    })) : [];
     const me = String(data?.me || '');
     const counts = new Map();
     for (const p of list) if (p.name) counts.set(p.name.toLowerCase(), (counts.get(p.name.toLowerCase()) || 0) + 1);
@@ -38,7 +50,7 @@ function build(data, server) {
     list.forEach((p, i) => {
         const name = String(p.name || ''), anon = !name, numbered = anon && p.kind === 'coral-hub' && anonHub > 1 && Number(p.n) > 0;
         byKey.set(String(p.key), {
-            key: String(p.key), server: normServer(server), name: name || (numbered ? `Operator ${Number(p.n)}` : 'Operator'), anon, numbered, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
+            key: String(p.key), server: normServer(server), hubLabel: p.hubLabel, name: name || (numbered ? `Operator ${Number(p.n)}` : 'Operator'), anon, numbered, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
             first: String(p.first || ''), last: String(p.last || ''), today: Number(p.today) || 0,
             color: i % COLOURS + 1, initials: numbered ? `O${Number(p.n)}` : initialsOf(name), you: String(p.key) === me,
             strong: !anon && counts.get(name.toLowerCase()) > 1, // two people typed the same name: where they come from is shown in the normal text colour (mock part 5)
@@ -146,20 +158,20 @@ export const isBehind = (item, key) => !key || item.created_person === key || it
 export const typedHere = p => !!p && p.you && p.key === 'local';
 
 /** Whether these person keys are only the person looking (task #26894, the Operator: "the Operator (you) shouldn't show when it's just me"): no key is a named person whose name differs from theirs.
- *  The same person typing through a Hub or the phone (another key, the same name) counts as one, and a self-hosted Hub person with no name yet is not someone else. Unnamed Coral Hub people are: each account is
+ *  A viewer-visible Hub label is never proof of identity. The same person typing through a Hub or the phone (another key, the same name) counts as one, and a self-hosted Hub person with no name yet is not someone else. Unnamed Coral Hub people are: each account is
  *  its own person, so two of them (or one beside the person looking) are more than one (task #28913). A key this read does not know yet asks for a fresh read (at most every 5 s, like personOf), so a person
  *  who just wrote is named within seconds, not at the next minute. True when the Coral is not shared. */
 export function onlyMe(keys, server) {
     const s = slot(server).state;
     if (!s.shared) return true;
-    const me = s.byKey.get(s.me), mine = me && !me.anon ? me.name.toLowerCase() : '';
+    const me = s.byKey.get(s.me), mine = me && !me.anon && !me.hubLabel ? me.name.toLowerCase() : '';
     const who = new Set();
     let unknown = false;
     for (const k of keys) {
         if (!k) continue;
         const p = s.byKey.get(String(k));
         if (!p) { unknown = true; continue; }
-        if (p.you || (!p.anon && p.name.toLowerCase() === mine)) who.add('me');
+        if (p.you || (!p.anon && !p.hubLabel && p.name.toLowerCase() === mine)) who.add('me');
         else if (!p.anon) return false;
         else if (p.kind === 'coral-hub') who.add(`hub:${p.key}`);
     }
