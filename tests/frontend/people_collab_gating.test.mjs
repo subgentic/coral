@@ -139,4 +139,24 @@ assert.deepEqual(await names(), [['Operator 1','O1'], ['Operator 2','O2']]);
 roster.people.pop();
 assert.deepEqual(await names(), [['Operator','Op']]);
 
+// #29608: a missing viewer key must not suppress the other writers.
+for (const viewer of [{}, { me: '' }]) {
+    roster = { ...viewer, people: [
+        { ...hub, key:'one', n:1, name:'Local Override' },
+        { ...hub, key:'two', n:2 },
+        { ...hub, key:'three', n:3 },
+    ] };
+    const result = await loadPeople(true, SHARED_CAP);
+    assert.deepEqual(result.list.map(p => [p.name, p.initials, p.via, p.you]), [
+        ['Local Override', 'LO', 'pro', false],
+        ['Operator 2', 'O2', 'pro', false],
+        ['Operator 3', 'O3', 'pro', false],
+    ]);
+    assert.equal(onlyMe(['two','three'], SHARED_CAP), false);
+    roster.people.pop();
+    assert.deepEqual(await names(), [['Local Override','LO'], ['Operator','Op']]);
+    assert.equal(onlyMe(['one','two'], SHARED_CAP), false);
+    assert.equal(onlyMe(['two'], SHARED_CAP), true);
+}
+
 console.log('people_collab_gating: ok');
