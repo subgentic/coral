@@ -51,3 +51,12 @@ assert.equal(poolNavItems([pool('t', 1, 'P', { queued_count: 1 })])[0].count, '1
 assert.equal(plural(1, 'agent'), '1 agent'); assert.equal(plural(0, 'agent'), '0 agents');
 
 console.log('task_pools_data: ok');
+
+const { pickupSummary, pickupStatus, pickupDuration } = await import('../../coral-go/pkg/frontend/static/task_pools_data.js');
+assert.equal(pickupSummary({}), '');
+assert.equal(pickupSummary({ picked_up_count: 3, completed_count: 1 }), '3 picked up · 1 done');
+assert.equal(pickupSummary({ picked_up_count: 5, completed_count: 2, failed_count: 1 }), '5 picked up · 2 done · 1 failed');
+assert.deepEqual(['completed', 'review_pending', 'in_progress', 'cancelled', 'pending'].map(status => pickupStatus({ status })), ['Done', 'In review', 'In progress', 'Cancelled', 'Pending']);
+assert.equal(pickupStatus({status:'completed', outcome:'failed'}), 'Failed');
+assert.equal(pickupDuration({picked_up_at:'2026-01-01T01:00:00Z', completed_at:'2026-01-01T01:12:00Z'}), '12m');
+assert.equal(pickupDuration({}), '');
