@@ -97,6 +97,18 @@
       "type": "index"
     },
     {
+      "name": "idx_board_pool_pickups_pool",
+      "sql": "CREATE INDEX idx_board_pool_pickups_pool ON board_pool_pickups(pool_id, id DESC)",
+      "tbl_name": "board_pool_pickups",
+      "type": "index"
+    },
+    {
+      "name": "idx_board_pool_pickups_task",
+      "sql": "CREATE INDEX idx_board_pool_pickups_task ON board_pool_pickups(task_id)",
+      "tbl_name": "board_pool_pickups",
+      "type": "index"
+    },
+    {
       "name": "idx_board_pools_name",
       "sql": "CREATE UNIQUE INDEX idx_board_pools_name ON board_pools(board_id, name COLLATE NOCASE)",
       "tbl_name": "board_pools",
@@ -1105,6 +1117,12 @@
       "type": "table"
     },
     {
+      "name": "board_pool_pickups",
+      "sql": "CREATE TABLE board_pool_pickups (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tpool_id INTEGER NOT NULL,\n\t\t\ttask_id INTEGER NOT NULL,\n\t\t\tagent TEXT NOT NULL,\n\t\t\tpicked_up_at TEXT NOT NULL\n\t\t)",
+      "tbl_name": "board_pool_pickups",
+      "type": "table"
+    },
+    {
       "name": "board_pools",
       "sql": "CREATE TABLE board_pools (\n\t\t\tid INTEGER PRIMARY KEY AUTOINCREMENT,\n\t\t\tboard_id TEXT NOT NULL,\n\t\t\tname TEXT NOT NULL,\n\t\t\tbuiltin INTEGER NOT NULL DEFAULT 0,\n\t\t\tcreated_at TEXT NOT NULL\n\t\t, template TEXT NOT NULL DEFAULT '', auto_launch INTEGER NOT NULL DEFAULT 0)",
       "tbl_name": "board_pools",
@@ -1611,6 +1629,12 @@
     {
       "name": "board_task_pools_assigned",
       "sql": "CREATE TRIGGER board_task_pools_assigned AFTER UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN DELETE FROM board_task_pools WHERE task_id = NEW.id; END",
+      "tbl_name": "board_tasks",
+      "type": "trigger"
+    },
+    {
+      "name": "board_task_pools_picked",
+      "sql": "CREATE TRIGGER board_task_pools_picked BEFORE UPDATE OF assigned_to ON board_tasks\n\t\t\tWHEN NEW.assigned_to IS NOT NULL AND NEW.assigned_to \u003c\u003e ''\n\t\t\tBEGIN INSERT INTO board_pool_pickups(pool_id, task_id, agent, picked_up_at)\n\t\t\t\tSELECT tp.pool_id, NEW.id, NEW.assigned_to, strftime('%Y-%m-%dT%H:%M:%SZ', 'now') FROM board_task_pools tp WHERE tp.task_id = NEW.id; END",
       "tbl_name": "board_tasks",
       "type": "trigger"
     },
@@ -6134,6 +6158,115 @@
           "partial": 0,
           "seq": 0,
           "unique": 1
+        }
+      ]
+    },
+    "board_pool_pickups": {
+      "columns": [
+        {
+          "cid": 0,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "id",
+          "notnull": 0,
+          "pk": 1,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 1,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "pool_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 2,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "task_id",
+          "notnull": 1,
+          "pk": 0,
+          "type": "INTEGER"
+        },
+        {
+          "cid": 3,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "agent",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        },
+        {
+          "cid": 4,
+          "dflt_value": null,
+          "hidden": 0,
+          "name": "picked_up_at",
+          "notnull": 1,
+          "pk": 0,
+          "type": "TEXT"
+        }
+      ],
+      "indexes": [
+        {
+          "columns": [
+            {
+              "cid": 1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "pool_id",
+              "seqno": 0
+            },
+            {
+              "cid": 0,
+              "coll": "BINARY",
+              "desc": 1,
+              "key": 1,
+              "name": "id",
+              "seqno": 1
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 2
+            }
+          ],
+          "name": "idx_board_pool_pickups_pool",
+          "origin": "c",
+          "partial": 0,
+          "seq": 1,
+          "unique": 0
+        },
+        {
+          "columns": [
+            {
+              "cid": 2,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 1,
+              "name": "task_id",
+              "seqno": 0
+            },
+            {
+              "cid": -1,
+              "coll": "BINARY",
+              "desc": 0,
+              "key": 0,
+              "name": null,
+              "seqno": 1
+            }
+          ],
+          "name": "idx_board_pool_pickups_task",
+          "origin": "c",
+          "partial": 0,
+          "seq": 0,
+          "unique": 0
         }
       ]
     },

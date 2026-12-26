@@ -16,6 +16,7 @@ func pickAndFinish(t *testing.T, s *Store, board, title string, pool int64, agen
 	t.Helper()
 	ctx := context.Background()
 	task := pooledTask(t, s, board, title, "medium", pool)
+	_ = s.AddPoolMember(ctx, board, pool, agent) // a named pool is taken from by its members (the built-in Team pool refuses this: it is everyone's)
 	_, err := s.ClaimTask(ctx, board, agent, task.ID)
 	require.NoError(t, err)
 	if outcome != "" {

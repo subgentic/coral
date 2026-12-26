@@ -134,6 +134,7 @@ func TestTaskPoolsOverviewCarriesThePoolsPickupHistory(t *testing.T) {
 	queued, err := g.bs.CreateTask(ctx, "alpha", "Picked from Backend", "", "low", "Operator")
 	require.NoError(t, err)
 	require.NoError(t, g.bs.SetTaskPool(ctx, "alpha", queued.ID, &backend.ID))
+	require.NoError(t, g.bs.AddPoolMember(ctx, "alpha", backend.ID, "Dev B"))
 	_, err = g.bs.ClaimTask(ctx, "alpha", "Dev B", queued.ID)
 	require.NoError(t, err)
 
