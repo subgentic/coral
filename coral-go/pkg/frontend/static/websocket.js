@@ -410,7 +410,7 @@ function _syncViewedSession(data) {
         }
         if (s) {
             // Task #25540: the open agent's row moved (its state, summary, files, a wait): the capture poll's slow beat goes back to 3 s (capture.js).
-            const sig = JSON.stringify({ ...s, staleness_seconds: 0, display_activity_hint_at: 0 }); // not the clocks: they move on every frame
+            const sig = JSON.stringify({ ...s, staleness_seconds: 0, display_activity_hint_at: 0, not_started: false, starting: false }); // not the clocks (including 25 s/15 min silence flips)
             // Its age dropping counts as moving too: it has written (#27521).
             if (_viewedAge > (_viewedAge = s.staleness_seconds) || sig !== _viewedRowSig) { if (_viewedRowSig) document.dispatchEvent(new CustomEvent('coral:agent-feed-moved')); _viewedRowSig = sig; }
             // Keep state in sync with backend (handles restarts
