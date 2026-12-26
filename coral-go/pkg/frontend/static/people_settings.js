@@ -8,8 +8,8 @@ import { escapeHtml, escapeAttr } from './html_escape.js';
 import { registerActions } from './actions.js';
 import { importOnce } from './import_once.js';
 const { loadPeople, people, markHtml, comesFrom } = await importOnce('./people.js'); // the one copy the board loads (a static import would be a second module, with its actions twice)
-const { saveMyName, myPerson, canSaveMyName } = await importOnce('./people_prompt.js');
-import { isCloud, boardServer, isLocalServer } from './server_base.js';
+const { saveMyName, myPerson, canSaveMyName, nameServer } = await importOnce('./people_prompt.js');
+import { isCloud } from './server_base.js';
 
 const ROOT = 'settings-people';
 const SET_WORDS = { here: 'set here', self: 'typed by them' };
@@ -25,6 +25,7 @@ function nameWords(p) {
 }
 
 async function put(key, name) {
+    if (isCloud()) return { ok:false, why:'Rename people on the computer itself.' };
     try {
         const r = await fetch(`/api/people/${encodeURIComponent(key)}/name`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) }); // this computer's dashboard names anyone here (the Hub's dashboard never: saveMyName)
         const d = await r.json().catch(() => ({}));
@@ -63,6 +64,12 @@ function listHtml(list) {
         + rows + '</div>';
 }
 
+let drawId = 0;
+let watching = false;
+document.addEventListener('coral:name-access', () => {
+    if (watching) void drawPeopleSettings();
+});
+
 /** Draw (or redraw) the people part of the first Settings pane. */
 export async function drawPeopleSettings() {
     const pane = document.getElementById('settings-pane-general');
@@ -74,12 +81,14 @@ export async function drawPeopleSettings() {
         rootIn(pane).innerHTML = nameField(mine && !mine.anon ? mine.name : '', 'local') + listHtml(st.list);
         return;
     }
-    const server = boardServer(); // the Hub's dashboard: the person's own name on the computer whose team is open (each computer keeps its own)
-    const me = isLocalServer(server) ? null : await myPerson(server);
-    if (!me) { document.getElementById(ROOT)?.remove(); return; }
+    watching = true;
+    const server = nameServer();
+    const draw = ++drawId;
+    document.getElementById(ROOT)?.remove();
+    if (!canSaveMyName(server)) return;
+    const me = await myPerson(server);
+    if (!me || draw !== drawId || !canSaveMyName(server)) return;
     const root = rootIn(pane);
-    if (me.kind === 'coral-hub') { root.innerHTML = '<p class="people-sub">Coral Hub shows your account email to the other people on this Coral. Agents do not see it.</p>'; return; }
-    if (!canSaveMyName(server)) { document.getElementById(ROOT)?.remove(); return; }
     root.innerHTML = nameField(me.name || '', 'me');
     document.getElementById('people-own-name').dataset.server = server;
 }
@@ -88,10 +97,14 @@ const say = (text) => { const s = document.querySelector(`#${ROOT} .people-statu
 
 async function saveOwn(input) {
     const key = input.dataset.key, name = input.value.trim();
+    if (key === 'me' && (!input.isConnected || !canSaveMyName(input.dataset.server))) return;
     if (key === 'me' && !name) { say('Type a name. Until you do, you are shown as Operator.'); return; }
     const r = key === 'me' ? await saveMyName(name, input.dataset.server) : await put(key, name);
+    if (key === 'me' && (!input.isConnected || !canSaveMyName(input.dataset.server))) return;
     if (!r.ok) { say(r.why); return; }
-    await loadPeople(true);
+    if (key === 'me') input.value = r.name;
+    await loadPeople(true, input.dataset.server);
+    if (key === 'me' && !input.isConnected) return;
     if (key !== 'me') await drawPeopleSettings();
     document.getElementById('people-own-name')?.focus();
     say('Saved.');
@@ -122,4 +135,4 @@ function rename(btn) {
 
 registerActions({ 'people-rename': el => rename(el) });
 document.addEventListener('change', e => { if (e.target instanceof HTMLInputElement && e.target.id === 'people-own-name') void saveOwn(e.target); });
-document.addEventListener('coral:people', () => { const root = document.getElementById(ROOT); if (root && !root.contains(document.activeElement)) void drawPeopleSettings(); }); // a new person or name, unless the person is typing here
+document.addEventListener('coral:people', () => { const root = document.getElementById(ROOT); if (!isCloud() && root && !root.contains(document.activeElement)) void drawPeopleSettings(); }); // a new person or name, unless the person is typing here

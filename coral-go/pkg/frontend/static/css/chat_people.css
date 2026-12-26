@@ -29,3 +29,7 @@
 .terminal-person-label[hidden] { display: none; }
 .terminal-person-label.terminal-person-initials > :not(.by),
 .terminal-person-label.terminal-person-initials .by > :not(.pav) { display: none; }
+.person-context { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; white-space: normal; }
+.chat-person-label .by.has-person-context { flex-wrap: wrap; }
+.chat-person-label .person-context { flex-basis: 100%; }
+.terminal-person-label .person-context { white-space: nowrap; }

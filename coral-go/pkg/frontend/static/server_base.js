@@ -555,15 +555,22 @@ export function serversFeedEpoch() {
 
 function _stripTrustPreviewSigned(rows) {
     return (rows || []).map(s => {
-        if (!s || !('trust_preview_signed' in s)) return s;
+        if (!s || !('trust_preview_signed' in s || 'people_self_name_hub' in s)) return s;
         const copy = { ...s };
         delete copy.trust_preview_signed;
+        delete copy.people_self_name_hub;
         return copy;
     });
 }
 
 function _isLiveServerRow(row) {
     return (row?.status === 'online' || (row?.status === undefined && row?.online === true)) && row?.online !== false;
+}
+
+export function peopleSelfNameAllowed(server) {
+    const row = serverRow(server);
+    return bootConfig().people_self_name === true && row?.people_self_name_hub === true &&
+        _isLiveServerRow(row) && (row.effective_mode === 'interact' || row.effective_mode === 'launch');
 }
 
 /** Apply an authoritative live WS server inventory snapshot (`coral_update`). Replaces rows wholesale so omitted fields clear stale values (#29588). */
@@ -578,7 +585,7 @@ export function applyWsServers(servers) {
 export function clearWsServerTrustPreviewSigned() {
     _serversFeedEpoch++;
     _hasWsServersFeed = false;
-    if (!Array.isArray(state.servers) || !state.servers.some(s => s && 'trust_preview_signed' in s)) return false;
+    if (!Array.isArray(state.servers) || !state.servers.some(s => s && ('trust_preview_signed' in s || 'people_self_name_hub' in s))) return false;
     state.servers = _stripTrustPreviewSigned(state.servers);
     return true;
 }

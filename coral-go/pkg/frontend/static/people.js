@@ -38,9 +38,30 @@ function visibleName(p) {
     return '';
 }
 
+// Display only. Never cache these labels, infer identity from them or trust the peer's person_from.
+const sources = new Map([['local', 'this computer'], ['coral-hub', 'Coral Hub'], ['self-hosted', 'self-hosted']]);
+export function inlinePerson(row, server) {
+    const via = sources.get(row?.person_kind);
+    if (!via || typeof row.person !== 'string' || !row.person) return null;
+    const raw = row.person_name;
+    const safe = typeof raw === 'string' && Array.from(raw).length <= 40 &&
+        !/[\p{C}<>@\u2028\u2029]|:\/\/|[\p{L}\p{N}-][.。．｡][\p{L}\p{N}-]/u.test(raw);
+    const name = safe ? raw.trim() : '';
+    const n = Number.isSafeInteger(row.person_n) && row.person_n > 0 ? row.person_n : 0;
+    const numbered = !name && !!n;
+    return {
+        key: row.person, server: normServer(server), kind: row.person_kind, via, inline: true,
+        name: name || (numbered ? `Operator ${n}` : 'Operator'), anon: !name, numbered,
+        initials: numbered ? `O${n}` : initialsOf(name), color: n ? (n - 1) % COLOURS + 1 : 1,
+        unverified: !!name,
+    };
+}
+
 function build(data, server) {
     const list = Array.isArray(data?.people) ? data.people.map(p => ({
-        ...p, name: visibleName(p), hubLabel: p.kind === 'coral-hub' && !p.name && isCloud(),
+        ...p, name: visibleName(p),
+        unverified: isCloud() && !!p.name && !p.set,
+        account: isCloud() && p.kind === 'coral-hub' && p.name && typeof p.display_name === 'string' ? p.display_name.trim() : '', hubLabel: p.kind === 'coral-hub' && !p.name && isCloud(),
     })) : [];
     const me = String(data?.me || '');
     const counts = new Map();
@@ -50,7 +71,7 @@ function build(data, server) {
     list.forEach((p, i) => {
         const name = String(p.name || ''), anon = !name, numbered = anon && p.kind === 'coral-hub' && anonHub > 1 && Number(p.n) > 0;
         byKey.set(String(p.key), {
-            key: String(p.key), server: normServer(server), hubLabel: p.hubLabel, name: name || (numbered ? `Operator ${Number(p.n)}` : 'Operator'), anon, numbered, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
+            key: String(p.key), server: normServer(server), hubLabel: p.hubLabel, unverified: p.unverified, account: p.account, name: name || (numbered ? `Operator ${Number(p.n)}` : 'Operator'), anon, numbered, from: String(p.from || ''), kind: String(p.kind || ''), n: Number(p.n) || 0, set: String(p.set || ''),
             first: String(p.first || ''), last: String(p.last || ''), today: Number(p.today) || 0,
             color: i % COLOURS + 1, initials: numbered ? `O${Number(p.n)}` : initialsOf(name), you: String(p.key) === me,
             strong: !anon && counts.get(name.toLowerCase()) > 1, // two people typed the same name: where they come from is shown in the normal text colour (mock part 5)
@@ -96,7 +117,7 @@ export function loadPeople(force = false, server) {
  *  person: the next read brings them; until then the old look). */
 export function personOf(key, server) {
     const s = slot(server);
-    if (!s.state.shared || !key) return null; // each computer's keys are its own: a board names people from its own computer's list
+    if (!key || (!s.state.shared && !isCloud())) return null; // each computer's keys are its own: a board names people from its own computer's list
     const p = s.state.byKey.get(String(key));
     if (!p && s.at && Date.now() - s.at > 5000) loadPeople(true, server);
     return p || null;
@@ -189,25 +210,37 @@ export function onlyMeOn(messages, server) {
     return v;
 }
 
+const nameContext = p => [p.unverified && 'Unverified name', p.account && `Account: ${p.account}`].filter(Boolean).join(' · ');
+
 /** The byline: name, "(you)" for the person looking, then where they come from (not with `here: false` for the person looking at their own computer, typedHere). withMark puts the mark first (rows
  *  that have no mark of their own). It opens the person's card (a button for the keyboard and a screen reader). */
 export function bylineHtml(p, { withMark = false, you = true, card = true, here = true } = {}) {
     if (!p) return '';
     const via = here || !typedHere(p) ? p.via : '';
-    const label = `${p.name}${p.you && you ? ' (you)' : ''}${via ? `, ${via}` : ''}`;
+    const detail = nameContext(p);
+    const label = `${p.name}${p.you && you ? ' (you)' : ''}${via ? `, ${via}` : ''}${detail ? `, ${detail}` : ''}`;
     const opens = card ? ` role="button" tabindex="0" data-key-click data-on-click="person-card" aria-label="${escapeAttr(label)}"` : ''; // not inside another button (a row's head): there the row opens
-    return `<span class="by" data-person="${escapeAttr(p.key)}" data-server="${escapeAttr(p.server || 'local')}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}${via ? `<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(via)}</span>` : ''}</span>`;
+    return `<span class="by" data-person="${escapeAttr(p.key)}" data-server="${escapeAttr(p.server || 'local')}"${opens}>${withMark ? markHtml(p) : ''}<b>${escapeHtml(p.name)}</b>${p.you && you ? '<i>(you)</i>' : ''}${via ? `<span class="via${p.strong ? ' strong' : ''}">${escapeHtml(via)}</span>` : ''}${detail ? `<span class="person-context">${escapeHtml(detail)}</span>` : ''}</span>`;
 }
 
 /** The same byline as a node (task #25368, the file viewer, the version list and the comment panel): built with textContent, no markup. The mark comes first; it opens the person's card like bylineHtml's. */
-export function bylineNode(p, { you = true, card = true, withMark = true } = {}) {
+export function bylineNode(p, { you = true, card = !p.inline, withMark = true, here = true } = {}) {
     const by = document.createElement('span'), name = document.createElement('b');
-    by.className = 'by'; by.dataset.person = p.key;
+    by.className = 'by'; by.dataset.person = p.key; by.dataset.server = p.server || 'local';
     if (withMark) by.append(markNode(p, { label: false }));
     name.textContent = p.name; by.append(name);
     if (p.you && you) { const i = document.createElement('i'); i.textContent = '(you)'; by.append(i); }
-    const via = document.createElement('span'); via.className = `via${p.strong ? ' strong' : ''}`; via.textContent = p.via; by.append(via);
-    if (card) { by.setAttribute('role', 'button'); by.tabIndex = 0; by.setAttribute('data-key-click', ''); by.setAttribute('data-on-click', 'person-card'); by.setAttribute('aria-label', `${p.name}${p.you && you ? ' (you)' : ''}, ${p.via}`); }
+    const via = document.createElement('span'); via.className = `via${p.strong ? ' strong' : ''}`; via.textContent = p.via;
+    if (p.via && (here || !typedHere(p))) by.append(via);
+    const detail = nameContext(p);
+    if (detail) {
+        by.classList.add('has-person-context');
+        const note = document.createElement('span');
+        note.className = 'person-context';
+        note.textContent = detail;
+        by.append(note);
+    }
+    if (card) { by.setAttribute('role', 'button'); by.tabIndex = 0; by.setAttribute('data-key-click', ''); by.setAttribute('data-on-click', 'person-card'); by.setAttribute('aria-label', `${p.name}${p.you && you ? ' (you)' : ''}${via.parentNode ? ', ' + p.via : ''}${detail ? ', ' + detail : ''}`); }
     return by;
 }
 
@@ -246,6 +279,8 @@ const ABOUT = {
 };
 function about(p) {
     if (p.anon) return `No name yet, so shown as ${p.name}.`;
+    if (nameContext(p)) return nameContext(p);
+    if (p.hubLabel) return 'Coral Hub account';
     if (ABOUT[p.kind]) return ABOUT[p.kind]();
     return p.set === 'here' ? 'A name set at this computer.' : 'A name this person typed. Coral has not checked it.';
 }

@@ -684,6 +684,7 @@ export async function openTeamPage(team, opts = {}) {
     if (changed && state.liveSessions?.length) renderLiveSessions(state.liveSessions); // the sidebar marks the new team's row (#16669)
     state.boardPageProject = team;
     state.currentBoardServer = splitKey(team).server;
+    document.dispatchEvent(new CustomEvent('coral:board-server'));
     showView('team-page-view');
     const home = S.inbox ? 'hub-inbox' : 'agents';
     showSidebarPane(home); // the Inbox's folders when it was opened from the Inbox's Teams, else the agent list (#17510)

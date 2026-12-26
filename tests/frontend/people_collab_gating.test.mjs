@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 
-const dom = new JSDOM('<script id="coral-boot" type="application/json">{"mode":"cloud","sharedComputers":true}</script><main></main>', { url: 'https://hub.example/' });
+const dom = new JSDOM('<script id="coral-boot" type="application/json">{"mode":"cloud","sharedComputers":true,"people_self_name":true}</script><main></main>', { url: 'https://hub.example/' });
 globalThis.window = dom.window;
 globalThis.matchMedia = window.matchMedia = () => ({ matches: false, addEventListener() {} });
 for (const key of ['document', 'navigator', 'location', 'localStorage', 'sessionStorage', 'MutationObserver', 'getComputedStyle', 'Element', 'HTMLElement', 'Node', 'CustomEvent', 'history']) {
@@ -98,7 +98,7 @@ assert.equal(canSaveMyName(OWNED_VIEW), false, 'view-only owner cannot PUT /api/
 assert.equal(canSaveMyName(OWNED_OFFLINE), false, 'offline owner cannot PUT /api/people/me/name');
 assert.equal(canSaveMyName('unknown-srv'), false, 'unknown computer in cloud mode fails closed');
 assert.equal(canSaveMyName('local'), false, 'local in cloud mode fails closed');
-assert.equal(canSaveMyName(OWNED_INTERACT), true, 'online owned interact computer may prompt (subject to kind === self-hosted)');
+assert.equal(canSaveMyName(OWNED_INTERACT), false, 'no row opt-in');
 
 calls.length = 0;
 for (const srv of [SHARED_CAP, SHARED_OLD, OWNED_VIEW, OWNED_OFFLINE, 'unknown-srv', 'local']) {
@@ -109,17 +109,75 @@ for (const srv of [SHARED_CAP, SHARED_OLD, OWNED_VIEW, OWNED_OFFLINE, 'unknown-s
 assert.equal(calls.length, 0, 'zero /api/people/me or PUT calls for unsupported callers');
 assert.equal(document.getElementById('people-name-dialog'), null);
 
-// kind === 'coral-hub' stays hidden even on owned online interact computer.
+// #29617: boot + live row opt-in + effective access. Ownership alone grants nothing.
+const { myPerson } = await import(src+'people_prompt.js');
+state.currentBoardServer = SHARED_CAP;
+const shared = state.servers.find(s => s.id === SHARED_CAP);
+shared.people_self_name_hub = true;
+assert.equal(canSaveMyName(SHARED_CAP), true);
+const headers = Object.fromEntries(['Key','Sig','Ts','Nonce'].map(k => ['Coral-Device-'+k, 'test-'+k]));
+let mode = 'unsigned', signed, errorCode = '';
+globalThis.HubDeviceSign = {
+    prepare: async (...args) => { signed = args; return {mode, headers, reason:'locked'}; },
+    LINES: {locked:'Unlock this device.'}, failureOf: () => '',
+};
 calls.length = 0;
-meReply = { name: '', from: 'Coral Hub', kind: 'coral-hub', max: 40, computer: 'box-1' };
-assert.equal(await askName(OWNED_INTERACT), false, 'coral-hub managed account does not show name prompt');
-assert.equal(document.getElementById('people-name-dialog'), null);
-
-// kind === 'self-hosted' on owned online interact computer with empty name DOES show prompt.
-meReply = { name: '', from: 'team-hub', kind: 'self-hosted', max: 40, computer: 'box-1' };
-assert.equal(await askName(OWNED_INTERACT, { again: true }), true, 'self-hosted owned interact caller sees prompt');
-assert.ok(document.getElementById('people-name-dialog'), 'prompt dialog rendered');
-document.getElementById('people-name-dialog').remove();
+for (mode of ['blocked','unsigned']) assert.equal((await saveMyName('Test',SHARED_CAP)).ok, false);
+assert.equal(calls.length, 0);
+mode = 'signed';
+const oldFetch = globalThis.fetch;
+globalThis.fetch = async (url, opts) => {
+    if (opts.method === 'PUT') {
+        assert.equal(opts.headers['Coral-Device-Sig'], headers['Coral-Device-Sig']);
+        assert.deepEqual([...opts.body], [...signed[5]]);
+        calls.push({method:'PUT'});
+        return errorCode ? Response.json({code:errorCode,error:'UNTRUSTED'}, {status:403}) : Response.json({});
+    }
+    return oldFetch(url, opts);
+};
+meReply = { name:'Normalized' };
+assert.deepEqual(await saveMyName('Zoë',SHARED_CAP), {ok:true,name:'Normalized'});
+assert.deepEqual(signed.slice(2,5), ['person-self-name','PUT','/api/people/me/name']);
+assert.equal(new TextDecoder().decode(signed[5]), JSON.stringify({name:'Zoë'}));
+assert.deepEqual(calls.map(c=>c.method), ['PUT','GET']);
+const errors = new Set();
+for (errorCode of ['bad_name','name_set_here','name_taken','too_many','device_required']) {
+    const result = await saveMyName('Test',SHARED_CAP);
+    assert.equal(result.ok,false);
+    assert.ok(result.why && !result.why.includes('UNTRUSTED'));
+    errors.add(result.why);
+}
+assert.equal(errors.size,5);
+globalThis.fetch = oldFetch;
+calls.length = 0;
+state.currentBoardServer = OWNED_VIEW;
+assert.equal(await myPerson(OWNED_VIEW), null);
+assert.equal(calls.length,0);
+// A switch away and back invalidates a pending response even when the final row is eligible.
+const select = id => {
+    state.currentBoardServer = id;
+    document.dispatchEvent(new CustomEvent('coral:board-server'));
+};
+select(SHARED_CAP);
+let resolveRead;
+globalThis.fetch = () => new Promise(resolve => { resolveRead = resolve; });
+const pendingRead = myPerson(SHARED_CAP);
+select(OWNED_VIEW);
+select(SHARED_CAP);
+resolveRead(Response.json({name:'Stale'}));
+assert.equal(await pendingRead,null);
+let started;
+const preparing = new Promise(resolve => { started = resolve; });
+let finish;
+globalThis.HubDeviceSign.prepare = () => new Promise(resolve => { finish = resolve; started(); });
+globalThis.fetch = oldFetch;
+const pendingSave = saveMyName('Test',SHARED_CAP);
+await preparing;
+select(OWNED_VIEW);
+finish({mode:'signed',headers});
+assert.equal((await pendingSave).ok,false);
+assert.equal(calls.length,0);
+delete shared.people_self_name_hub;
 
 const { loadPeople, onlyMe } = await import(src + 'people.js');
 const hub = { kind: 'coral-hub', from: 'pro' };
@@ -159,4 +217,20 @@ for (const viewer of [{}, { me: '' }]) {
     assert.equal(onlyMe(['two'], SHARED_CAP), true);
 }
 
+
+const { inlinePerson, bylineNode } = await import(src+'people.js');
+for (const type of ['user','human_input']) {
+    for (const [kind,source] of [['local','this computer'],['coral-hub','Coral Hub'],['self-hosted','self-hosted']]) {
+        for (const from of ['alice@example.com','Operator']) {
+            const row = {type,person:'p-safe',person_kind:kind,person_from:from,person_n:2,person_name:'Sky Blue'};
+            const p = inlinePerson(row,SHARED_CAP);
+            assert.deepEqual([p.name,p.initials,p.via],['Sky Blue','SB',source]);
+            assert.match(bylineNode(p).textContent,/Unverified name/);
+            for (const name of ['',null,{},'a'.repeat(41),'x\u200by','a\nb','<b>','a@b','https://bad','bad.example']) {
+                const fallback = inlinePerson({...row,person_name:name},SHARED_CAP);
+                assert.deepEqual([fallback.name,fallback.initials],['Operator 2','O2']);
+            }
+        }
+    }
+}
 console.log('people_collab_gating: ok');

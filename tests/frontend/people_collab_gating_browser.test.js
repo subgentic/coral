@@ -28,7 +28,7 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
                 const OWNED_INTERACT = ${JSON.stringify(OWNED_INTERACT)};
                 const ownedRows = [
                     { id: OWNED_VIEW, label: 'Owned View', owner: true, shared: false, status: 'online', online: true, access_mode: 'view', local_mode: 'launch', effective_mode: 'view', capabilities: ['server_collab_people/1'] },
-                    { id: OWNED_INTERACT, label: 'Owned Interact', owner: true, shared: false, status: 'online', online: true, access_mode: 'interact', local_mode: 'launch', effective_mode: 'interact', capabilities: ['server_collab_people/1'] },
+                    { id: OWNED_INTERACT, people_self_name_hub:true, label: 'Owned Interact', owner: true, shared: false, status: 'online', online: true, access_mode: 'interact', local_mode: 'launch', effective_mode: 'interact', capabilities: ['server_collab_people/1'] },
                 ];
                 if (Array.isArray(window.__computers)) window.__computers.splice(0, window.__computers.length, ...ownedRows);
                 const sharedRows = [
@@ -111,8 +111,10 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
             { srv: SHARED_CAP, method: 'GET', path: '/api/record-actors', search: '?kind=artifact_decision&refs=d2' },
         ]);
 
-        // 2. people_prompt.js: hides name-saving prompt & blocks PUT for unsupported callers (shared computers, view-only owner, coral-hub kind); shows for self-hosted owned interact.
+        // Without the boot opt-in even an otherwise eligible owner must not read or save a name.
         const promptResults = await ev(`(async () => {
+            const { state } = await import(${S} + 'state.js');
+            state.currentBoardServer = ${JSON.stringify(OWNED_INTERACT)};
             const PP = await import(${S} + 'people_prompt.js');
             window.__peopleCalls.length = 0;
             const sharedCap = await PP.askName(${JSON.stringify(SHARED_CAP)});
@@ -134,9 +136,9 @@ const OWNED_INTERACT = '44444444-4444-4444-8444-444444444444';
         assert.equal(promptResults.putSharedOk, false, 'saveMyName refuses shared computer without PUT');
         assert.equal(promptResults.coralHub, false, 'coral-hub managed kind hides name prompt');
         assert.equal(promptResults.dlgAfterUnsupported, false, 'no dialog shown for any unsupported caller');
-        assert.equal(promptResults.callsAfterUnsupported.some(c => c.srv !== OWNED_INTERACT || c.method === 'PUT'), false, 'no /api/people/me to unsupported servers and zero PUTs');
-        assert.equal(promptResults.selfHosted, true, 'self-hosted owned interact caller still gets prompt');
-        assert.equal(promptResults.dlgOpen, true, 'prompt dialog opens for supported self-hosted caller');
+        assert.deepEqual(promptResults.callsAfterUnsupported, [], 'no boot flag: zero self reads or writes');
+        assert.equal(promptResults.selfHosted, false);
+        assert.equal(promptResults.dlgOpen, false);
         assert.deepEqual(await ev(`window.__cspViolations`), [], 'zero CSP violations');
         // Real chat renderer, with the same opaque person keys in history and live messages.
         for (const width of [1280, 390]) {

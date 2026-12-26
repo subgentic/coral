@@ -5,39 +5,88 @@
 import { reasonOf } from './request_json.js';
 import { browserSession } from './safe_storage.js';
 import { loadStyles } from './lazy_styles.js';
-import { isCloud, serverFetch, normServer, serverRow } from './server_base.js';
+import { importOnce } from './import_once.js';
+import { boardServer, currentServer, peopleSelfNameAllowed, isCloud, serverFetch, normServer, serverRow } from './server_base.js';
 
 const NOT_NOW = 'coral-people-not-now:'; // + the computer; this visit only: "asks again the next time you connect"
 const asked = new Set(); // the computers looked at this page: one read each
 
-/** GET /api/people/me on `server`: the stamped Hub person's own name there, or null (not through a Hub, or refused). */
+export const nameServer = () => document.body.classList.contains('live-session-active') ? currentServer() : boardServer();
+export function canSaveMyName(server) {
+    return !isCloud() || (nameServer() === server && peopleSelfNameAllowed(server));
+}
+
+let generation = 0;
+let previous = '';
+function refreshGate() {
+    const server = nameServer();
+    const key = canSaveMyName(server) ? server : '';
+    if (previous === key) return;
+    previous = key;
+    generation++;
+    document.getElementById('people-name-dialog')?.remove();
+    document.dispatchEvent(new CustomEvent('coral:name-access'));
+}
+if (isCloud()) {
+    refreshGate();
+    for (const event of ['coral:servers-updated', 'coral:view-shown', 'coral:board-server']) document.addEventListener(event, refreshGate);
+}
+
 export async function myPerson(server) {
+    if (!canSaveMyName(server)) return null;
+    if (isCloud()) refreshGate();
+    const before = generation;
     try {
         const r = await serverFetch(server, '/api/people/me', { cache: 'no-store', headers: { Accept: 'application/json' } });
-        return r.ok ? await r.json() : null;
+        const person = r.ok ? await r.json() : null;
+        return before === generation && canSaveMyName(server) ? person : null;
     } catch { return null; }
 }
 
-/** Whether PUT /api/people/me/name is available for the caller on `server`:
- *  in cloud mode, hide name saving for shared computers, non-owners, offline computers, unknown rows,
- *  and view-only callers (PUT requires interact/launch on an owned computer; coral-hub managed accounts
- *  are also filtered out via kind === 'coral-hub'). */
-export function canSaveMyName(server) {
-    if (!isCloud()) return true;
-    const row = serverRow(server);
-    if (!row || row.shared === true || row.owner !== true) return false;
-    if (row.online === false || row.status === 'offline') return false;
-    return row.effective_mode === 'interact' || row.effective_mode === 'launch';
-}
+const errors = new Map([
+    ['bad_name', 'Choose another name of up to 40 characters.'],
+    ['name_set_here', 'The owner set your name on this computer.'],
+    ['name_taken', 'That name is already in use. Choose another.'],
+    ['too_many', 'Too many name changes. Try again later.'],
+    ['device_required', 'Pair this browser with the computer to save your name.'],
+]);
+const unavailable = { ok:false, why:'Saving a name is not available on this computer.' };
 
-/** Save the name of the person looking, on `server`; resolves { ok, name } or { ok: false, why }. */
 export async function saveMyName(name, server) {
-    if (!canSaveMyName(server)) return { ok: false, why: 'Saving a name is not available on this computer.' };
+    if (!canSaveMyName(server)) return unavailable;
+    if (isCloud()) refreshGate();
+    const before = generation;
+    const current = () => before === generation && canSaveMyName(server);
+    const path = '/api/people/me/name';
+    const headers = { 'Content-Type': 'application/json' };
+    let body = JSON.stringify({ name });
+    let signer, signerLine;
     try {
-        const r = await serverFetch(server, '/api/people/me/name', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
+        if (isCloud()) {
+            const signing = await importOnce('./artifact_scripts.js');
+            signer = await signing.ensureCloudSigner();
+            signerLine = signing.signerLine;
+            if (!current()) return unavailable;
+            body = new TextEncoder().encode(body);
+            const prep = await signer.prepare(server, serverRow(server).label || server, 'person-self-name', 'PUT', path, body);
+            if (!current()) return unavailable;
+            const signed = prep?.mode === 'signed' && signing.extractSignedHeaders(prep);
+            if (!signed) return { ok:false, why:signerLine(signer, prep?.reason) || errors.get('device_required') };
+            Object.assign(headers, signed);
+        }
+        const r = await serverFetch(server, path, { method: 'PUT', headers, body });
+        if (!current()) return unavailable;
+        if (isCloud() && r.ok) {
+            const me = await myPerson(server);
+            return current() && typeof me?.name === 'string' ? { ok:true, name:me.name } : { ok:false, why:'Reload Settings to check your saved name.' };
+        }
         const d = await r.json().catch(() => ({}));
-        return r.ok ? { ok: true, name: String(d.name || '') } : { ok: false, why: String(await reasonOf(d, 'Coral could not save that name.')) };
-    } catch { return { ok: false, why: 'Coral could not be reached. Try again.' }; }
+        if (isCloud()) {
+            const why = errors.get(d?.code || d?.error) || signerLine(signer, signer.failureOf?.(r.status, d));
+            return { ok:false, why:why || 'Coral could not save that name.' };
+        }
+        return r.ok ? { ok:true, name:String(d.name || '') } : { ok:false, why:await reasonOf(d, 'Coral could not save that name.') };
+    } catch { return { ok:false, why:'Coral could not save that name. Try again.' }; }
 }
 
 /** Ask on `server`, when it is due. Resolves whether the dialog was shown. `again` reads once more on a page that already asked (a test). */
@@ -51,12 +100,13 @@ export async function askName(server, { again = false } = {}) {
     const p = await myPerson(server);
     if (!p || p.kind !== 'self-hosted' || p.name) return false;
     await loadStyles('people.css');
+    if (!canSaveMyName(server)) return false;
     show(p, server);
     return true;
 }
 
 function show(p, server) {
-    const from = String(p.from || 'your Hub'), computer = String(p.computer || 'this Coral');
+    const from = isCloud() ? 'self-hosted' : String(p.from || 'your Hub'), computer = String(p.computer || 'this Coral');
     const dlg = document.createElement('dialog');
     dlg.id = 'people-name-dialog';
     dlg.className = 'modal-content dlg-form people-name-dialog';

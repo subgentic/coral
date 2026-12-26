@@ -1,6 +1,5 @@
 // Decorations are browser DOM only; no attribution text enters the PTY stream.
 import { importOnce } from './import_once.js';
-import { escapeHtml } from './utils.js';
 import { loadStyles } from './lazy_styles.js';
 import { screenElement } from './xterm_internals.js';
 
@@ -35,10 +34,11 @@ function layoutsFor(terminal) {
 }
 
 export async function decorateInput(terminal, marker, input, server, session) {
-    const [{ bylineHtml, personOf, loadPeople }, { hasMultipleWriters, loadWriters, noteWriter, writersNeeded }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
+    const [{ inlinePerson, bylineNode, personOf, loadPeople }, { hasMultipleWriters, loadWriters, noteWriter, writersNeeded }] = await Promise.all([importOnce('./people.js'), importOnce('./agent_writers.js')]);
+    const inline = inlinePerson(input, server);
     noteWriter(session, server, input.person);
     // Read only once someone other than this computer's own person typed here (task #25446); the marks drawn before then paint when the writers arrive (coral:agent-writers).
-    if (writersNeeded(session, server)) await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
+    if (inline || writersNeeded(session, server)) await Promise.all([loadPeople(false, server), loadWriters(session, server, true), loadStyles('chat_people.css')]);
     if (!marker || marker.isDisposed) return;
     const decoration = terminal.registerDecoration({ marker, width: terminal.cols, layer: 'top' });
     if (!decoration) { marker.dispose(); return; }
@@ -85,8 +85,8 @@ export async function decorateInput(terminal, marker, input, server, session) {
     };
     const paint = () => {
         if (!element || marker.isDisposed) return;
-        const person = personOf(input.person, server);
-        element.hidden = !hasMultipleWriters(session, server) || !person;
+        const person = personOf(input.person, server) || inline;
+        element.hidden = (!inline && !hasMultipleWriters(session, server)) || !person;
         if (element.hidden) return;
         element.classList.add('terminal-person-rule');
         const viewport = terminal.element.closest('#xterm-container') || terminal.element.parentElement;
@@ -95,11 +95,17 @@ export async function decorateInput(terminal, marker, input, server, session) {
         for (let n = 1; n <= 6; n++) element.classList.remove(`terminal-person-${n}`);
         const color = Number(person.color);
         if (Number.isInteger(color) && color >= 1 && color <= 6) element.classList.add(`terminal-person-${color}`);
-        element.title = `${person.name || 'Operator'} · ${input.kind === 'pressed' ? 'pressed' : 'typed'} · ${time}`;
+        element.title = `${person.name || 'Operator'}${person.unverified ? ' · Unverified name' : ''}${person.account ? ' · Account: ' + person.account : ''} · ${person.via} · ${input.kind === 'pressed' ? 'pressed' : 'typed'} · ${time}`;
         element.setAttribute('aria-label', element.title);
         element.tabIndex = 0;
-        element.innerHTML = `<span class="terminal-person-label">${bylineHtml(person, { withMark: true, here: false })}<span>${input.kind === 'pressed' ? 'pressed' : 'typed'}</span><time>${escapeHtml(time)}</time></span>`;
-        element.firstElementChild.hidden = true;
+        const label = document.createElement('span');
+        label.className = 'terminal-person-label';
+        const action = document.createElement('span'), stamp = document.createElement('time');
+        action.textContent = input.kind === 'pressed' ? 'pressed' : 'typed';
+        stamp.textContent = time;
+        label.append(bylineNode(person, { here: false }), action, stamp);
+        label.hidden = true;
+        element.replaceChildren(label);
         owner.schedule();
     };
     const entry = { layout, paint };

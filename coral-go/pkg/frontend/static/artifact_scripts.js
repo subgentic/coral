@@ -103,7 +103,7 @@ function loadClassicScript(src) {
         (document.head || document.documentElement).append(s);
     });
 }
-async function ensureCloudSigner() {
+export async function ensureCloudSigner() {
     if (globalThis.HubDeviceSign && typeof globalThis.HubDeviceSign.prepare === 'function') return globalThis.HubDeviceSign;
     if (!_signerLoad) {
         _signerLoad = (async () => {
@@ -115,12 +115,12 @@ async function ensureCloudSigner() {
     }
     return _signerLoad;
 }
-function signerLine(signer, code) {
+export function signerLine(signer, code) {
     const lines = signer && signer.LINES;
     return (typeof code === 'string' && code && lines && Object.hasOwn(lines, code) && typeof lines[code] === 'string' && lines[code])
         ? lines[code] : '';
 }
-function extractSignedHeaders(res) {
+export function extractSignedHeaders(res) {
     const raw = res && typeof res === 'object' ? res.headers : null;
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const out = {};

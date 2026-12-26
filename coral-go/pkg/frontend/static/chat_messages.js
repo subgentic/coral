@@ -83,7 +83,7 @@ function renderOneMessage(msg, container, agentType) {
         appendContent(container, bubble);
         if (msg.person) {
             const server = currentServer(), session = state.currentSession?.session_id;
-            importOnce('./chat_people.js').then(m => m.decorateBubble(bubble, msg.person, server, session)).catch(() => {});
+            importOnce('./chat_people.js').then(m => m.decorateBubble(bubble, msg, server, session)).catch(() => {});
         }
     } else if (msg.type === "assistant") {
         if (msg.text) {
