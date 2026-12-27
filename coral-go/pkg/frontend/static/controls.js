@@ -19,7 +19,7 @@ import { serverFetch, currentServer, serverForSession, sessionServer, serverRow 
 import { resolveSessionIdentity } from './session_state.js';
 import { agentWords, whatStaysKill } from './agent_words.js';
 import './sleeping_view.js';
-import { hubBlocked } from './hub_access.js';
+import { hubBlocked, cachedServerAccess } from './hub_access.js';
 
 import './image_attach.js';
 import { attachmentsLead, sentToastText } from './shared_images.js';
@@ -60,20 +60,6 @@ function nudgeEmptyInput() {
     input.addEventListener("animationend", () => input.classList.remove("empty-send-nudge"), { once: true });
 }
 
-const isSharedTarget = (session, server = sessionServer(session)) => {
-    if (session?.shared === true) return true;
-    const row = serverRow(server);
-    return !!(row && row.shared === true && row.owner !== true);
-};
-
-function sendTargetChanged(sessionId, server, shared) {
-    const cur = state.currentSession;
-    const what = (!cur || cur.type !== 'live' || cur.session_id !== sessionId) ? 'Session'
-        : sessionServer(cur) !== server ? 'Computer'
-        : isSharedTarget(cur, server) !== shared ? 'Computer sharing' : '';
-    return what ? `${what} changed while uploading, send cancelled` : '';
-}
-
 // nudge: the Send button was pressed (Enter on an empty box stays quiet).
 export async function sendCommand({ nudge = false } = {}) {
     if (_isSending) {
@@ -98,7 +84,15 @@ export async function sendCommand({ nudge = false } = {}) {
     const targetSessionName = targetSession.name;
     const targetAgentType = targetSession.agent_type;
     const targetServer = sessionServer(targetSession);
-    const targetShared = isSharedTarget(targetSession, targetServer);
+    const snapRow = serverRow(targetServer);
+    const targetSnap = {
+        id: targetSessionId,
+        server: targetServer,
+        shared: targetSession.shared === true,
+        ro: !!targetSession.hubReadOnly,
+        row: snapRow ? { ...snapRow } : null,
+        mayInteract: cachedServerAccess(targetServer)?.mayInteract,
+    };
 
     _isSending = true;
     try {
@@ -107,7 +101,8 @@ export async function sendCommand({ nudge = false } = {}) {
         // the _isSending guard, so a double Enter cannot get past it twice.
         if (await hubBlocked(targetSession)) return;
         const activeUploads = activeUploadPromisesBySession.get(targetSessionId);
-        if (activeUploads && activeUploads.length > 0) {
+        const hadUploads = !!(activeUploads && activeUploads.length > 0);
+        if (hadUploads) {
             showToast("Waiting for image upload to complete...");
             const results = await Promise.all(activeUploads);
             if (results.some(ok => ok === false)) {
@@ -118,19 +113,25 @@ export async function sendCommand({ nudge = false } = {}) {
 
         if (hasFailedAttachments(targetSessionId)) { showToast('Picture not uploaded. Retry or remove it before sending.', true); return; }
 
-        // Verify session, computer, and shared state did not change while waiting for uploads (#29755).
-        const targetChange = sendTargetChanged(targetSessionId, targetServer, targetShared);
+        const input = document.getElementById("command-input");
+        const textPart = input.value.trim();
+        const sessionAttachments = getPendingAttachments(targetSession).slice();
+        if (!textPart && !sessionAttachments.length && !notesKept(targetSession) && state.currentSession?.session_id === targetSessionId) {
+            if (nudge) nudgeEmptyInput();
+            return;
+        }
+        const { createSendAcceptance, sendGuard } = await importOnce('./send_acceptance.js');
+        const guard = sendGuard(targetSnap, hadUploads);
+        // Verify session, computer, and access/inventory did not change while waiting for uploads (#29755, #29763).
+        const targetChange = guard.reason();
         if (targetChange) {
             showToast(targetChange, true);
             return;
         }
 
-        const input = document.getElementById("command-input");
-        const textPart = input.value.trim();
         const notes = notesKept(targetSession) ? (await importOnce('./chat_notes.js')).takeNotes(targetSession) : null; // notes on the chat (task #25298): go with the words, after them; gone from the page now, back if this is refused
 
         // Build the full command: image paths + text, space-separated
-        const sessionAttachments = getPendingAttachments(targetSession).slice();
         const parts = attachmentsLead(sessionAttachments); // each image's artifact link and one hint to fetch them, never the local path (#5481); the path only for an image with no artifact
         const body = [textPart, notes && notes.text].filter(Boolean).join("\n\n");
         if (body) parts.push(body);
@@ -139,7 +140,7 @@ export async function sendCommand({ nudge = false } = {}) {
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
         const sentSessionId = targetSessionId;
         const cancelIfTargetChanged = () => {
-            const why = sendTargetChanged(sentSessionId, targetServer, targetShared);
+            const why = guard.reason();
             if (!why) return false;
             if (notes) notes.restore(targetSession);
             showToast(why, true);
@@ -150,9 +151,8 @@ export async function sendCommand({ nudge = false } = {}) {
         if (targetAgentType !== 'terminal') dashboardPromptRequested();
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
-        const socket = !hasAttachments && targetAgentType !== 'terminal' && _getXtermModule().catch(() => null);
-        const { createSendAcceptance } = await importOnce('./send_acceptance.js');
-        if (cancelIfTargetChanged()) return;
+        // Hub shared agent text always goes via one admitted HTTP POST for collaborator attribution and one recipient audit (#29763).
+        const socket = !hasAttachments && !guard.hubShared && targetAgentType !== 'terminal' && _getXtermModule().catch(() => null);
         const { acceptDraft, acceptedPending, dispatched, waitForSocket, restoreDraft, finishAttachments } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held, sessionAttachments);
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
@@ -213,9 +213,15 @@ export async function sendCommand({ nudge = false } = {}) {
             dispatched();
             let resp = await request;
             // The name or type this page holds is no longer the stored one (the agent was restarted or renamed since the list was read): read the list again and send once more with what it now says (#10813).
-            // Never auto-retry onto a shared target (#29755): surface the refusal and preserve draft/attachments instead.
-            if (!resp.ok && resp.status === 400 && !targetShared) {
-                const fresh = await (await importOnce('./send_arrived.js')).changedTarget(resp, sentSessionId, targetServer, targetSessionName, targetAgentType, { shared: targetShared });
+            // Never auto-retry onto a shared target (#29755); recheck session, computer, and access immediately before an owned retry (#29763).
+            if (!resp.ok && resp.status === 400 && guard.owned) {
+                const fresh = await (await importOnce('./send_arrived.js')).changedTarget(resp, sentSessionId, targetServer, targetSessionName, targetAgentType, { shared: guard.shared });
+                const drift = guard.retryDrift(fresh);
+                if (drift) {
+                    notSent();
+                    showToast(drift, true);
+                    return;
+                }
                 if (fresh) resp = await post(fresh.name, fresh.agent_type);
             }
             if (!resp.ok) {

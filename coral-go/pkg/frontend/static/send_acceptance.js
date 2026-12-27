@@ -1,10 +1,43 @@
 /* An ordinary agent send shows one provisional bubble. A refusal restores the draft (#27438).
  * Loaded on Send, so the startup path does not carry the transport lifecycle. */
 import { state, sessionKey, saveSessionDraft } from './state.js';
+import { sessionServer, serverRow, isCloud, sharedComputersOn } from './server_base.js';
+import { cachedServerAccess } from './hub_access.js';
 import { addPendingMessage, removePendingMessage, announceSendStarting } from './pending_messages.js';
 import { getPendingAttachments, renderAttachments, clearAttachments } from './image_composer.js';
 import { isPhoneLayout } from './phone_layout.js';
 import { thumbs } from './chat_thumbs.js';
+
+const rowViewOnly = row => !!(row && ((row.effective_mode && row.effective_mode !== 'interact' && row.effective_mode !== 'launch') || row.access_mode === 'view' || row.local_mode === 'view'));
+
+function accessOf(cloud, row, sharedFlag, roFlag, mayInteract) {
+    if (cloud && !row) return 'unknown';
+    if (cloud && (roFlag || rowViewOnly(row) || mayInteract === false)) return 'view';
+    return (sharedFlag === true || (row && row.shared === true && row.owner !== true)) ? 'shared' : 'owned';
+}
+
+/** Snapshot-based send target guard (#29755, #29763), kept off the start path inside send_acceptance.js. */
+export function sendGuard(snap, hadUploads = false) {
+    const cloud = isCloud();
+    const access = accessOf(cloud, snap.row, snap.shared, snap.ro, snap.mayInteract);
+    const req = sharedComputersOn() || snap.shared || hadUploads || !state.servers?.length;
+    const reason = (requireResolved = req) => {
+        const cur = state.currentSession;
+        if (!cur || cur.type !== 'live' || cur.session_id !== snap.id) return 'Session changed, send cancelled';
+        if (sessionServer(cur) !== snap.server) return 'Computer changed, send cancelled';
+        const now = accessOf(cloud, serverRow(snap.server), cur.shared === true, !!cur.hubReadOnly, cachedServerAccess(snap.server)?.mayInteract);
+        if ((now === 'unknown' || access === 'unknown') && (requireResolved || now !== access)) return 'Computer access could not be verified, send cancelled';
+        if (now === 'view' || now !== access) return `${now === 'view' ? 'Computer access' : 'Computer sharing'} changed, send cancelled`;
+        return '';
+    };
+    return {
+        shared: access === 'shared',
+        hubShared: cloud && access === 'shared',
+        owned: access === 'owned',
+        reason,
+        retryDrift: fresh => reason(true) || (fresh && (fresh.shared === true || sessionServer(fresh) !== snap.server) ? 'Computer access changed, send cancelled' : ''),
+    };
+}
 
 export function createSendAcceptance(session, input, text, command, at, defer, attachments) {
     const sid = session.session_id;
