@@ -88,6 +88,7 @@ export async function sendCommand({ nudge = false } = {}) {
     const targetSnap = {
         id: targetSessionId,
         server: targetServer,
+        agentType: targetAgentType,
         shared: targetSession.shared === true,
         ro: !!targetSession.hubReadOnly,
         row: snapRow ? { ...snapRow } : null,

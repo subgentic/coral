@@ -12,8 +12,10 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from './helpers/child_process.js';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
-const LOCAL_MODE = process.env.CORAL_TEST_MODE === 'local';
-const dom = installDom(LOCAL_MODE ? { mode: 'local' } : { mode: 'cloud', boot: { sharedComputers: true } });
+const TEST_MODE = process.env.CORAL_TEST_MODE || 'cloud';
+const LOCAL_MODE = TEST_MODE === 'local';
+const CLOUD_NO_SHARE = TEST_MODE === 'cloud-no-share';
+const dom = installDom(LOCAL_MODE ? { mode: 'local' } : CLOUD_NO_SHARE ? { mode: 'cloud' } : { mode: 'cloud', boot: { sharedComputers: true } });
 if (typeof globalThis.URL.revokeObjectURL !== 'function') globalThis.URL.revokeObjectURL = () => {};
 
 const SRV_A = '11111111-1111-4111-8111-111111111111';
@@ -178,6 +180,51 @@ if (LOCAL_MODE) {
         assert.ok(posts[0].url.endsWith('/api/sessions/live/local-old/send'));
         assert.ok(posts[1].url.endsWith('/api/sessions/live/local-new/send'));
         assert.equal(input.value, '', 'local HTTP retry clears draft');
+    }
+
+    disconnectTerminalWs();
+    process.exit(0);
+}
+
+// ── Cloud mode with sharing flag OFF (sharedComputersOn() === false) (#29780) ──────────────
+if (CLOUD_NO_SHARE) {
+    // 1. Remote non-terminal agent absent at both checks while an unrelated computer IS listed -> fail closed!
+    for (const [label, withOpenWs, withAtt] of [
+        ['text-only open WS', true, false],
+        ['text-only HTTP fallback', false, false],
+        ['with attachment', false, true],
+    ]) {
+        const session = { type: 'live', name: 'remote-missing', agent_type: 'claude', session_id: `sid-noshare-${label}`, server: SRV_A };
+        resetCase(session, [ownedRow(SRV_B)], { withOpenWs }); // unrelated SRV_B listed; SRV_A absent at both checks!
+        const text = `Fail closed (${label})`;
+        setDraft(text);
+        if (withAtt) getPendingAttachments(session).push(makeAttachment('noshare.png'));
+
+        await sendCommand();
+        await tick(20);
+
+        assert.equal(posts.length, 0, `sharing-off absent remote (${label}): sends 0 HTTP POSTs`);
+        assert.equal(wsFrames.length, 0, `sharing-off absent remote (${label}): sends 0 WS frames`);
+        assert.equal(input.value, text, `sharing-off absent remote (${label}): draft intact`);
+        if (withAtt) assert.equal(getPendingAttachments(session).length, 1, `sharing-off absent remote (${label}): attachment intact`);
+        assert.ok(latestToasts().some(t => /could not be verified/i.test(t) && /cancelled/i.test(t)), `sharing-off absent remote (${label}): clear cancellation toast`);
+    }
+
+    // 2. Cloud mode + 'local' / untagged non-terminal agent (serverRow('local') === null) -> fail closed!
+    for (const [label, serverVal] of [['explicit local', 'local'], ['untagged server', undefined]]) {
+        const session = { type: 'live', name: 'cloud-local', agent_type: 'claude', session_id: `sid-cloud-local-${label}`, ...(serverVal !== undefined ? { server: serverVal } : {}) };
+        resetCase(session, [ownedRow(SRV_B)], { withOpenWs: true });
+        setDraft(`No local in cloud (${label})`);
+        getPendingAttachments(session).push(makeAttachment('local.png'));
+
+        await sendCommand();
+        await tick(20);
+
+        assert.equal(posts.length, 0, `cloud ${label}: sends 0 HTTP POSTs`);
+        assert.equal(wsFrames.length, 0, `cloud ${label}: sends 0 WS frames`);
+        assert.equal(input.value, `No local in cloud (${label})`, `cloud ${label}: draft intact`);
+        assert.equal(getPendingAttachments(session).length, 1, `cloud ${label}: attachment intact`);
+        assert.ok(latestToasts().some(t => /could not be verified/i.test(t) && /cancelled/i.test(t)), `cloud ${label}: clear cancellation toast`);
     }
 
     disconnectTerminalWs();
@@ -389,6 +436,23 @@ if (LOCAL_MODE) {
     assert.equal(wsFrames.length, 0, 'inventory vanishing during hubBlocked sends 0 WS frames');
     assert.equal(input.value, 'Deferred missing inventory 2', 'draft preserved when inventory vanishes before dispatch');
     assert.ok(latestToasts().some(t => /could not be verified/i.test(t) && /cancelled/i.test(t)));
+
+    // Subcase 3 (#29780): Cloud mode + 'local' / untagged non-terminal agent (serverRow('local') === null) fails closed.
+    for (const [label, serverVal] of [['explicit local', 'local'], ['untagged server', undefined]]) {
+        const session3 = { type: 'live', name: 'cloud-local-shared', agent_type: 'claude', session_id: `sid-cloud-local-sh-${label}`, ...(serverVal !== undefined ? { server: serverVal } : {}) };
+        resetCase(session3, [ownedRow(SRV_A)], { withOpenWs: true });
+        setDraft(`Cloud ${label} draft`);
+        getPendingAttachments(session3).push(makeAttachment('cl.png'));
+
+        await sendCommand();
+        await tick();
+
+        assert.equal(posts.length, 0, `cloud shared-on ${label}: 0 HTTP POSTs`);
+        assert.equal(wsFrames.length, 0, `cloud shared-on ${label}: 0 WS frames`);
+        assert.equal(input.value, `Cloud ${label} draft`, `cloud shared-on ${label}: draft intact`);
+        assert.equal(getPendingAttachments(session3).length, 1, `cloud shared-on ${label}: attachment intact`);
+        assert.ok(latestToasts().some(t => /could not be verified/i.test(t) && /cancelled/i.test(t)));
+    }
 }
 
 // ── 3. Unchanged target sends succeed (owned & shared, with & without attachments) ─────────
@@ -526,10 +590,12 @@ for (const [label, driftFn, toastRe, staysHere] of [
 
 disconnectTerminalWs();
 
-// Run local/non-Hub sub-check in a clean process with mode: 'local'.
-execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
-    env: { ...process.env, CORAL_TEST_MODE: 'local' },
-    stdio: 'inherit',
-});
+// Run Cloud sharing-off sub-check (sharedComputersOn() === false) and local/non-Hub sub-check.
+for (const mode of ['cloud-no-share', 'local']) {
+    execFileSync(process.execPath, [fileURLToPath(import.meta.url)], {
+        env: { ...process.env, CORAL_TEST_MODE: mode },
+        stdio: 'inherit',
+    });
+}
 
 console.log('controls_shared_send_safeguard_29755_unit: ok');

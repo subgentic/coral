@@ -16,17 +16,19 @@ function accessOf(cloud, row, sharedFlag, roFlag, mayInteract) {
     return (sharedFlag === true || (row && row.shared === true && row.owner !== true)) ? 'shared' : 'owned';
 }
 
-/** Snapshot-based send target guard (#29755, #29763), kept off the start path inside send_acceptance.js. */
+/** Snapshot-based send target guard (#29755, #29763, #29780), kept off the start path inside send_acceptance.js.
+ *  In Cloud mode, non-terminal targets always require resolved Hub server inventory regardless of sharedComputersOn(). */
 export function sendGuard(snap, hadUploads = false) {
     const cloud = isCloud();
     const access = accessOf(cloud, snap.row, snap.shared, snap.ro, snap.mayInteract);
-    const req = sharedComputersOn() || snap.shared || hadUploads || !state.servers?.length;
+    const req = snap.agentType !== 'terminal' || sharedComputersOn() || snap.shared || hadUploads || !state.servers?.length;
     const reason = (requireResolved = req) => {
         const cur = state.currentSession;
         if (!cur || cur.type !== 'live' || cur.session_id !== snap.id) return 'Session changed, send cancelled';
         if (sessionServer(cur) !== snap.server) return 'Computer changed, send cancelled';
+        const mustResolve = requireResolved || cur.agent_type !== 'terminal';
         const now = accessOf(cloud, serverRow(snap.server), cur.shared === true, !!cur.hubReadOnly, cachedServerAccess(snap.server)?.mayInteract);
-        if ((now === 'unknown' || access === 'unknown') && (requireResolved || now !== access)) return 'Computer access could not be verified, send cancelled';
+        if ((now === 'unknown' || access === 'unknown') && (mustResolve || now !== access)) return 'Computer access could not be verified, send cancelled';
         if (now === 'view' || now !== access) return `${now === 'view' ? 'Computer access' : 'Computer sharing'} changed, send cancelled`;
         return '';
     };

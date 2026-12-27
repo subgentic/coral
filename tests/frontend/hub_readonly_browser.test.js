@@ -3,7 +3,8 @@
 // terminal-socket frame, no false 'Sent:' toast, the draft is kept, an error toast says why (with
 // 'Open Computers' when the hub is the limit), keystrokes typed into the terminal are dropped, and the
 // terminal header shows a read-only chip. A {type:'hub_read_only'} frame on the terminal socket does the
-// same. Interact servers, unknown servers and failed lookups are unaffected.
+// same. Interact servers and failed lookups on known computers are unaffected; unknown non-terminal
+// computers in Cloud mode fail closed (#29780).
 //
 // Cloud mode is the hub's boot flag injected into Coral's own page (as in cloud_csp_browser); the
 // Servers list, the agents' endpoints and the terminal socket are in-page fakes.
@@ -235,13 +236,26 @@ const CLOUD_PRELOAD = `(() => {
         assert.ok((await toasts()).some(x => /^Sent/.test(x.text)), 'Sent toast after a real send');
         console.log(`   ✓ sent (${s.posts ? 'POST /send' : 'socket'}), draft cleared, Sent toast`);
 
-        console.log('4. Unknown server and failed lookup never block');
+        console.log('4. Unknown server fails closed for non-terminal targets; failed lookup on known computer never blocks (#29780)');
         await select('unknown', 'm9');
-        assert.ok(!(await chip()).shown, 'unknown server: no chip');
-        await clearSends(); await typeDraft('to unknown'); await pressEnter(); await afterEnter();
+        assert.ok(!(await chip()).shown, 'unknown server: no false read-only chip');
+        await clearSends(); await clearToasts(); await typeDraft('to unknown'); await pressEnter(); await afterEnter();
         s = await sends();
-        assert.ok(s.posts === 1 || s.frames.some(f => f.includes('to unknown')), 'unknown server: sent (the hub still enforces)');
-        console.log('   ✓ unknown server sends');
+        assert.equal(s.posts + s.frames.length, 0, 'unknown server non-terminal target: fail closed, nothing sent');
+        assert.equal(await draft(), 'to unknown', 'unknown server: draft preserved on cancellation');
+        t = await toasts();
+        assert.ok(t.some(x => /could not be verified/i.test(x.text) && /cancelled/i.test(x.text)), `unknown server: cancellation toast (${JSON.stringify(t)})`);
+        assert.ok(!t.some(x => /^Sent/.test(x.text)), 'unknown server: no Sent toast');
+        await setServers([row('m1', 'view', 'launch'), row('m2', 'interact', 'view'), row('m3', 'interact', 'launch'), row('m4', 'interact', 'launch')], { fail: true });
+        await ev(`(async () => { (await import((window.__coralStatic||'/static/')+'server_access.js')).invalidateServerAccess(); return true; })()`);
+        await select('rw', 'm3');
+        assert.ok(!(await chip()).shown, 'failed lookup: no false read-only chip');
+        await clearSends(); await clearToasts(); await typeDraft('failed lookup ok'); await pressEnter(); await afterEnter();
+        s = await sends();
+        assert.ok(s.posts === 1 || s.frames.some(f => f.includes('failed lookup ok')), 'failed lookup on known computer: still sends');
+        assert.equal(await draft(), '', 'failed lookup on known computer: draft cleared after send');
+        await ev(`(async () => { (await import((window.__coralStatic||'/static/')+'server_access.js')).invalidateServerAccess(); return true; })()`);
+        console.log('   ✓ unknown server fails closed (no chip, 0 sends, draft kept); failed lookup on known computer still sends');
 
         console.log('5. hub_read_only frame on the socket: same state, sticky, odd frames ignored');
         // The list says Interact for m4 from the start (before the first lookup caches it), so only the frame
