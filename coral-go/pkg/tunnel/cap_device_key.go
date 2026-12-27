@@ -18,3 +18,9 @@ const CapPeopleSelfNameID = "people_self_name_id/1"
 // CapChatPersonNames is the capability "chat_person_names/1" in Hello.extra_capabilities (task #29611): a chat row and a human_input frame for a person's dashboard carry person_name, person_from, person_kind and person_n
 // beside person (the Hub-safe fields of GET /api/people; person_from is a fixed text of the kind).
 const CapChatPersonNames = "chat_person_names/1"
+
+// CapPairingPersonBound is the capability "pairing_person_bound/1" in Hello.extra_capabilities ONLY (task #29671, Hub #383168; never in the first 16 Capabilities): on this Coral the ok answer of POST /api/device-keys/pair
+// carries link, person_bound and bind_mac, and person_commit when person_bound is true. person_bound says the key this pairing stored holds the person the Hub stamped (an owner pairing only; a guest, a label mismatch, a
+// key already listed, an unstamped pairing or an old Hub's stamp is false); bind_mac and person_commit are MACs under the pairing's fragment secret, so only the browser can check them. The raw person id is never sent.
+// It is a pairing-time signal, not whether the key is valid now: PUT /api/people/me/name revalidates on every write. It is separate from people_self_name_id/1.
+const CapPairingPersonBound = "pairing_person_bound/1"

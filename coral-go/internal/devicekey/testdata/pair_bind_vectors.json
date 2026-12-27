@@ -24,22 +24,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -58,22 +58,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "cUS1J0YiLVBwnpy9RsvG_qwqieRTlHIsR24C2J-pkoY",
-        "person_commit": "a37k0OE9GchfLW-UlrPCAEHmMQTEAIj38R0hTDhM0uo"
+        "bind_mac": "Q5UC9Kv5BNwZlMrk_4FWbesz6SVzv76QkmPiIlHWql8",
+        "person_commit": "vf6kBWXWqhy_krQ4qku7PVvbzq8RNuD-lK0ZYtlIOLo"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "7144b52746222d50709e9cbd46cbc6feac2a89e45394722c476e02d89fa99286",
-        "person_commit": "6b7ee4d0e13d19c85f2d6f9496b3c20041e63104c40088f7f11d214c384cd2ea"
+        "bind_mac": "439502f4abf904dc1994cae4ff81566deb33e92573bfbe909263e22251d6aa5f",
+        "person_commit": "bdfea40565d6aa1cbf92b438aa4bbb3d5bdbceaf1136e0fe94ad1962d94838ba"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -92,20 +92,20 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": false,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -125,20 +125,20 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": false,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -158,20 +158,20 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": false,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -191,20 +191,20 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": false,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -224,20 +224,20 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -257,21 +257,21 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -291,21 +291,21 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": false,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -324,22 +324,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0002",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abce",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -358,22 +358,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0002",
-        "link": "lnk-synthetic-0001",
+        "computer": "8vuDKCyBKD5RRdgz1HcMeGzn_2zmoUGDJKkDcwGujS8",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -392,22 +392,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca12",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "c7be9206155b24e4a17d8618c2998d235e735512ceb1bc555d69f921a9ee04ff",
-        "bind_mac": "62664f04b0403757de843a6712c926beadfa35b004c9499a6ea875704b75de45",
-        "person_commit": "3c07d83b64f61e95404423ca71cf9d2b922bba3992f058d940c57fe6a1b26626"
+        "bind_mac": "adcf1d3666c998f205cd5af9addb2c41ca45bada7b08d26284aaaf00b6a75139",
+        "person_commit": "097adc79b1ec7ee6e66dd02ac24f5329e25b6ac802a23613c54cf0cbb8dd1288"
       },
       "expected_verify": {
         "reply_mac": false,
@@ -426,21 +426,21 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -459,21 +459,21 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": false,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "Sof2StcwAG3ftyyqYeHTIDadOZ0hT9Gvfqol8z8U4aQ",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "KSbepMkA8leaTgiIOsp8WI8RPSFmKWRDRP0uDT1orTA",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -493,22 +493,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "YrdiJwafG7cXni6OgOVavC9S-xE980WhoN5JEmmAaCI",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "bind_mac": "nlnlcK6ah3r3g-3QKruTpqVUVoBdZrHklW8nYyaTAJU",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -527,22 +527,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0",
-        "person_commit": "s-7_mxhV-G6NQXHlF0UMOOy6FLAAMa5rimknQI8VOu0"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "yAaVrd6zucLhmwsWslrtJJFl4TylBDse0TwT1X2qzOY"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -561,22 +561,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
-        "bind_mac": "CqxtU7gnDUV2shOiOJhVwo9JblDrh0XC6nIAzJF3QZ0",
-        "person_commit": "krerPvlntTuKQ7XHpy_0XsUVfWQXAJyozyRHwkde48k"
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "mXFjED73KqU1R5b23HzkrIiwUxMbYCtt1LTipnzj5o4"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -595,17 +595,17 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "4a87f64ad730006ddfb72caa61e1d320369d399d214fd1af7eaa25f33f14e1a4",
+        "bind_mac": "2926dea4c900f2579a4e08883aca7c588f113d216629644344fd2e0d3d68ad30",
         "person_commit": ""
       },
       "expected_verify": {
@@ -618,6 +618,176 @@
       }
     },
     {
+      "name": "noncanonical_trailing_bits_reply_mac",
+      "note": "reply_mac with non-zero trailing bits: the same bytes to a lax reader, refused",
+      "browser": {
+        "secret_hex": "ac3a14f8c8b13dd24fcd2d41603e6897",
+        "user_code": "ABCD-EFGH",
+        "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
+        "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
+      },
+      "answer": {
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "person_bound": true,
+        "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YZ",
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
+      },
+      "hex": {
+        "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
+      },
+      "expected_verify": {
+        "reply_mac": false,
+        "bind_mac": true,
+        "person_commit": true,
+        "pin_person": false,
+        "pin_label_only": false,
+        "dedicated_path": "refuse"
+      }
+    },
+    {
+      "name": "noncanonical_trailing_bits_bind_mac",
+      "note": "bind_mac with non-zero trailing bits",
+      "browser": {
+        "secret_hex": "ac3a14f8c8b13dd24fcd2d41603e6897",
+        "user_code": "ABCD-EFGH",
+        "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
+        "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
+      },
+      "answer": {
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "person_bound": true,
+        "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyl",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
+      },
+      "hex": {
+        "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
+      },
+      "expected_verify": {
+        "reply_mac": true,
+        "bind_mac": false,
+        "person_commit": true,
+        "pin_person": false,
+        "pin_label_only": false,
+        "dedicated_path": "refuse"
+      }
+    },
+    {
+      "name": "noncanonical_trailing_bits_person_commit",
+      "note": "person_commit with non-zero trailing bits",
+      "browser": {
+        "secret_hex": "ac3a14f8c8b13dd24fcd2d41603e6897",
+        "user_code": "ABCD-EFGH",
+        "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
+        "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
+      },
+      "answer": {
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "person_bound": true,
+        "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MN"
+      },
+      "hex": {
+        "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
+      },
+      "expected_verify": {
+        "reply_mac": true,
+        "bind_mac": false,
+        "person_commit": null,
+        "pin_person": false,
+        "pin_label_only": false,
+        "dedicated_path": "refuse"
+      }
+    },
+    {
+      "name": "padded_person_commit",
+      "note": "person_commit with = padding",
+      "browser": {
+        "secret_hex": "ac3a14f8c8b13dd24fcd2d41603e6897",
+        "user_code": "ABCD-EFGH",
+        "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
+        "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
+      },
+      "answer": {
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "person_bound": true,
+        "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM="
+      },
+      "hex": {
+        "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
+      },
+      "expected_verify": {
+        "reply_mac": true,
+        "bind_mac": false,
+        "person_commit": null,
+        "pin_person": false,
+        "pin_label_only": false,
+        "dedicated_path": "refuse"
+      }
+    },
+    {
+      "name": "line_break_in_bind_mac",
+      "note": "bind_mac with a line break inside (Go's decoder would skip it)",
+      "browser": {
+        "secret_hex": "ac3a14f8c8b13dd24fcd2d41603e6897",
+        "user_code": "ABCD-EFGH",
+        "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
+        "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
+      },
+      "answer": {
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
+        "person_bound": true,
+        "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
+        "bind_mac": "hzp7NzE9fqGhjQGbtqaH\n-jqctg9cSOJftCCZpyIPUyk",
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
+      },
+      "hex": {
+        "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
+      },
+      "expected_verify": {
+        "reply_mac": true,
+        "bind_mac": false,
+        "person_commit": true,
+        "pin_person": false,
+        "pin_label_only": false,
+        "dedicated_path": "refuse"
+      }
+    },
+    {
       "name": "bad_base64_bind_mac",
       "note": "a bind_mac that is not base64url",
       "browser": {
@@ -625,22 +795,22 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "answer": {
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "person_bound": true,
         "reply_mac": "hPwjP8BllKl5Q4qPEHrYhq-IkiGAwQKaQNRIAbvd7YY",
         "bind_mac": "!!not-base64!!",
-        "person_commit": "Z24RD8pcgXBf64jJ9r0195hZ0VkFwuLtGKP2J40La3k"
+        "person_commit": "Ar38biD1CHn5cEHQkda8xGW3vvF8qE764RgYN5UX-MM"
       },
       "hex": {
         "reply_mac": "84fc233fc06594a979438a8f107ad886af88922180c1029a40d44801bbdded86",
-        "bind_mac": "0aac6d53b8270d4576b213a2389855c28f496e50eb8745c2ea7200cc9177419d",
-        "person_commit": "676e110fca5c81705feb88c9f6bd35f79859d15905c2e2ed18a3f6278d0b6b79"
+        "bind_mac": "873a7b37313d7ea1a18d019bb6a687fa3a9cb60f5c48e25fb42099a7220f5329",
+        "person_commit": "02bdfc6e20f50879f97041d091d6bcc465b7bef17ca84efae11818379517f8c3"
       },
       "expected_verify": {
         "reply_mac": true,
@@ -660,15 +830,15 @@
         "user_code_hex": "6162",
         "link_hex": "636465",
         "person_bound": true,
-        "bind_mac_hex": "598de3a70c427d23dbfb85a87a8b1f6cdd00eeee8606b70ceeb28bb65b771ca0",
-        "person_commit_hex": "20e1171fb95998790a1bd4c9853f619c5048a987ef599330b37454dfdee7709a"
+        "bind_mac_hex": "7f646bcd670b0a956bd0e44d1611421ea38db245f07428dec5d240c85d0dbfa3",
+        "person_commit_hex": "f5de4290445210dcb06d4719c0f8fee56add6b2ea9f91541264d36af634bc931"
       },
       "B": {
         "user_code_hex": "616263",
         "link_hex": "6465",
         "person_bound": true,
-        "bind_mac_hex": "0ebbbb652bec141ee46e957d17bcc19123dd70a6b3eedae70ba0cbccf86128a1",
-        "person_commit_hex": "86033cc48c47b2f0ae5c7ef3f8591ccf1c7ae82b0abdf196c9b33ced6a5698a5"
+        "bind_mac_hex": "d060864ca70558b57f5b0772f4437dc79ed0902c1ab34a80cae3f2c84b391101",
+        "person_commit_hex": "005601993c7c98c0b80e4e564cae0513d87712ae727a0ef3a6ecd3d8dd122c23"
       },
       "expected_distinct": true
     },
@@ -679,15 +849,15 @@
         "user_code_hex": "4142004344",
         "link_hex": "78",
         "person_bound": true,
-        "bind_mac_hex": "c862b55a7813feddc5095a5eb375895d2d3b52fef9e8d52f13ad03c7c7cabfbf",
-        "person_commit_hex": "bf9f22001f60f69cd96b315da66d0716aa5984c3444ca16caf09696b02a4247c"
+        "bind_mac_hex": "92bc63dfd8433aa67b12f3884711f04cffe135fd1b67a54bb4867a09e19c92a3",
+        "person_commit_hex": "d89f989b340e666df5179b16c4196afea28b4353aa0cb422d219e8f8b1c8cca8"
       },
       "B": {
         "user_code_hex": "4142",
         "link_hex": "43440078",
         "person_bound": true,
-        "bind_mac_hex": "1520cc3668084c9ea12ef9be3e67c60c30c68bebf708d7db972ae60f67f2cd81",
-        "person_commit_hex": "255f96f55f87db97f0f733399b6fb60e884bc1e0dd99a765c6e9bce7e702a726"
+        "bind_mac_hex": "3c39df221bb78b1606ca9f05651263d2494307a7dfd7a1dc6614bfb0e22b88be",
+        "person_commit_hex": "5b3b9f247a1b171f6829bc3cf5ce447c9da1815178d382ce840b347e94be2745"
       },
       "expected_distinct": true
     },
@@ -698,14 +868,14 @@
         "user_code_hex": "4142",
         "link_hex": "78",
         "person_bound": true,
-        "bind_mac_hex": "596b5e7932f090457ed4fc802ab83d71102c408ea40f19a3358a6c80c5bede66",
-        "person_commit_hex": "c7a3e27bd4450f2392c2279232d8e6bbed6ea57355ecb89a14aed0e221a15d95"
+        "bind_mac_hex": "332acf8deb68ed727acdd6374e6ca4ddf8860e5e06318a9afbd15802ed459700",
+        "person_commit_hex": "7888da4f3f3a2dec19f7d91917f4cfcf0ae4210d99dc2b8de055ddbc85356145"
       },
       "B": {
         "user_code_hex": "4142",
         "link_hex": "78",
         "person_bound": false,
-        "bind_mac_hex": "0531bace424fee531267771cf60f4f306d540e890d11307d4ed052c624e58ef6",
+        "bind_mac_hex": "2c57f200410934cad03f7bc0e00a2aaa84a14a8ed5e743d35b56bf23ee10f60d",
         "person_commit_hex": ""
       },
       "expected_distinct": true
@@ -720,8 +890,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "expected_refused": true
@@ -734,8 +904,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e2",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "expected_refused": true
@@ -748,8 +918,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeeff"
       },
       "expected_refused": true
@@ -762,8 +932,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899aabbccddeef"
       },
       "expected_refused": true
@@ -776,8 +946,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v2-00112233445566778899aabbccddeeff"
       },
       "expected_refused": true
@@ -790,8 +960,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-00112233445566778899AABBCCDDEEFF"
       },
       "expected_refused": true
@@ -804,8 +974,8 @@
         "user_code": "ABCD-EFGH",
         "pk_hex": "04dc67b102e0d6459a015cfac4171e16d520ce2f053a667662145faa19d44a05448b72f1ea1e9c9cd1140a7009869a1c1b4882a54b087ddcd9c71a1a9e7e1cca13",
         "computer_pub_hex": "170cb0c8871c66ddc876ddae480aef02da71fcf1b422f500128a01091628e200",
-        "computer": "computer-0001",
-        "link": "lnk-synthetic-0001",
+        "computer": "nSOIMgtg6MqqZOeJHROSyoQ0ud4qLTdSo30Jf-yR83s",
+        "link": "lnk-0123abcd",
         "expected_hub_person": "hub-person-v1-gggggggggggggggggggggggggggggggg"
       },
       "expected_refused": true

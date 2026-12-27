@@ -94,13 +94,14 @@ func TestTheHubSeesTheSelfNameCapabilitiesInExtraAndNotFromAnOlderPeer(t *testin
 	older := seen
 	older.ExtraCapabilities = nil
 	for _, c := range seen.ExtraCapabilities {
-		if c != CapPeopleSelfNameID && c != CapChatPersonNames {
+		if c != CapPeopleSelfNameID && c != CapChatPersonNames && c != CapPairingPersonBound {
 			older.ExtraCapabilities = append(older.ExtraCapabilities, c)
 		}
 	}
 	got := read(older)
 	assert.NotContains(t, got, CapPeopleSelfNameID)
 	assert.NotContains(t, got, CapChatPersonNames)
+	assert.NotContains(t, got, CapPairingPersonBound)
 	assert.Contains(t, got, CapTrustPreviewSigned, "the others stay")
-	assert.Len(t, got, len(read(seen))-2)
+	assert.Len(t, got, len(read(seen))-3)
 }

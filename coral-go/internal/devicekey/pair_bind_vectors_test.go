@@ -18,6 +18,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/subgentic/coral/pkg/tunnel"
 )
 
 const (
@@ -149,16 +151,16 @@ func verifyAnswerRaw(t *testing.T, b browser, a answer) verdict {
 	t.Helper()
 	in := b.in(t)
 	var v verdict
-	rep, err := b64.DecodeString(a.ReplyMAC)
-	v.ReplyMAC = err == nil && eq(ReplyMAC(in.Secret, b.UserCode, in.PK, in.ComputerPub), rep)
+	rep, repOK := canon32(a.ReplyMAC)
+	v.ReplyMAC = repOK && eq(ReplyMAC(in.Secret, b.UserCode, in.PK, in.ComputerPub), rep)
 	if a.Computer != b.Computer || a.Link == nil || *a.Link != b.Link || a.PersonBound == nil || a.BindMAC == nil { // an older Coral, or another computer or link: no person
 		v.PinLabelOnly = v.ReplyMAC && a.Computer == b.Computer && a.PersonBound == nil && a.BindMAC == nil && a.Link == nil && a.PersonCommit == nil
 		return v
 	}
 	var commit []byte
 	if a.PersonCommit != nil {
-		c, err := b64.DecodeString(*a.PersonCommit)
-		if err != nil || len(c) != 32 {
+		c, ok := canon32(*a.PersonCommit)
+		if !ok {
 			return v
 		}
 		commit = c
@@ -167,8 +169,8 @@ func verifyAnswerRaw(t *testing.T, b browser, a answer) verdict {
 	if bit != (commit != nil) { // true needs a commitment, false must carry none
 		return v
 	}
-	bm, err := b64.DecodeString(*a.BindMAC)
-	if want, werr := bindMAC(in, bit, commit); err == nil && werr == nil {
+	bm, bmOK := canon32(*a.BindMAC)
+	if want, werr := bindMAC(in, bit, commit); bmOK && werr == nil {
 		v.BindMAC = eq(want, bm)
 	}
 	if bit {
@@ -320,11 +322,26 @@ func fixedBytes(label string, n int) []byte {
 	return out[:n]
 }
 
+// computerIDOf is the computer id as the Hub and the browser know it: the base64url of the SHA-256 of the computer key (43 characters).
+func computerIDOf(pub []byte) string {
+	h := sha256.Sum256(pub)
+	return b64.EncodeToString(h[:])
+}
+
+// canon32 reads a 32-byte MAC only in canonical base64url without padding: strict decoding, and the same text again when encoded (Go skips line breaks, and a lax reader accepts trailing bits).
+func canon32(x string) ([]byte, bool) {
+	b, err := b64.DecodeString(x)
+	if err != nil || len(b) != 32 || b64.EncodeToString(b) != x {
+		return nil, false
+	}
+	return b, true
+}
+
 func baseBrowser() browser {
 	pk := append([]byte{0x04}, fixedBytes("synthetic pk", 64)...)
 	return browser{
 		SecretHex: hex.EncodeToString(fixedBytes("synthetic secret", 16)), UserCode: "ABCD-EFGH", PKHex: hex.EncodeToString(pk),
-		ComputerPubHex: hex.EncodeToString(fixedBytes("synthetic computer pub", 32)), Computer: "computer-0001", Link: "lnk-synthetic-0001",
+		ComputerPubHex: hex.EncodeToString(fixedBytes("synthetic computer pub", 32)), Computer: computerIDOf(fixedBytes("synthetic computer pub", 32)), Link: "lnk-0123abcd",
 		ExpectedPerson: personA,
 	}
 }
@@ -380,8 +397,8 @@ func buildVectors(t *testing.T) vectorFile {
 		a.PersonBound, a.PersonCommit = bp(true), sp(s(c))
 	})
 	add("tamper_person_bound_true_to_false", "a bound answer flipped to false (commitment dropped): bind_mac no longer verifies", base, personA, func(a *answer, _ *browser) { a.PersonBound, a.PersonCommit = bp(false), nil })
-	add("tamper_link", "the answer names another link", base, personA, func(a *answer, _ *browser) { a.Link = sp("lnk-synthetic-0002") })
-	add("tamper_computer", "the answer names another computer", base, personA, func(a *answer, _ *browser) { a.Computer = "computer-0002" })
+	add("tamper_link", "the answer names another link", base, personA, func(a *answer, _ *browser) { a.Link = sp("lnk-0123abce") })
+	add("tamper_computer", "the answer names another computer", base, personA, func(a *answer, _ *browser) { a.Computer = computerIDOf(fixedBytes("another computer pub", 32)) })
 	add("tamper_pk", "the browser's own key is not the one the MACs were made over", base, personA, func(_ *answer, b *browser) {
 		pk := unhex(t, b.PKHex)
 		pk[64] ^= 1
@@ -412,6 +429,17 @@ func buildVectors(t *testing.T) vectorFile {
 	add("v1_compat_answer", "an older Coral: only status, reply_mac and computer; the browser reads person_bound false and pins label-only", base, "", func(a *answer, _ *browser) {
 		a.Link, a.PersonBound, a.BindMAC, a.PersonCommit = nil, nil, nil, nil
 	})
+	// a spelling of the same 32 bytes that a lax reader accepts: the last of 43 characters holds 4 bits and 2 that must be zero
+	nonCanon := func(x string) string {
+		const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+		i := strings.IndexByte(alphabet, x[len(x)-1])
+		return x[:len(x)-1] + string(alphabet[i+1])
+	}
+	add("noncanonical_trailing_bits_reply_mac", "reply_mac with non-zero trailing bits: the same bytes to a lax reader, refused", base, personA, func(a *answer, _ *browser) { a.ReplyMAC = nonCanon(a.ReplyMAC) })
+	add("noncanonical_trailing_bits_bind_mac", "bind_mac with non-zero trailing bits", base, personA, func(a *answer, _ *browser) { a.BindMAC = sp(nonCanon(*a.BindMAC)) })
+	add("noncanonical_trailing_bits_person_commit", "person_commit with non-zero trailing bits", base, personA, func(a *answer, _ *browser) { a.PersonCommit = sp(nonCanon(*a.PersonCommit)) })
+	add("padded_person_commit", "person_commit with = padding", base, personA, func(a *answer, _ *browser) { a.PersonCommit = sp(*a.PersonCommit + "=") })
+	add("line_break_in_bind_mac", "bind_mac with a line break inside (Go's decoder would skip it)", base, personA, func(a *answer, _ *browser) { a.BindMAC = sp((*a.BindMAC)[:20] + "\n" + (*a.BindMAC)[20:]) })
 	add("bad_base64_bind_mac", "a bind_mac that is not base64url", base, personA, func(a *answer, _ *browser) { a.BindMAC = sp("!!not-base64!!") })
 	for i := range cases {
 		cases[i].Expected = verifyAnswer(t, cases[i].Browser, cases[i].Answer)
@@ -527,6 +555,13 @@ func TestPairBindVectors(t *testing.T) {
 		// the hex values are the raw form of the wire values of the correct answer
 		in := c.Browser.in(t)
 		require.Equal(t, hex.EncodeToString(ReplyMAC(in.Secret, c.Browser.UserCode, in.PK, in.ComputerPub)), c.Hex.ReplyMAC, c.Name+": reply_mac is the real devicekey.ReplyMAC")
+	}
+	for _, c := range got.Cases {
+		require.True(t, tunnel.ValidLinkID(c.Browser.Link), c.Name+": a canonical connector link id")
+		require.Equal(t, c.Browser.Computer, computerIDOf(unhex(t, c.Browser.ComputerPubHex)), c.Name+": the computer id is base64url(SHA-256(computer_pub))")
+	}
+	for _, name := range []string{"noncanonical_trailing_bits_reply_mac", "noncanonical_trailing_bits_bind_mac", "noncanonical_trailing_bits_person_commit", "padded_person_commit", "line_break_in_bind_mac"} {
+		require.False(t, byName[name].PinPerson, name)
 	}
 	require.True(t, byName["positive_person_a"].PinPerson)
 	require.Equal(t, 1, countTrue(got.Cases, func(v verdict) bool { return v.PinPerson }), "only the positive case pins a person")

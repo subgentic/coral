@@ -47,6 +47,18 @@ type pendingBrowser struct {
 	reply                   []byte
 	mode                    string
 	anchor                  string // after Allow: "listed" or "not_listed" when an anchor was offered
+	// bind is the person-bound signal of rev 2 (task #29671), made once at Allow from the stored key row while the secret was alive, kept here in memory only and given out by the read-once ok answer. nil: no signal
+	// (nothing could be made), which the browser reads as not bound.
+	bind *PairBind
+}
+
+// PairBind is the completion signal of an allowed pairing: whether the stored key holds the person of the held stamp (PersonBound), and the two MACs that carry it. PersonCommit is set only when PersonBound is.
+// The raw person id is never in it.
+type PairBind struct {
+	Link         string
+	PersonBound  bool
+	BindMAC      []byte
+	PersonCommit []byte
 }
 
 type pairBrowser struct {
@@ -91,10 +103,11 @@ type PairBrowserAnchor struct {
 
 // PairAnswerResult is what the Hub-relayed route replies to the browser.
 type PairAnswerResult struct {
-	State    string // "pending" | "ok" | "refused"
-	Reply    []byte // the reply MAC, on "ok"
-	Computer string // this computer's key id, on "ok"
-	Anchor   string // on "ok" when the browser offered an anchor: "listed" or "not_listed" (the person kept the old one)
+	State    string    // "pending" | "ok" | "refused"
+	Reply    []byte    // the reply MAC, on "ok"
+	Computer string    // this computer's key id, on "ok"
+	Anchor   string    // on "ok" when the browser offered an anchor: "listed" or "not_listed" (the person kept the old one)
+	Bind     *PairBind // on "ok": the person-bound signal (task #29671); nil from a pairing that made none
 }
 
 func (pb *pairBrowser) endLocked(why string) {
@@ -225,12 +238,15 @@ func (m *Manager) AnswerPairBrowserStamped(arrivedLink, userCode, label string, 
 	}
 	if p := pb.pend; p != nil && p.state != "waiting" { // answered: only the same asker may read it, once
 		same := subtle.ConstantTimeCompare([]byte(p.mac), []byte(a.MAC)) == 1 && p.kid == a.KID && p.label == label && p.userCode == userCode
+		if same && p.state == "allowed" && !sameAsker(p, stamp) { // M3: only the person who asked reads the answer; another asker gets today's refusal and the answer stays unread
+			same = false
+		}
 		if !same {
 			return PairAnswerResult{}, devicekey.ErrPairingMAC
 		}
 		res := PairAnswerResult{State: "refused"}
 		if p.state == "allowed" {
-			res = PairAnswerResult{State: "ok", Reply: p.reply, Computer: m.ComputerID(), Anchor: p.anchor}
+			res = PairAnswerResult{State: "ok", Reply: p.reply, Computer: m.ComputerID(), Anchor: p.anchor, Bind: p.bind}
 		}
 		pb.endLocked("") // read once: the pairing is over
 		return res, nil
@@ -251,6 +267,14 @@ func (m *Manager) AnswerPairBrowserStamped(arrivedLink, userCode, label string, 
 	pb.pend = &pendingBrowser{userCode: userCode, label: label, kid: a.KID, mac: a.MAC, pk: pk, anchorPK: anchorPK, anchorCr: anchorCred, asked: now, state: "waiting", stampLabel: stamp.Label, stampPerson: stamp.Person}
 	m.o.Logger.Info("cloud: a browser asked to be trusted", "link", arrivedLink, "kid", short(a.KID), "label", label, "fingerprint", devicekey.DisplayFingerprint(pk))
 	return PairAnswerResult{State: "pending"}, nil
+}
+
+// sameAsker is M3 of #29666: the poll's stamp must carry the held hub_user, and the held hub_person, each compared in constant time and by length. When the held person is empty the poll's person is not asked for (the
+// stored answer is not bound whatever it carries).
+func sameAsker(p *pendingBrowser, poll PairStamp) bool {
+	user := subtle.ConstantTimeCompare([]byte(p.stampLabel), []byte(poll.Label)) == 1
+	person := p.stampPerson == "" || subtle.ConstantTimeCompare([]byte(p.stampPerson), []byte(poll.Person)) == 1
+	return user && person
 }
 
 func short(s string) string {
@@ -303,11 +327,33 @@ func (m *Manager) AllowPairBrowser(ctx context.Context, mode string, replaceAnch
 		}
 		m.o.Logger.Info("cloud: an owner anchor was offered here", "link", pb.link, "fingerprint", devicekey.DisplayFingerprint(p.anchorPK), "result", p.anchor)
 	}
+	p.bind = m.pairBindAtAllow(ctx, pb, p, person, now) // before the secret is wiped, in the same step as the key was added
 	p.state, p.reply, p.mode = "allowed", reply, md.String()
 	pb.hold.Wipe() // the secret is not needed any more: the reply is made
 	pb.last = "Trusted " + p.label + "."
-	m.o.Logger.Info("cloud: a browser was trusted here", "link", pb.link, "kid", short(p.kid), "label", p.label, "fingerprint", devicekey.DisplayFingerprint(p.pk), "mode", md.String())
+	m.o.Logger.Info("cloud: a browser was trusted here", "link", pb.link, "kid", short(p.kid), "label", p.label, "fingerprint", devicekey.DisplayFingerprint(p.pk), "mode", md.String(), "person_bound", p.bind != nil && p.bind.PersonBound)
 	return nil
+}
+
+// pairBindAtAllow is the rev 2 signal (task #29671): M1 re-reads the stored key row by kid after AddPairedKeyFor and says person_bound only when the row is active, is the owner pair, holds a non-empty person equal (constant
+// time) to the held stamp's, and the held label is the link's confirmed owner label; anything else, and any read error, is not bound. M2 makes bind_mac (and person_commit) once, here, while the secret is held, from the
+// stored row's person. A failure to make them leaves no signal at all (nil), never a wrong one. Neither the person nor a MAC is logged.
+func (m *Manager) pairBindAtAllow(ctx context.Context, pb *pairBrowser, p *pendingBrowser, resolved string, now time.Time) *PairBind {
+	bound, person := false, ""
+	if k, err := m.o.Devices.ActiveDeviceKey(ctx, p.kid, now); err == nil && resolved != "" && p.stampPerson != "" && k.RemovedAt == 0 && k.Link == store.PairOwner && k.HubUser == store.PairOwner &&
+		k.HubPerson != "" && subtle.ConstantTimeCompare([]byte(k.HubPerson), []byte(p.stampPerson)) == 1 && p.stampLabel != "" && p.stampLabel == m.ownerLabelOfLink(ctx, pb.link) {
+		bound, person = true, k.HubPerson // the STORED person
+	}
+	in := devicekey.PairBindInput{UserCode: p.userCode, PK: p.pk, ComputerPub: m.o.ComputerKey.Pub(), Computer: m.ComputerID(), Link: pb.link, Person: person}
+	mac, commit, err := pb.hold.Bind(in, bound, now)
+	if err != nil && bound { // a person id that cannot be committed to is not bound; the answer still says so, with a MAC
+		bound, in.Person = false, ""
+		mac, commit, err = pb.hold.Bind(in, false, now)
+	}
+	if err != nil {
+		return nil
+	}
+	return &PairBind{Link: pb.link, PersonBound: bound, BindMAC: mac, PersonCommit: commit}
 }
 
 // DenyPairBrowser is the person refusing the waiting browser.

@@ -161,10 +161,7 @@ func (h *CloudHandler) DeviceKeyPair(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	switch res.State {
 	case "ok":
-		out := map[string]string{"status": "ok", "reply_mac": base64.RawURLEncoding.EncodeToString(res.Reply), "computer": res.Computer}
-		if res.Anchor != "" {
-			out["anchor"] = res.Anchor // "listed" or "not_listed", only when the answer offered one
-		}
+		out := pairOKReply(res)
 		writeJSON(w, http.StatusOK, out)
 	case "refused":
 		writeJSON(w, http.StatusOK, map[string]string{"status": "refused"})
@@ -179,4 +176,20 @@ func pairRefused(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusForbidden)
 	_, _ = w.Write([]byte(`{"error":"pairing_refused"}`))
+}
+
+// pairOKReply is the ok answer's body. The signal of rev 2 (task #29671) is a boolean and MACs, never the person: link, person_bound and bind_mac whenever the pairing made one, and person_commit only when person_bound is true.
+// A pairing that made none sends the answer it always did.
+func pairOKReply(res cloud.PairAnswerResult) map[string]any {
+	out := map[string]any{"status": "ok", "reply_mac": base64.RawURLEncoding.EncodeToString(res.Reply), "computer": res.Computer}
+	if res.Anchor != "" {
+		out["anchor"] = res.Anchor // "listed" or "not_listed", only when the answer offered one
+	}
+	if b := res.Bind; b != nil {
+		out["link"], out["person_bound"], out["bind_mac"] = b.Link, b.PersonBound, base64.RawURLEncoding.EncodeToString(b.BindMAC)
+		if b.PersonBound {
+			out["person_commit"] = base64.RawURLEncoding.EncodeToString(b.PersonCommit)
+		}
+	}
+	return out
 }

@@ -439,3 +439,9 @@ At Interact or Launch a hub user can create, assign and complete tasks and post 
 Choose whether remote users can look, interact or launch agents.
 
 The hub can read everything you view through it. This is the most Coral Hub can ever do here: its owner can limit it further for each computer but never raise it, and only you can change it, here. Interact lets a hub user type into running agents, which can run commands; Launch also lets them start, stop, sleep, wake and restart agents. Disconnect removes the token from this computer; revoke the computer on the hub's Computers page to cut it off from there.
+
+### Pairing a browser: the person-bound signal
+
+When a browser is paired from this computer, the answer the browser reads once (after you press Allow) can say `person_bound`: whether the key that was stored holds the Hub person who asked. It is true only for the owner's own pairing, when the key was made by this pairing and holds that person. A guest, a person with another label, a browser that was already listed, a pairing with no person stamp, and an older Hub all give `person_bound: false`. The answer carries two MACs (`bind_mac`, and `person_commit` when bound) that only the browser can check, because they use the secret in the pairing link; the person's id is never sent. This computer says it supports this with the capability `pairing_person_bound/1`.
+
+This is a signal made at the moment of pairing. It does not say the key is valid now: a key can be removed later, and `PUT /api/people/me/name` checks the key, the person and the owner pin again on every write. The answer is kept only in memory, so a restart between Allow and the browser's read loses it and the read is refused (the browser pairs nothing and asks again). Only the person who started the ask can read the answer, and only once. Display names are separate: nothing here reads or writes one.
