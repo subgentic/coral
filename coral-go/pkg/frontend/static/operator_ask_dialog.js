@@ -1,6 +1,6 @@
 const { captureRowReturn } = await importOnce('./row_focus_return.js');
 const { askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
-const { answerAsk, isTerminalAskConflict, clearUncertainDelivery } = await importOnce('./leave_at_once.js');
+const { answerAsk, isTerminalAskConflict, clearUncertainDelivery, confirmAskNewRound } = await importOnce('./leave_at_once.js');
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
@@ -139,24 +139,35 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const forget = () => { drafts.delete(draftKey); trays.delete(draftKey); if (tray) { tray.destroy(); tray = null; } }; // answered or dismissed: nothing is kept
     const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); takeEntry(); } }; // refused: the same dialog, with the words and pictures as they were
     /** Send an answer: the dialog closes and the row goes as it is sent (task #26937); a refusal brings both back and throws. */
+    const confirmFresh = document.createElement('button'); confirmFresh.type = 'button'; confirmFresh.className = 'btn'; confirmFresh.textContent = 'Send as fresh answer'; confirmFresh.dataset.confirmNewRound = '1'; confirmFresh.hidden = true;
     const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); forget(); finish(); return got; } catch (e) { comeBack(); throw e; } };
-    let sending = false, roundClosed = false; const choices = [];
+    let sending = false, roundClosed = false, pendingNewRound = null; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');
     const sync = () => {
-        send.disabled = missingCloudSource || sending || roundClosed || picturesBlocked();
-        choices.forEach(c => { c.disabled = missingCloudSource || sending || roundClosed || ((binary || a.kind === 'agent') && picturesBlocked()); });
-        dismiss.disabled = sending || roundClosed;
-    }; // Send waits for a picture going up, and for a failed one to be taken out; a closed/already-answered round disables repeat answers while preserving draft & attachments (#29725)
+        const locked = missingCloudSource || sending || roundClosed || !!pendingNewRound;
+        send.disabled = locked || picturesBlocked();
+        choices.forEach(c => { c.disabled = locked || ((binary || a.kind === 'agent') && picturesBlocked()); });
+        dismiss.disabled = sending || roundClosed || !!pendingNewRound;
+        confirmFresh.hidden = !pendingNewRound;
+        confirmFresh.disabled = missingCloudSource || sending || roundClosed || !pendingNewRound || picturesBlocked();
+    }; // Send waits for a picture going up, and for a failed one to be taken out; a closed/already-answered round or unconfirmed newer round disables repeat answers while preserving draft & attachments (#29725, #29731)
     const closedConflictText = e => {
         const base = String(e?.message || 'This question is already closed.').trim();
         if (e?.reconciled) return base;
         const where = a.kind === 'agent' ? 'the agent chat' : 'the team board';
         return `${base} Your draft and attachments are kept here — copy them or post a follow-up in ${where}.`;
     };
-    const applyAnswerError = e => {
+    const applyAnswerError = (e, { choicePrefix = '', choiceLabel = '' } = {}) => {
         sending = false;
-        if (isTerminalAskConflict(e)) {
+        if (e && e.code === 'newer_round_open' && e.requiresConfirmation) {
+            pendingNewRound = { originalRound: e.originalRound, liveRound: e.liveRound, choicePrefix, choiceLabel };
+            dlg.dataset.pendingNewRound = String(e.liveRound);
+            confirmFresh.textContent = choiceLabel ? `Send ${choiceLabel} as fresh answer` : 'Send as fresh answer';
+            err.textContent = e.message || 'This question was reopened after your earlier reply attempt. Your draft and attachments are kept — confirm below to send this as a fresh answer to the new round.';
+        } else if (isTerminalAskConflict(e)) {
+            pendingNewRound = null;
+            delete dlg.dataset.pendingNewRound;
             roundClosed = true;
             dlg.dataset.roundClosed = '1';
             clearUncertainDelivery(a);
@@ -191,14 +202,15 @@ export async function openAskDialog(a, onDone, runners = {}) {
                 btn.setAttribute('aria-label', `${label}: ${what.textContent}`); btn.title = what.textContent;
                 if (binary) { const word = document.createElement('span'); word.className = 'inbox-ask-yn-word'; word.textContent = label; btn.replaceChildren(word); /* Approve or Deny in words, the row's own (task #24102: no icon, no tooltip; the reply it sends is in the aria-label) */ btn.setAttribute('aria-label', `${label}, sends ${b.label} with any draft text and pictures`); btn.removeAttribute('title'); }
                 btn.addEventListener('click', async () => {
-                    if (sending || roundClosed || (binary && picturesBlocked())) return;
+                    if (sending || roundClosed || pendingNewRound || (binary && picturesBlocked())) return;
                     const feedback = askInboxAction(a, `Sending ${label}: ${markHidden(a.asker, { strict: true })}…`);
                     sending = true; err.textContent = ''; sync();
                     await paintInboxAction(); // the pressed choice and the row's "Sending" paint first; closing the box and redrawing the list come after that frame (task #28163)
+                    let choiceOpts;
                     try {
                         const draft = replyText();
                         if (a.kind === 'agent') { await answer(() => replyToAsk(a, draft ? `${b.label}\n\n${draft}` : b.label)); showToast(`Sent: ${markHidden(b.label, { strict: true })}`); return; } // a single agent's choice answers with its label, through the same Answer route as typing it (#18668)
-                        if (binary && draft) { await answer(() => replyToAsk(a, `${b.label}\n\n${draft}`)); showToast(`Sent: ${b.label} with your reply`); return; }
+                        if (binary && draft) { choiceOpts = { choicePrefix: b.label, choiceLabel: label }; await answer(() => replyToAsk(a, `${b.label}\n\n${draft}`)); showToast(`Sent: ${b.label} with your reply`); return; }
                         const answers = isReply(b.action) || !!CHECK_WORDS[b.action], got = answers ? await answer(() => claimButton(a, b), true) : await claimButton(a, b); // the stored action, whatever the label says
                         if (got.ran) { showToast(got.result === 'approved' ? 'Check approved: it runs from now on.' : 'Check denied and removed.'); return; } // a check's approval ran on the server (#20139)
                         if (isReply(got.action)) { showToast(`Sent: ${markHidden(got.label, { strict: true })}`); return; }
@@ -219,7 +231,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                     } catch (e) {
                         feedback.fail(e);
                         if (e && e.code === 'owner_only') { noteButtonsOwnerOnly(a.server); err.textContent = 'Only this computer\u2019s owner can use these buttons. Write a reply instead.'; sending = false; drawOffers(); sync(); return; } // a grantee: they are taken away, the text box stays
-                        applyAnswerError(e);
+                        applyAnswerError(e, choiceOpts);
                     } finally { feedback.done(); }
                 });
                 choices.push(btn); item.append(btn, what); list.append(item);
@@ -230,7 +242,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
         if (!offers.length && a.kind === 'ask' && a.task_in_review) { // the linked task waits in review (#15078): the two answers a review wants, from the task's own state, never from the words
             review = document.createElement('span'); review.className = 'inbox-ask-review'; review.setAttribute('role', 'group'); review.setAttribute('aria-label', 'Answer this review');
             const verdict = (word, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = word; b.addEventListener('click', async () => {
-                if (sending || roundClosed || picturesBlocked()) return;
+                if (sending || roundClosed || pendingNewRound || picturesBlocked()) return;
                 const draft = replyText();
                 if (!text && !draft) { err.textContent = 'Write what to change in the box first.'; box.focus(); return; }
                 sending = true; err.textContent = ''; sync();
@@ -258,7 +270,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const sendRow = document.createElement('div'); sendRow.className = 'inbox-ask-sendrow'; const pickSlot = document.createElement('span'); pickSlot.className = 'inbox-ask-pick'; sendRow.append(pickSlot, send); addSlot.append(sendRow); // Add image on the left, Send reply on the right, the pictures note under them (#13148)
     const shortcut = document.createElement('p'); shortcut.className = 'inbox-ask-sub'; shortcut.id = 'inbox-ask-shortcut'; shortcut.textContent = isPhoneLayout() ? 'Tap Send reply to answer.' : 'Ctrl/Cmd+Enter sends. Enter adds a new line.';
     box.setAttribute('aria-describedby', shortcut.id);
-    compose.append(label, pics, shortcut, err);
+    compose.append(label, pics, shortcut, err, confirmFresh);
     if (missingCloudSource) dlg.setAttribute('aria-describedby', err.id);
     const contextNote = document.createElement('p'); contextNote.className = 'inbox-ask-sub'; contextNote.textContent = questionContextNote(a) || (a.superseded ? `Older: ${who} has asked something newer. Answer this one too, or Dismiss it if the newer question covers it.` : ''); /* an older question is never closed on its own (#15078) */ contextNote.hidden = !contextNote.textContent;
     dlg.append(title, sub, ...(contextNote.hidden ? [] : [contextNote]), ...(links.hidden ? [] : [links]), reading, compose, foot);
@@ -276,7 +288,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     }
     close.addEventListener('click', finish);
     dismiss.addEventListener('click', async () => {
-        if (sending || roundClosed) return;
+        if (sending || roundClosed || pendingNewRound) return;
         sending = true; err.textContent = ''; sync();
         const left = ownAction(); try { const m = await importOnce('./ask_ignore.js'); await m.ignoreAsk(a, markHidden(a.asker, { strict: true })); clearUncertainDelivery(a); forgetAsk(a); forget(); finish(); left(); }
         catch (e) { if (e && e.code === 'owner_only') { dismiss.hidden = true; err.textContent = 'Only this computer\u2019s owner can dismiss it.'; sending = false; sync(); } else applyAnswerError(e); }
@@ -284,12 +296,35 @@ export async function openAskDialog(a, onDone, runners = {}) {
     dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); } }); // Ctrl or Cmd+Enter sends, as the task page's reply box does (#13148)
     send.addEventListener('click', async () => {
-        if (sending || roundClosed || picturesBlocked()) return;
+        if (sending || roundClosed || pendingNewRound || picturesBlocked()) return;
         const feedback = askInboxAction(a, `Sending reply to ${markHidden(a.asker, { strict: true })}…`);
         sending = true; err.textContent = ''; sync();
         await paintInboxAction(); // the disabled Send and the row's "Sending" paint first: closing the box, hiding the question and the list's two redraws ran before any frame, 100-200 ms on a slow machine (task #28163)
         try { const words = replyText(); await answer(() => replyToAsk(a, words)); showToast(`Reply sent to ${markHidden(a.asker, { strict: true })}`); } // the dialog closes: say it went (#15078)
         catch (e) { feedback.fail(e); applyAnswerError(e); box.focus(); } finally { feedback.done(); } // the text and attachments stay
+    });
+    confirmFresh.addEventListener('click', async () => {
+        if (sending || roundClosed || !pendingNewRound || picturesBlocked()) return;
+        const words = replyText();
+        const { liveRound, choicePrefix, choiceLabel } = pendingNewRound;
+        const payload = choicePrefix ? (words ? `${choicePrefix}\n\n${words}` : choicePrefix) : words;
+        if (!payload) { err.textContent = 'Write a reply first.'; box.focus(); return; }
+        const feedback = askInboxAction(a, `Sending reply to ${markHidden(a.asker, { strict: true })}…`);
+        sending = true; err.textContent = ''; sync();
+        await paintInboxAction();
+        pendingNewRound = null;
+        delete dlg.dataset.pendingNewRound;
+        confirmAskNewRound(a, liveRound); // User explicitly confirmed advancing from the original round to liveRound (fresh submission_id).
+        try {
+            await answer(() => replyToAsk(a, payload));
+            showToast(choiceLabel ? `Sent: ${choiceLabel} with your reply` : `Reply sent to ${markHidden(a.asker, { strict: true })}`);
+        } catch (e) {
+            feedback.fail(e);
+            applyAnswerError(e, { choicePrefix, choiceLabel });
+            box.focus();
+        } finally {
+            feedback.done();
+        }
     });
     const readMarks = await importOnce('./needs_question_read.js').catch(() => null);
     document.body.append(dlg);
@@ -307,8 +342,8 @@ export async function openAskDialog(a, onDone, runners = {}) {
             const rows = await response.json();
             if (!Array.isArray(rows)) throw new Error('Question choices were not a list.');
             const current = rows.find(row => row.kind === 'ask' && row.board === a.board && String(row.id) === String(a.id));
-            if (current && dlg.isConnected && !sending && !roundClosed) { a.buttons = Array.isArray(current.buttons) ? current.buttons : []; drawOffers(); sync(); }
-        }).catch(() => { if (dlg.isConnected && !sending && !roundClosed) shortcut.textContent += ' Answer buttons could not be loaded; your reply still sends.'; }); // a plain note, not an error: the reply path is unaffected
+            if (current && dlg.isConnected && !sending && !roundClosed && !pendingNewRound) { a.buttons = Array.isArray(current.buttons) ? current.buttons : []; drawOffers(); sync(); }
+        }).catch(() => { if (dlg.isConnected && !sending && !roundClosed && !pendingNewRound) shortcut.textContent += ' Answer buttons could not be loaded; your reply still sends.'; }); // a plain note, not an error: the reply path is unaffected
     }
     return dlg;
 }

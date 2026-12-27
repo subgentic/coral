@@ -206,6 +206,8 @@ for (const [label, width, askIdBase] of [['desktop', 1280, 100], ['mobile', 390,
   await tick(60);
   const ansC = calls.filter(c => c.kind === 'answer');
   assert.equal(ansC.length, 2, `${label}: edited draft sent after confirmed-open reconcile`);
+  assert.equal(ansC[0].body.expected_round, 0, `${label}: absent ask.round sends expected_round 0`);
+  assert.equal(ansC[1].body.expected_round, 0, `${label}: same-round reconcile keeps expected_round 0`);
   assert.notEqual(ansC[1].body.submission_id, ansC[0].body.submission_id, `${label}: fresh submission_id on edited draft`);
   assert.equal(ansC[1].body.content, '@QA Engineer 30 minutes');
   assert.equal(dlgC.open, false, `${label}: dialog closes after confirmed 200`);
@@ -259,6 +261,115 @@ for (const [label, width, askIdBase] of [['desktop', 1280, 100], ['mobile', 390,
     assert.match(errE.textContent, new RegExp(error.slice(0, 20), 'i'));
     dlgE.querySelector('.inbox-ask-buttons button:last-child').click(); // Close
   }
+
+  // Scenario F (#29731): Unchanged retry after uncertain failure receives 409 stale_round ->
+  // treated as terminal conflict for that round (draft + attachments preserved, repeat answers disabled).
+  calls.length = 0;
+  uploadCounter = 0;
+  const askF = {
+    kind: 'ask', id: askIdBase + 8, board: 'team-alpha', board_label: 'team-alpha', server: 'local', asker: 'Release Lead',
+    text: '@Operator Proceed with cut?', at: new Date().toISOString(),
+    buttons: [{ id: 20, label: 'Yes', action: 'reply', state: 'pending' }, { id: 21, label: 'No', action: 'reply', state: 'pending' }],
+  };
+  const dlgF = await openAskDialog(askF);
+  const boxF = dlgF.querySelector('textarea');
+  const sendF = dlgF.querySelector('.inbox-ask-send');
+  const errF = dlgF.querySelector('.inbox-ask-error');
+  const dismissF = [...dlgF.querySelectorAll('button')].find(b => b.textContent === 'Dismiss, no reply');
+  const choicesF = [...dlgF.querySelectorAll('.inbox-ask-offer button')];
+
+  setTextarea(boxF, 'Keep my round-0 draft');
+  await attachImage(dlgF);
+  answerQueue = [
+    { status: 502, body: { error: 'bad gateway' } },
+    { status: 409, body: { code: 'stale_round', error: 'This question was reopened after your earlier reply.' } },
+  ];
+  sendF.click();
+  await tick(60);
+  assert.equal(sendF.disabled, false, `${label}: Send enabled after uncertain 502`);
+  // Unchanged retry carries same submission_id + expected_round: 0 -> server responds 409 stale_round.
+  sendF.click();
+  await tick(60);
+  const ansF = calls.filter(c => c.kind === 'answer');
+  assert.equal(ansF.length, 2, `${label}: unchanged retry posted with same submission_id and expected_round`);
+  assert.equal(ansF[0].body.expected_round, 0, `${label}: initial expected_round is 0`);
+  assert.equal(ansF[1].body.expected_round, 0, `${label}: unchanged retry keeps expected_round 0`);
+  assert.equal(ansF[1].body.submission_id, ansF[0].body.submission_id, `${label}: unchanged retry keeps submission_id`);
+  assert.equal(dlgF.open, true, `${label}: dialog stays open on stale_round`);
+  assert.equal(dlgF.dataset.roundClosed, '1', `${label}: stale_round marks round closed`);
+  assert.equal(sendF.disabled, true, `${label}: Send disabled after stale_round`);
+  assert.equal(dismissF.disabled, true, `${label}: Dismiss disabled after stale_round`);
+  assert.ok(choicesF.every(b => b.disabled), `${label}: choices disabled after stale_round`);
+  assert.equal(boxF.value, 'Keep my round-0 draft', `${label}: draft preserved after stale_round`);
+  assert.equal(dlgF.querySelectorAll('.ac-thumb-ready').length, 1, `${label}: attachment preserved after stale_round`);
+  assert.match(errF.textContent, /reopened/i);
+  assert.equal(calls.filter(c => c.kind === 'board_message').length, 0, `${label}: zero auto-post on stale_round`);
+  dlgF.querySelector('.inbox-ask-buttons button:last-child').click(); // Close
+
+  // Scenario G (#29731 / Hub #384314): Edited uncertain draft reconciling to an open NEWER round (liveAsk.round > originalRound)
+  // sends ZERO automatic POST into the newer round, preserves edited draft + attachments, retains original round until
+  // explicit confirmation button is clicked, then sends fresh answer with new round + fresh submission_id.
+  calls.length = 0;
+  uploadCounter = 0;
+  const askG = {
+    kind: 'ask', id: askIdBase + 9, board: 'team-alpha', board_label: 'team-alpha', server: 'local', asker: 'Release Lead',
+    text: '@Operator Confirm rollout plan?', at: new Date().toISOString(), round: 1,
+    buttons: [{ id: 30, label: 'Yes', action: 'reply', state: 'pending' }, { id: 31, label: 'No', action: 'reply', state: 'pending' }],
+  };
+  openAsks = [{ ...askG, round: 2 }]; // reopened to round 2 on server
+  const dlgG = await openAskDialog(askG);
+  const boxG = dlgG.querySelector('textarea');
+  const sendG = dlgG.querySelector('.inbox-ask-send');
+  const errG = dlgG.querySelector('.inbox-ask-error');
+  const confirmG = dlgG.querySelector('[data-confirm-new-round="1"]');
+  const dismissG = [...dlgG.querySelectorAll('button')].find(b => b.textContent === 'Dismiss, no reply');
+  const choicesG = [...dlgG.querySelectorAll('.inbox-ask-offer button')];
+  assert.ok(confirmG && confirmG.hidden, `${label}: confirm-new-round button starts hidden`);
+
+  setTextarea(boxG, 'Original round-1 draft');
+  answerQueue = [{ status: 502, body: { error: 'bad gateway' } }, { status: 200, body: { id: 77 } }];
+  sendG.click();
+  await tick(60);
+  assert.equal(calls.filter(c => c.kind === 'answer').length, 1);
+  assert.equal(calls.filter(c => c.kind === 'answer')[0].body.expected_round, 1, `${label}: first attempt sent expected_round 1`);
+
+  // User edits draft AND adds an attachment, then clicks Send reply -> reconciles to round 2 -> MUST NOT POST!
+  setTextarea(boxG, 'Edited draft after reopen');
+  await attachImage(dlgG);
+  sendG.click();
+  await tick(60);
+
+  assert.equal(calls.filter(c => c.kind === 'answer').length, 1, `${label}: zero automatic POST into newer round 2`);
+  assert.equal(calls.filter(c => c.kind === 'board_message').length, 0, `${label}: zero auto-post to board chat`);
+  assert.equal(dlgG.open, true, `${label}: dialog stays open awaiting explicit confirmation`);
+  assert.equal(dlgG.dataset.pendingNewRound, '2', `${label}: dialog records pending new round 2`);
+  assert.notEqual(dlgG.dataset.roundClosed, '1', `${label}: not permanently closed; user can confirm fresh answer`);
+  assert.equal(sendG.disabled, true, `${label}: regular Send disabled while newer-round confirmation is pending`);
+  assert.equal(dismissG.disabled, true, `${label}: Dismiss disabled while newer-round confirmation is pending`);
+  assert.ok(choicesG.every(b => b.disabled), `${label}: choice buttons disabled while newer-round confirmation is pending`);
+  assert.equal(confirmG.hidden, false, `${label}: explicit confirmation button visible`);
+  assert.equal(confirmG.disabled, false, `${label}: explicit confirmation button enabled`);
+  assert.equal(boxG.value, 'Edited draft after reopen', `${label}: edited draft preserved`);
+  assert.equal(dlgG.querySelectorAll('.ac-thumb-ready').length, 1, `${label}: attachment preserved`);
+  assert.match(errG.textContent, /reopened/i);
+
+  // Attempting regular Send or Ctrl+Enter without clicking confirmFresh sends ZERO POSTs.
+  boxG.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  sendG.click();
+  await tick(30);
+  assert.equal(calls.filter(c => c.kind === 'answer').length, 1, `${label}: Ctrl+Enter/Send cannot bypass explicit newer-round confirmation`);
+
+  // Now user explicitly clicks "Send as fresh answer" -> advances round to 2, mints fresh submission_id, sends edited draft + attachment!
+  confirmG.click();
+  await tick(60);
+  const ansG = calls.filter(c => c.kind === 'answer');
+  assert.equal(ansG.length, 2, `${label}: explicit confirmation posts fresh answer to new round`);
+  assert.equal(ansG[1].body.expected_round, 2, `${label}: confirmed send carries live round 2`);
+  assert.notEqual(ansG[1].body.submission_id, ansG[0].body.submission_id, `${label}: confirmed send mints fresh submission_id`);
+  assert.ok(ansG[1].body.content.includes('Edited draft after reopen'), `${label}: confirmed send carries edited draft`);
+  assert.ok(ansG[1].body.content.includes(`coral://artifacts/${HEX_A}`), `${label}: confirmed send carries preserved attachment`);
+  assert.equal(dlgG.open, false, `${label}: dialog closes after confirmed 200`);
+  assert.equal(calls.filter(c => c.kind === 'board_message').length, 0, `${label}: zero auto-post to board chat`);
 }
 
 assert.equal(reloadCalls, 0, 'never forces a page reload');
