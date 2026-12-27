@@ -555,6 +555,9 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	postCtx := r.Context()
 	if r.Context().Value(dashboardAnswerKey{}) == true && body.ReplyTo > 0 && (board.SameIdentity(subscriberID, board.OperatorName) || hubOwnerRequest(r).Collab) && !isGuide {
 		postCtx = board.WithOperatorAnswer(postCtx, operatorDecisionProvenance(r), "typed", body.ReplyTo)
+		if ref, ok := r.Context().Value(answerSubmissionKey{}).(board.AskSubmissionRef); ok {
+			postCtx = board.WithAskSubmission(postCtx, ref.ID, ref.Caller, ref.Content)
+		}
 	}
 	if isGuide {
 		msg, err = h.bs.PostGuideMessage(postCtx, project, guide.Label, body.Content)
@@ -562,6 +565,27 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 		msg, err = h.bs.PostHubMessageForTask(postCtx, project, hubUser, body.Content, body.TargetGroupID, hubOperator, taskID)
 	} else {
 		msg, err = h.bs.PostMessageForTask(postCtx, project, subscriberID, body.Content, body.TargetGroupID, origin, taskID)
+	}
+	var replay *board.SubmissionReplay
+	if errors.As(err, &replay) { // the same answer again by the same caller (a lost response): the original reply, nothing written, none of the side effects of a new answer (task #29712)
+		if orig, gerr := h.bs.GetMessageByID(r.Context(), project, replay.MessageID); gerr == nil && orig != nil {
+			writeJSON(w, http.StatusOK, orig)
+			return nil, false
+		}
+		errInternalServer(w, "could not read the answer that was already received")
+		return nil, false
+	}
+	if errors.Is(err, board.ErrSubmissionKeyReuse) {
+		writeError(w, http.StatusConflict, "key_reuse", "This submission id was already used for a different answer.")
+		return nil, false
+	}
+	if errors.Is(err, board.ErrAskAnswered) || errors.Is(err, board.ErrAskClosed) { // a typed answer to a question already answered or closed (task #29712): nothing was written
+		code, msg := "already_answered", "This question was already answered (the first answer stands)."
+		if errors.Is(err, board.ErrAskClosed) {
+			code, msg = "ask_closed", "This question is closed."
+		}
+		writeError(w, http.StatusConflict, code, msg)
+		return nil, false
 	}
 	if err != nil {
 		errInternalServer(w, err.Error())

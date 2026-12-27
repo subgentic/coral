@@ -72,6 +72,7 @@ func operatorDecisionProvenance(r *http.Request) string {
 // Only this dashboard answer action enables typed-answer provenance. Generic
 // board posts never do, even when they name Operator or quote an answer.
 type dashboardAnswerKey struct{}
+type answerSubmissionKey struct{}
 
 func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request) {
 	if !operatorDecisionCredentials(r) {
@@ -87,14 +88,24 @@ func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var body struct {
-		Content string `json:"content"`
+		Content      string `json:"content"`
+		SubmissionID string `json:"submission_id"`
 	}
 	if err = decodeJSONLimit(r, &body, 1<<20); err != nil {
 		errBadRequest(w, "content required")
 		return
 	}
+	if body.SubmissionID != "" && !board.ValidSubmissionID(body.SubmissionID) {
+		errBadRequest(w, "submission_id is 1 to 64 letters, digits, - or _")
+		return
+	}
 	data, _ := json.Marshal(postMessageBody{SubscriberID: board.OperatorName, As: board.OperatorName, Content: body.Content, ReplyTo: id})
 	r = r.Clone(context.WithValue(r.Context(), dashboardAnswerKey{}, true))
+	if body.SubmissionID != "" { // the caller is the server's own reading of who is answering, never a field; the text binds the id to this answer
+		if caller := operatorDecisionProvenance(r); caller != "" {
+			r = r.Clone(context.WithValue(r.Context(), answerSubmissionKey{}, board.AskSubmissionRef{ID: body.SubmissionID, Caller: caller, Content: body.Content}))
+		}
+	}
 	r.Body = io.NopCloser(bytes.NewReader(data))
 	h.PostMessage(w, r)
 }

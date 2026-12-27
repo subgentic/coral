@@ -42,20 +42,28 @@ export async function answerFromRow(a, b, who) {
     }
 }
 
+/* One submission id per draft (task #29712): a retry of the same words on the same question after an error or a lost response carries the same id, so the server returns the first reply instead of taking a second answer; other words are another draft. Cleared once sent. */
+const submissionIds = new Map();
+const newSubmissionId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+
 /** replyToAsk of operator_asks.js: here so that posting a reply stays out of the start path. */
 export async function sendReply(a, text) {
     const body = String(text || '').trim();
     if (!body) throw new Error('Write a reply first.');
     const content = `@${a.asker} ${body}`;
+    const draft = a.kind === 'ask' ? `${a.server}|${a.board}|${+a.id}|${content}` : '';
+    if (draft && !submissionIds.has(draft)) submissionIds.set(draft, newSubmissionId());
     const resp = await serverFetch(a.server, `/api/board/${encodeURIComponent(a.board)}/${a.kind === 'ask' ? `asks/${+a.id}/answer` : 'messages'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscriber_id: OPERATOR_ID, as: 'Operator', content }),
+        body: JSON.stringify(draft ? { subscriber_id: OPERATOR_ID, as: 'Operator', content, submission_id: submissionIds.get(draft) } : { subscriber_id: OPERATOR_ID, as: 'Operator', content }),
     });
     if (!resp.ok) {
         let why = '';
         try { const b = await resp.json(); if (b && typeof b.error === 'string') why = b.error; } catch { /* not JSON */ }
+        if (resp.status === 409) { submissionIds.delete(draft); refreshOperatorAsks(true); } // already answered (a double click, another tab) or closed: the row is stale, read the list again so it goes (task #29712)
         throw new Error(why ? `Not sent: ${why}` : `Not sent (HTTP ${resp.status}).`);
     }
+    submissionIds.delete(draft); // sent: the next words are a new draft
     forgetAsk(a); // gone at once; the next read confirms it
     await closeAnsweredDuplicates(a);
     refreshOperatorAsks(true); // Reconcile reads begun before this accepted reply, after removing its row immediately.

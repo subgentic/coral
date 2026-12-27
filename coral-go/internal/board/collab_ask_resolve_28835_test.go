@@ -49,8 +49,13 @@ func TestAnOrdinaryQuestionIsResolvedOnceByACollaboratorAnswer(t *testing.T) {
 	assert.True(t, d.VerifiedCollaborator)
 	assert.Equal(t, collab28835, d.DecidedBy)
 
-	// A second collaborator answer to the resolved question is taken cleanly: still resolved, listed nowhere.
-	collabAnswer(t, s, q.ID, "Yes, again")
+	// A second collaborator answer to the resolved question is refused whole (task #29712): still resolved, listed nowhere, one reply.
+	ctx2 := WithOperatorAnswer(context.Background(), "hub_collaborator:"+collab28835, "typed", q.ID)
+	_, err = s.PostHubMessageForTask(ctx2, "alpha", "hub-user-0a1b2c3d", "Yes, again", nil, false, nil)
+	require.ErrorIs(t, err, ErrAskAnswered)
+	var replies int
+	require.NoError(t, s.db.GetContext(ctx, &replies, `SELECT COUNT(*) FROM board_replies WHERE project='alpha' AND reply_to=?`, q.ID))
+	assert.Equal(t, 1, replies)
 	assert.Empty(t, openOperator(t, s))
 	got, err = s.GetMessageByID(ctx, "alpha", q.ID)
 	require.NoError(t, err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -32,6 +33,9 @@ type OperatorDecision struct {
 	DecidedBy            string `db:"decided_by" json:"decided_by,omitempty"`
 	VerifiedCollaborator bool   `db:"-" json:"verified_collaborator,omitempty"`
 }
+
+// ErrAskAnswered is returned for a typed answer to a question the Operator (or a collaborator) already answered: the second answer is refused whole and nothing is written (task #29712).
+var ErrAskAnswered = errors.New("this question was already answered")
 
 type operatorDecisionKey struct{}
 type operatorDecisionInput struct {
@@ -88,6 +92,9 @@ func (s *Store) ensureOperatorDecisionsSchema(ctx context.Context) error {
 		if _, err := s.db.ExecContext(ctx, q); err != nil {
 			return err
 		}
+	}
+	if err := s.ensureAskSubmissionsSchema(ctx); err != nil {
+		return err
 	}
 	return s.addOperatorDecisionsDecidedBy(ctx)
 }
@@ -152,6 +159,31 @@ func noteOperatorMessage(ctx context.Context, tx *sqlx.Tx, project string, messa
 		var floor int64
 		if err := tx.GetContext(ctx, &floor, `SELECT COALESCE(MAX(after_id),0) FROM board_ask_reopened WHERE project=? AND message_id=?`, project, in.Ask); err != nil {
 			return err
+		}
+		if in.Channel == "typed" {
+			if err := askSubmissionCheck(ctx, tx, project, in.Ask); err != nil { // a retry of an answer already taken: replayed or refused before anything else is read or written
+				return err
+			}
+			// A typed answer is taken once (task #29712, Hub #383929). The check is in the transaction that writes the reply, and the board database has one writer, so two answers at once cannot both see the
+			// question open: the second finds the first's reply and is refused whole (the transaction rolls back, no reply, no decision row).
+			var closed, answered bool
+			if err := tx.GetContext(ctx, &closed, `SELECT EXISTS(SELECT 1 FROM board_ask_closed WHERE project=? AND message_id=?)`, project, in.Ask); err != nil {
+				return err
+			}
+			if closed {
+				return ErrAskClosed
+			}
+			if err := tx.GetContext(ctx, &answered, `SELECT EXISTS(SELECT 1 FROM operator_decisions d JOIN operator_decision_messages m ON m.decision_id=d.id WHERE d.board_id=? AND d.kind='ask' AND d.subject=? AND d.round=? AND m.message_id<>?)
+				OR EXISTS(SELECT 1 FROM board_replies r JOIN board_messages b ON b.id=r.message_id AND b.project=r.project WHERE r.project=? AND r.reply_to=? AND r.message_id>? AND r.message_id<>? AND b.subscriber_id=? AND COALESCE(b.external_json,'') IN ('','null'))`,
+				project, strconv.FormatInt(in.Ask, 10), fmt.Sprintf("%d:%d", in.Ask, floor), message, project, in.Ask, floor, message, OperatorName); err != nil {
+				return err
+			}
+			if answered {
+				return ErrAskAnswered
+			}
+			if err := askSubmissionRecord(ctx, tx, project, in.Ask, message); err != nil {
+				return err
+			}
 		}
 		d = &OperatorDecision{Board: project, Kind: "ask", Subject: strconv.FormatInt(in.Ask, 10), Round: fmt.Sprintf("%d:%d", in.Ask, floor), AskedBy: ask.Asker, Provenance: in.Provenance, DecidedBy: in.DecidedBy, Channel: in.Channel, Value: in.Value, Answer: text, At: at}
 		if err := insertOperatorDecision(ctx, tx, d); err != nil {

@@ -17,8 +17,8 @@ import (
 )
 
 // Task #28835 (Hub #488): a server collaborator's answer to an ordinary question, through the dashboard answer route, resolves the question once, for the single read and the batched
-// GET /api/operator-asks read, with verified_operator false. The duplicate-answer contract is pinned here: every answer is accepted (200) and posted; the question stays resolved; the first answer is
-// the one it names. An identical retry and a different second answer are not told apart.
+// GET /api/operator-asks read, with verified_operator false. The duplicate-answer contract (task #29712, Hub #383929; it was "every answer is accepted" before): the first answer is taken once, any later typed
+// answer, identical or different, is refused 409 already_answered with nothing written, and the question keeps naming the first.
 func collabAnswerReq(t *testing.T, c *clickRig, ask int64, content string) *httptest.ResponseRecorder {
 	t.Helper()
 	path := fmt.Sprintf("/api/board/clk/asks/%d/answer", ask)
@@ -65,17 +65,33 @@ func TestACollaboratorAnswerResolvesAnOrdinaryQuestionThroughTheRoute(t *testing
 
 	for name, content := range map[string]string{"an identical retry": "Yes", "a different second answer": "No, wait"} {
 		w := collabAnswerReq(t, c, ask, content)
-		assert.Equal(t, 200, w.Code, "%s is accepted: %s", name, w.Body.String())
+		assert.Equal(t, 409, w.Code, "%s is refused: %s", name, w.Body.String())
+		assert.Contains(t, w.Body.String(), `"already_answered"`, name)
 		assert.Empty(t, openFor(t, c), name)
 	}
+	assert.Equal(t, 1, repliesTo(t, c, ask), "exactly one reply is stored")
+	assert.Equal(t, 1, decisionsOf(t, c, ask), "and one decision row")
 	q, err = c.bs.GetMessageByID(context.Background(), "clk", ask)
 	require.NoError(t, err)
 	assert.True(t, q.Ask.Answered)
 	require.NotNil(t, first)
 	assert.Equal(t, first.MessageID, q.Ask.Answer.MessageID, "the question still names its first answer")
+	assert.Equal(t, collabOne, q.Ask.OperatorDecision.DecidedBy, "and its attribution is untouched")
 }
 
-func TestConcurrentCollaboratorAnswersLeaveTheQuestionResolvedOnce(t *testing.T) {
+func repliesTo(t *testing.T, c *clickRig, ask int64) (n int) {
+	t.Helper()
+	require.NoError(t, c.bs.Reader().Get(&n, `SELECT COUNT(*) FROM board_replies WHERE project='clk' AND reply_to=?`, ask))
+	return n
+}
+
+func decisionsOf(t *testing.T, c *clickRig, ask int64) (n int) {
+	t.Helper()
+	require.NoError(t, c.bs.Reader().Get(&n, `SELECT COUNT(*) FROM operator_decisions WHERE board_id='clk' AND kind='ask' AND subject=?`, fmt.Sprint(ask)))
+	return n
+}
+
+func TestConcurrentCollaboratorAnswersTakeTheQuestionOnce(t *testing.T) {
 	c := newClickRig(t)
 	ask, _ := c.ask()
 	const n = 8
@@ -96,14 +112,27 @@ func TestConcurrentCollaboratorAnswersLeaveTheQuestionResolvedOnce(t *testing.T)
 	}
 	close(start)
 	wg.Wait()
+	ok, conflict := 0, 0
 	for i, code := range codes {
-		assert.Equal(t, 200, code, "answer %d", i)
+		switch code {
+		case 200:
+			ok++
+		case 409:
+			conflict++
+		default:
+			t.Errorf("answer %d: unexpected status %d", i, code)
+		}
 	}
+	assert.Equal(t, 1, ok, "exactly one answer is taken")
+	assert.Equal(t, n-1, conflict, "every other one is refused 409")
 	assert.Empty(t, openFor(t, c), "resolved, listed nowhere")
+	assert.Equal(t, 1, repliesTo(t, c, ask), "one reply stored")
+	assert.Equal(t, 1, decisionsOf(t, c, ask))
 	q, err := c.bs.GetMessageByID(context.Background(), "clk", ask)
 	require.NoError(t, err)
 	assert.True(t, q.Ask.Answered)
 	assert.False(t, q.Ask.OperatorDecision.Verified)
+	assert.Equal(t, collabOne, q.Ask.OperatorDecision.DecidedBy, "the winner's attribution is intact")
 }
 
 // Task #28860: a server collaborator's answer to a task's operator.approve question signs the task off, recorded as the collaborator and never as the Operator; a revoked or unstamped caller

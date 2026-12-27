@@ -274,6 +274,7 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		{"DELETE FROM board_team_child WHERE child = ? OR parent = ?", 2}, // who started it, and the teams it started (#27311): a team made again under the name has no parent
 		{"DELETE FROM member_grant WHERE board_id = ?", 1},                // a Hub person's access goes with the team: a board made again under the name inherits none (#20387); the audit rows stay
 		{"DELETE FROM board_ask_closed WHERE project = ?", 1},             // a question closed by hand goes with its board (#11417)
+		{"DELETE FROM board_ask_submissions WHERE project = ?", 1},        // and the submission ids of typed answers (#29712)
 		{"DELETE FROM board_opening_ask WHERE project = ?", 1},            // the first-goal marker goes with its board (#19170)
 		{"DELETE FROM board_ask_reopened WHERE project = ?", 1},           // and a question the Operator reopened (#15792)
 		{"DELETE FROM board_ask_links WHERE project = ?", 1},              // and the links between questions that are the same (#17738)
