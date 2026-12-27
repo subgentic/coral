@@ -17,7 +17,7 @@ const DATA = process.env.CORAL_TEST_DATA_DIR || '';
 const B = 'steps-25366-' + (Date.now() % 100000);
 const LINKS = [['lnk-25366a01', 'https://maya-hub.example.invalid', 'maya-hub'], ['lnk-25366a02', 'https://team-hub.example.invalid', 'team-hub'], ['lnk-25366a03', 'https://app.coralhub.dev', 'Coral Hub']];
 const MAYA = ['lnk-25366a01', 'hub-user-0000b001'], JONAS = ['lnk-25366a02', 'hub-user-0000b002'], SOFIA = ['lnk-25366a02', 'hub-user-0000b005'], DEV = ['lnk-25366a03', 'hub-user-0000b003'];
-const NAMES = [[...MAYA, 'Maya Chen', 'self'], [...JONAS, 'Jonas Weber', 'self'], [...SOFIA, 'Sofia Rossi', 'self'], [...DEV, 'dev.patel@example.com', 'here']];
+const NAMES = [[...MAYA, 'Maya Chen', 'self'], [...JONAS, 'Jonas Weber', 'self'], [...SOFIA, 'Sofia Rossi', 'self'], [...DEV, 'Dev Patel', 'here']];
 
 (async () => {
     assert.ok(DATA, 'CORAL_TEST_DATA_DIR names the isolated server\'s data folder (run_cdp_suites.mjs sets it)');
@@ -94,7 +94,7 @@ const NAMES = [[...MAYA, 'Maya Chen', 'self'], [...JONAS, 'Jonas Weber', 'self']
         assert.deepEqual(steps.body.map(s => s.kind), ['created', 'assigned', 'edited', 'submitted', 'approved', 'reopened']);
         const raw = JSON.stringify(steps.body);
         assert.ok(!raw.includes('hub-user-') && !raw.includes('lnk-'), 'the steps carry opaque keys, never the stamp');
-        assert.ok(!/Maya|Jonas|Sofia|patel/.test(raw), 'and never a name');
+        assert.ok(!/Maya|Jonas|Sofia|Patel|patel/.test(raw), 'and never a name');
         console.log('   ✓');
 
         const rows = () => ev(`[...document.querySelectorAll('.task-steps .hrow')].map(r => { const by = r.querySelector('.by:not(.agent)'); return { who: by ? by.querySelector('b').textContent : '', via: by ? by.querySelector('.via').textContent : '', mark: by ? (by.querySelector('.pav') || {}).textContent || '' : '', agent: !!r.querySelector('.by.agent .av'), did: r.querySelector('.hw').textContent, mute: [...r.querySelectorAll('.hw .mute')].map(m => m.textContent), when: r.querySelector('.age').textContent }; })`);
@@ -104,7 +104,7 @@ const NAMES = [[...MAYA, 'Maya Chen', 'self'], [...JONAS, 'Jonas Weber', 'self']
         await waitFor(`document.querySelectorAll('.task-steps .hrow').length === 6`, 'six steps', { timeout: 15000 });
         await settle(300);
         const r = await rows();
-        assert.deepEqual(r.map(x => [x.who, x.via, x.mark]), [['Maya Chen', 'maya-hub', 'MC'], ['', '', ''], ['dev.patel@example.com', 'Coral Hub', 'DP'], ['', '', ''], ['Sofia Rossi', 'team-hub', 'SR'], ['Jonas Weber', 'team-hub', 'JW']]);
+        assert.deepEqual(r.map(x => [x.who, x.via, x.mark]), [['Maya Chen', 'maya-hub', 'MC'], ['', '', ''], ['Dev Patel', 'Coral Hub', 'DP'], ['', '', ''], ['Sofia Rossi', 'team-hub', 'SR'], ['Jonas Weber', 'team-hub', 'JW']]);
         assert.deepEqual(r.map(x => x.did), ['created the task', 'Orchestrator assigned it to Lead Developer', 'changed the priority to high', 'Lead Developer sent it for review commit 4c1e9a2', 'approved it "Tested with 1,200 lines."', 'reopened it "Still slow on the old server."']);
         assert.deepEqual(r.map(x => x.agent), [false, true, false, true, false, false], 'an agent\'s step has the plain dot mark');
         assert.deepEqual(r[3].mute, ['commit 4c1e9a2']);
@@ -128,6 +128,15 @@ const NAMES = [[...MAYA, 'Maya Chen', 'self'], [...JONAS, 'Jonas Weber', 'self']
         assert.deepEqual(phone, { over: 0, under: true });
         await ev(`document.querySelector('.task-steps').scrollIntoView({ block: 'start' }); true`);
         await shot('task-steps-390-light');
+
+        // #29611 revalidates even a managed Hub name set here before the address ban.
+        sqliteExec(BOARD, `UPDATE hub_people SET name = 'dev.patel@example.com' WHERE link_id = '${DEV[0]}' AND hub_user = '${DEV[1]}';`);
+        await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady();
+        await openTask();
+        await waitFor(`document.querySelectorAll('.task-steps .hrow .by b').length >= 4`, 'history bylines after reload', { timeout: 15000 });
+        const legacy = (await rows())[2];
+        assert.deepEqual([legacy.who, legacy.via, legacy.mark], ['Operator', 'Coral Hub', 'Op']);
+        assert.ok(!(await ev(`document.querySelector('.task-steps').textContent`)).includes('dev.patel@example.com'));
         await Emulation.setTouchEmulationEnabled({ enabled: false });
         console.log('   ✓');
 
