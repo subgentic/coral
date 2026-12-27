@@ -99,6 +99,7 @@ func (h *BoardHandler) UploadGoalImage(w http.ResponseWriter, r *http.Request) {
 		reply["series_id"], reply["version"], reply["versions"] = plan.id, plan.stamp.Version, versions
 	}
 	rememberCommentImage(goalImageScope(project), pic.hexID, time.Now())
+	noteCollabAction("goal_image", project, project, "a picture for a team", "", r) // a collaborator's row of the Activity (task #29749): the team, never the picture's bytes, name or digest; the owner's own picture writes none
 	writeJSON(w, http.StatusCreated, reply)
 }
 

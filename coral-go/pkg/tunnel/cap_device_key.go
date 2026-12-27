@@ -21,6 +21,12 @@ const CapPeopleSelfNameID = "people_self_name_id/1"
 // It is sent in extra_capabilities, never in the first 16 (#29491).
 const CapBoardAskSubmission = "board_ask_submission/1"
 
+// CapServerCollabImageUpload is the capability "server_collab_image_upload/1" in Hello.extra_capabilities (task #29749, Hub #29747): on this Coral a server collaborator's picture for a question's answer
+// (POST /api/agent-asks/{id}/images) or for a team's question or goal (POST /api/board/{project}/goal-images) is stored as theirs (uploader collab:<id>, role collaborator, uploaded_by collaborator) and is a row of the
+// Operator's Activity under collab:<id> (ask_image, goal_image), without the picture's bytes, name or digest; the owner's picture is stored as the Operator's and writes no collaborator row. No route or tier changed.
+// It is sent in extra_capabilities, never in the first 16 (#29491).
+const CapServerCollabImageUpload = "server_collab_image_upload/1"
+
 // CapChatPersonNames is the capability "chat_person_names/1" in Hello.extra_capabilities (task #29611): a chat row and a human_input frame for a person's dashboard carry person_name, person_from, person_kind and person_n
 // beside person (the Hub-safe fields of GET /api/people; person_from is a fixed text of the kind).
 const CapChatPersonNames = "chat_person_names/1"

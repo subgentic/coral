@@ -454,3 +454,9 @@ Two computers can share an agent or team name, so the Hub names the computer a r
 - The ask payload carries `round` (the line of the last reopen; omitted when 0). `expected_round` is a whole number, 0 or more (0 when `round` was absent); null or absent means no check; anything else is 400.
 - Order inside the one write transaction: a retained submission first (200 replay, zero writes, even after a reopen; another caller 409 `already_answered`; same caller other words 409 `key_reuse`), then the round (409 `stale_round`, nothing written), then answered/closed (409 `already_answered` / `ask_closed`). A client with neither field is unchanged.
 - Submission ids on the owner path are scoped to the Hub user (`hub_owner:<user>`). `provenance` and `verified_operator` are unchanged. A row written before this change (`hub_owner`) still replays for the owner path's user until it is pruned (7 days); it matches no collaborator and no other caller name.
+
+## Collaborator pictures: capability and Activity rows (task #29749)
+
+- Capability `server_collab_image_upload/1` (extra_capabilities only): a server collaborator's picture for an answer (`POST /api/agent-asks/{id}/images`) or for a team's question or goal (`POST /api/board/{project}/goal-images`) is stored as theirs (`uploader` `collab:<id>`, `role` `collaborator`, `uploaded_by` `collaborator`).
+- Each such upload is a `collab_action` row of the Operator's Activity under `collab:<id>` (`ask_image`, `goal_image`; the team or question number only). The row never carries the picture's bytes, name or digest.
+- The owner's picture is stored as the Operator's (`owner`) and writes no collaborator row. No route or tier changed.
