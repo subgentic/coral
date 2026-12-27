@@ -164,6 +164,9 @@ func noteOperatorMessage(ctx context.Context, tx *sqlx.Tx, project string, messa
 			if err := askSubmissionCheck(ctx, tx, project, in.Ask); err != nil { // a retry of an answer already taken: replayed or refused before anything else is read or written
 				return err
 			}
+			if want, ok := ctx.Value(askRoundKey{}).(int64); ok && want != floor { // after the submission lookup (a retained one replays even after a reopen), before the answered and closed checks: a stale round writes nothing
+				return ErrAskRoundStale
+			}
 			// A typed answer is taken once (task #29712, Hub #383929). The check is in the transaction that writes the reply, and the board database has one writer, so two answers at once cannot both see the
 			// question open: the second finds the first's reply and is refused whole (the transaction rolls back, no reply, no decision row).
 			var closed, answered bool

@@ -35,21 +35,32 @@ var (
 	ErrSubmissionKeyReuse = errors.New("this submission id was already used for a different answer")
 )
 
+// ErrAskRoundStale: a typed answer named the round of the question it was written for (task #29726), and the question has been reopened since. Nothing is written. It is the check that holds when the submission row
+// that would have replayed the answer is gone (the rows are kept 7 days and 500 a caller), so a stale retry cannot land in a reopened round.
+var ErrAskRoundStale = errors.New("this question was reopened since the answer was written")
+
+type askRoundKey struct{}
+
+// WithAskRound carries the round (AskInfo.Round) the answer was written for to the write transaction. Only the answer route sets it, and only when the caller sent expected_round.
+func WithAskRound(ctx context.Context, round int64) context.Context {
+	return context.WithValue(ctx, askRoundKey{}, round)
+}
+
 // SubmissionReplay is returned (as the error of the post) when the submission id was already taken by this caller with this answer: nothing was written, MessageID is the original reply.
 type SubmissionReplay struct{ MessageID int64 }
 
 func (e *SubmissionReplay) Error() string { return "this answer was already received" }
 
 // AskSubmissionRef is what the answer route hands the post: the id, the server-derived caller and the answer's text.
-type AskSubmissionRef struct{ ID, Caller, Content string }
+type AskSubmissionRef struct{ ID, Caller, Legacy, Content string }
 
-type askSubmissionInput struct{ ID, Caller, BodyHash string }
+type askSubmissionInput struct{ ID, Caller, Legacy, BodyHash string }
 type askSubmissionKey struct{}
 
 // WithAskSubmission carries the submission id of a typed answer, the server-derived caller it belongs to and the answer's text, to the write transaction. Only the answer route sets it.
-func WithAskSubmission(ctx context.Context, id, caller, content string) context.Context {
+func WithAskSubmission(ctx context.Context, id, caller, legacy, content string) context.Context {
 	sum := sha256.Sum256([]byte(content))
-	return context.WithValue(ctx, askSubmissionKey{}, askSubmissionInput{ID: id, Caller: caller, BodyHash: hex.EncodeToString(sum[:])})
+	return context.WithValue(ctx, askSubmissionKey{}, askSubmissionInput{ID: id, Caller: caller, Legacy: legacy, BodyHash: hex.EncodeToString(sum[:])})
 }
 
 func (s *Store) ensureAskSubmissionsSchema(ctx context.Context) error {
@@ -78,7 +89,9 @@ func askSubmissionCheck(ctx context.Context, tx *sqlx.Tx, project string, ask in
 	err := tx.GetContext(ctx, &row, `SELECT caller, body_hash, reply_message_id FROM board_ask_submissions WHERE project=? AND ask_id=? AND submission_id=?`, project, ask, in.ID)
 	switch {
 	case err == nil:
-		if row.Caller != in.Caller {
+		// Legacy: the caller name a row written before task #29726 carries for the same person (the bare "hub_owner", before the Hub user was added to it). Only a row of exactly that name is matched, so rows written
+		// since stay scoped to one Hub user, and a legacy row can be taken over by no one who was not on that owner path (one account is admitted per owner path). Such rows are gone within askSubmissionKeep.
+		if row.Caller != in.Caller && (in.Legacy == "" || row.Caller != in.Legacy) {
 			return ErrAskAnswered // the same 409 as any other late answer: no reply body, no id of another caller's reply
 		}
 		if row.Hash != in.BodyHash {
