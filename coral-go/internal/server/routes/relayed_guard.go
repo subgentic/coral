@@ -42,7 +42,7 @@ func RelayedGuard(verifier func() *devicekey.Verifier, ownerLabel func(context.C
 			}
 			rec := &hubWriteRecorder{ResponseWriter: w}
 			inner.ServeHTTP(rec, r)
-			logHubWrite(via, r.Method, rec.status)
+			logHubWrite(via, r.Method, r.URL.RequestURI(), rec.status)
 		})
 	}
 }
@@ -89,12 +89,16 @@ func (s *hubWriteRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 
 // logHubWrite is the attribution line for every write a Hub relays (#21941): the link and the Hub account id behind a write this computer took; for a refusal only the status code, no account, no label, no route or
 // name, so a refusal tells a log reader nothing a stranger could use.
-func logHubWrite(via cloud.Via, method string, status int) {
+func logHubWrite(via cloud.Via, method, target string, status int) {
 	if status == 0 {
 		status = http.StatusOK
 	}
 	if status >= 400 {
 		slog.Info("[hub] a relayed write was refused", "status", status)
+		return
+	}
+	if kind, listed := devicekey.KindOfRoute(method, target); listed && kind == devicekey.PersonSelfNameID { // a person naming themselves: status only, no link, label, person or name (task #29661, Hub #383045)
+		slog.Info("[hub] a relayed self-naming write was accepted", "status", status)
 		return
 	}
 	slog.Info("[hub] a relayed write was accepted", "link", via.LinkID, "account", via.HubUser, "method", method, "status", status)

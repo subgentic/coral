@@ -49,7 +49,9 @@ type relayRig struct {
 	ownerP       *ecdsa.PrivateKey // a new owner key holding relayOwnerPersonID, whose person is pinned for the link
 	ownPK        string
 	n            int
-	sendOverride string // when set, the verb the next request is sent with (what was signed stays q.method)
+	reopened     *Server      // the server started again after restart (task #29661)
+	alt          http.Handler // the router of the server started again after restart (task #29661); nil before
+	sendOverride string       // when set, the verb the next request is sent with (what was signed stays q.method)
 }
 
 func newRelayRig(t *testing.T) *relayRig {
@@ -129,6 +131,13 @@ type relayReq struct {
 
 func (g *relayRig) signed(q relayReq) *httptest.ResponseRecorder {
 	g.t.Helper()
+	q, sig := g.sign(q)
+	return g.send(q, sig)
+}
+
+// sign fills what q leaves out and signs it; the request is not sent (a test sends the same one more than once).
+func (g *relayRig) sign(q relayReq) (relayReq, string) {
+	g.t.Helper()
 	if q.actor == "" {
 		q.actor = relayPerson
 	}
@@ -173,8 +182,7 @@ func (g *relayRig) signed(q relayReq) *httptest.ResponseRecorder {
 	if q.v2 {
 		input = devicekey.SigningInput(devicekey.RemoveDevice, canon)
 	}
-	sig := signP1363(g.t, q.priv, input)
-	return g.send(q, sig)
+	return q, signP1363(g.t, q.priv, input)
 }
 
 // signedAs signs the request as signMethod and sends it as q.method.
@@ -210,7 +218,7 @@ func (g *relayRig) send(q relayReq, sig string) *httptest.ResponseRecorder {
 	if g.sendOverride != "" {
 		method = g.sendOverride
 	}
-	return call(g.d.r.srv.Router(), method, q.target, q.body, h)
+	return call(g.router(), method, q.target, q.body, h)
 }
 
 // relayTarget fills a route pattern's {name} segments.
@@ -496,4 +504,12 @@ func relayedActions(t *testing.T, g *relayRig) int {
 	rows, err := g.d.r.srv.boardStore.RecentHubOperatorActions(context.Background(), 50)
 	require.NoError(t, err)
 	return len(rows)
+}
+
+// router is the handler a request goes to: the server's, or the one started again by restart.
+func (g *relayRig) router() http.Handler {
+	if g.alt != nil {
+		return g.alt
+	}
+	return g.d.r.srv.Router()
 }
