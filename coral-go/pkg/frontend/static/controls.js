@@ -15,7 +15,7 @@ import { registerActions, idOf } from './actions.js';
 import { renderLiveSessions, KILL_LOG_NOTE } from './render.js';
 import './agentic_state.js';
 import { addPendingMessage, confirmPendingMessage, removePendingMessage, announceNotSent } from './live_chat.js';
-import { serverFetch, currentServer, serverForSession, sessionServer } from './server_base.js';
+import { serverFetch, currentServer, serverForSession, sessionServer, serverRow } from './server_base.js';
 import { resolveSessionIdentity } from './session_state.js';
 import { agentWords, whatStaysKill } from './agent_words.js';
 import './sleeping_view.js';
@@ -60,6 +60,20 @@ function nudgeEmptyInput() {
     input.addEventListener("animationend", () => input.classList.remove("empty-send-nudge"), { once: true });
 }
 
+const isSharedTarget = (session, server = sessionServer(session)) => {
+    if (session?.shared === true) return true;
+    const row = serverRow(server);
+    return !!(row && row.shared === true && row.owner !== true);
+};
+
+function sendTargetChanged(sessionId, server, shared) {
+    const cur = state.currentSession;
+    const what = (!cur || cur.type !== 'live' || cur.session_id !== sessionId) ? 'Session'
+        : sessionServer(cur) !== server ? 'Computer'
+        : isSharedTarget(cur, server) !== shared ? 'Computer sharing' : '';
+    return what ? `${what} changed while uploading, send cancelled` : '';
+}
+
 // nudge: the Send button was pressed (Enter on an empty box stays quiet).
 export async function sendCommand({ nudge = false } = {}) {
     if (_isSending) {
@@ -83,6 +97,8 @@ export async function sendCommand({ nudge = false } = {}) {
     const targetSessionId = targetSession.session_id;
     const targetSessionName = targetSession.name;
     const targetAgentType = targetSession.agent_type;
+    const targetServer = sessionServer(targetSession);
+    const targetShared = isSharedTarget(targetSession, targetServer);
 
     _isSending = true;
     try {
@@ -102,9 +118,10 @@ export async function sendCommand({ nudge = false } = {}) {
 
         if (hasFailedAttachments(targetSessionId)) { showToast('Picture not uploaded. Retry or remove it before sending.', true); return; }
 
-        // Verify session did not change while waiting for uploads
-        if (!state.currentSession || state.currentSession.session_id !== targetSessionId) {
-            showToast("Session changed while uploading, send cancelled", true);
+        // Verify session, computer, and shared state did not change while waiting for uploads (#29755).
+        const targetChange = sendTargetChanged(targetSessionId, targetServer, targetShared);
+        if (targetChange) {
+            showToast(targetChange, true);
             return;
         }
 
@@ -120,21 +137,31 @@ export async function sendCommand({ nudge = false } = {}) {
 
         const command = parts.join(" ");
         if (!command) { if (nudge) nudgeEmptyInput(); return; }
+        const sentSessionId = targetSessionId;
+        const cancelIfTargetChanged = () => {
+            const why = sendTargetChanged(sentSessionId, targetServer, targetShared);
+            if (!why) return false;
+            if (notes) notes.restore(targetSession);
+            showToast(why, true);
+            return true;
+        };
+        if (cancelIfTargetChanged()) return;
         const held = targetAgentType !== 'terminal' && (targetSession.waiting_for_input || !!document.querySelector('#live-history-messages > .chat-needs-input'));
         if (targetAgentType !== 'terminal') dashboardPromptRequested();
-        const sentSessionId = targetSessionId;
         const sentAt = Date.now();
         const hasAttachments = sessionAttachments.length > 0;
         const socket = !hasAttachments && targetAgentType !== 'terminal' && _getXtermModule().catch(() => null);
         const { createSendAcceptance } = await importOnce('./send_acceptance.js');
+        if (cancelIfTargetChanged()) return;
         const { acceptDraft, acceptedPending, dispatched, waitForSocket, restoreDraft, finishAttachments } = createSendAcceptance(targetSession, input, textPart, command, sentAt, held, sessionAttachments);
 
         // A message to an agent: one composer_send frame, answered only once the agent's input box has taken and
         // submitted it (#4587: an Enter typed while it started was lost, the text sat in its box, and Chat said Sent).
         if (socket) {
             const xterm = await socket;
+            if (cancelIfTargetChanged()) return;
             const id = nextInputId();
-            if (state.currentSession?.session_id === sentSessionId && xterm?.sendComposerWs(command, id)) {
+            if (xterm?.sendComposerWs(command, id)) {
                 rememberSend(sentSessionId, id, command);
                 const accepted = awaitSocketAccept(targetSession, [id]);
                 await waitForSocket(accepted, id, ok => _settleSocketSend(targetSession, command, sentAt, ok, textPart, notes));
@@ -144,6 +171,7 @@ export async function sendCommand({ nudge = false } = {}) {
         // A shell: the WebSocket path types it as keystrokes (text, then Enter separately)
         if (!hasAttachments && targetAgentType === 'terminal') {
             const xterm = await _getXtermModule();
+            if (cancelIfTargetChanged()) return;
             // The server acknowledges the text and the Enter by id (#3276).
             const textId = nextInputId();
             if (xterm.sendTerminalInputWs(command, textId)) {
@@ -163,6 +191,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 return;
             }
         }
+        if (cancelIfTargetChanged()) return;
 
         const notSent = () => {
             if (notes) notes.restore(targetSession);
@@ -175,7 +204,7 @@ export async function sendCommand({ nudge = false } = {}) {
         };
         const late = () => importOnce('./send_arrived.js').then(m => m.settleTyped(sentSessionId, sentAt, targetSession, command, toastSent, acceptPost), () => false);
         try {
-            const post = (name, type) => serverFetch(sessionServer(targetSession), `/api/sessions/live/${encodeURIComponent(name)}/send`, {
+            const post = (name, type) => serverFetch(targetServer, `/api/sessions/live/${encodeURIComponent(name)}/send`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ command, agent_type: type, session_id: sentSessionId }),
@@ -184,8 +213,9 @@ export async function sendCommand({ nudge = false } = {}) {
             dispatched();
             let resp = await request;
             // The name or type this page holds is no longer the stored one (the agent was restarted or renamed since the list was read): read the list again and send once more with what it now says (#10813).
-            if (!resp.ok && resp.status === 400) {
-                const fresh = await (await importOnce('./send_arrived.js')).changedTarget(resp, sentSessionId, sessionServer(targetSession), targetSessionName, targetAgentType);
+            // Never auto-retry onto a shared target (#29755): surface the refusal and preserve draft/attachments instead.
+            if (!resp.ok && resp.status === 400 && !targetShared) {
+                const fresh = await (await importOnce('./send_arrived.js')).changedTarget(resp, sentSessionId, targetServer, targetSessionName, targetAgentType, { shared: targetShared });
                 if (fresh) resp = await post(fresh.name, fresh.agent_type);
             }
             if (!resp.ok) {
@@ -194,7 +224,7 @@ export async function sendCommand({ nudge = false } = {}) {
                     // It may well have arrived (#318): the bubble stays with what Coral can't confirm, the box stays empty, and the attachments went with it. Sending it again would type it twice.
                     acceptPost();
                     confirmPendingMessage(sentSessionId, sentAt, true);
-                    const { text, code, exited } = await responseError(resp, sessionServer(targetSession), `The message was not confirmed (HTTP ${resp.status}).`);
+                    const { text, code, exited } = await responseError(resp, targetServer, `The message was not confirmed (HTTP ${resp.status}).`);
                     reportSendError(targetSession, text, code, exited);
                     return;
                 }
@@ -202,7 +232,7 @@ export async function sendCommand({ nudge = false } = {}) {
                 notSent();
                 // Plain text naming the server; never the raw response (#3151). The draft stays.
                 // Said under the composer (#3218); a gone terminal also marks the agent and offers Restart.
-                const { text: errText, code, exited } = await responseError(resp, sessionServer(targetSession), `The message was not sent (HTTP ${resp.status}).`);
+                const { text: errText, code, exited } = await responseError(resp, targetServer, `The message was not sent (HTTP ${resp.status}).`);
                 const text = await importOnce('./send_arrived.js').then(m => m.plainSendReason(resp.status, code, errText), () => errText); // a plain sentence, never a route's short answer; the module failing to load keeps the reason (#19173)
                 if (!reportSendError(targetSession, text, code, exited)) announceNotSent(sentSessionId);
                 // The refusal is already said under the composer: a 409 (held, or a dialog to answer) is expected, not an error (#290).

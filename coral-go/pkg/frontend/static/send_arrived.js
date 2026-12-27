@@ -4,7 +4,7 @@
    so the start path pays for none of it (the settling lives here too). */
 import { state, sessionKey, saveSessionDraft } from './state.js';
 import { loadLiveSessions } from './api.js';
-import { sessionServer } from './server_base.js';
+import { sessionServer, serverRow } from './server_base.js';
 import { confirmPendingMessage } from './live_chat.js';
 import { clearComposerError } from './terminal_gone.js';
 
@@ -47,9 +47,19 @@ async function refetchedTarget(sessionId, server, sentName, sentType) {
     return null;
 }
 
-/** The row to send again to when this refused send (400) was a target mismatch and the fresh list names a different name or type, else null. Kept here, off the start path, because only a refused send needs it. */
-export async function changedTarget(resp, sessionId, server, sentName, sentType) {
-    return await isTargetMismatch(resp) ? refetchedTarget(sessionId, server, sentName, sentType) : null;
+const isSharedServer = server => {
+    const row = serverRow(server);
+    return !!(row && row.shared === true && row.owner !== true);
+};
+
+/** The row to send again to when this refused send (400) was a target mismatch and the fresh list names a different name or type, else null. Kept here, off the start path, because only a refused send needs it.
+ *  Never returns a retry target for a shared computer (#29755). */
+export async function changedTarget(resp, sessionId, server, sentName, sentType, { shared = false } = {}) {
+    if (shared || isSharedServer(server)) return null;
+    if (!await isTargetMismatch(resp)) return null;
+    const row = await refetchedTarget(sessionId, server, sentName, sentType);
+    if (!row || row.shared === true || isSharedServer(server)) return null;
+    return row;
 }
 
 /**
