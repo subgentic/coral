@@ -1,5 +1,31 @@
 # Release Notes
 
+## v2.2.13 — Hub people get names, typed answers are taken once, and Hub shared sends fail closed
+
+Task numbers in brackets. Built on v2.2.12. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **People on Coral Hub have names** (#29590, #29608, #29611, #29617, #29629, #29631, #29635, #29640, #29641, #29661, #29670): a Hub person can name themselves, and shared chats show a sender's display name on each row. A person is now their 128-bit id, not the 8-hex label, and self-naming is a v4 `people_self_name_id/1` exchange with a nonce that holds across concurrent requests and a restart; the log line for a self-name write carries only its status.
+- **A typed Needs you answer is taken once** (#29712, #29725, #29726, #29731, #29738): a retry with the same `submission_id` replays the first answer, a second distinct answer is refused with `409`, and an optional `expected_round` is refused as `stale_round` when the question has moved on. The dialog reconciles an edited draft and asks for explicit confirmation when a newer round arrives. A new `board_ask_submission/1` capability tells a Hub the owner path supports it.
+- **Collaborators can upload goal images** (#29749): a collaborator's image upload is attributed to them with a `goal_image` Activity row; `server_collab_image_upload/1` advertises it.
+
+#### Hub and sharing
+
+- **`trust_preview_signed/1`** (#29573, #29582, #29588): the Hub trust preview is signed.
+- **Cloud `/team-links`** (#29642, #29643): same-origin only, and the links show only when `relay_available` is true.
+- **Hub proxy targets** (#29688, #29713): `hubproxy.Options.BindCollaboratorAgentTarget` and `BindServerTarget` bind a request to its target.
+- **Shared sends fail closed** (#29755, #29763, #29780): `controls.js` and `send_acceptance.js` take a computer and shared snapshot, send shared agent text over HTTP only, refuse when the inventory is missing or a Cloud target's state is unknown, and re-check for drift after the refetch.
+
+### Know before you upgrade
+
+- On a self-hosted Hub, self-naming needs a verified device signature.
+- The 128-bit person id replaces the 8-hex label, so the same account shows as a new person after the upgrade.
+- Retrying a typed Needs you answer with the same `submission_id` returns the first answer; a second, different answer is refused with `409`.
+- Browser self-naming on a Hub fails closed in this prerelease: the frontend still reads the old `people_self_name_hub` capability and kind `person-self-name`, while the backend now advertises `people_self_name_id` and `person-self-name-id`. Nothing is signed wrongly; the frontend update is a follow-up.
+
 ## v2.2.12 — Task pools show who picked up what, and an idle agent page asks for less
 
 Task numbers in brackets. Built on v2.2.11. A prerelease until the Operator promotes it.
