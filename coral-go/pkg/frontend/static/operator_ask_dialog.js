@@ -1,6 +1,6 @@
 const { captureRowReturn } = await importOnce('./row_focus_return.js');
 const { askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
-const { answerAsk } = await importOnce('./leave_at_once.js');
+const { answerAsk, isTerminalAskConflict, clearUncertainDelivery } = await importOnce('./leave_at_once.js');
 /* The question's reply box, pictures and offered actions; loaded when opened, not for the Inbox badge. */
 import { LOCAL_SERVER, boardTeamKey, normServer, serverFetch, serverUrl, artifactPath, decisionNeedsPerson, isCloud } from './server_base.js';
 import { openWithQuestionReturn } from './suspend_native_dialog.js';
@@ -135,15 +135,37 @@ export async function openAskDialog(a, onDone, runners = {}) {
         importOnce('./overlay_hold.js').catch(() => {}); // a page opened from the box waits for its history entry to be given back
     };
     const leave = () => { if (away) return; away = true; if (entry) { popOverlay(entry); entry = 0; } dlg.close(); if (onDone) onDone(); restoreRow(); };
-    const finish = () => { leave(); if (tray) { tray.detach(); tray.listen(null); } dlg.remove(); }; // the tray stays for the question (trays)
+    const finish = () => { leave(); if (roundClosed) clearUncertainDelivery(a); if (tray) { tray.detach(); tray.listen(null); } dlg.remove(); }; // the tray stays for the question (trays)
     const forget = () => { drafts.delete(draftKey); trays.delete(draftKey); if (tray) { tray.destroy(); tray = null; } }; // answered or dismissed: nothing is kept
     const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); takeEntry(); } }; // refused: the same dialog, with the words and pictures as they were
     /** Send an answer: the dialog closes and the row goes as it is sent (task #26937); a refusal brings both back and throws. */
     const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); forget(); finish(); return got; } catch (e) { comeBack(); throw e; } };
-    let sending = false; const choices = [];
+    let sending = false, roundClosed = false; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');
-    const sync = () => { send.disabled = missingCloudSource || sending || picturesBlocked(); choices.forEach(c => { c.disabled = missingCloudSource || sending || ((binary || a.kind === 'agent') && picturesBlocked()); }); }; // Send waits for a picture going up, and for a failed one to be taken out
+    const sync = () => {
+        send.disabled = missingCloudSource || sending || roundClosed || picturesBlocked();
+        choices.forEach(c => { c.disabled = missingCloudSource || sending || roundClosed || ((binary || a.kind === 'agent') && picturesBlocked()); });
+        dismiss.disabled = sending || roundClosed;
+    }; // Send waits for a picture going up, and for a failed one to be taken out; a closed/already-answered round disables repeat answers while preserving draft & attachments (#29725)
+    const closedConflictText = e => {
+        const base = String(e?.message || 'This question is already closed.').trim();
+        if (e?.reconciled) return base;
+        const where = a.kind === 'agent' ? 'the agent chat' : 'the team board';
+        return `${base} Your draft and attachments are kept here — copy them or post a follow-up in ${where}.`;
+    };
+    const applyAnswerError = e => {
+        sending = false;
+        if (isTerminalAskConflict(e)) {
+            roundClosed = true;
+            dlg.dataset.roundClosed = '1';
+            clearUncertainDelivery(a);
+            err.textContent = closedConflictText(e);
+        } else {
+            err.textContent = e?.message || 'Not sent.';
+        }
+        sync();
+    };
     let binary = yesNoButtons(a), offered = null;
     let review = null;
     const drawOffers = () => {
@@ -169,7 +191,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                 btn.setAttribute('aria-label', `${label}: ${what.textContent}`); btn.title = what.textContent;
                 if (binary) { const word = document.createElement('span'); word.className = 'inbox-ask-yn-word'; word.textContent = label; btn.replaceChildren(word); /* Approve or Deny in words, the row's own (task #24102: no icon, no tooltip; the reply it sends is in the aria-label) */ btn.setAttribute('aria-label', `${label}, sends ${b.label} with any draft text and pictures`); btn.removeAttribute('title'); }
                 btn.addEventListener('click', async () => {
-                    if (sending || (binary && picturesBlocked())) return;
+                    if (sending || roundClosed || (binary && picturesBlocked())) return;
                     const feedback = askInboxAction(a, `Sending ${label}: ${markHidden(a.asker, { strict: true })}…`);
                     sending = true; err.textContent = ''; sync();
                     await paintInboxAction(); // the pressed choice and the row's "Sending" paint first; closing the box and redrawing the list come after that frame (task #28163)
@@ -197,7 +219,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                     } catch (e) {
                         feedback.fail(e);
                         if (e && e.code === 'owner_only') { noteButtonsOwnerOnly(a.server); err.textContent = 'Only this computer\u2019s owner can use these buttons. Write a reply instead.'; sending = false; drawOffers(); sync(); return; } // a grantee: they are taken away, the text box stays
-                        err.textContent = e.message || 'Not done.'; sending = false; sync();
+                        applyAnswerError(e);
                     } finally { feedback.done(); }
                 });
                 choices.push(btn); item.append(btn, what); list.append(item);
@@ -208,7 +230,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
         if (!offers.length && a.kind === 'ask' && a.task_in_review) { // the linked task waits in review (#15078): the two answers a review wants, from the task's own state, never from the words
             review = document.createElement('span'); review.className = 'inbox-ask-review'; review.setAttribute('role', 'group'); review.setAttribute('aria-label', 'Answer this review');
             const verdict = (word, text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = word; b.addEventListener('click', async () => {
-                if (sending || picturesBlocked()) return;
+                if (sending || roundClosed || picturesBlocked()) return;
                 const draft = replyText();
                 if (!text && !draft) { err.textContent = 'Write what to change in the box first.'; box.focus(); return; }
                 sending = true; err.textContent = ''; sync();
@@ -220,7 +242,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
                         await replyToAsk(a, text ? (draft ? `${text}\n\n${draft}` : text) : `Changes requested:\n\n${draft}`);
                     });
                     showToast(`Sent: ${word}`);
-                } catch (e) { sending = false; if (e.offReview) { a.task_in_review = false; drawOffers(); } sync(); err.textContent = e.message || 'Not sent.'; }
+                } catch (e) { if (e && e.offReview) { a.task_in_review = false; drawOffers(); } applyAnswerError(e); }
             }); choices.push(b); return b; };
             review.append(verdict('Approve', 'Approved.'), verdict('Request changes', ''));
             sendRow.insertBefore(review, send);
@@ -254,20 +276,20 @@ export async function openAskDialog(a, onDone, runners = {}) {
     }
     close.addEventListener('click', finish);
     dismiss.addEventListener('click', async () => {
-        if (sending) return;
-        sending = true; err.textContent = ''; dismiss.disabled = true; sync();
-        const left = ownAction(); try { const m = await importOnce('./ask_ignore.js'); await m.ignoreAsk(a, markHidden(a.asker, { strict: true })); forgetAsk(a); forget(); finish(); left(); }
-        catch (e) { if (e && e.code === 'owner_only') { dismiss.hidden = true; err.textContent = 'Only this computer\u2019s owner can dismiss it.'; } else err.textContent = e.message || 'Could not dismiss it.'; dismiss.disabled = false; sending = false; sync(); }
+        if (sending || roundClosed) return;
+        sending = true; err.textContent = ''; sync();
+        const left = ownAction(); try { const m = await importOnce('./ask_ignore.js'); await m.ignoreAsk(a, markHidden(a.asker, { strict: true })); clearUncertainDelivery(a); forgetAsk(a); forget(); finish(); left(); }
+        catch (e) { if (e && e.code === 'owner_only') { dismiss.hidden = true; err.textContent = 'Only this computer\u2019s owner can dismiss it.'; sending = false; sync(); } else applyAnswerError(e); }
     });
     dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
     box.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !send.disabled) { e.preventDefault(); send.click(); } }); // Ctrl or Cmd+Enter sends, as the task page's reply box does (#13148)
     send.addEventListener('click', async () => {
-        if (sending || picturesBlocked()) return;
+        if (sending || roundClosed || picturesBlocked()) return;
         const feedback = askInboxAction(a, `Sending reply to ${markHidden(a.asker, { strict: true })}…`);
         sending = true; err.textContent = ''; sync();
         await paintInboxAction(); // the disabled Send and the row's "Sending" paint first: closing the box, hiding the question and the list's two redraws ran before any frame, 100-200 ms on a slow machine (task #28163)
         try { const words = replyText(); await answer(() => replyToAsk(a, words)); showToast(`Reply sent to ${markHidden(a.asker, { strict: true })}`); } // the dialog closes: say it went (#15078)
-        catch (e) { feedback.fail(e); err.textContent = e.message || 'Not sent.'; sending = false; sync(); box.focus(); } finally { feedback.done(); } // the text stays
+        catch (e) { feedback.fail(e); applyAnswerError(e); box.focus(); } finally { feedback.done(); } // the text and attachments stay
     });
     const readMarks = await importOnce('./needs_question_read.js').catch(() => null);
     document.body.append(dlg);
@@ -285,8 +307,8 @@ export async function openAskDialog(a, onDone, runners = {}) {
             const rows = await response.json();
             if (!Array.isArray(rows)) throw new Error('Question choices were not a list.');
             const current = rows.find(row => row.kind === 'ask' && row.board === a.board && String(row.id) === String(a.id));
-            if (current && dlg.isConnected && !sending) { a.buttons = Array.isArray(current.buttons) ? current.buttons : []; drawOffers(); sync(); }
-        }).catch(() => { if (dlg.isConnected && !sending) shortcut.textContent += ' Answer buttons could not be loaded; your reply still sends.'; }); // a plain note, not an error: the reply path is unaffected
+            if (current && dlg.isConnected && !sending && !roundClosed) { a.buttons = Array.isArray(current.buttons) ? current.buttons : []; drawOffers(); sync(); }
+        }).catch(() => { if (dlg.isConnected && !sending && !roundClosed) shortcut.textContent += ' Answer buttons could not be loaded; your reply still sends.'; }); // a plain note, not an error: the reply path is unaffected
     }
     return dlg;
 }

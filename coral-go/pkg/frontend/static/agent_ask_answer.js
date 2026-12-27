@@ -9,9 +9,10 @@ export async function answerAgentAsk(a, text) {
     if (!body) throw new Error('Write a reply first.');
     const resp = await serverFetch(a.server, `/api/agent-asks/${encodeURIComponent(a.id)}/answer`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer: body }) });
     if (!resp.ok) {
-        let why = '';
-        try { const b = await resp.json(); why = b.message || await reasonOf(b, ''); } catch { /* not JSON */ }
-        throw new Error(why ? `Not sent: ${why}` : `Not sent (HTTP ${resp.status}).`);
+        let why = '', code = '';
+        try { const b = await resp.json(); why = b.message || await reasonOf(b, ''); if (typeof b.code === 'string') code = b.code; else if (typeof b.error === 'string') code = b.error; } catch { /* not JSON */ }
+        if (resp.status === 409) refreshOperatorAsks(true);
+        throw Object.assign(new Error(why ? `Not sent: ${why}` : `Not sent (HTTP ${resp.status}).`), { status: resp.status, code });
     }
     refreshOperatorAsks(true);
 }

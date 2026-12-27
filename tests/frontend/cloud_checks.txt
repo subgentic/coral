@@ -168,6 +168,7 @@ node auth_redirect.test.mjs
 node board_labels_unit.test.mjs
 node board_answer_unit.test.mjs
 node send_reply_submission_29712_unit.test.mjs
+node operator_ask_dialog_conflict_29725_unit.test.mjs
 node team_label_unit.test.mjs
 node spend_teams_unit.test.mjs
 node switch_row_unit.test.mjs
