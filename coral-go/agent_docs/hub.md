@@ -439,3 +439,11 @@ At Interact or Launch a hub user can create, assign and complete tasks and post 
 Choose whether remote users can look, interact or launch agents.
 
 The hub can read everything you view through it. This is the most Coral Hub can ever do here: its owner can limit it further for each computer but never raise it, and only you can change it, here. Interact lets a hub user type into running agents, which can run commands; Launch also lets them start, stop, sleep, wake and restart agents. Disconnect removes the token from this computer; revoke the computer on the hub's Computers page to cut it off from there.
+
+## Naming the routed computer: `hubproxy.Options.BindServerTarget` (#29713)
+
+Two computers can share an agent or team name, so the Hub names the computer a request was routed to (`X-Coral-Hub-Server` = the routed server id) and the machine checks it (`routes.HubTargetByList`).
+
+- `BindServerTarget` (default false) stamps it on every route of `tunnel.HubTargetPatterns` (16 routes), POST over a tunnel only, decided by `tunnel.ForwardsHubTarget` (the connector's own forwarding test), after the header allowlist has dropped whatever a browser sent. It refuses nothing and changes no access decision.
+- `BindCollaboratorAgentTarget` is kept: it stamps only `POST /api/sessions/live/{name}/send` and `/keys`. With both set, the wider one applies.
+- Supported configuration, the same on all three paths: the owner on the regular handler, the dedicated collaborator handler (`HideServerID: true`), and a shared user through the regular composer: set `BindServerTarget: true` and nothing else changes (`HideServerID`, `KeepOwnerStamp` and the owner stamping are untouched). A peer that does not check the header ignores it.
