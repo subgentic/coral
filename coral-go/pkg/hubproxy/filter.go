@@ -49,6 +49,13 @@ type Options struct {
 	// and .../keys, over a tunnel only, so the machine can refuse an agent name that belongs to another computer (Hub #383339). Default false. The Hub sets it only on its dedicated admitted collaborator handler, built with HideServerID.
 	// Whatever a browser sent under that name is dropped by the header allowlist first; nothing else is stamped and no request is refused here.
 	BindCollaboratorAgentTarget bool
+	// BindServerTarget makes the handler name the server a request was routed to (X-Coral-Hub-Server = the routed server id) on EVERY route of tunnel.HubTargetPatterns, the one list of the routes that act on one agent or one team
+	// (type into it, set its goal, kill, restart, reset, sleep, wake, resume, switch its model, send or dismiss what waits for it), so a machine that checks the id (routes.HubTargetByList) can refuse an agent or team name that
+	// belongs to another computer when two computers share a name (Hub #384014). It is a superset of BindCollaboratorAgentTarget: with both set, the wider rule applies. Default false.
+	// The Hub sets it on BOTH its regular (owner) handler and its admitted collaborator handler, so one routed computer is named the same way on either path. A peer that does not check the header on a route ignores it.
+	// Stamped only on a POST over a tunnel, only where tunnel.ForwardsHubTarget(method, decoded path) is true (the very test the connector forwards the header by, so there is no second parser), and only AFTER the header
+	// allowlist has dropped whatever a browser sent under that name (any case, any number of values). Nothing else is stamped and no request is refused here.
+	BindServerTarget bool
 }
 
 // minUploadStallTimeout is the floor of UploadStallTimeout.

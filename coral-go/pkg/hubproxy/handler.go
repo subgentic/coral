@@ -209,8 +209,14 @@ func (h *Handler) proxyHTTP(w http.ResponseWriter, r *http.Request, id string, t
 				keepStamp = stampHeaderValues(out.Header)
 			}
 			allowlistHeaders(out.Header, out.Method, dec)
-			if h.opts.BindCollaboratorAgentTarget && isTunnel(t) && out.Method == http.MethodPost {
-				if pattern, _, ok := tunnel.RuleFor(out.Method, dec); ok && (pattern == "/api/sessions/live/{name}/send" || pattern == "/api/sessions/live/{name}/keys") {
+			if (h.opts.BindCollaboratorAgentTarget || h.opts.BindServerTarget) && isTunnel(t) && out.Method == http.MethodPost {
+				bind := false
+				if h.opts.BindServerTarget {
+					bind = tunnel.ForwardsHubTarget(out.Method, dec) // every route of tunnel.HubTargetPatterns: the connector's own test
+				} else if pattern, _, ok := tunnel.RuleFor(out.Method, dec); ok && (pattern == "/api/sessions/live/{name}/send" || pattern == "/api/sessions/live/{name}/keys") {
+					bind = true
+				}
+				if bind {
 					out.Header.Set(tunnel.HubServerHeader, id) // the routed server id, never the browser's (dropped just above)
 				}
 			}
