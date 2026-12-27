@@ -556,7 +556,10 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	if r.Context().Value(dashboardAnswerKey{}) == true && body.ReplyTo > 0 && (board.SameIdentity(subscriberID, board.OperatorName) || hubOwnerRequest(r).Collab) && !isGuide {
 		postCtx = board.WithOperatorAnswer(postCtx, operatorDecisionProvenance(r), "typed", body.ReplyTo)
 		if ref, ok := r.Context().Value(answerSubmissionKey{}).(board.AskSubmissionRef); ok {
-			postCtx = board.WithAskSubmission(postCtx, ref.ID, ref.Caller, ref.Content)
+			postCtx = board.WithAskSubmission(postCtx, ref.ID, ref.Caller, ref.Legacy, ref.Content)
+		}
+		if round, ok := r.Context().Value(answerRoundKey{}).(int64); ok {
+			postCtx = board.WithAskRound(postCtx, round)
 		}
 	}
 	if isGuide {
@@ -577,6 +580,10 @@ func (h *BoardHandler) postMessageCore(w http.ResponseWriter, r *http.Request, p
 	}
 	if errors.Is(err, board.ErrSubmissionKeyReuse) {
 		writeError(w, http.StatusConflict, "key_reuse", "This submission id was already used for a different answer.")
+		return nil, false
+	}
+	if errors.Is(err, board.ErrAskRoundStale) {
+		writeError(w, http.StatusConflict, "stale_round", "This question was reopened after the answer was written; nothing was sent.")
 		return nil, false
 	}
 	if errors.Is(err, board.ErrAskAnswered) || errors.Is(err, board.ErrAskClosed) { // a typed answer to a question already answered or closed (task #29712): nothing was written

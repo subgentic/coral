@@ -447,3 +447,10 @@ Two computers can share an agent or team name, so the Hub names the computer a r
 - `BindServerTarget` (default false) stamps it on every route of `tunnel.HubTargetPatterns` (16 routes), POST over a tunnel only, decided by `tunnel.ForwardsHubTarget` (the connector's own forwarding test), after the header allowlist has dropped whatever a browser sent. It refuses nothing and changes no access decision.
 - `BindCollaboratorAgentTarget` is kept: it stamps only `POST /api/sessions/live/{name}/send` and `/keys`. With both set, the wider one applies.
 - Supported configuration, the same on all three paths: the owner on the regular handler, the dedicated collaborator handler (`HideServerID: true`), and a shared user through the regular composer: set `BindServerTarget: true` and nothing else changes (`HideServerID`, `KeepOwnerStamp` and the owner stamping are untouched). A peer that does not check the header ignores it.
+
+## Typed answers: round check, owner scoping, capability (task #29726)
+
+- Capability `board_ask_submission/1` (extra_capabilities only): `POST /api/board/{project}/asks/{id}/answer` takes `submission_id` and `expected_round`.
+- The ask payload carries `round` (the line of the last reopen; omitted when 0). `expected_round` is a whole number, 0 or more (0 when `round` was absent); null or absent means no check; anything else is 400.
+- Order inside the one write transaction: a retained submission first (200 replay, zero writes, even after a reopen; another caller 409 `already_answered`; same caller other words 409 `key_reuse`), then the round (409 `stale_round`, nothing written), then answered/closed (409 `already_answered` / `ask_closed`). A client with neither field is unchanged.
+- Submission ids on the owner path are scoped to the Hub user (`hub_owner:<user>`). `provenance` and `verified_operator` are unchanged. A row written before this change (`hub_owner`) still replays for the owner path's user until it is pruned (7 days); it matches no collaborator and no other caller name.

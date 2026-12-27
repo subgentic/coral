@@ -39,6 +39,9 @@ type AskInfo struct {
 	To               []string          `json:"to"`   // the members asked (subscriber ids)
 	Open             []string          `json:"open"` // those who have not answered yet
 	Answered         bool              `json:"answered"`
+	// Round: the line the question was last reopened at (task #29726), absent while it never was. A typed answer sent with expected_round equal to it is for this round; a reopen moves it, so an answer written for an
+	// earlier round is refused (409 stale_round) instead of landing in the new one.
+	Round int64 `json:"round,omitempty"`
 	// Closed: the ask was closed by hand (ask close, #11417) because it was answered elsewhere (in chat, in an artifact comment): nobody owes an answer, whoever has not replied. Who closed it and why.
 	Closed     bool   `json:"closed,omitempty"`
 	ClosedBy   string `json:"closed_by,omitempty"`
@@ -548,6 +551,7 @@ func (s *Store) ownAskInfoPre(ctx context.Context, project string, a askRow, sub
 			last = id
 		}
 	}
+	info.Round = a.Floor
 	if len(info.Open) > 0 && a.Floor == 0 { // an ask the Operator reopened stays open
 		var reason string
 		var err error

@@ -15,6 +15,12 @@ const CapTrustPreviewSigned = "trust_preview_signed/1"
 // no valid person id is 403 person_id_required: the 8-hex label is never a fallback. No route or tier changed. It replaces people_self_name_hub/1, which was never released.
 const CapPeopleSelfNameID = "people_self_name_id/1"
 
+// CapBoardAskSubmission is the capability "board_ask_submission/1" in Hello.extra_capabilities (task #29726, Hub #384185): on this Coral a typed answer to a board question, POST /api/board/{project}/asks/{id}/answer,
+// takes an optional submission_id (one per draft, a retry gets the first reply back and writes nothing: 200, and 409 already_answered / key_reuse / ask_closed) and an optional expected_round (the ask's round, "round" in
+// its payload, 0 when absent; a reopened question refuses an answer written for an earlier round: 409 stale_round, nothing written). A Coral without it ignores a submission_id it was sent. No route or tier changed.
+// It is sent in extra_capabilities, never in the first 16 (#29491).
+const CapBoardAskSubmission = "board_ask_submission/1"
+
 // CapChatPersonNames is the capability "chat_person_names/1" in Hello.extra_capabilities (task #29611): a chat row and a human_input frame for a person's dashboard carry person_name, person_from, person_kind and person_n
 // beside person (the Hub-safe fields of GET /api/people; person_from is a fixed text of the kind).
 const CapChatPersonNames = "chat_person_names/1"

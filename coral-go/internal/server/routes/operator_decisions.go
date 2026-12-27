@@ -12,6 +12,7 @@ import (
 	"github.com/subgentic/coral/pkg/tunnel"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -73,6 +74,27 @@ func operatorDecisionProvenance(r *http.Request) string {
 // board posts never do, even when they name Operator or quote an answer.
 type dashboardAnswerKey struct{}
 type answerSubmissionKey struct{}
+type answerRoundKey struct{}
+
+// answerCaller is who a typed answer's submission ids belong to: operatorDecisionProvenance, except that an owner reached through a Hub also carries the Hub user, so two Hub users on the owner path never share a
+// submission namespace (task #29726). The provenance itself, and verified_operator, are unchanged: this string only scopes submission ids.
+// The second value is the name rows were written under before that (the bare "hub_owner"), so a retained retry of a pre-upgrade answer still replays; empty when the caller never had a different name.
+func answerCaller(r *http.Request) (caller, legacy string) {
+	p := operatorDecisionProvenance(r)
+	if p == "hub_owner" {
+		id := hubOwnerRequest(r)
+		who := id.HubUserID
+		if who == "" {
+			who = id.Pseudo // a personal computer's owner carries the Hub user the connector vouches for (X-Coral-Hub-User), not a user id
+		}
+		if who != "" {
+			return p + ":" + who, p
+		}
+	}
+	return p, ""
+}
+
+var expectedRoundRe = regexp.MustCompile(`^(0|[1-9][0-9]{0,17})$`)
 
 func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request) {
 	if !operatorDecisionCredentials(r) {
@@ -88,8 +110,9 @@ func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	var body struct {
-		Content      string `json:"content"`
-		SubmissionID string `json:"submission_id"`
+		Content       string          `json:"content"`
+		SubmissionID  string          `json:"submission_id"`
+		ExpectedRound json.RawMessage `json:"expected_round"` // optional: the ask's round (AskInfo.Round, 0 when absent) the answer was written for
 	}
 	if err = decodeJSONLimit(r, &body, 1<<20); err != nil {
 		errBadRequest(w, "content required")
@@ -99,12 +122,25 @@ func (h *BoardHandler) AnswerOperatorAsk(w http.ResponseWriter, r *http.Request)
 		errBadRequest(w, "submission_id is 1 to 64 letters, digits, - or _")
 		return
 	}
+	var round int64
+	haveRound := false
+	if raw := strings.TrimSpace(string(body.ExpectedRound)); raw != "" && raw != "null" {
+		if !expectedRoundRe.MatchString(raw) {
+			errBadRequest(w, "expected_round is a whole number, 0 or more")
+			return
+		}
+		round, _ = strconv.ParseInt(raw, 10, 64)
+		haveRound = true
+	}
 	data, _ := json.Marshal(postMessageBody{SubscriberID: board.OperatorName, As: board.OperatorName, Content: body.Content, ReplyTo: id})
 	r = r.Clone(context.WithValue(r.Context(), dashboardAnswerKey{}, true))
 	if body.SubmissionID != "" { // the caller is the server's own reading of who is answering, never a field; the text binds the id to this answer
-		if caller := operatorDecisionProvenance(r); caller != "" {
-			r = r.Clone(context.WithValue(r.Context(), answerSubmissionKey{}, board.AskSubmissionRef{ID: body.SubmissionID, Caller: caller, Content: body.Content}))
+		if caller, legacy := answerCaller(r); caller != "" {
+			r = r.Clone(context.WithValue(r.Context(), answerSubmissionKey{}, board.AskSubmissionRef{ID: body.SubmissionID, Caller: caller, Legacy: legacy, Content: body.Content}))
 		}
+	}
+	if haveRound {
+		r = r.Clone(context.WithValue(r.Context(), answerRoundKey{}, round))
 	}
 	r.Body = io.NopCloser(bytes.NewReader(data))
 	h.PostMessage(w, r)
