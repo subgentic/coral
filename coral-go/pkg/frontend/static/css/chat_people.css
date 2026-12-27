@@ -1,7 +1,8 @@
 /* The shared byline above human chat messages (#25365); the chat bar has no 'as' label (task #26821). */
 .chat-person-label { display: flex; align-items: center; gap: var(--space-md); max-width: 100%; margin-bottom: var(--space-md); text-transform: none; letter-spacing: normal; }
-.chat-person-label .by { max-width: 100%; }
-.chat-person-label .by .via { flex: none; max-width: 35%; }
+/* Let the source move below the name when the timestamp leaves too little room. */
+.chat-person-label .by { max-width: 100%; flex-wrap: wrap; }
+.chat-person-label .by .via { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 /* xterm owns the rows; this decoration adds no bytes and never shifts its grid. */
 .terminal-person-rule { border-top: 1px solid var(--accent); pointer-events: none; }
 .terminal-person-rule .terminal-person-label { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; gap: var(--space-xs); max-width: 100%; background: var(--bg-primary); color: var(--text-muted); font-family: var(--font-sans); font-size: var(--fs-sm); line-height: var(--lh-label); pointer-events: auto; height: 100%; overflow: hidden; box-sizing: border-box; }
@@ -30,6 +31,5 @@
 .terminal-person-label.terminal-person-initials > :not(.by),
 .terminal-person-label.terminal-person-initials .by > :not(.pav) { display: none; }
 .person-context { font-size: var(--fs-sm); color: var(--text-muted); overflow-wrap: anywhere; white-space: normal; }
-.chat-person-label .by.has-person-context { flex-wrap: wrap; }
 .chat-person-label .person-context { flex-basis: 100%; }
 .terminal-person-label .person-context { white-space: nowrap; }
