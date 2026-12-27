@@ -45,6 +45,10 @@ type Options struct {
 	// KeepOwnerStamp lets the owner stamp (hubowner.Header) a request already carries go on over the tunnel instead of being dropped with every other header off the allowlist (#21261). Only the in-process
 	// key-link bridge sets it: the stamp is the caller's own and is checked on the far end of that tunnel against the key link's own hub secret, never trusted here.
 	KeepOwnerStamp bool
+	// BindCollaboratorAgentTarget makes the handler name the server a request was routed to (X-Coral-Hub-Server = the routed server id) on the two routes that type into one agent, POST /api/sessions/live/{name}/send
+	// and .../keys, over a tunnel only, so the machine can refuse an agent name that belongs to another computer (Hub #383339). Default false. The Hub sets it only on its dedicated admitted collaborator handler, built with HideServerID.
+	// Whatever a browser sent under that name is dropped by the header allowlist first; nothing else is stamped and no request is refused here.
+	BindCollaboratorAgentTarget bool
 }
 
 // minUploadStallTimeout is the floor of UploadStallTimeout.
