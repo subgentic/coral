@@ -45,6 +45,8 @@ const post1 = calls.filter(c => c.url.includes('/asks/'));
 assert.equal(post1.length, 2);
 assert.match(post1[0].body.submission_id, /^[A-Za-z0-9_-]{1,64}$/, 'a valid id');
 assert.equal(post1[1].body.submission_id, post1[0].body.submission_id, 'unchanged retry after 5xx keeps the submission_id');
+assert.equal(post1[0].body.expected_round, 0, 'absent ask.round sends expected_round 0');
+assert.equal(post1[1].body.expected_round, 0, 'unchanged retry keeps expected_round 0');
 const firstId = post1[0].body.submission_id;
 
 // 2. Unchanged retry after network error (fetch throws) also reuses the exact submission_id.
@@ -174,5 +176,66 @@ assert.ok(
   calls.some(c => c.url.includes('/srv-west/api/operator-asks')),
   `remote ask reconciles against its own computer via server proxy (got: ${calls.map(c => c.url).join(', ')})`
 );
+
+// 10. Explicit ask.round is sent as expected_round and retained across unchanged uncertain retries.
+const askRound3 = { kind: 'ask', id: 21, board: 'team', server: 'local', asker: 'Lead', round: 3 };
+calls.length = 0;
+openAsks = [askRound3];
+reply = [{ status: 502, body: { error: 'bad gateway' } }, { status: 200, body: { id: 11 } }];
+await assert.rejects(L.sendReply(askRound3, 'Round three reply'), /Not sent/);
+await L.sendReply(askRound3, 'Round three reply');
+const post10 = calls.filter(c => c.url.includes('/asks/'));
+assert.equal(post10.length, 2);
+assert.equal(post10[0].body.expected_round, 3, 'initial send carries ask.round');
+assert.equal(post10[1].body.expected_round, 3, 'unchanged retry retains original expected_round');
+assert.equal(post10[1].body.submission_id, post10[0].body.submission_id, 'unchanged retry reuses submission_id');
+
+// 11. 409 stale_round on pruned unchanged retry after reopen is a terminal conflict.
+const askStale = { kind: 'ask', id: 22, board: 'team', server: 'local', asker: 'Lead' };
+calls.length = 0;
+reply = [
+  { status: 502, body: { error: 'bad gateway' } },
+  { status: 409, body: { code: 'stale_round', error: 'This question was reopened after your earlier reply.' } },
+];
+await assert.rejects(L.sendReply(askStale, 'Earlier reply'), /Not sent/);
+await assert.rejects(
+  L.sendReply(askStale, 'Earlier reply'),
+  e => e.status === 409 && e.code === 'stale_round' && L.isTerminalAskConflict(e)
+);
+const post11 = calls.filter(c => c.url.includes('/asks/'));
+assert.equal(post11.length, 2);
+assert.equal(post11[0].body.expected_round, 0);
+assert.equal(post11[1].body.expected_round, 0);
+assert.equal(post11[1].body.submission_id, post11[0].body.submission_id);
+
+// 12. Hub #384314: edited draft (text or attachment) reconciling to an open NEWER round (liveAsk.round > originalRound)
+// retains original round, sends ZERO automatic POST into the newer round, and requires explicit confirmAskNewRound before sending.
+const askNewer = { kind: 'ask', id: 23, board: 'team', server: 'local', asker: 'Lead', round: 1 };
+calls.length = 0;
+openAsks = [{ ...askNewer, round: 2 }];
+reply = [{ status: 502, body: { error: 'bad gateway' } }, { status: 200, body: { id: 12 } }];
+await assert.rejects(L.sendReply(askNewer, 'Draft v1'), /Not sent/);
+await assert.rejects(
+  L.sendReply(askNewer, `Draft v2\n\ncoral://artifacts/${HEX1}`),
+  e => e.status === 409 && e.code === 'newer_round_open' && e.requiresConfirmation === true && e.originalRound === 1 && e.liveRound === 2 && !L.isTerminalAskConflict(e)
+);
+assert.equal(calls.filter(c => c.url.includes('/asks/')).length, 1, 'zero automatic POST into newer round');
+assert.equal(calls.filter(c => c.url.includes('/messages')).length, 0, 'zero auto-post to board chat');
+assert.equal(askNewer.round, 1, 'original round retained before explicit confirmation');
+// Unconfirmed follow-up edit STILL refuses without writing into the newer round.
+await assert.rejects(
+  L.sendReply(askNewer, 'Draft v3 unconfirmed'),
+  e => e.code === 'newer_round_open' && e.originalRound === 1 && e.liveRound === 2
+);
+assert.equal(calls.filter(c => c.url.includes('/asks/')).length, 1, 'still zero POST before explicit confirmation');
+// Explicit confirmation advances round to 2 and mints a fresh submission_id.
+L.confirmAskNewRound(askNewer, 2);
+assert.equal(askNewer.round, 2, 'explicit confirmation advances round');
+await L.sendReply(askNewer, `Draft v2\n\ncoral://artifacts/${HEX1}`);
+const post12 = calls.filter(c => c.url.includes('/asks/'));
+assert.equal(post12.length, 2, 'confirmed fresh answer posts once');
+assert.equal(post12[0].body.expected_round, 1, 'first attempt carried original round 1');
+assert.equal(post12[1].body.expected_round, 2, 'confirmed fresh answer carries new round 2');
+assert.notEqual(post12[1].body.submission_id, post12[0].body.submission_id, 'confirmed fresh answer mints a fresh submission_id');
 
 console.log('send_reply_submission_29712_unit: ok');

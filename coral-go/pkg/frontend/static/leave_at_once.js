@@ -43,15 +43,23 @@ export async function answerFromRow(a, b, who) {
     }
 }
 
-/* One submission id per draft (task #29712), plus per-ask uncertain delivery tracking (task #29725):
- * - A retry of the exact same text + attachments after an uncertain delivery (network error, timeout, 408, 5xx) reuses the same submission_id so the server idempotently replays the first 200 answer.
- * - If the user edits text or attachments after an uncertain delivery, reconcile the ask against GET /api/operator-asks first so an already-answered question never gets a blind second submission_id or auto-posted follow-up.
- * - Cleared once settled (200, confirmed terminal 409, or dialog close after confirmed settlement). */
+/* One submission id per draft (task #29712), plus per-ask uncertain delivery and round tracking (tasks #29725, #29731):
+ * - Every POST /asks/{id}/answer sends expected_round (0 when ask.round is absent) alongside submission_id.
+ * - A retry of the exact same text + attachments after an uncertain delivery (network error, timeout, 408, 5xx excluding 501) reuses both the exact submission_id and the original expected_round.
+ * - If the user edits text or attachments after an uncertain delivery, reconcile the ask against GET /api/operator-asks first:
+ *   - Closed/answered -> fail closed with terminal 409 already_answered (no duplicate POST, no auto-post).
+ *   - Open in a newer round (liveAsk.round > originalRound) -> retain original round, do NOT write into the newer round, and throw newer_round_open requiring explicit user confirmation.
+ *   - Still open in the same round -> clear the prior uncertain attempt and mint a fresh submission_id for that round.
+ * - Cleared once settled (200, confirmed terminal 409, explicit round advance, or dialog close after confirmed settlement). */
 const TERMINAL_CONFLICT_CODES = new Set(['already_answered', 'ask_closed', 'not_open', 'stale_round']);
 const isUncertainStatus = status => status === 408 || (status >= 500 && status !== 501);
 const askIdKey = a => a && a.kind === 'ask' ? `${normServer(a.server)}|${a.board}|${+a.id}` : '';
+const askRound = a => {
+    const r = a?.round;
+    return typeof r === 'number' && Number.isSafeInteger(r) && r >= 0 ? r : 0;
+};
 const submissionIds = new Map();
-const uncertainDeliveries = new Map(); // askIdKey -> { submissionId, content }
+const uncertainDeliveries = new Map(); // askIdKey -> { submissionId, content, round }
 const newSubmissionId = () => (globalThis.crypto?.randomUUID?.() || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
 
 /** Whether an error confirms this ask round is already answered or closed (no repeat answer possible for this round). */
@@ -67,6 +75,14 @@ function clearAskDeliveryState(askKey) {
 /** Clear cached uncertain delivery / submission ids for `a` once its round has settled. */
 export function clearUncertainDelivery(a) { clearAskDeliveryState(askIdKey(a)); }
 
+/** Advance `a` to an explicitly confirmed newer round, clearing the prior round's uncertain delivery state so the next send mints a fresh submission_id for `nextRound`. */
+export function confirmAskNewRound(a, nextRound) {
+    const round = typeof nextRound === 'number' && Number.isSafeInteger(nextRound) && nextRound >= 0 ? nextRound : 0;
+    clearAskDeliveryState(askIdKey(a));
+    if (a && typeof a === 'object') a.round = round;
+    return round;
+}
+
 /** Reconcile against the computer's open-ask list before sending an edited draft after an uncertain delivery. */
 async function reconcileAskOpen(a) {
     let resp;
@@ -79,8 +95,9 @@ async function reconcileAskOpen(a) {
     let rows;
     try { rows = await resp.json(); } catch { return { ok: false }; }
     if (!Array.isArray(rows)) return { ok: false };
-    const open = rows.some(row => row && row.kind === 'ask' && row.board === a.board && Number(row.id) === Number(a.id));
-    return { ok: true, open };
+    const live = rows.find(row => row && row.kind === 'ask' && row.board === a.board && Number(row.id) === Number(a.id));
+    if (!live) return { ok: true, open: false };
+    return { ok: true, open: true, round: askRound(live), ask: live };
 }
 
 /** replyToAsk of operator_asks.js: here so that posting a reply stays out of the start path. */
@@ -89,8 +106,8 @@ export async function sendReply(a, text) {
     if (!body) throw new Error('Write a reply first.');
     const content = `@${a.asker} ${body}`;
     const askKey = askIdKey(a);
-    const draft = askKey ? `${askKey}|${content}` : '';
     const uncertain = askKey ? uncertainDeliveries.get(askKey) : null;
+    let expectedRound = uncertain ? uncertain.round : askRound(a);
     if (uncertain && uncertain.content !== content) {
         const check = await reconcileAskOpen(a);
         if (!check.ok) {
@@ -108,8 +125,26 @@ export async function sendReply(a, text) {
                 { status: 409, code: 'already_answered', reconciled: true, terminal: true }
             );
         }
-        clearAskDeliveryState(askKey); // Confirmed still open: drop the prior uncertain attempt and mint a fresh submission_id.
+        if (check.round > uncertain.round) {
+            refreshOperatorAsks(true);
+            throw Object.assign(
+                new Error('This question was reopened after your earlier reply attempt. Your draft and attachments are kept — confirm below to send this as a fresh answer to the new round.'),
+                {
+                    status: 409,
+                    code: 'newer_round_open',
+                    reconciled: true,
+                    terminal: false,
+                    requiresConfirmation: true,
+                    originalRound: uncertain.round,
+                    liveRound: check.round,
+                    liveAsk: check.ask,
+                }
+            );
+        }
+        clearAskDeliveryState(askKey); // Confirmed still open in the same round: drop the prior uncertain attempt and mint a fresh submission_id.
+        expectedRound = uncertain.round;
     }
+    const draft = askKey ? `${askKey}|${expectedRound}|${content}` : '';
     if (draft && !submissionIds.has(draft)) {
         let id = newSubmissionId();
         if (uncertain && id === uncertain.submissionId) id = newSubmissionId();
@@ -120,10 +155,10 @@ export async function sendReply(a, text) {
     try {
         resp = await serverFetch(a.server, `/api/board/${encodeURIComponent(a.board)}/${a.kind === 'ask' ? `asks/${+a.id}/answer` : 'messages'}`, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(draft ? { subscriber_id: OPERATOR_ID, as: 'Operator', content, submission_id: submissionId } : { subscriber_id: OPERATOR_ID, as: 'Operator', content }),
+            body: JSON.stringify(draft ? { subscriber_id: OPERATOR_ID, as: 'Operator', content, submission_id: submissionId, expected_round: expectedRound } : { subscriber_id: OPERATOR_ID, as: 'Operator', content }),
         });
     } catch (cause) {
-        if (askKey) uncertainDeliveries.set(askKey, { submissionId, content });
+        if (askKey) uncertainDeliveries.set(askKey, { submissionId, content, round: expectedRound });
         throw Object.assign(
             new Error('Not sent: could not reach the computer. Your draft and attachments are kept — try again.'),
             { uncertain: true, cause }
@@ -137,7 +172,7 @@ export async function sendReply(a, text) {
             if (b && typeof b.code === 'string') code = b.code;
         } catch { /* not JSON */ }
         if (askKey && isUncertainStatus(resp.status)) {
-            uncertainDeliveries.set(askKey, { submissionId, content });
+            uncertainDeliveries.set(askKey, { submissionId, content, round: expectedRound });
         } else if (resp.status === 409) {
             const terminal = TERMINAL_CONFLICT_CODES.has(code);
             if (terminal) {
