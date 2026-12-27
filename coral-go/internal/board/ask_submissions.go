@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/subgentic/coral/internal/timefmt"
 )
 
 // Task #29712 (Hub #383929): a typed answer to a board question carries an optional submission id, one per draft in the dialog and resent on a retry. The row is written in the same transaction as the reply, so a
@@ -99,10 +101,10 @@ func askSubmissionRecord(ctx context.Context, tx *sqlx.Tx, project string, ask, 
 	}
 	now := time.Now().UTC()
 	if _, err := tx.ExecContext(ctx, `INSERT INTO board_ask_submissions(project, ask_id, submission_id, caller, body_hash, reply_message_id, created_at) VALUES(?,?,?,?,?,?,?)`,
-		project, ask, in.ID, in.Caller, in.BodyHash, message, now.Format(time.RFC3339Nano)); err != nil {
+		project, ask, in.ID, in.Caller, in.BodyHash, message, now.Format(timefmt.Layout)); err != nil {
 		return fmt.Errorf("record submission: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM board_ask_submissions WHERE project=? AND created_at<?`, project, now.Add(-askSubmissionKeep).Format(time.RFC3339Nano)); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM board_ask_submissions WHERE project=? AND created_at<?`, project, now.Add(-askSubmissionKeep).Format(timefmt.Layout)); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, `DELETE FROM board_ask_submissions WHERE project=? AND caller=? AND rowid NOT IN (SELECT rowid FROM board_ask_submissions WHERE project=? AND caller=? ORDER BY created_at DESC, rowid DESC LIMIT `+strconv.Itoa(askSubmissionPerCaller)+`)`, project, in.Caller, project, in.Caller)
