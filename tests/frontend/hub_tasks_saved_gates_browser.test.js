@@ -7,8 +7,9 @@ const {showTasksTab}=require('./helpers/tasks_tab.js');
 (async()=>{
  const {client,Page,Emulation,ev,waitFor}=await connect();
  try{
-  await setupHubWorld({client,Page,Emulation,width:1280,height:900,mobile:false,inbox:'native',needs:true,hubPages:true});
+  await setupHubWorld({client,Page,Emulation,width:1280,height:900,mobile:false,inbox:'native',needs:true,hubFeed:true,hubPages:true});
   await showTasksTab(Page);
+  await Page.addScriptToEvaluateOnNewDocument({source:`for(const c of window.__computers)Object.assign(c,{owner:true,coral_version:'2.0.62'});`});
   for(const width of [1280,390]){
    await Emulation.setDeviceMetricsOverride({width,height:900,deviceScaleFactor:1,mobile:width===390});
    for(const account of [{},{tasks_native:true},{saved_native:true},{tasks_native:true,saved_native:true},{tasks_native:false,saved_native:false},{tasks_native:'true',saved_native:1},'offline']){
@@ -63,6 +64,11 @@ const {showTasksTab}=require('./helpers/tasks_tab.js');
    await waitFor(`document.querySelector('.ibx-reply-status')?.textContent==='Reply refused'`,'authoritative reply refusal is shown');
    assert.equal(await ev(`window.__personalCalls.filter(c=>c.path.endsWith('/reply')).length`),1,'a refused reply is never automatically resent');
    await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('saved'))`);
+   const framed = `!!document.querySelector('#group-table-view iframe[src="/inbox/hub/saved"]:not([hidden])')`;
+   assert.equal(await ev(framed),true,'mixed inventory keeps the Hub frame');
+   assert.equal(await ev(`window.__personalCalls.some(c=>c.path==='/api/saved')`),false,'Inbox does not read a partial list');
+   // The dock can still read owned sources and report the other computers.
+   await ev(`import((window.__coralStatic||'/static/')+'saved.js').then(m=>m.loadSaved())`);
    const initialSavedFilters=await ev(`import((window.__coralStatic||'/static/')+'saved.js').then(m=>m.savedFiltersNow())`);
    assert.equal(initialSavedFilters.team,'',width+' Hub Saved ignores the unscoped previous-account Team filter');
    assert.equal(initialSavedFilters.sort,'newest',width+' Hub Saved ignores the unscoped previous-account sort');
@@ -71,7 +77,65 @@ const {showTasksTab}=require('./helpers/tasks_tab.js');
    const savedCheck=await ev(`import((window.__coralStatic||'/static/')+'saved.js').then(async m=>{await m.setSavedQuery('private snippet m1');const view=m.savedView(),it=view.shown[0];return {sources:view.shown.map(i=>i.server),capped:view.capped,notice:view.notice,done:await m.savedSetDone(it,true),remove:await m.savedRemove(it)}})`);
    assert.deepEqual(savedCheck.sources,['m1'],'colliding bookmark ids remain source-qualified and filters stay in memory');assert.equal(savedCheck.capped,true);assert.match(savedCheck.notice,/owner sees/);assert.equal(savedCheck.done,false);assert.equal(savedCheck.remove,false);
    assert.equal(await ev('window.__personalCalls.length'),before,'search and read-only actions issue no request');
+   const change = expr => ev(`import((window.__coralStatic||'/static/')+'state.js').then(({state})=>{${expr};document.dispatchEvent(new Event('coral:servers-updated'));return true})`);
+   await change('window.__mixed=state.servers;state.servers=state.servers.slice(0,2)');
+   await waitFor(`!${framed} && !!document.querySelector('#group-table-view .saved-ledger')`,'eligible inventory promotes Saved in place');
+   if(width===1280){
+    for(const patch of [{status:'offline'},{shared:true},{owner:null},{coral_version:'2.0.61'},{coral_version:'2.0.62-rc.1'},{coral_version:''}]){
+     await change(`window.__original=state.servers[0];state.servers[0]={...window.__original,...${JSON.stringify(patch)}}`);
+     assert.equal(await ev(framed),true,'fallback '+JSON.stringify(patch));
+     await change('state.servers[0]=window.__original');
+     await waitFor(`!${framed}`,'eligibility restored');
+    }
+    // Re-read the registry without changing the live rows. A grant can be
+    // missing from the owner feed, and failed reads keep the old feed intact.
+    const registry = async body => {
+     await ev(`(()=>{const real=window.fetch;
+      window.fetch=(u,o)=>String(u)==='/api/servers'?Promise.resolve(Response.json(${body})):real(u,o);
+      document.dispatchEvent(new Event('visibilitychange'));window.fetch=real;return true})()`);
+    };
+    for(const body of ['{servers:[...window.__computers,{id:"grant",shared:true}]}','{servers:window.__computers,has_more:true}','{servers:window.__computers,stale:true}','{servers:[]}','null']){
+     await registry(body);
+     await waitFor(framed,'registry fallback '+body);
+     assert.equal(await ev(`document.body.classList.contains('cloud-native-saved')`),true,'dock stays enabled');
+     await registry('{servers:window.__computers}');
+     await waitFor(`!${framed}`,'registry recovery with unchanged live rows');
+    }
+    await ev(`(()=>{const real=window.fetch;
+     window.fetch=(u,o)=>String(u)==='/api/servers'?Promise.reject(Error('offline')):real(u,o);
+     document.dispatchEvent(new Event('visibilitychange'));window.fetch=real;return true})()`);
+    await waitFor(framed,'failed registry read falls back');
+    await registry('{servers:window.__computers}');
+    await waitFor(`!${framed}`,'successful registry read promotes');
+    for(const flag of ['serversKnown','serversFresh']){
+     await change('state.'+flag+'=false');
+     assert.equal(await ev(framed),true,flag+' required even with unchanged rows');
+     await change('state.'+flag+'=true');
+     await waitFor(`!${framed}`,'fresh again');
+    }
+    await change('window.__owned=state.servers;state.servers=[]');
+    assert.equal(await ev(framed),true,'empty inventory');
+    await change('state.servers=window.__owned');
+   }
+   await waitFor(`!!document.querySelector('#group-table-view .saved-ledger .sl-row')`,'native list returns');
    assert.equal(await ev(`!![...document.querySelectorAll('#group-table-view button')].find(b=>/^(Mark done|Reopen, move|Remove from saved)/.test(b.getAttribute('aria-label')||''))`),false,'read-only native Saved has no mutation buttons');
+   if(width===1280){
+    // A late answer from a still-owned computer must not replace the dock's rows after fallback.
+    await ev(`import((window.__coralStatic||'/static/')+'saved.js').then(S=>{
+     const real=window.fetch;
+     window.fetch=(u,o)=>String(u).includes('/m1/api/saved?state=open')?new Promise(resolve=>{
+      window.__releaseSaved=()=>resolve(Response.json({items:[{id:88,kind:'board',key:'7',ref:'alpha',team:'alpha',title:'Late',snippet:'private snippet m1',saved_at:'2026-11-08T10:00:00Z'}]}));
+     }):real(u,o);
+     window.__late=S.loadSaved();window.fetch=real;return true;
+    })`);
+    await waitFor(`typeof window.__releaseSaved==='function'`,'deferred Saved read');
+    await change('state.servers=window.__mixed');
+    assert.equal(await ev(framed),true,'mixed fallback during read');
+    await ev(`window.__releaseSaved();window.__late.then(()=>true)`);
+    assert.equal(await ev(`import((window.__coralStatic||'/static/')+'saved.js').then(S=>S.savedView().shown.some(i=>i.id===88))`),false,'late response discarded');
+    await change('state.servers=window.__owned');
+    await waitFor(`!${framed}`,'promoted after a discarded load');
+   }
    const expanded=await ev(`import((window.__coralStatic||'/static/')+'inbox_coral.js').then(async m=>{const result=await m.coralInboxAdapter.readSavedMessage({server:'m1',id:1});let refused=false;try{await m.coralInboxAdapter.readSavedMessage({server:'m3',id:1})}catch{refused=true}return {result,refused}})`);
    assert.deepEqual(expanded,{result:{text:'Stored source m1',partial:true,reason:'too_long'},refused:true});
    const versionBefore=await ev('window.__personalCalls.length');

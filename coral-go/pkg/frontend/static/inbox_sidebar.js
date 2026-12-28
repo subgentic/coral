@@ -36,6 +36,7 @@ import { unreadReviewCount, reviewAttentionCount } from './ask_filter.js'; // th
 
 import { build, keyRoute, parse as parseRoute, inboxFolderPath, BOARDS_FOLDER, BOARDS_SUB } from './routes.js';
 import { testHooksOn, serverFetch, sessionServer, normServer, boardTeamKey, keyLabel, identityKey, splitKey, goalTeamKey, nativeInbox, nativeNeeds, nativeTasks, nativeSaved, personalInboxNotice, personalInboxAllowed, personalInboxSources, decisionNeedsPerson, LOCAL_SERVER, serverUrl, isCloud } from './server_base.js';
+const savedInventory = nativeSaved() ? await importOnce('./saved_inventory.js') : null;
 import { teamLabel, serverLabel } from './server_status.js';
 import { showView, showToast, OPERATOR_ID, versionLineOf } from './utils.js';
 import { registerActions, textOf } from './actions.js';
@@ -189,8 +190,8 @@ const { keepPlace, changesIcon, bookmarkIcon, moreMenu, tidyBulkBar, runActions,
  *  the chat folders are native, and so are Goals (GET /api/goals, a View route of every online computer) and Artifacts (GET /api/team-artifacts: a View route the Hub answers owner_only for a grantee, who then has no Artifacts folder, #11071). */
 const TASKS_TAB = testHooksOn() && browserLocal.get('coral-test-tasks-tab') === '1'; // the Tasks tab is out for now (#22109); only a dev build started with CORAL_TEST_HOOKS=1 shows it again, for the suites that drive the kept Tasks page (helpers/tasks_tab.js)
 const HUB_FRAMES = { needs: '/inbox/hub/needs', tasks: '/inbox/hub/tasks', saved: '/inbox/hub/saved' };
-const hubFrame = key => (nativeInbox() && HUB_FRAMES[key] && !((key === 'needs' && nativeNeeds()) || (key === 'tasks' && nativeTasks()) || (key === 'saved' && nativeSaved())) ? HUB_FRAMES[key] : ''); // a Hub page's address, or '' when the folder is Coral's own (Needs you with the Hub's `needs: 'native'`, #13446)
-const GROUPS = nativeInbox() ? [{ key: 'needs', label: 'Needs you', ...(nativeNeeds() ? {} : { frame: HUB_FRAMES.needs }) }, ...(TASKS_TAB ? [{ key: 'tasks', label: 'Tasks', ...(nativeTasks() ? {} : { frame: HUB_FRAMES.tasks }) }] : []), { key: 'goals', label: 'Goals' }, { key: 'artifacts', label: 'Artifacts' }, { key: 'saved', label: 'Saved', ...(nativeSaved() ? {} : { frame: HUB_FRAMES.saved }) }, { key: 'activity', label: 'Activity' }].map(g => ({ ...g, search: g.frame ? 'Search the Inbox' : g.key === 'needs' ? 'Search waiting on you' : g.key === 'goals' ? 'Search goals' : g.key === 'tasks' ? 'Search tasks' : g.key === 'saved' ? 'Search saved messages' : g.key === 'activity' ? 'Search activity' : 'Search artifacts', short: 'Search' })) : [
+const hubFrame = key => (nativeInbox() && HUB_FRAMES[key] && !((key === 'needs' && nativeNeeds()) || (key === 'tasks' && nativeTasks()) || (key === 'saved' && nativeSaved() && savedInventory?.savedInventoryReady())) ? HUB_FRAMES[key] : ''); // a Hub page's address, or '' when the folder is Coral's own (Needs you with the Hub's `needs: 'native'`, #13446)
+const GROUPS = [
     { key: 'needs', label: 'Needs you', search: 'Search waiting on you', short: 'Search' },
     ...(TASKS_TAB ? [{ key: 'tasks', label: 'Tasks', search: 'Search tasks', short: 'Search' }] : []),
     { key: 'goals', label: 'Goals', search: 'Search goals', short: 'Search' }, // the open goals of every team the person runs (GET /api/goals): the team page's goal row plus a Team column (#7776)
@@ -202,7 +203,11 @@ const GROUP_KEY = 'coral.inbox.tab'; // the group last on screen, kept in this b
 let tasks = [];
 let taskPending = null;
 /** A folder's name and its search words: the groups above, or a chat folder (its title comes from the chat folders' own list). */
-const groupMeta = key => GROUPS.find(g => g.key === key) || (CH.CHAT_KEY.test(key) && CH.chatFolder(key) ? { key, label: CH.chatFolder(key).title, search: CH.searchWords(key), short: 'Search' } : null);
+const groupMeta = key => {
+    const meta = GROUPS.find(g => g.key === key);
+    if (meta) return hubFrame(key) ? { ...meta, search: 'Search the Inbox' } : meta;
+    return (CH.CHAT_KEY.test(key) && CH.chatFolder(key) ? { key, label: CH.chatFolder(key).title, search: CH.searchWords(key), short: 'Search' } : null);
+};
 const DEFAULT_GROUP = nativeInbox() ? 'chats' : 'needs';
 const keyOrNeeds = key => key === 'tasks' && !TASKS_TAB ? 'needs' : key; // the Tasks tab is out for now (#22109): a saved or linked /inbox/tasks lands on Needs you
 let group = (() => { const v = keyOrNeeds(browserLocal.get(GROUP_KEY)); return groupMeta(v) ? v : DEFAULT_GROUP; })();
@@ -1327,7 +1332,7 @@ const needsStatusLine = () => AW.statusLine(activeNeedsTeam ? teamNeedsCount(act
 /** The sidebar's groups, one list for this dashboard and the Hub-served one (#13256): Your work (Needs you, Activity, Saved, Goals, Tasks, Artifacts: one group, #21325), the same order and words. Under the Hub an entry shows only where the Hub serves it
  *  (a native group in GROUPS: Artifacts not for a grantee; Activity is the owner-only record from linked computers) and a Hub-frame page keeps no number of its own (the page says it). */
 const folderSections = () => {
-    const hub = nativeInbox(), shown = key => !hub || (GROUPS.some(g => g.key === key) && (key !== 'artifacts' || !IA.artifactsOwnerOnly())), framed = key => hub && !!GROUPS.find(g => g.key === key)?.frame;
+    const hub = nativeInbox(), shown = key => !hub || (GROUPS.some(g => g.key === key) && (key !== 'artifacts' || !IA.artifactsOwnerOnly())), framed = key => !!hubFrame(key);
     const item = (key, label, count, extra) => shown(key) ? [{ key, label, count: framed(key) ? undefined : count, ...extra }] : [];
     const pending = needsCountLoading();
     const needs = pending ? undefined : countOf('needs');
@@ -2222,16 +2227,17 @@ function setGroup(key, { auto = false } = {}) {
         const hubPage = !!hubFrame(key); input.disabled = hubPage; setHidden(input.closest('.sidebar-search'), hubPage || (!!g && isPhoneLayout())); importOnce('./phone_bar.js').then(m => m.repaintPhoneBarSearch()); // a Hub page has its own search, so this box is not shown above it (#11838); on a desktop the sidebar's box is back for the Inbox's own tabs and shares each tab's search with the page's box (#15912, the Operator: 'We lost the search in our sidebar for the inbox'); a phone has the page's box alone and its top bar drops its field (#11859)
     }
     const btn = document.querySelector('.sidebar-pane[data-pane="hub-inbox"] [data-display-button]');
-    if (btn) { setHidden(btn, key !== 'saved'); syncDisplayPanels(); }
+    if (btn) { setHidden(btn, key !== 'saved' || !!hubFrame(key)); syncDisplayPanels(); }
     const rail = $('sidebar-rail-search');
     if (rail && document.body.getAttribute('data-nav-tab') === 'hub-inbox') { rail.title = g.search; rail.setAttribute('aria-label', g.search); }
     if (was !== key) renderInboxNav(true);
 }
 
 let personalSourceKey = '';
+savedInventory?.watchSavedInventory();
 document.addEventListener('coral:servers-updated', () => {
     if (!isCloud()) return;
-    const key = JSON.stringify(personalInboxSources().map(s => [s.id, s.owner, s.shared, s.status, s.effective_mode, s.coral_version, s.version]));
+    const key = JSON.stringify([hubFrame('saved'), state.serversKnown, state.serversFresh, personalInboxSources().map(s => [s.id, s.owner, s.shared, s.status, s.effective_mode, s.coral_version, s.version, s.label])]);
     if (key === personalSourceKey) return;
     personalSourceKey = key;
     tasks = tasks.filter(t => personalInboxAllowed(t.server));
@@ -2239,7 +2245,11 @@ document.addEventListener('coral:servers-updated', () => {
     if (!document.getElementById('nav-tab-hub-inbox')?.classList.contains('active')) return;
     if (group === 'goals' && !goalInventoryPending()) refreshGoals(true);
     if (group === 'tasks' && nativeTasks()) refreshTasks();
-    if (group === 'saved' && nativeSaved()) { saved.loadSaved(); activateSavedReviews(); }
+    if (group === 'saved' && nativeSaved()) {
+        if (page?.kind === 'saved' && hubFrame('saved')) closePage(false);
+        setGroup('saved');
+        if (!page && $('group-table-view')?.dataset.group === 'hub-inbox:saved') openGroupTable('hub-inbox', 'saved');
+    }
     renderInboxNav(true);
 });
 

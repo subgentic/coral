@@ -9,7 +9,7 @@ import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
 installDom({
     mode: 'cloud',
-    boot: { inbox: 'native', saved: 'native' },
+    boot: { sharedComputers: true, inbox: 'native', saved: 'native' },
     html: '<div id="saved-ui"><div id="saved-bar"></div><div id="saved-status"></div><div id="saved-table"></div></div><button id="agentic-tab-saved"><span class="tab-count"></span></button>',
 });
 
@@ -70,6 +70,8 @@ const respondSaved = (allItems, u, { openOverride, doneOverride, totalOverride, 
         { id: 'm1', label: 'Owner Mac', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
         { id: 'm2', label: 'Shared Mac', owner: false, shared: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
     ];
+    assert.equal(serverBase.sharedComputersOn(), true);
+    assert.equal(serverBase.personalInboxAllowed('m2'), true);
     const items = [
         ...Array.from({ length: 200 }, (_, i) => mkItem(i + 1, { ref: 'open-board', title: 'Open Board', snippet: `open-${i + 1}` })),
         mkItem(201, { done: true, ref: 'done-board', title: 'Done Board', snippet: 'done-must-be-visible' }),
@@ -80,7 +82,7 @@ const respondSaved = (allItems, u, { openOverride, doneOverride, totalOverride, 
             calls.push(u.pathname + u.search);
             return respondSaved(items, u);
         }
-        if (u.pathname.startsWith('/api/remote/m2/')) throw new Error('shared computer must not be queried: ' + u.pathname);
+        if (u.pathname.startsWith('/api/remote/m2/')) calls.push(u.pathname + u.search);
         return Response.json({}, { status: 404 });
     };
 

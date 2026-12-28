@@ -577,6 +577,7 @@ export function peopleSelfNameAllowed(server) {
 export function applyWsServers(servers) {
     _serversFeedEpoch++;
     _hasWsServersFeed = true;
+    state.serversFresh = true;
     state.servers = Array.isArray(servers) ? servers : [];
     state.serversKnown = true;
 }
@@ -585,6 +586,7 @@ export function applyWsServers(servers) {
 export function clearWsServerTrustPreviewSigned() {
     _serversFeedEpoch++;
     _hasWsServersFeed = false;
+    state.serversFresh = false;
     if (!Array.isArray(state.servers) || !state.servers.some(s => s && ('trust_preview_signed' in s || 'people_self_name_hub' in s))) return false;
     state.servers = _stripTrustPreviewSigned(state.servers);
     return true;
@@ -602,6 +604,7 @@ export function applyHttpServers(servers, startEpoch, { onlyIfUnknown = false } 
         state.serversKnown = true;
         return true;
     }
+    state.serversFresh = true;
     if (_hasWsServersFeed) {
         const wsTrusted = new Set((state.servers || []).filter(s => s && s.owner === true && s.shared !== true && s.trust_preview_signed === true && _isLiveServerRow(s)).map(s => normServer(s.id)));
         state.servers = incoming.map(s => {

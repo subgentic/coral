@@ -7,10 +7,10 @@ const { coralReady } = require('./helpers/wait');
 (async () => {
     const { client, Page, Emulation, ev, waitFor } = await connect();
     try {
-        await setupHubWorld({ client, Page, Emulation, width: 1280, height: 900, mobile: false, inbox: 'native', needs: true, hubPages: true });
+        await setupHubWorld({ client, Page, Emulation, width: 1280, height: 900, mobile: false, inbox: 'native', needs: true, hubFeed: true, hubPages: true });
         const S = `(window.__coralStatic || '/static/')`;
         for (const routes of [{}, { done: true }, { done: true, remove: true, save: true }]) {
-            const { identifier } = await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch; window.fetch = (u, o) => new URL(String(u), location.href).pathname === '/api/account' ? Promise.resolve(Response.json({ tasks_native: true, saved_native: true, saved_expand: true, saved_routes: ${JSON.stringify(routes)} })) : real(u, o); })()` });
+            const { identifier } = await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { if (window.__computers) { window.__computers.length = 1; Object.assign(window.__computers[0], {owner:true, coral_version:'2.0.62'}); } const real = window.fetch; window.fetch = (u, o) => new URL(String(u), location.href).pathname === '/api/account' ? Promise.resolve(Response.json({ tasks_native: true, saved_native: true, saved_expand: true, saved_routes: ${JSON.stringify(routes)} })) : real(u, o); })()` });
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
             await coralReady(ev, 'startup', 'settings');
             await ev(`window.switchNavTab('hub-inbox'); true`);

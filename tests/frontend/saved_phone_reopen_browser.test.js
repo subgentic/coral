@@ -17,11 +17,11 @@ const { coralReady } = require('./helpers/wait');
                 await Emulation.setTouchEmulationEnabled({ enabled: true });
             } else if (mode === 'hub') {
                 await Page.removeScriptToEvaluateOnNewDocument({ identifier: preload });
-                await setupHubWorld({ client, Page, Emulation, width: 390, height: 844, mobile: true, inbox: 'native', needs: true, hubPages: true });
+                await setupHubWorld({ client, Page, Emulation, width: 390, height: 844, mobile: true, inbox: 'native', needs: true, hubFeed: true, hubPages: true });
             }
             const cloud = mode !== 'local', allowed = mode !== 'hub-closed';
             const fixture = (await Page.addScriptToEvaluateOnNewDocument({ source: `(() => {
-                const real = window.fetch; window.__savedWrites = []; window.__savedFixture = [1,2].map(id => ({id,kind:'board',ref:'alpha',key:String(id),team:'alpha',title:'Saved Bot',snippet:'Reopen sample '+id,saved_at:'2026-12-01T10:00:00Z',done_at:'2026-12-02T10:00:00Z',server:${JSON.stringify(cloud ? 'm1' : 'local')}}));
+                if (window.__computers) { window.__computers.length = 1; Object.assign(window.__computers[0], {owner:true, coral_version:'2.0.62'}); } const real = window.fetch; window.__savedWrites = []; window.__savedFixture = [1,2].map(id => ({id,kind:'board',ref:'alpha',key:String(id),team:'alpha',title:'Saved Bot',snippet:'Reopen sample '+id,saved_at:'2026-12-01T10:00:00Z',done_at:'2026-12-02T10:00:00Z',server:${JSON.stringify(cloud ? 'm1' : 'local')}}));
                 window.fetch = (u,o={}) => { const url=new URL(String(u),location.href), path=url.pathname.replace(/^\\/api\\/remote\\/[^/]+/,''); const method=(o.method||'GET').toUpperCase();
                     if(url.pathname==='/api/account')return Promise.resolve(Response.json({tasks_native:true,saved_native:true,saved_expand:true,saved_routes:{save:true,remove:${mode !== 'hub-done-only'},done:${allowed}}}));
                     if(/^\\/api\\/saved\\/[12]\\/message$/.test(path)&&method==='GET')return Promise.resolve(Response.json({text:'Reopen sample '+path.split('/')[3],partial:false,reason:''}));

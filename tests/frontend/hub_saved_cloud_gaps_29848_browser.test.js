@@ -11,13 +11,28 @@ const { coralReady } = require('./helpers/wait');
     const { client, Page, Emulation, ev, waitFor } = await connect();
     const S = `(window.__coralStatic || '/static/')`;
     try {
-        await setupHubWorld({ client, Page, Emulation, width: 1280, height: 900, mobile: false, inbox: 'native', needs: true, hubPages: true });
+        await setupHubWorld({ client, Page, Emulation, width: 1280, height: 900, mobile: false, inbox: 'native', needs: true, hubPages: true, hubFeed: true });
         await Page.addScriptToEvaluateOnNewDocument({
             source: `(() => {
+                // The registry, live list and subsequent feed snapshots must agree (#29850).
+                const servers = window.__computers;
+                servers.splice(0, servers.length, ...['Alpha', 'Beta'].map(label => ({
+                    id: label.toLowerCase(), label, owner: true, online: true, status: 'online',
+                    coral_version: '2.2.13', effective_mode: 'interact',
+                })));
+                const sessions = servers.map(({ id }) => ({
+                    name: 'live-' + id, agent_type: 'claude', session_id: 'sess-same', server: id,
+                }));
+                window.__hubSessionPatch = s => s.name === 'hub-agent-1'
+                    ? { ...s, server: 'alpha' }
+                    : { ...s, ...sessions[s.server === 'm1' ? 0 : 1] };
                 const real = window.fetch;
-                window.fetch = (u, o) => new URL(String(u), location.href).pathname === '/api/account'
-                    ? Promise.resolve(Response.json({ tasks_native: true, saved_native: true, saved_expand: true, saved_routes: { save: true, done: true, remove: true } }))
-                    : real(u, o);
+                window.fetch = (u, o) => {
+                    const path = new URL(String(u), location.href).pathname;
+                    if (path === '/api/sessions/live') return Promise.resolve(Response.json({ servers, sessions }));
+                    if (path === '/api/account') return Promise.resolve(Response.json({ tasks_native: true, saved_native: true, saved_expand: true, saved_routes: { save: true, done: true, remove: true } }));
+                    return real(u, o);
+                };
             })()`,
         });
         await Page.navigate({ url: BASE + '/' });
@@ -25,15 +40,7 @@ const { coralReady } = require('./helpers/wait');
         await coralReady(ev, 'startup', 'settings');
         await ev(`window.switchNavTab('hub-inbox'); true`);
 
-        await ev(`import(${S} + 'state.js').then(({ state }) => {
-            state.servers = [
-                { id: 'alpha', label: 'Alpha', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
-                { id: 'beta', label: 'Beta', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
-            ];
-            state.liveSessions = [
-                { name: 'live-alpha', agent_type: 'claude', session_id: 'sess-same', server: 'alpha' },
-                { name: 'live-beta', agent_type: 'claude', session_id: 'sess-same', server: 'beta' },
-            ];
+        await ev(`(() => {
             const alphaOpen = [
                 { id: 1, kind: 'agent', key: '00000000000000000005', ref: 'sess-same', agent_type: 'claude', title: 'Shared Agent', snippet: 'Alpha agent bookmark', saved_at: '2026-12-27T12:00:00Z', done_at: null },
                 ...Array.from({ length: 199 }, (_, i) => ({ id: i + 2, kind: 'board', key: String(i + 2), ref: 'team-a', team: 'team-a', title: 'Team A', snippet: 'Alpha filler ' + (i + 2), saved_at: new Date(Date.UTC(2026, 11, 26, 0, 0, i + 2)).toISOString(), done_at: null })),
@@ -79,7 +86,7 @@ const { coralReady } = require('./helpers/wait');
                 return real(u, o);
             };
             return true;
-        })`);
+        })()`);
 
         // 1. Open tab: Alpha (200 open, capped) + Beta (1 open) visible; NO Beta failure notice; cap note names Alpha & open.
         await ev(`import(${S} + 'inbox_sidebar.js').then(m => m.openInboxGroup('saved'))`);

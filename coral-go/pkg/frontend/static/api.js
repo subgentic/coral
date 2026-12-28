@@ -83,10 +83,10 @@ export function loadLiveSessions(onFailure) {
 
 async function _loadLiveSessions(onFailure) {
     let rendering = false;
+    const startEpoch = serversFeedEpoch();
     try {
         // /api/health (is this a hub?) and the list are asked for together: the list used to wait for the health answer, one more round trip
         // before the first paint (#4326). The list is read only once the flag is known.
-        const startEpoch = serversFeedEpoch();
         const hubReady = initHub();
         const raw = await apiFetchValidated(isCloud() ? "/api/sessions/live" : "/api/sessions/live?compact=1"); // without the keys whose value is null (#13186); this list replaces the last one, it is not merged into it. Served through Coral Hub it is the exact path: the Hub stamps only that, and does not take the query yet
         await hubReady;
@@ -107,6 +107,10 @@ async function _loadLiveSessions(onFailure) {
         renderLiveSessions(state.liveSessions, true);
         return true;
     } catch (e) {
+        if (isCloud() && !rendering && startEpoch === serversFeedEpoch()) {
+            state.serversFresh = false;
+            document.dispatchEvent(new Event('coral:servers-updated'));
+        }
         console.error("Failed to load live sessions:", e);
         liveListFailed(); // the "Getting Coral ready" banner goes (task #26872)
         if (typeof onFailure === 'function') onFailure(rendering ? 'init_failed' : e.status ? 'sessions_fetch_http' : e instanceof SyntaxError ? 'sessions_fetch_invalid' : 'sessions_fetch_network');

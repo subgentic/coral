@@ -29,7 +29,7 @@ export function createServerController(source, view, { fetcher = (...args) => fe
             } else {
                 const data = await response.json();
                 if (current !== generation) return;
-                view.accept(source.rows(data));
+                view.accept(source.rows(data), data);
             }
         } catch {
             if (current !== generation) return;
