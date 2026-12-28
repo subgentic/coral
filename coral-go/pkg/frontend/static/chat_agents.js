@@ -27,10 +27,9 @@ class ClaudeChatAdapter extends ChatAgentAdapter {}
 class PiChatAdapter extends ChatAgentAdapter {}
 
 class CodexChatAdapter extends ChatAgentAdapter {
-    // Standalone Codex assistant messages (including phase: "commentary") stay
-    // outside .work-group via the inherited "final" placement, matching Claude
-    // and Pi (#28879); prose on a message that also carries tool_uses still
-    // folds as a preamble in chat_messages.js.
+    // Codex assistant prose (standalone commentary, final answers, and text
+    // emitted alongside tool_uses) stays top-level outside .work-group (#28879, #29906).
+    foldsToolPreamble() { return false; }
 
     toolView(tool) {
         const sourceName = tool.name || "Tool";

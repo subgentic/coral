@@ -48,6 +48,7 @@ async function run() {
   await Promise.all([Page.enable(), Runtime.enable()]);
   await Page.addScriptToEvaluateOnNewDocument({ source: STUB });
   const ev = async (x) => { const r = await Runtime.evaluate({ expression: x, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error('page eval: ' + JSON.stringify(r.exceptionDetails).slice(0, 400)); return r.result.value; };
+  const { waitFor } = require('./helpers/wait').bind(ev);
   await Emulation.setDeviceMetricsOverride({ width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
   await Page.addScriptToEvaluateOnNewDocument({ source: require('./helpers/team_grouping').SOURCE }); // the Team view: the list is grouped by status unless chosen (#21466)
   await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired();
@@ -98,6 +99,24 @@ async function run() {
   const tail = t.slice(-4);
   check('tool calls after streamed commentary start a separate work group without folding commentary', JSON.stringify(tail.map(x => x.kind)) === '["user","reply","group","reply"]' && tail[1].text === "I'll add a particle system." && tail[2].steps === '1 step' && tail[2].bubbles === 0 && tail[2].latest === 'npm test' && tail[3].text === 'Snow is falling.', JSON.stringify(tail));
   check('opened groups stay open across polls', t[2].open === true && t[4].open === true);
+
+  // Task #29906: a single Codex assistant message carrying both text and tool_uses (exec_command + exec) renders prose outside .work-group while folding its tool calls into .work-group.
+  const combinedProse = "I'll check the latest board messages and release evidence, then give you a go or no-go recommendation for the beta.";
+  append(
+    { timestamp: ts('02:05.000'), type: 'response_item', payload: { type: 'message', role: 'assistant', phase: 'commentary', content: [
+      { type: 'output_text', text: combinedProse },
+      { type: 'function_call', name: 'exec_command', call_id: 'call_live2', arguments: JSON.stringify({ cmd: 'coral-board read' }) },
+      { type: 'function_call', name: 'exec', call_id: 'call_live3', arguments: JSON.stringify({ input: 'tools.read_file()' }) },
+    ] } },
+    { timestamp: ts('02:06.000'), type: 'response_item', payload: { type: 'function_call_output', call_id: 'call_live2', output: 'board ok' } },
+    { timestamp: ts('02:06.500'), type: 'response_item', payload: { type: 'function_call_output', call_id: 'call_live3', output: 'exec ok' } },
+    { timestamp: ts('02:07.000'), type: 'event_msg', payload: { type: 'agent_message', message: 'Go for beta.', phase: 'final_answer' } }
+  );
+  await waitFor(`(() => { const kids = Array.from(${C}.children).filter(el => !el.classList.contains('load-more-btn')); const last = kids[kids.length - 1]; return !!last && last.querySelector('.message-text')?.innerText.trim() === 'Go for beta.'; })()`, 'combined text+tool_uses turn');
+  t = await top();
+  const combinedTail = t.slice(-3);
+  check('assistant message with text and tool_uses keeps prose outside .work-group and folds tool calls inside (#29906)', JSON.stringify(combinedTail.map(x => x.kind)) === '["reply","group","reply"]' && combinedTail[0].final && combinedTail[0].commentary && combinedTail[0].visible && combinedTail[0].opacity === '1' && combinedTail[0].text === combinedProse && !combinedTail[1].open && combinedTail[1].steps === '2 steps' && combinedTail[1].bubbles === 0 && combinedTail[2].text === 'Go for beta.', JSON.stringify(combinedTail));
+  check('combined message prose stays visible while its tool group is collapsed (#29906)', await ev(`(() => { const x = ${C}.innerText; return x.includes(${JSON.stringify(combinedProse)}) && !x.includes('board ok'); })()`));
 
   await client.close();
   const failed = results.filter(r => r === 'FAIL').length;

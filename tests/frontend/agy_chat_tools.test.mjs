@@ -13,12 +13,12 @@ const { chatAgentAdapter } = await importUi('chat_agents');
 const { renderToolCard, getToolIcon } = await importUi('chat_tool_cards');
 const { renderTranscript } = await importUi('chat_messages');
 
-// 1. Adapter preamble folding policy: AGY family keeps assistant prose outside .work-group; Claude/Codex/Pi keep preamble folding.
-for (const kind of ['agy', 'antigravity', 'gemini']) {
+// 1. Adapter preamble folding policy: AGY family and Codex keep assistant prose outside .work-group (#28904, #29906); Claude/Pi keep preamble folding.
+for (const kind of ['agy', 'antigravity', 'gemini', 'codex']) {
     const adapter = chatAgentAdapter(kind);
     assert.equal(adapter.foldsToolPreamble(), false, `${kind} must not fold assistant prose emitted alongside tool_uses`);
 }
-for (const kind of ['claude', 'codex', 'pi']) {
+for (const kind of ['claude', 'pi']) {
     const adapter = chatAgentAdapter(kind);
     assert.equal(adapter.foldsToolPreamble(), true, `${kind} keeps preamble folding for tool-call messages`);
 }
@@ -82,5 +82,21 @@ renderTranscript([
 const claudeKinds = [...claudeBox.children].map(el => el.classList.contains('work-group') ? 'group' : el.classList.contains('human') ? 'user' : 'reply');
 assert.deepEqual(claudeKinds, ['user', 'group', 'reply'], 'Claude still folds tool-message preambles into .work-group');
 assert.equal(claudeBox.querySelectorAll(':scope > .work-group > .work-group-body > .chat-bubble').length, 1);
+
+// Task #29906: Codex assistant prose emitted alongside tool_uses (exec_command / exec) stays top-level outside .work-group.
+const codexBox = document.createElement('div');
+renderTranscript([
+    { type: 'user', content: 'Check the release evidence.' },
+    { type: 'assistant', text: "I'll check the latest board messages and release evidence, then give you a go or no-go recommendation for the beta.", phase: 'commentary', tool_uses: [{ name: 'exec_command', tool_use_id: 'x1', input_summary: 'coral-board read' }] },
+    { type: 'tool_result', tool_use_id: 'x1', tool_name: 'exec_command', content: 'ok' },
+    { type: 'assistant', text: 'Running composite exec check.', tool_uses: [{ name: 'exec', tool_use_id: 'x2', input_summary: 'tool call' }] },
+    { type: 'tool_result', tool_use_id: 'x2', tool_name: 'exec', content: 'ok' },
+    { type: 'assistant', text: 'Go for beta.', phase: 'final_answer' },
+], codexBox, 'codex');
+const codexKinds = [...codexBox.children].map(el => el.classList.contains('work-group') ? 'group' : el.classList.contains('human') ? 'user' : 'reply');
+assert.deepEqual(codexKinds, ['user', 'reply', 'group', 'reply', 'group', 'reply'], 'Codex prose with tool_uses stays top-level around work groups');
+const codexGroups = [...codexBox.querySelectorAll(':scope > .work-group')];
+assert.deepEqual(codexGroups.map(g => g.querySelectorAll(':scope > .work-group-body > .chat-bubble').length), [0, 0], 'no Codex assistant bubble is folded into a work-group');
+assert.deepEqual(codexGroups.map(g => g.querySelector('.work-group-count').textContent), ['1 step', '1 step'], 'Codex tool calls stay folded in their own work groups');
 
 console.log('agy_chat_tools: ok');
