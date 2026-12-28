@@ -11,15 +11,19 @@ import { boardFetch, nextArtifactPage, splitKey, serverFetch, identityKey, noteB
 import { SORT_PARAM } from './filter_model.js';
 import { fetchSkewed } from './query_skew.js';
 import { hideAsksWhen } from './ask_filter.js';
-import { importOnce } from './import_once.js';
+import { importOnce, loadedModule } from './import_once.js';
 const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unread rule (#22675)
 const { createReviewPages } = await importOnce('./review_pages.js');
 const { needsReviewAttention, hasNewVersion, waitingOnAgent } = await importOnce('./inbox_review_state.js');
 const unreadFile = a => isNeedsUnread({ review: a }); // a file is unread by the one Needs you rule (#22675)
 
 let items = [], saved = [], muted = [], errors = [], pending = null, lastRead = 0, revision = 0, changed = (detail = null) => { if (typeof document !== 'undefined') document.dispatchEvent(new CustomEvent('coral:reviews-changed', { detail })); };
+// Only the native folder starts Cloud Saved reads. An owner feed alone may omit grants.
+const savedReady = () => !isCloud() || (nativeSaved() && loadedModule('./saved_inventory.js')?.savedInventoryReady());
+const savedAllowed = server => savedReady() && nativeSavedSourceAllowed(server);
 let savedActivated = false;
 export function activateSavedReviews() {
+    if (!savedReady()) return Promise.resolve();
     if (savedActivated) return pending || Promise.resolve();
     savedActivated = true;
     // Only a Hub waits to be asked for Saved; everywhere else every pass already reads it, so a forced read here (it discards the shared answers) only read the lists twice at a cold start.
@@ -335,7 +339,9 @@ async function readComputerPage(server, { query, cursor, limit, signal, revision
     const started = revision, params = new URLSearchParams(query);
     params.set('limit', String(limit));
     if (cursor) params.set('cursor', cursor); else params.delete('cursor');
-    const { response, dropped } = await fetchSkewed(server, '/api/team-artifacts', params, { signal }); // dropped: the keys an older computer refused (#14317)
+    const options = { signal };
+    if (isCloud() && query === savedQuery) options.canDispatch = savedAllowed;
+    const { response, dropped } = await fetchSkewed(server, '/api/team-artifacts', params, options); // dropped: the keys an older computer refused (#14317)
     let data = {}, cutOff = false;
     try { data = await response.json(); } catch (error) { cutOff = !signal?.aborted; } // a body that stopped early or was not JSON: said below, not turned into an empty page (#26425)
     const asked = dropped.includes('digest') ? new Set((params.get('digest') || '').split(',').filter(Boolean)) : null; // the list came back whole: only the files asked for are kept
@@ -367,8 +373,9 @@ const reviewPager = createReviewPages({ read: readComputerPage, key: pageKey });
 const savedPager = createReviewPages({ read: readComputerPage, key: pageKey });
 function syncPageSources() {
     const servers = inboxSources();
-    if (!pagesReady) { reviewPager.reset(servers, reviewQuery); savedPager.reset(isCloud() && nativeSaved() ? servers.filter(server => nativeSavedSourceAllowed(server)) : servers, savedQuery); pagesReady = true; }
-    else { reviewPager.setSources(servers); savedPager.setSources(isCloud() && nativeSaved() ? servers.filter(server => nativeSavedSourceAllowed(server)) : servers); }
+    const savedServers = !isCloud() ? servers : savedActivated && savedReady() ? servers.filter(nativeSavedSourceAllowed) : [];
+    if (!pagesReady) { reviewPager.reset(servers, reviewQuery); savedPager.reset(savedServers, savedQuery); pagesReady = true; }
+    else { reviewPager.setSources(servers); savedPager.setSources(savedServers); }
 }
 export const reviewPages = () => reviewPager.status();
 export const savedReviewPages = () => savedPager.status();
@@ -479,7 +486,17 @@ export function refreshReviews(force = false, { reuse = false } = {}) {
     });
     return pending;
 }
-if (typeof document !== 'undefined') document.addEventListener('coral:servers-updated', () => { if (activated) refreshReviews(); });
+if (typeof document !== 'undefined') document.addEventListener('coral:servers-updated', () => {
+    // A pending review refresh or a warm badge can skip syncPageSources.
+    // Drop the Saved sources synchronously so even a quick recovery cannot
+    // revive queued pages, retry timers or a response from the previous list.
+    if (isCloud() && savedActivated && !savedReady()) {
+        savedPager.setSources([]);
+        saved = [];
+        savedActivated = false;
+    }
+    if (activated) refreshReviews();
+});
 
 /** The artifact's tags as the server has them now, read right before a write: the tags route replaces the whole list, so a tag someone added since the last refresh would be lost from the row's copy. null when it is no longer a for-review artifact. */
 export async function currentTags(row) {

@@ -9,12 +9,14 @@ const HEX = 'a'.repeat(64), DECIDED = 'b'.repeat(64), REVIEW_ONLY = 'c'.repeat(6
     const { client, Page, Emulation, ev, waitFor } = await connect();
     const S = `(window.__coralStatic||'/static/')`;
     try {
-        await setupHubWorld({ client, Page, Emulation, width:1280, height:900, mobile:false, inbox:'native', needs:true, hubPages:true });
+        await setupHubWorld({ client, Page, Emulation, width:1280, height:900, mobile:false, inbox:'native', needs:true, hubFeed:true, hubPages:true });
         await Page.addScriptToEvaluateOnNewDocument({source:`(()=>{
+            for(const row of window.__computers) Object.assign(row,{owner:true,coral_version:'2.0.62'});
             const original=window.fetch, json=(body,status=200)=>Promise.resolve(Response.json(body,{status}));
             window.__savedLink={lookups:[],bare:[],byteReads:[],forbidLookup:false};
             window.fetch=(input,options={})=>{
                 const u=new URL(String(input),location.href), method=options.method||'GET';
+                if(u.pathname==='/api/account')return json({saved_native:true});
                 if(u.pathname==='/api/team-artifacts'){window.__savedLink.bare.push(u.pathname);return json({error:'owner_only'},403);}
                 const parts=u.pathname.split('/');
                 if(parts[1]!=='api'||parts[2]!=='remote'||!['m1','m2'].includes(parts[3]))return original(input,options);
@@ -65,6 +67,8 @@ const HEX = 'a'.repeat(64), DECIDED = 'b'.repeat(64), REVIEW_ONLY = 'c'.repeat(6
             assert.deepEqual(cold.slice(0,2).map(r=>[r.server,r.team,r.digest,r.tag]),[['m2','same',HEX,'for review'],['m2','same',HEX,null]],'cold fallback stays on the same protected computer/board/digest');
             assert.ok(cold.every(r=>r.server==='m2'&&r.team==='same'&&r.digest===HEX),'viewer review-state reads keep the same protected source scope');
             await ev(`document.querySelector('.artifact-viewer-close').click();true`);
+            await ev(`import(${S}+'inbox_sidebar.js').then(()=>true)`);
+            await waitFor(`import(${S}+'saved_inventory.js').then(m=>m.savedInventoryReady())`,'fresh owner registry');
             await ev(`import(${S}+'inbox_reviews.js').then(m=>m.activateSavedReviews())`); // Saved is now lazy; wait for its explicit activation before asserting cached rows
             assert.equal(await ev(`import(${S}+'inbox_reviews.js').then(m=>m.savedFiles().length)`),2,'both computers have a source-qualified Saved row');
             await ev(`window.__savedLink.forbidLookup=true;window.__savedLink.lookups=[];true`);

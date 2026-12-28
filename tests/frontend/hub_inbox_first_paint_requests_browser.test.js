@@ -37,7 +37,7 @@ const {setupHubWorld,BASE}=require('./helpers/hub_world');
   await ev(`import((window.__coralStatic||'/static/')+'inbox_sidebar.js').then(m=>m.openInboxGroup('saved'))`);
   assert.equal(await ev(`window.__loadCalls.filter(c=>new URLSearchParams(c.query).get('tag')==='saved').length`),0,'framed Hub Saved does not activate native file reads');
   await ev(`import((window.__coralStatic||'/static/')+'inbox_reviews.js').then(m=>m.activateSavedReviews())`);
-  await waitFor(`window.__loadCalls.some(c=>c.source==='m2'&&new URLSearchParams(c.query).get('tag')==='saved')`,'explicit Saved-file cache activation reads both computers');
+  assert.equal(await ev(`window.__loadCalls.filter(c=>new URLSearchParams(c.query).get('tag')==='saved').length`),0,'explicit activation cannot bypass the framed Saved gate');
   await ev(`import((window.__coralStatic||'/static/')+'team_availability.js').then(m=>m.refreshTeamAvailability('@m2/same-team',true))`);
   assert.ok(await ev(`window.__loadCalls.some(c=>c.source==='m2'&&c.path==='/api/board/same-team/status')`),'explicit team status remains available');
   const gaps=await ev(`(async()=>{window.__skillsFail=['m2'];const base=window.__coralStatic||'/static/',m=await import(base+'needs_skills.js'),{serverUrl}=await import(base+'server_base.js');await m.loadPendingSkills({hub:true,sources:['m1','m2'],urlOf:serverUrl});return (await import(base+'needs_incomplete.js')).readGaps();})()`);

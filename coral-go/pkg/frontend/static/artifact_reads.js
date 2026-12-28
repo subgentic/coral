@@ -33,6 +33,14 @@ function caller(promise, signal) {
     });
 }
 export function readArtifacts(server, path, options = {}) {
+    // Ownership can change while the pager or a compatibility retry is queued.
+    // Guarded reads need their own transport so the pager can cancel it.
+    if (options.canDispatch) {
+        const { canDispatch, signal, ...init } = options;
+        if (signal?.aborted || !canDispatch(server)) return Promise.reject(new DOMException('The read was canceled.', 'AbortError'));
+        const timeout = AbortSignal.timeout(15000);
+        return serverFetch(server, path, { ...init, signal: signal && AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal || timeout });
+    }
     if (typeof window === 'undefined' || typeof window.fetch !== 'function' || typeof location === 'undefined' || window.__coralNoFetchShare === true) return serverFetch(server, path, options);
     const signal = options.signal;
     if (signal?.aborted) return Promise.reject(aborted(signal));
