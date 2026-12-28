@@ -30,6 +30,7 @@ const $ = id => document.getElementById(id);
 let tab = 'open';
 let items = [];
 let sourceItems = [], capped = false;
+const sourceMeta = new Map(); // server id -> { open, done, capped } for Cloud native Saved (#29838)
 let down = []; // the registered servers that did not answer the last read: {id, label}
 let multi = false; // more than one server answered: each item names its server
 const checks = new Map(); // item (uid) -> { state: 'live' | 'ended' | 'board' | 'gone' | 'noopen', why }
@@ -45,7 +46,7 @@ let bar = null;
 let totals = { open: 0, done: 0 };
 let loadSeq = 0; // the read in flight that was asked for last: an answer that comes after a newer ask is dropped, so a slow read of an old filter never overwrites the list of the newer one (#7945)
 let scope = ALL; // where the panel was opened from (#4792): the agent or the team on screen, or everything; the server matches it, and the counts are its own
-onAccountForgotten(() => { ++loadSeq; items = []; sourceItems = []; down = []; capped = false; checks.clear(); convTitles.clear(); totals = { open: 0, done: 0 }; if (accountScopedSaved()) { filters = { ...cleanSaved({}) }; tab = 'open'; setScopedCount(0); } });
+onAccountForgotten(() => { ++loadSeq; items = []; sourceItems = []; sourceMeta.clear(); down = []; capped = false; checks.clear(); convTitles.clear(); totals = { open: 0, done: 0 }; if (accountScopedSaved()) { filters = { ...cleanSaved({}) }; tab = 'open'; setScopedCount(0); } });
 const convTitles = new Map(); // conversation reference -> its title, from every list read: the Conversation filter's options (they must outlast a filter that leaves one)
 /** An item's identity across servers: ids are each server's own. */
 const uid = it => `${it.server}:${it.id}`;
@@ -65,27 +66,60 @@ function browserItems() {
         && (!filters.q || [i.title, i.snippet].some(t => String(t || '').toLowerCase().includes(filters.q.toLowerCase()))))
         .sort((a, b) => (filters.sort === 'oldest' ? -1 : 1) * (b.saved_at || '').localeCompare(a.saved_at || ''));
 }
+const isCapped = d => d.items.length >= 200 || (Number.isInteger(d.total) && d.total > d.items.length) || !!d.has_more || !!d.truncated;
+const countOf = (d, key, fallback) => Number.isInteger(d?.[key]) && d[key] >= 0 ? d[key] : (Number.isInteger(d?.total) && d.total >= 0 ? d.total : fallback);
 async function loadCloud(mine) {
     if (!nativeSaved()) return;
     const sources = personalInboxSources().filter(s => nativeSavedSourceAllowed(s.id));
-    const results = await Promise.all(sources.map(async s => {
+    const readState = async (s, st) => {
         try {
-            const r = await serverFetch(s.id, '/api/saved?limit=200');
+            const r = await serverFetch(s.id, `/api/saved?state=${st}&limit=200`);
             if (!r.ok) return { update: (await responseUpdateError(r, s.id))?.message || '', server: s.id, label: s.label, ownerOnly: r.status === 403, failed: true };
             const d = await r.json();
             if (!Array.isArray(d.items)) throw new Error('not a saved list');
-            return { server: s.id, d };
+            return { server: s.id, state: st, d };
         } catch { return { server: s.id, label: s.label, failed: true }; }
-    }));
+    };
+    const results = await Promise.all(sources.map(async s => ({ s, states: await Promise.all([readState(s, 'open'), readState(s, 'done')]) })));
     if (mine !== loadSeq) return;
-    const answered = results.filter(r => !r.failed && nativeSavedSourceAllowed(r.server));
-    down = results.filter(r => r.failed).map(r => ({ id: r.server, label: r.label, ownerOnly: r.ownerOnly, update: r.update }));
-    sourceItems = answered.flatMap(a => a.d.items.slice(0, 200).filter(validSavedItem).map(i => ({ ...i, server: a.server })));
-    capped = answered.some(a => a.d.items.length >= 200 || a.d.has_more || a.d.truncated);
+    const nextDown = [], nextItems = [];
+    sourceMeta.clear();
+    for (const { s, states: [openRes, doneRes] } of results) {
+        const failed = [openRes, doneRes].filter(r => r.failed);
+        if (failed.length) {
+            const f = failed.find(r => r.update) || failed.find(r => r.ownerOnly) || failed[0];
+            nextDown.push({ id: s.id, label: s.label, ownerOnly: failed.some(r => r.ownerOnly), update: f.update || '' });
+        }
+        if (!nativeSavedSourceAllowed(s.id)) continue;
+        const byId = new Map();
+        const take = (res, wantDone) => {
+            if (res.failed) return 0;
+            let kept = 0;
+            for (const raw of res.d.items.slice(0, 200)) {
+                if (!validSavedItem(raw) || !!raw.done_at !== wantDone) continue;
+                byId.set(raw.id, { ...raw, server: s.id });
+                kept++;
+            }
+            return kept;
+        };
+        const openKept = take(openRes, false);
+        const doneKept = take(doneRes, true);
+        if (!openRes.failed || !doneRes.failed) {
+            nextItems.push(...byId.values());
+            sourceMeta.set(s.id, {
+                open: openRes.failed ? 0 : countOf(openRes.d, 'open', openKept),
+                done: doneRes.failed ? 0 : countOf(doneRes.d, 'done', doneKept),
+                capped: (!openRes.failed && isCapped(openRes.d)) || (!doneRes.failed && isCapped(doneRes.d)),
+            });
+        }
+    }
+    down = nextDown;
+    sourceItems = nextItems;
+    capped = [...sourceMeta.values()].some(m => m.capped);
     multi = personalInboxSources().length > 1;
     convTitles.clear();
     for (const i of sourceItems) if (i.ref && !convTitles.has(i.ref)) convTitles.set(i.ref, i.title || i.ref);
-    totals = { open: sourceItems.filter(i => !i.done_at).length, done: sourceItems.filter(i => !!i.done_at).length };
+    totals = [...sourceMeta.values()].reduce((acc, m) => ({ open: acc.open + m.open, done: acc.done + m.done }), { open: 0, done: 0 });
     setScopedCount(totals.open);
     browserItems();
 }
@@ -420,7 +454,9 @@ export function loadSaved() {
 export function savedInventoryChanged() {
     if (!isCloud()) return;
     ++loadSeq; pendingLoad = null; sourceItems = sourceItems.filter(i => nativeSavedSourceAllowed(i.server));
-    totals = { open: sourceItems.filter(i => !i.done_at).length, done: sourceItems.filter(i => !!i.done_at).length };
+    for (const id of [...sourceMeta.keys()]) if (!nativeSavedSourceAllowed(id)) sourceMeta.delete(id);
+    totals = [...sourceMeta.values()].reduce((acc, m) => ({ open: acc.open + m.open, done: acc.done + m.done }), { open: 0, done: 0 });
+    capped = [...sourceMeta.values()].some(m => m.capped);
     browserItems();
     if (_drawn) render();
 }
@@ -436,7 +472,12 @@ export async function savedSetDone(it, done, { undo = false } = {}) {
         const wasDone = !!it.done_at, next = { ...it, done_at: done ? new Date().toISOString() : null };
         const update = rows => rows.map(row => row.id === it.id && normServer(row.server) === normServer(it.server) ? next : row);
         items = update(items); sourceItems = update(sourceItems);
-        if (wasDone !== done) { totals.open += done ? -1 : 1; totals.done += done ? 1 : -1; }
+        if (wasDone !== done) {
+            totals.open = Math.max(0, totals.open + (done ? -1 : 1));
+            totals.done = Math.max(0, totals.done + (done ? 1 : -1));
+            const m = sourceMeta.get(it.server);
+            if (m) { m.open = Math.max(0, m.open + (done ? -1 : 1)); m.done = Math.max(0, m.done + (done ? 1 : -1)); }
+        }
         if (isCloud()) browserItems();
         if (scope.kind === 'all') setSavedCount(totals.open);
         setScopedCount(totals.open); render(); savedChanged(); feedback.done();
