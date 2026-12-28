@@ -23,12 +23,12 @@ const READ_ONLY = /Read-only\./, SEARCH = /Search filters the first 200 saved me
         if (local) problems.push('the local page thinks it is the Hub');
         if (READ_ONLY.test(await noteText())) problems.push('local Saved says Read-only');
 
-        await setupHubWorld({ client, Page, Emulation, width: 1280, height: 900, mobile: false, inbox: 'native', needs: true, hubPages: true });
+        await setupHubWorld({ client, Page, Emulation, width: 1280, height: 900, mobile: false, inbox: 'native', needs: true, hubFeed: true, hubPages: true });
         for (const [width, height] of [[1280, 900], [390, 844]]) {
             for (const routes of [{}, { done: true }, { done: true, remove: true, save: true }]) {
                 const at = `${width} ${JSON.stringify(routes)}`, writable = !!(routes.done || routes.remove);
                 await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: 1, mobile: width === 390 });
-                const { identifier } = await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { const real = window.fetch; window.fetch = (u, o) => new URL(String(u), location.href).pathname === '/api/account' ? Promise.resolve(Response.json({ tasks_native: true, saved_native: true, saved_expand: true, saved_routes: ${JSON.stringify(routes)} })) : real(u, o); })()` });
+                const { identifier } = await Page.addScriptToEvaluateOnNewDocument({ source: `(() => { if (window.__computers) { window.__computers.length = 1; Object.assign(window.__computers[0], {owner:true, coral_version:'2.0.62'}); } const real = window.fetch; window.fetch = (u, o) => new URL(String(u), location.href).pathname === '/api/account' ? Promise.resolve(Response.json({ tasks_native: true, saved_native: true, saved_expand: true, saved_routes: ${JSON.stringify(routes)} })) : real(u, o); })()` });
                 await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await coralReady(ev, 'startup', 'settings');
                 await ev(`window.switchNavTab('hub-inbox'); true`);
                 await ev(`import(${S} + 'state.js').then(({ state }) => { state.servers = [{ id: 'm1', label: 'Owner one', owner: true, status: 'online', coral_version: '2.0.62', effective_mode: 'interact' }];

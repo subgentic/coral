@@ -8,8 +8,16 @@ async function read(path, get) {
 
 const revoked = error => error?.status === 401 || error?.status === 403;
 
+// Saved needs the full registry, including grants the live feed omits. Share
+// refresh outcomes even when the visible list of grants has not changed.
+let registryListener;
+export function onRegistryRead(listener) { registryListener = listener; }
+export function reportRegistry(data) { registryListener?.(data); }
+
 export async function loadShares(get = fetch, onRegistry = () => {}) {
-    const { servers } = await read('/api/servers', get);
+    const data = await read('/api/servers', get).catch(error => { reportRegistry(null); throw error; });
+    reportRegistry(data);
+    const { servers } = data;
     if (!Array.isArray(servers)) throw new Error('Invalid computer list');
     const granted = new Map();
     for (const row of servers) {

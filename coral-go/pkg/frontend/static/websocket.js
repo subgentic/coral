@@ -121,7 +121,7 @@ async function recheckSignIn() {
 
 let _serversSig = '';
 function _noteServersChanged() {
-    const sig = JSON.stringify((state.servers || []).map(s => [s?.id, s?.owner, s?.shared, s?.label, s?.trust_preview_signed === true, s?.status, s?.online]));
+    const sig = JSON.stringify([state.serversFresh, (state.servers || []).map(s => [s?.id, s?.owner, s?.shared, s?.label, s?.trust_preview_signed === true, s?.status, s?.online, s?.coral_version, s?.version])]);
     if (sig === _serversSig) return;
     _serversSig = sig;
     document.dispatchEvent(new CustomEvent('coral:servers-updated'));
@@ -144,14 +144,14 @@ export function connectCoralWs() {
 
     // A second call must not stack sockets (#5367): the old one is detached and closed first, so its late close neither redraws the feed state nor schedules a second reconnect.
     const old = state.coralWs;
-    if (old) { old.onmessage = old.onclose = old.onerror = null; state.coralWs = null; try { old.close(); } catch { /* already closed */ } if (isCloud() && clearWsServerTrustPreviewSigned()) _noteServersChanged(); }
+    if (old) { old.onmessage = old.onclose = old.onerror = null; state.coralWs = null; try { old.close(); } catch { /* already closed */ } if (isCloud()) { clearWsServerTrustPreviewSigned(); _noteServersChanged(); } }
     let ws;
     try {
         ws = state.coralWs = new WebSocket(url);
     } catch (e) { dbg('coralWs new', e); state.coralWs = null; scheduleFeedReconnect(); return; }
     const current = () => state.coralWs === ws;
     let disconnectCleared = false;
-    const clearOnDisconnect = () => { if (disconnectCleared || !current()) return; disconnectCleared = true; if (isCloud() && clearWsServerTrustPreviewSigned()) _noteServersChanged(); };
+    const clearOnDisconnect = () => { if (disconnectCleared || !current()) return; disconnectCleared = true; if (isCloud()) { clearWsServerTrustPreviewSigned(); _noteServersChanged(); } };
     ws.addEventListener('open', () => { if (current()) markReady('feed'); }); // window.__coralReady (#3118)
     // The machine-health card shows unknown while the feed is down (#3446).
     ws.addEventListener('open', () => { if (current()) document.dispatchEvent(new CustomEvent('coral:feed-state')); });
