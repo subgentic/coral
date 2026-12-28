@@ -1305,7 +1305,7 @@ const savedOpenWords = () => {
     const files = loaded ? savedFiles().filter(a => a.tags?.includes('for review')).length : countSavedReviews().value;
     return `${saved.savedView().totals.open + files}${loaded && savedKnown() ? '' : '+'}`;
 };
-const savedKnown = () => { const v = saved.savedView(); return !isCloud() || (!v.notice && !v.capped && !v.down.length && !v.loading && !v.error); };
+const savedKnown = () => { const v = saved.savedView(); return !isCloud() || (!v.openIncomplete && !v.loading && !v.error); };
 
 // ── The sidebar list ─────────────────────────────────────────────────────
 /** The number beside a folder. Needs you counts what the Inbox badge counts (an alarm: an agent, a review, a run, a proposal, a question); the welcome items are listed but are not alarms, so they are not in either (#11622). */
@@ -1547,49 +1547,93 @@ function appendReviewPaging(host, savedPage = false) {
 /** Saved uses the same columns in the Inbox and dock; only its opener and table state differ. */
 /** The Saved page's head words, as the approved list draws them: "1 file · 3 messages" (#19841). */
 const savedHeadWords = (files, messages) => `${files} file${files === 1 ? '' : 's'} \u00b7 ${messages} message${messages === 1 ? '' : 's'}`;
+const savedCapNote = v => {
+    if (!v.capped) return '';
+    if (v.cappedSources?.length) {
+        const names = v.cappedSources.map(s => s.label || s.id).join(', ');
+        const st = v.tab === 'done' ? 'done' : 'open';
+        return `Showing the first 200 ${st} saved messages from ${names}; more ${st} saved messages may be available.`;
+    }
+    return 'More saved messages may be available on the source computer.';
+};
+const savedDownNote = d => d.ownerOnly ? `Only this computer's owner sees Saved on ${d.label || d.id}.`
+    : d.state ? `${d.label || d.id} did not answer, so its ${d.state} saved messages are not shown.`
+        : `${d.label || d.id} did not answer, so its saved messages are not shown.`;
+function appendSavedRetries(host, downList, state) {
+    if (!isCloud()) return;
+    for (const d of downList) {
+        if (d.ownerOnly || d.update) continue;
+        const line = DT.el('p', 'inbox-review-more inbox-saved-retry');
+        const label = d.label || d.id;
+        const st = d.state || state;
+        line.append(document.createTextNode(`${label} (${st}): `));
+        const button = DT.el('button', 'btn btn-small', d.loading ? 'Loading…' : 'Retry');
+        button.type = 'button'; button.disabled = !!d.loading;
+        button.dataset.savedRetryServer = d.id; button.dataset.savedRetryState = st;
+        button.setAttribute('aria-label', `Retry ${st} saved messages from ${label}`);
+        button.addEventListener('click', async () => {
+            const heldFocus = document.activeElement === button;
+            button.disabled = true;
+            await saved.retrySavedSource(d.id, st);
+            if (heldFocus && document.activeElement === document.body) {
+                const next = [...document.querySelectorAll('[data-saved-retry-server]')].find(b => b.dataset.savedRetryServer === d.id && b.dataset.savedRetryState === st);
+                (next || $('group-table-title') || $('saved-table'))?.focus({ preventScroll: true });
+            }
+        });
+        line.append(button); host.append(line);
+    }
+}
 function savedListSpec(where = '') {
     activateSavedReviews();
     const v = saved.savedView();
     const rows = v.shown.map(saved.savedItemFacts);
     const dock = where === 'dock-tab';
     const multi = rows.some(f => f.serverName);
+    const retryableDown = isCloud() && v.down.some(d => !d.ownerOnly && !d.update);
     const empty = v.loading ? 'Loading saved items' : v.error ? v.error : v.filtered ? 'No saved messages match this search.' : v.notice || v.scoped || (v.tab === 'done' ? 'Nothing is marked done.' : 'Nothing is saved for later.');
     const files = dock ? [] : savedFiles().filter(a => !v.query || [a.name, a.produced_by].join(' ').toLowerCase().includes(v.query.toLowerCase())); // the saved review files, listed above the messages (#11641)
     const spec = { title: 'Saved', count: dock ? rows.length : savedHeadWords(files.length, rows.length), noun: ['item', 'items'], headless: dock, chipsLabel: 'Show',
         chips: !dock ? [] : [{ action: 'inbox-saved-chip', data: { tab: 'open' }, label: 'Open', count: v.totals.open, pressed: v.tab === 'open' }, { action: 'inbox-saved-chip', data: { tab: 'done' }, label: 'Done', count: v.totals.done, pressed: v.tab === 'done' }],
-        empty: { card: !(v.loading || v.error || v.filtered || v.notice || v.scoped), icon: 'bookmark', line: empty, hint: v.loading || v.error || v.down?.some(s => s.update) || v.filtered || v.tab === 'done' ? '' : 'Save a message from a chat or a board with its bookmark, or a file in Needs you with Save for later.' },
-        note: [v.notice, v.browserOnly ? `${v.readOnly ? 'Read-only. ' : ''}Search filters the first 200 saved messages loaded from each owned computer.` : v.query ? 'The search covers every saved message, not only these.' : '', v.capped ? 'More saved messages may be available on the source computer.' : '', ...v.down.map(d => d.ownerOnly ? `Only this computer's owner sees Saved on ${d.label || d.id}.` : `${d.label || d.id} did not answer, so its saved messages are not shown.`)].filter(Boolean).join(' '), rows,
-        signature: JSON.stringify([v.notice, v.capped, v.down, multi, rows.map(f => [f.id, f.which, f.saved, f.state, f.gone, f.done, f.serverName])]),
-        node: () => DT.dataTable({ rowModes: { kind: 'item', file: 'message' }, label: `Saved, ${rows.length}`, compact: true, bare: !dock, rows, rowKey: f => f.id, state: dock ? dockSavedState : savedState, sortBar: !dock, rowName: f => f.which,
-            open: (f, row) => dock ? openDockSavedSheet(f.id, row.querySelector('.dt-primary')) : openSavedPage(f.id),
-            mail: f => ({ lead: { text: f.title || f.which, name: f.title || f.which }, title: f.title || f.which, medium: true, snippet: f.snip, time: f.saved, data: { id: String(f.id) }, tip: multi && f.serverName ? `${f.which} \u00b7 ${f.serverName}` : '' }), // the snippet as the name cuts it, so the words on the row are the words in its name // a phone's row (#9583): who it is from, the message, when it was saved, one line, in the Inbox and in the agent dock alike (Done is inside the item, not on every row, #9786)
-            columns: [
-                { key: 'message', label: 'Message', primary: true, width: 'grow', line: 1, cell: f => { // the sender (14/600), then the message in the secondary colour: a list of who said what reads at a glance; the button's name is still the whole words
-                    const b = DT.primaryButton('', f.which); b.dataset.id = f.id; b.title = multi && f.serverName ? `${f.which} · ${f.serverName}` : f.which;
-                    b.classList.add('dt-saved-message');
-                    const lead = f.title && f.which.startsWith(`${f.title}, `) ? f.title : ''; // the button's text stays the whole words (f.which: "Agent One, The release plan"): the comma between is read by a screen reader and not drawn
-                    b.classList.add('inbox-saved-message');
-                    if (lead) { const sep = DT.el('span', 'sr-only', ', '); const who = DT.el('span', 'dt-saved-who inbox-saved-who', lead); if (f.team) who.append(DT.el('span', 'inbox-saved-team', f.team)); b.append(who, sep, DT.el('span', 'dt-saved-text inbox-saved-text', f.which.slice(lead.length + 2))); } else b.append(DT.el('span', 'dt-saved-text inbox-saved-text', f.which));
-                    return b; } }, // a narrow row drops the Computer column (#8981): its name stays one hover or one sheet away
-                ...(dock ? (multi ? [{ key: 'machine', label: 'Computer', line: 0, cell: f => f.serverName || '' }] : []) : serverColumns().map(c => ({ ...c, line: 0 }))), // a folded row is one line: the message, when it was saved and its action (#8981); the machine and the state stay as columns where the table is wide
-                { key: 'saved', label: 'Saved', tone: 'tertiary', align: 'end', line: 1, tiny: true, fixed: !dock, width: dock ? undefined : '8rem', cell: f => f.saved },
-                ...(rows.some(f => f.state && f.state.toLowerCase() !== v.tab) ? [{ key: 'state', label: 'State', line: 0, cell: f => (f.state ? DT.tag(f.state) : '') }] : []), // the Open and Done filter already says it: a State column that repeats it on every row is drawn only when a row's state is something else (gone)
-                { key: 'action', label: 'Action', hideLabel: true, line: 1, tiny: true, fixed: !dock, width: dock ? undefined : '6rem', cell: f => {
-                    if (f.gone || !savedRouteOpen('done')) return '';
-                    const b = DT.el('button', 'btn btn-small dt-quiet dt-hover-action inbox-saved-done', f.done ? 'Reopen' : 'Done'); b.type = 'button'; b.setAttribute('aria-label', `${f.done ? 'Reopen, move back to Open' : 'Mark done'}: ${f.which}`); // drawn on the row's hover and keyboard focus (css); always on a touch screen
-                    b.addEventListener('click', async () => { const it = saved.findSavedItem(f.id); if (!it) return; const done = !it.done_at; if (await saved.savedSetDone(it, done)) sayLive(done ? 'Marked done' : 'Moved back to Open'); });
-                    return b; } },
-            ] }).el };
+        empty: dock && retryableDown ? null : { card: !(v.loading || v.error || v.filtered || v.notice || v.scoped), icon: 'bookmark', line: empty, hint: v.loading || v.error || v.down?.some(s => s.update) || v.filtered || v.tab === 'done' ? '' : 'Save a message from a chat or a board with its bookmark, or a file in Needs you with Save for later.' },
+        note: [v.notice, v.browserOnly ? `${v.readOnly ? 'Read-only. ' : ''}Search filters the first 200 saved messages loaded from each owned computer.` : v.query ? 'The search covers every saved message, not only these.' : '', savedCapNote(v), ...v.down.map(savedDownNote)].filter(Boolean).join(' '), rows,
+        signature: JSON.stringify([v.notice, v.capped, v.cappedSources, v.down, multi, rows.map(f => [f.id, f.which, f.saved, f.state, f.gone, f.done, f.serverName])]),
+        node: () => {
+            const tableEl = (!dock || rows.length || !retryableDown) ? DT.dataTable({ rowModes: { kind: 'item', file: 'message' }, label: `Saved, ${rows.length}`, compact: true, bare: !dock, rows, rowKey: f => f.id, state: dock ? dockSavedState : savedState, sortBar: !dock, rowName: f => f.which,
+                open: (f, row) => dock ? openDockSavedSheet(f.id, row.querySelector('.dt-primary')) : openSavedPage(f.id),
+                mail: f => ({ lead: { text: f.title || f.which, name: f.title || f.which }, title: f.title || f.which, medium: true, snippet: f.snip, time: f.saved, data: { id: String(f.id) }, tip: multi && f.serverName ? `${f.which} \u00b7 ${f.serverName}` : '' }), // the snippet as the name cuts it, so the words on the row are the words in its name // a phone's row (#9583): who it is from, the message, when it was saved, one line, in the Inbox and in the agent dock alike (Done is inside the item, not on every row, #9786)
+                columns: [
+                    { key: 'message', label: 'Message', primary: true, width: 'grow', line: 1, cell: f => { // the sender (14/600), then the message in the secondary colour: a list of who said what reads at a glance; the button's name is still the whole words
+                        const b = DT.primaryButton('', f.which); b.dataset.id = f.id; b.title = multi && f.serverName ? `${f.which} · ${f.serverName}` : f.which;
+                        b.classList.add('dt-saved-message');
+                        const lead = f.title && f.which.startsWith(`${f.title}, `) ? f.title : ''; // the button's text stays the whole words (f.which: "Agent One, The release plan"): the comma between is read by a screen reader and not drawn
+                        b.classList.add('inbox-saved-message');
+                        if (lead) { const sep = DT.el('span', 'sr-only', ', '); const who = DT.el('span', 'dt-saved-who inbox-saved-who', lead); if (f.team) who.append(DT.el('span', 'inbox-saved-team', f.team)); b.append(who, sep, DT.el('span', 'dt-saved-text inbox-saved-text', f.which.slice(lead.length + 2))); } else b.append(DT.el('span', 'dt-saved-text inbox-saved-text', f.which));
+                        return b; } }, // a narrow row drops the Computer column (#8981): its name stays one hover or one sheet away
+                    ...(dock ? (multi ? [{ key: 'machine', label: 'Computer', line: 0, cell: f => f.serverName || '' }] : []) : serverColumns().map(c => ({ ...c, line: 0 }))), // a folded row is one line: the message, when it was saved and its action (#8981); the machine and the state stay as columns where the table is wide
+                    { key: 'saved', label: 'Saved', tone: 'tertiary', align: 'end', line: 1, tiny: true, fixed: !dock, width: dock ? undefined : '8rem', cell: f => f.saved },
+                    ...(rows.some(f => f.state && f.state.toLowerCase() !== v.tab) ? [{ key: 'state', label: 'State', line: 0, cell: f => (f.state ? DT.tag(f.state) : '') }] : []), // the Open and Done filter already says it: a State column that repeats it on every row is drawn only when a row's state is something else (gone)
+                    { key: 'action', label: 'Action', hideLabel: true, line: 1, tiny: true, fixed: !dock, width: dock ? undefined : '6rem', cell: f => {
+                        if (f.gone || !savedRouteOpen('done')) return '';
+                        const b = DT.el('button', 'btn btn-small dt-quiet dt-hover-action inbox-saved-done', f.done ? 'Reopen' : 'Done'); b.type = 'button'; b.setAttribute('aria-label', `${f.done ? 'Reopen, move back to Open' : 'Mark done'}: ${f.which}`); // drawn on the row's hover and keyboard focus (css); always on a touch screen
+                        b.addEventListener('click', async () => { const it = saved.findSavedItem(f.id); if (!it) return; const done = !it.done_at; if (await saved.savedSetDone(it, done)) sayLive(done ? 'Marked done' : 'Moved back to Open'); });
+                        return b; } },
+                ] }).el : null;
+            if (!dock || !retryableDown) return tableEl;
+            const wrap = DT.el('div', 'saved-dock-wrap');
+            if (tableEl) wrap.append(tableEl);
+            appendSavedRetries(wrap, v.down, v.tab);
+            return wrap;
+        } };
     if (dock) return spec;
     const tabFiles = files.filter(a => (v.tab === 'done') === !a.tags?.includes('for review')); // a file still to decide is Open; one approved or denied keeps "saved" and is Done (#22133)
     const allEntries = [...tabFiles.map(a => ({ kind: 'file', a, at: Date.parse(a.saved_at || a.updated_at || a.created_at || '') || 0, server: serverOf(a), team: reviewSourceLabel(a.team), when: saved.ago(a.saved_at || a.updated_at || a.created_at || '') })), ...v.shown.map(it => ({ kind: 'message', it, f: saved.savedItemFacts(it), at: Date.parse(it.saved_at || '') || 0, server: serverOf(it), team: String(it.team || ''), when: saved.savedItemFacts(it).saved }))].sort((x, y) => (saved.savedFiltersNow().sort === 'oldest' ? -1 : 1) * (y.at - x.at)); // one list, newest saved first, or oldest when the toolbar says so (#20508): a file's saved_at (#20519) orders it, and an older server's list has none, so its newest version's time stands in
     const entries = inbox.savedKind === 'all' ? allEntries : allEntries.filter(e => e.kind === inbox.savedKind); // the All · Files · Messages switch (task #22405)
     const loadingMore = savedReviewPages().some(p => p.has_more || p.error || (p.loading && !p.loaded) || p.truncated);
     const kindEmpty = inbox.savedKind === 'file' ? { line: 'No saved files here.', hint: 'A file is saved from Needs you: Save for later on its row keeps it here.' } : { line: 'No saved messages here.', hint: 'Save a message from a chat or a board with its bookmark.' }; // where each is saved from (task #23300, beta walk 1: mock v4 has Save for later on a Needs you row, none on Artifacts rows)
-    return { ...spec, count: ((w) => plural(entries.length, w, w))(v.tab === 'done' ? 'done' : 'saved'), empty: entries.length || loadingMore ? null : allEntries.length ? kindEmpty : spec.empty, signature: JSON.stringify([spec.signature, v.tab, inbox.savedKind, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
+    return { ...spec, count: ((w) => plural(entries.length, w, w))(v.tab === 'done' ? 'done' : 'saved'), empty: entries.length || loadingMore || retryableDown ? null : allEntries.length ? kindEmpty : spec.empty, signature: JSON.stringify([spec.signature, v.tab, inbox.savedKind, reviewPagingSignature(), loadingEmpty(), tabFiles.map(a => [a.reviewKey, a.name, a.starred, a.tags])]), node: () => {
         const wrap = DT.el('div', 'saved-files-wrap saved-ledger-wrap'), host = DT.el('div', 'saved-ledger-host');
-        if (!entries.length && !loadingMore && allEntries.length) { const card = DT.el('div', 'empty-state'); card.append(DT.el('p', 'empty-state-line', kindEmpty.line), DT.el('p', 'empty-state-hint', kindEmpty.hint)); wrap.append(card); } // Files with only messages saved (or Messages with only files): the list is drawn, so it says so itself (task #23300: it was blank)
-        wrap.append(host); appendReviewPaging(wrap, true);
+        if (!entries.length && !loadingMore && !retryableDown && allEntries.length) { const card = DT.el('div', 'empty-state'); card.append(DT.el('p', 'empty-state-line', kindEmpty.line), DT.el('p', 'empty-state-hint', kindEmpty.hint)); wrap.append(card); } // Files with only messages saved (or Messages with only files): the list is drawn, so it says so itself (task #23300: it was blank)
+        wrap.append(host); appendSavedRetries(wrap, v.down, v.tab); appendReviewPaging(wrap, true);
         if (entries.length) importOnce('./saved_ledger.js').then(m => m.fillSavedLedger(host, entries.map(savedLedgerRow), { phone: isPhoneLayout() })).catch(e => { console.error('saved list', e); document.getElementById('group-table-view')?.removeAttribute('data-drawn'); }); // a failed fill leaves no signature: the next refresh fills again (task #25658)
         return wrap; } };
 }
@@ -1629,7 +1673,7 @@ async function openDockSavedSheet(id, opener) {
     const back = () => closeDetailPane({ restoreFocus: true });
     const cannotOpen = f.gone || f.noopen;
     const actions = [];
-    if (!isCloud() && !cannotOpen) actions.push({ label: f.open.text, primary: true, ariaLabel: f.open.name, run: () => saved.savedOpen(it) });
+    if (!cannotOpen) actions.push({ label: f.open.text, primary: true, ariaLabel: f.open.name, run: () => saved.savedOpen(it) });
     if (!f.gone && savedRouteOpen('done')) actions.push({ label: f.done ? 'Reopen' : 'Done', ariaLabel: `${f.done ? 'Reopen, move back to Open' : 'Mark done'}: ${f.which}`, run: async () => { const now = saved.findSavedItem(id); if (!now) return; const done = !now.done_at; if (await saved.savedSetDone(now, done)) { sayLive(done ? 'Marked done' : 'Moved back to Open'); back(); } } }); // a phone's rows have no Done button: it is in the item (#9786)
     if (savedRouteOpen('remove')) actions.push({ label: 'Remove from saved', ariaLabel: `Remove from saved: ${f.which}`, run: async () => { if (await saved.savedRemove(it)) { sayLive('Removed from saved'); back(); } } });
     dockSheetId = id;
@@ -2297,8 +2341,9 @@ function openSavedPage(id) {
     }
     const open = el('button', 'btn btn-small btn-primary', f.open.text);
     open.type = 'button'; open.setAttribute('aria-label', f.open.name);
+    open.dataset.savedServer = it.server; open.dataset.savedRef = it.ref;
     if (f.gone || f.noopen) { open.disabled = true; open.title = f.why; } else open.addEventListener('click', () => saved.savedOpen(it));
-    if (!isCloud() || it.kind === 'board') bar.append(open);
+    bar.append(open);
     host.append(bar);
     setGroup('saved');
     const here = location.pathname + location.search; // after setGroup: the address is Saved's by now (an Activity row opens a saved message too)

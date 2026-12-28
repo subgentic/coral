@@ -30,8 +30,9 @@ const $ = id => document.getElementById(id);
 let tab = 'open';
 let items = [];
 let sourceItems = [], capped = false;
-const sourceMeta = new Map(); // server id -> { open, done, capped } for Cloud native Saved (#29838)
+const sourceMeta = new Map(); // server id -> { label, open, done, capped: { open, done } } for Cloud native Saved (#29838, #29848)
 let down = []; // the registered servers that did not answer the last read: {id, label}
+let downByState = { open: [], done: [] }; // Cloud per-(source, state) failures (#29848)
 let multi = false; // more than one server answered: each item names its server
 const checks = new Map(); // item (uid) -> { state: 'live' | 'ended' | 'board' | 'gone' | 'noopen', why }
 // The search and filters (#4778): the server matches (q, kind, conv, order), so a search covers every saved message, not just the ones shown.
@@ -46,7 +47,7 @@ let bar = null;
 let totals = { open: 0, done: 0 };
 let loadSeq = 0; // the read in flight that was asked for last: an answer that comes after a newer ask is dropped, so a slow read of an old filter never overwrites the list of the newer one (#7945)
 let scope = ALL; // where the panel was opened from (#4792): the agent or the team on screen, or everything; the server matches it, and the counts are its own
-onAccountForgotten(() => { ++loadSeq; items = []; sourceItems = []; sourceMeta.clear(); down = []; capped = false; checks.clear(); convTitles.clear(); totals = { open: 0, done: 0 }; if (accountScopedSaved()) { filters = { ...cleanSaved({}) }; tab = 'open'; setScopedCount(0); } });
+onAccountForgotten(() => { ++loadSeq; items = []; sourceItems = []; sourceMeta.clear(); down = []; downByState = { open: [], done: [] }; capped = false; checks.clear(); convTitles.clear(); totals = { open: 0, done: 0 }; if (accountScopedSaved()) { filters = { ...cleanSaved({}) }; tab = 'open'; setScopedCount(0); } });
 const convTitles = new Map(); // conversation reference -> its title, from every list read: the Conversation filter's options (they must outlast a filter that leaves one)
 /** An item's identity across servers: ids are each server's own. */
 const uid = it => `${it.server}:${it.id}`;
@@ -68,28 +69,32 @@ function browserItems() {
 }
 const isCapped = d => d.items.length >= 200 || (Number.isInteger(d.total) && d.total > d.items.length) || !!d.has_more || !!d.truncated;
 const countOf = (d, key, fallback) => Number.isInteger(d?.[key]) && d[key] >= 0 ? d[key] : (Number.isInteger(d?.total) && d.total >= 0 ? d.total : fallback);
+const cappedSourcesFor = st => [...sourceMeta.entries()].filter(([, m]) => !!m.capped?.[st]).map(([id, m]) => ({ id, label: m.label || serverName(id), state: st }));
+function recomputeCloudSummary() {
+    capped = cappedSourcesFor(tab).length > 0;
+    totals = [...sourceMeta.values()].reduce((acc, m) => ({ open: acc.open + m.open, done: acc.done + m.done }), { open: 0, done: 0 });
+    setScopedCount(totals.open);
+    browserItems();
+}
+async function readCloudState(s, st) {
+    try {
+        const r = await serverFetch(s.id, `/api/saved?state=${st}&limit=200`);
+        if (!r.ok) return { update: (await responseUpdateError(r, s.id))?.message || '', server: s.id, label: s.label, ownerOnly: r.status === 403, failed: true };
+        const d = await r.json();
+        if (!Array.isArray(d.items)) throw new Error('not a saved list');
+        return { server: s.id, state: st, d };
+    } catch { return { server: s.id, label: s.label, failed: true }; }
+}
 async function loadCloud(mine) {
     if (!nativeSaved()) return;
     const sources = personalInboxSources().filter(s => nativeSavedSourceAllowed(s.id));
-    const readState = async (s, st) => {
-        try {
-            const r = await serverFetch(s.id, `/api/saved?state=${st}&limit=200`);
-            if (!r.ok) return { update: (await responseUpdateError(r, s.id))?.message || '', server: s.id, label: s.label, ownerOnly: r.status === 403, failed: true };
-            const d = await r.json();
-            if (!Array.isArray(d.items)) throw new Error('not a saved list');
-            return { server: s.id, state: st, d };
-        } catch { return { server: s.id, label: s.label, failed: true }; }
-    };
-    const results = await Promise.all(sources.map(async s => ({ s, states: await Promise.all([readState(s, 'open'), readState(s, 'done')]) })));
+    const results = await Promise.all(sources.map(async s => ({ s, states: await Promise.all([readCloudState(s, 'open'), readCloudState(s, 'done')]) })));
     if (mine !== loadSeq) return;
-    const nextDown = [], nextItems = [];
+    const nextDown = { open: [], done: [] }, nextItems = [];
     sourceMeta.clear();
     for (const { s, states: [openRes, doneRes] } of results) {
-        const failed = [openRes, doneRes].filter(r => r.failed);
-        if (failed.length) {
-            const f = failed.find(r => r.update) || failed.find(r => r.ownerOnly) || failed[0];
-            nextDown.push({ id: s.id, label: s.label, ownerOnly: failed.some(r => r.ownerOnly), update: f.update || '' });
-        }
+        if (openRes.failed) nextDown.open.push({ id: s.id, label: s.label, state: 'open', ownerOnly: !!openRes.ownerOnly, update: openRes.update || '', loading: false });
+        if (doneRes.failed) nextDown.done.push({ id: s.id, label: s.label, state: 'done', ownerOnly: !!doneRes.ownerOnly, update: doneRes.update || '', loading: false });
         if (!nativeSavedSourceAllowed(s.id)) continue;
         const byId = new Map();
         const take = (res, wantDone) => {
@@ -107,21 +112,70 @@ async function loadCloud(mine) {
         if (!openRes.failed || !doneRes.failed) {
             nextItems.push(...byId.values());
             sourceMeta.set(s.id, {
+                label: s.label,
                 open: openRes.failed ? 0 : countOf(openRes.d, 'open', openKept),
                 done: doneRes.failed ? 0 : countOf(doneRes.d, 'done', doneKept),
-                capped: (!openRes.failed && isCapped(openRes.d)) || (!doneRes.failed && isCapped(doneRes.d)),
+                capped: {
+                    open: !openRes.failed && isCapped(openRes.d),
+                    done: !doneRes.failed && isCapped(doneRes.d),
+                },
             });
         }
     }
-    down = nextDown;
+    down = [];
+    downByState = nextDown;
     sourceItems = nextItems;
-    capped = [...sourceMeta.values()].some(m => m.capped);
     multi = personalInboxSources().length > 1;
     convTitles.clear();
     for (const i of sourceItems) if (i.ref && !convTitles.has(i.ref)) convTitles.set(i.ref, i.title || i.ref);
-    totals = [...sourceMeta.values()].reduce((acc, m) => ({ open: acc.open + m.open, done: acc.done + m.done }), { open: 0, done: 0 });
-    setScopedCount(totals.open);
-    browserItems();
+    recomputeCloudSummary();
+}
+export async function retrySavedSource(serverId, st) {
+    if (!isCloud() || !nativeSaved()) return false;
+    const stateKey = st === 'done' ? 'done' : 'open';
+    const source = personalInboxSources().find(s => s.id === serverId && nativeSavedSourceAllowed(s.id));
+    if (!source) return false;
+    const mine = loadSeq;
+    const existing = downByState[stateKey].find(d => d.id === serverId);
+    if (existing?.loading) return false;
+    if (existing) { existing.loading = true; render(); }
+    const res = await readCloudState(source, stateKey);
+    if (mine !== loadSeq) return false;
+    if (!nativeSavedSourceAllowed(source.id)) {
+        downByState[stateKey] = downByState[stateKey].filter(d => d.id !== serverId);
+        render();
+        return false;
+    }
+    if (res.failed) {
+        const entry = { id: source.id, label: source.label, state: stateKey, ownerOnly: !!res.ownerOnly, update: res.update || '', loading: false };
+        downByState[stateKey] = [...downByState[stateKey].filter(d => d.id !== serverId), entry];
+        render();
+        return false;
+    }
+    downByState[stateKey] = downByState[stateKey].filter(d => d.id !== serverId);
+    const wantDone = stateKey === 'done';
+    const incoming = [], incomingIds = new Set();
+    for (const raw of res.d.items.slice(0, 200)) {
+        if (!validSavedItem(raw) || !!raw.done_at !== wantDone || incomingIds.has(raw.id)) continue;
+        incomingIds.add(raw.id);
+        incoming.push({ ...raw, server: source.id });
+    }
+    sourceItems = sourceItems.filter(i => i.server !== source.id || (!!i.done_at !== wantDone && !incomingIds.has(i.id)));
+    sourceItems.push(...incoming);
+    const prev = sourceMeta.get(source.id) || { label: source.label, open: 0, done: 0, capped: { open: false, done: false } };
+    sourceMeta.set(source.id, {
+        label: source.label,
+        open: wantDone ? prev.open : countOf(res.d, 'open', incoming.length),
+        done: wantDone ? countOf(res.d, 'done', incoming.length) : prev.done,
+        capped: {
+            open: wantDone ? prev.capped.open : isCapped(res.d),
+            done: wantDone ? isCapped(res.d) : prev.capped.done,
+        },
+    });
+    for (const i of incoming) if (i.ref && !convTitles.has(i.ref)) convTitles.set(i.ref, i.title || i.ref);
+    recomputeCloudSummary();
+    render();
+    return true;
 }
 function refilterOrRefresh() {
     if (!isCloud()) return refresh();
@@ -199,7 +253,9 @@ function chipFor(it) {
 
 function openLabel(it) {
     const c = chipFor(it);
-    if (it.kind === 'board') return { text: 'Open board', name: `Open board: ${srcLabel(it)}` };
+    const where = isCloud() && multi ? ` (${serverName(it.server)})` : '';
+    if (it.kind === 'board') return { text: 'Open board', name: `Open board: ${srcLabel(it)}${where}` };
+    if (isCloud()) return { text: 'Open agent', name: `Open agent: ${srcLabel(it)}${where}` };
     if (c.cls === 'ended') return { text: 'Open in Chats', name: `Open in Chats: ${srcLabel(it)}` };
     return { text: 'Open chat', name: `Open chat: ${srcLabel(it)}` };
 }
@@ -268,14 +324,18 @@ function verify(shown) {
     for (const it of shown) {
         if (it.reason === 'gone' || it.reason === 'not_reachable') {
             checks.set(uid(it), { state: 'gone', why: GONE_WHY[it.kind === 'board' ? 'board' : it.reason] });
-        } else if (it.kind !== 'board' && !liveAgent(it) && normServer(it.server) !== LOCAL_SERVER) {
+        } else if (it.kind !== 'board' && !liveAgent(it) && !isCloud() && normServer(it.server) !== LOCAL_SERVER) {
             // An ended agent's transcript is in the History of the server that had it, which this hub cannot browse for another server: the item is kept, not opened.
             checks.set(uid(it), { state: 'noopen', why: `This agent has ended. Its history is on ${serverName(it.server)}${_mk0}` });
+        } else {
+            const prev = checks.get(uid(it));
+            if (prev && prev.state === 'noopen') checks.delete(uid(it));
         }
     }
 }
 
 async function probe(it) {
+    if (isCloud() && (!it || !nativeSavedSourceAllowed(it.server))) return null;
     if (it.kind === 'board') {
         const r = await serverFetch(it.server, `/api/board/${encodeURIComponent(it.ref)}/messages/all?id=${Number(it.key)}`);
         if (r.status === 404) return { state: 'gone', why: 'This message was deleted from the board, or the board was.' };
@@ -283,10 +343,10 @@ async function probe(it) {
     }
     const live = liveAgent(it);
     // An ended agent's transcript is in the History of the server that had it, which this hub cannot browse for another server (Chats is this computer's): the item is kept, not opened.
-    if (!live && normServer(it.server) !== LOCAL_SERVER) return { state: 'noopen', why: `This agent has ended. Its history is on ${serverName(it.server)}${_mk0}` };
+    if (!live && !isCloud() && normServer(it.server) !== LOCAL_SERVER) return { state: 'noopen', why: `This agent has ended. Its history is on ${serverName(it.server)}${_mk0}` };
     const url = live ? `/api/sessions/live/${encodeURIComponent(live.name)}/chat?session_id=${encodeURIComponent(it.ref)}&agent_type=${encodeURIComponent(live.agent_type || it.agent_type || '')}&find_key=${encodeURIComponent(it.key)}`
         : `/api/sessions/history/${encodeURIComponent(it.ref)}?find_key=${encodeURIComponent(it.key)}`;
-    const r = await serverFetch(live ? it.server : LOCAL_SERVER, url);
+    const r = await serverFetch(live || isCloud() ? it.server : LOCAL_SERVER, url);
     if (r.status === 404) return { state: 'gone', why: 'The transcript is gone (the agent was removed), so there is nothing to jump to. The saved text above is all that is left.' };
     if (!r.ok) return null;
     const d = await r.json();
@@ -423,7 +483,12 @@ export function onSavedRender(fn) { renderListeners.add(fn); }
 /** What the Inbox shows: the tab's items (Open or Done), both totals, the servers that did not answer, and whether a search or filter is on. */
 export function savedView() {
     if (isCloud()) browserItems();
-    return { notice: [personalInboxNotice('saved items'), ...down.map(s => s.update && `${s.update}.`).filter(Boolean), ...(isCloud() ? personalInboxSources().filter(s => personalInboxAllowed(s.id) && !nativeSavedSourceAllowed(s.id)).map(s => `Saved on ${s.label || s.id} requires Coral 2.0.62 or newer; its version is older or unknown.`) : [])].filter(Boolean).join(' '), capped: isCloud() && capped, browserOnly: isCloud(), readOnly: isCloud() && !savedRouteOpen('done') && !savedRouteOpen('remove'), loading: !_drawn && !_readError, error: _readError, scoped: scope.kind === 'all' ? '' : scopeEmpty(scope, tab), tab, totals: { ...totals }, shown: items.filter(i => (tab === 'done') === !!i.done_at), down: [...down], filtered: savedFiltered(filters), query: filters.q || '' }; // readOnly: through the Hub, only while it opens no Saved write (task #26099)
+    const activeDown = isCloud() ? downByState[tab].map(d => ({ ...d })) : [...down];
+    const cappedSources = isCloud() ? cappedSourcesFor(tab) : [];
+    const personalNotice = personalInboxNotice('saved items');
+    const versionBlocked = isCloud() ? personalInboxSources().filter(s => personalInboxAllowed(s.id) && !nativeSavedSourceAllowed(s.id)) : [];
+    const openIncomplete = isCloud() && (downByState.open.length > 0 || cappedSourcesFor('open').length > 0 || !!personalNotice || versionBlocked.length > 0);
+    return { notice: [personalNotice, ...activeDown.map(s => s.update && `${s.update}.`).filter(Boolean), ...versionBlocked.map(s => `Saved on ${s.label || s.id} requires Coral 2.0.62 or newer; its version is older or unknown.`)].filter(Boolean).join(' '), capped: isCloud() && cappedSources.length > 0, cappedSources, openIncomplete, browserOnly: isCloud(), readOnly: isCloud() && !savedRouteOpen('done') && !savedRouteOpen('remove'), loading: !_drawn && !_readError, error: _readError, scoped: scope.kind === 'all' ? '' : scopeEmpty(scope, tab), tab, totals: { ...totals }, shown: items.filter(i => (tab === 'done') === !!i.done_at), down: activeDown, filtered: savedFiltered(filters), query: filters.q || '' }; // readOnly: through the Hub, only while it opens no Saved write (task #26099)
 }
 /** One item's facts for a row or a page: its words, and what it can do. */
 export function savedItemFacts(it) {
@@ -455,15 +520,17 @@ export function savedInventoryChanged() {
     if (!isCloud()) return;
     ++loadSeq; pendingLoad = null; sourceItems = sourceItems.filter(i => nativeSavedSourceAllowed(i.server));
     for (const id of [...sourceMeta.keys()]) if (!nativeSavedSourceAllowed(id)) sourceMeta.delete(id);
-    totals = [...sourceMeta.values()].reduce((acc, m) => ({ open: acc.open + m.open, done: acc.done + m.done }), { open: 0, done: 0 });
-    capped = [...sourceMeta.values()].some(m => m.capped);
-    browserItems();
+    downByState = {
+        open: downByState.open.filter(d => nativeSavedSourceAllowed(d.id)),
+        done: downByState.done.filter(d => nativeSavedSourceAllowed(d.id)),
+    };
+    recomputeCloudSummary();
     if (_drawn) render();
 }
 /** Done or Reopen, Remove, Open: the same actions as the list's buttons (their focus and announcements are the list's own, which the Inbox does not show). */
 export async function savedSetDone(it, done, { undo = false } = {}) {
     if (!savedRouteOpen('done')) return false;
-    const node = document.querySelector(`.sl-row[data-key="${CSS.escape(`msg:${it.id}`)}"]`);
+    const node = document.querySelector(`.sl-row[data-key="${CSS.escape(`msg:${uid(it)}`)}"]`);
     const name = String(it.title || it.snippet || 'saved message').slice(0, 80);
     const feedback = beginInboxAction(node, `${done ? 'Marking done' : 'Reopening'}: ${name}…`);
     try {
@@ -494,7 +561,7 @@ export async function savedRemove(it) {
     savedChanged();
     return true;
 }
-export function savedOpen(it) { if (isCloud() && it.kind !== 'board') return; return openSavedLink(it); }
+export function savedOpen(it) { if (isCloud() && (!it || !nativeSavedSourceAllowed(it.server))) return false; return openSavedLink(it); }
 /** The Inbox's Saved page toolbar (#8602) works on the same filters as the sidebar's Display options: what they are now, a change (cleaned, and the list read again), the spec of the page's bar, and the options that follow the data. */
 export const savedFiltersNow = () => ({ ...filters });
 export function setSavedFilters(next) { setFilters(cleanSaved(next)); return refilterOrRefresh(); }
@@ -554,22 +621,25 @@ function tagTarget(el) {
 
 /** The jump a link makes (#4596, saved_link.js): the same as the Saved tab's Open. A message that is gone says so in a toast, and the Saved tab is the place to see what is left of it. */
 export async function openSavedLink(it) {
+    if (isCloud() && (!it || !nativeSavedSourceAllowed(it.server))) return false;
+    let found = null;
     try {
-        const found = await probe(it);
+        found = await probe(it);
         if (found && found.state === 'gone') { showToast(found.why, true); return false; }
         if (found && found.state === 'noopen') { showToast(found.why, true); return false; }
     } catch (e) {
         showToast(`Could not open the saved message: ${e.message}`, true);
         return false;
     }
-    await openItem(it);
+    await openItem(it, found);
     return true;
 }
 
-async function openItem(it) {
+async function openItem(it, probed) {
+    if (isCloud() && (!it || !nativeSavedSourceAllowed(it.server))) return;
     _jumpFrom = savedViewShowing() ? 'view' : 'sidebar';
     try {
-        const found = await probe(it);
+        const found = probed !== undefined ? probed : await probe(it);
         if (found && found.state === 'gone') { checks.set(uid(it), found); render(); return; }
         const leave = tab => { if (savedViewShowing()) window.switchNavTab?.(tab); }; // from the full-screen page: the tab of where the item is, so the page is left (and the list goes back to the sidebar)
         if (it.kind === 'board') {
@@ -596,8 +666,16 @@ async function openItem(it) {
             if (t) tagTarget(t);
             showJumpBar($('live-history-messages'));
         } else {
-            leave('history');
-            await window.selectHistorySession(it.ref, { message_index: index });
+            if (isCloud()) {
+                const { setHistorySource } = await importOnce('./history_source.js');
+                if (!setHistorySource(it.server)) { showToast('Could not open the saved message: computer is not available', true); return; }
+                leave('history');
+                setHistorySource(it.server);
+                await window.selectHistorySession(it.ref, { message_index: index }, { session_id: it.ref, server: it.server, title: it.title || it.ref, agent_type: it.agent_type || '' });
+            } else {
+                leave('history');
+                await window.selectHistorySession(it.ref, { message_index: index });
+            }
             for (let i = 0; i < 100; i++) {
                 const t = document.querySelector(`#history-messages [data-msg-key="${CSS.escape(it.key)}"]`);
                 if (t && document.querySelector('#history-messages .chat-search-target')) { tagTarget(document.querySelector('#history-messages .chat-search-target')); showJumpBar($('history-messages')); break; }

@@ -124,12 +124,15 @@ const respondSaved = (allItems, u, { openOverride, doneOverride, totalOverride, 
     assert.equal(openView.shown.length, 1, '1 Open item is visible despite 250 Done items');
     assert.equal(openView.shown[0].snippet, 'open-must-be-visible');
     assert.deepEqual(openView.totals, { open: 1, done: 250 }, 'true server done count (250) is preserved');
-    assert.equal(openView.capped, true, '250 done > 200 returned sets capped');
+    assert.equal(openView.capped, false, 'Open tab is not capped when only Done hit 200 (#29848)');
+    assert.deepEqual(openView.cappedSources, []);
 
     saved.setSavedTab('done');
     const doneView = saved.savedView();
     assert.equal(doneView.shown.length, 200, 'Done tab shows up to 200 done items');
     assert.deepEqual(doneView.totals, { open: 1, done: 250 });
+    assert.equal(doneView.capped, true, 'Done tab is capped when Done hit 200 (#29848)');
+    assert.deepEqual(doneView.cappedSources, [{ id: 'm1', label: 'Owner Mac', state: 'done' }]);
 }
 
 // 3. Uncapped (<200 and total === items.length) vs capped via total > items.length (<200 returned).
@@ -219,9 +222,177 @@ const respondSaved = (allItems, u, { openOverride, doneOverride, totalOverride, 
     saved.setSavedTab('open');
     await saved.loadSaved();
     v = saved.savedView();
-    assert.equal(v.down.length, 1, 'partial failure reports source once in down');
+    assert.equal(v.down.length, 0, 'Open tab has no down notice when only Done failed (#29848)');
     assert.equal(v.shown.length, 2, 'succeeding state items are kept on partial failure');
     assert.deepEqual(v.totals, { open: 2, done: 0 }, 'failed state contributes 0 rather than phantom count');
+    saved.setSavedTab('done');
+    v = saved.savedView();
+    assert.equal(v.down.length, 1, 'Done tab reports the failed Done source');
+    assert.equal(v.down[0].state, 'done');
+}
+
+// 7. Gap 1 (#29848): Alpha + Beta where only Beta Done fails (502) -> Open has no Beta notice, Done has Beta notice + scoped Retry; per-(source, state) cap naming.
+{
+    state.servers = [
+        { id: 'alpha', label: 'Alpha', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
+        { id: 'beta', label: 'Beta', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
+    ];
+    // First verify uncapped Open + failed Beta Done keeps openIncomplete === false.
+    fetchHandler = async (u) => {
+        if (u.pathname === '/api/remote/alpha/api/saved') return respondSaved([mkItem(1), mkItem(2, { done: true })], u);
+        if (u.pathname === '/api/remote/beta/api/saved') {
+            if (u.searchParams.get('state') === 'done') return Response.json({ error: 'unreachable' }, { status: 502 });
+            return respondSaved([mkItem(10)], u);
+        }
+        return Response.json({}, { status: 404 });
+    };
+    saved.setSavedTab('open');
+    await saved.loadSaved();
+    assert.equal(saved.savedView().openIncomplete, false, 'Open count stays complete when only Beta Done failed and Open is uncapped');
+    assert.deepEqual(saved.savedView().down, [], 'Open tab has no Beta failure notice');
+    saved.setSavedTab('done');
+    assert.equal(saved.savedView().openIncomplete, false, 'openIncomplete stays false on Done tab when Open succeeded');
+    assert.equal(saved.savedView().down.length, 1, 'Done tab shows Beta Done failure');
+
+    const alphaItems = [
+        ...Array.from({ length: 200 }, (_, i) => mkItem(i + 1, { snippet: `alpha-open-${i + 1}` })),
+        mkItem(301, { done: true, snippet: 'alpha-done-1' }),
+    ];
+    const betaItems = [
+        mkItem(1, { snippet: 'beta-open-1' }),
+        mkItem(2, { done: true, snippet: 'beta-done-recovered' }),
+    ];
+    let betaDoneFails = true;
+    const retryCalls = [];
+    fetchHandler = async (u) => {
+        retryCalls.push(u.pathname + u.search);
+        if (u.pathname === '/api/remote/alpha/api/saved') return respondSaved(alphaItems, u);
+        if (u.pathname === '/api/remote/beta/api/saved') {
+            if (u.searchParams.get('state') === 'done' && betaDoneFails) return Response.json({ error: 'unreachable' }, { status: 502 });
+            return respondSaved(betaItems, u);
+        }
+        return Response.json({}, { status: 404 });
+    };
+    saved.setSavedTab('open');
+    await saved.loadSaved();
+    let v = saved.savedView();
+    assert.equal(v.shown.length, 201, 'Open tab keeps Alpha (200) + Beta (1) Open rows');
+    assert.deepEqual(v.totals, { open: 201, done: 1 });
+    assert.deepEqual(v.down, [], 'Open tab shows no Beta missing-messages notice when only Beta Done failed');
+    assert.equal(v.capped, true);
+    assert.deepEqual(v.cappedSources, [{ id: 'alpha', label: 'Alpha', state: 'open' }], 'Open cap names only Alpha');
+
+    saved.setSavedTab('done');
+    v = saved.savedView();
+    assert.deepEqual(v.shown.map(i => i.snippet), ['alpha-done-1']);
+    assert.equal(v.capped, false, 'Done tab is not capped when only Alpha Open hit 200');
+    assert.deepEqual(v.cappedSources, []);
+    assert.equal(v.down.length, 1);
+    assert.equal(v.down[0].id, 'beta');
+    assert.equal(v.down[0].state, 'done');
+
+    // Scoped Retry for Beta Done: fetches ONLY Beta Done, recovers Beta Done, preserves Alpha rows & counts, clears Beta down notice.
+    retryCalls.length = 0;
+    betaDoneFails = false;
+    const retried = await saved.retrySavedSource('beta', 'done');
+    assert.equal(retried, true);
+    assert.deepEqual(retryCalls, ['/api/remote/beta/api/saved?state=done&limit=200'], 'scoped Retry only queries the failed (source, state)');
+    v = saved.savedView();
+    assert.deepEqual(v.down, [], 'Beta Done failure notice clears after retry');
+    assert.deepEqual(v.totals, { open: 201, done: 2 }, 'Alpha + Beta counts are both preserved after retry');
+    assert.deepEqual(v.shown.map(i => `${i.server}:${i.snippet}`).sort(), ['alpha:alpha-done-1', 'beta:beta-done-recovered']);
+    saved.setSavedTab('open');
+    assert.equal(saved.savedView().shown.length, 201, 'Open tab rows stayed intact after Done retry');
+    assert.deepEqual(saved.savedView().cappedSources, [{ id: 'alpha', label: 'Alpha', state: 'open' }]);
+}
+
+// 8. Gap 2 (#29848): Cloud agent bookmarks with identical id & session_id across Alpha and Beta open their exact computer (live & ended); shared computer refused.
+{
+    state.servers = [
+        { id: 'alpha', label: 'Alpha', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
+        { id: 'beta', label: 'Beta', owner: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
+        { id: 'gamma', label: 'Gamma Shared', owner: false, shared: true, status: 'online', coral_version: '2.2.13', effective_mode: 'interact' },
+    ];
+    const agentBookmark = (snippet) => ({
+        id: 1,
+        kind: 'agent',
+        key: '00000000000000000005',
+        ref: 'sess-shared-id',
+        agent_type: 'claude',
+        title: 'Build Agent',
+        snippet,
+        saved_at: '2026-12-27T11:00:00Z',
+        done_at: null,
+    });
+    const probeCalls = [];
+    fetchHandler = async (u) => {
+        if (u.pathname === '/api/remote/alpha/api/saved') return respondSaved([agentBookmark('from-alpha')], u);
+        if (u.pathname === '/api/remote/beta/api/saved') return respondSaved([agentBookmark('from-beta')], u);
+        if (u.pathname.includes('/chat') || u.pathname.includes('/api/sessions/history/')) {
+            probeCalls.push(u.pathname + u.search);
+            return Response.json({ found: true, index: 5 });
+        }
+        return Response.json({}, { status: 404 });
+    };
+
+    // Live on both Alpha and Beta with identical session_id.
+    state.liveSessions = [
+        { name: 'agent-alpha', agent_type: 'claude', session_id: 'sess-shared-id', server: 'alpha' },
+        { name: 'agent-beta', agent_type: 'claude', session_id: 'sess-shared-id', server: 'beta' },
+    ];
+    saved.setSavedTab('open');
+    await saved.loadSaved();
+    const alphaIt = saved.findSavedItem('alpha:1');
+    const betaIt = saved.findSavedItem('beta:1');
+    assert.ok(alphaIt && betaIt, 'colliding bookmark id: 1 on alpha and beta both exist distinctly');
+    const alphaFacts = saved.savedItemFacts(alphaIt);
+    const betaFacts = saved.savedItemFacts(betaIt);
+    assert.equal(alphaFacts.noopen, false);
+    assert.equal(betaFacts.noopen, false);
+    assert.equal(alphaFacts.open.text, 'Open agent');
+    assert.equal(betaFacts.open.text, 'Open agent');
+    assert.match(alphaFacts.open.name, /Alpha/);
+    assert.match(betaFacts.open.name, /Beta/);
+
+    const liveOpens = [];
+    const historyOpens = [];
+    globalThis.window.switchNavTab = () => {};
+    globalThis.window.selectLiveSession = async (name, type, sid, srv) => { liveOpens.push({ name, type, sid, srv }); };
+    const { historyServer } = await importUi('history_source');
+    globalThis.window.selectHistorySession = async (sid, loc, entry) => { historyOpens.push({ sid, loc, source: historyServer(), entry }); };
+
+    await saved.savedOpen(alphaIt);
+    await saved.savedOpen(betaIt);
+    assert.deepEqual(liveOpens, [
+        { name: 'agent-alpha', type: 'claude', sid: 'sess-shared-id', srv: 'alpha' },
+        { name: 'agent-beta', type: 'claude', sid: 'sess-shared-id', srv: 'beta' },
+    ], 'live Cloud agent bookmarks route to their exact computer despite identical session_id & id');
+    assert.ok(probeCalls.some(c => c.startsWith('/api/remote/alpha/api/sessions/live/agent-alpha/chat?')), 'probed alpha live chat');
+    assert.ok(probeCalls.some(c => c.startsWith('/api/remote/beta/api/sessions/live/agent-beta/chat?')), 'probed beta live chat');
+
+    // Ended on both Alpha and Beta with identical session_id.
+    state.liveSessions = [];
+    probeCalls.length = 0;
+    await saved.loadSaved();
+    const alphaEnded = saved.findSavedItem('alpha:1');
+    const betaEnded = saved.findSavedItem('beta:1');
+    assert.equal(saved.savedItemFacts(alphaEnded).noopen, false, 'ended Cloud agent is openable');
+    assert.equal(saved.savedItemFacts(betaEnded).noopen, false, 'ended Cloud agent is openable');
+    assert.equal(saved.savedItemFacts(alphaEnded).open.text, 'Open agent');
+    assert.equal(saved.savedItemFacts(betaEnded).open.text, 'Open agent');
+
+    await saved.savedOpen(alphaEnded);
+    await saved.savedOpen(betaEnded);
+    assert.deepEqual(historyOpens.map(h => ({ sid: h.sid, source: h.source, server: h.entry?.server })), [
+        { sid: 'sess-shared-id', source: 'alpha', server: 'alpha' },
+        { sid: 'sess-shared-id', source: 'beta', server: 'beta' },
+    ], 'ended Cloud agent bookmarks bind historySource to their exact computer');
+    assert.ok(probeCalls.some(c => c.startsWith('/api/remote/alpha/api/sessions/history/sess-shared-id?')), 'probed alpha history');
+    assert.ok(probeCalls.some(c => c.startsWith('/api/remote/beta/api/sessions/history/sess-shared-id?')), 'probed beta history');
+
+    // Shared computer bookmark is refused by savedOpen.
+    const refused = await saved.savedOpen({ ...alphaEnded, server: 'gamma' });
+    assert.equal(refused, false, 'shared/disallowed computer bookmark is refused by savedOpen');
 }
 
 // 6. savedInventoryChanged drops revoked source items, counts, and capped flag; onAccountForgotten + loadSeq drops stale reads.
