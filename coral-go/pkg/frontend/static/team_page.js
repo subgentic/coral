@@ -33,8 +33,8 @@ const { copyForAgent } = await importOnce('./agent_copy_button.js'); // the More
 const { drawStartupWaits } = await importOnce('./team_startup_waits.js');
 const { quietFocus } = await importOnce('./quiet_focus.js');
 
-const PHONE_MORE = ['artifacts', 'knowledge', 'messages', 'branches', 'linked']; // Below 640px Artifacts joins the existing overflow tabs (#26219); wider layouts retain their original primary tabs.
-const LABEL = { goals: 'Goals', needs: 'Needs you', messages: 'Board', tasks: 'Tasks', agents: 'Agents', artifacts: 'Artifacts', knowledge: 'Knowledge', branches: 'Branches', linked: 'Linked teams' };
+const PHONE_MORE = ['artifacts', 'knowledge', 'messages', 'activity', 'branches', 'linked']; // Below 640px Artifacts joins the existing overflow tabs (#26219); wider layouts retain their original primary tabs.
+const LABEL = { goals: 'Goals', needs: 'Needs you', messages: 'Board', activity: 'Activity', tasks: 'Tasks', agents: 'Agents', artifacts: 'Artifacts', knowledge: 'Knowledge', branches: 'Branches', linked: 'Linked teams' };
 const S = { team: '', inbox: false, tab: 'goals', item: null, counts: {}, built: false, countSeq: 0, navSeq: 0, noGoal: false }; // noGoal: the next Tasks tab opens filtered to the tasks that serve no goal (the Goals table's last row, #7717)
 const $ = (id) => document.getElementById(id);
 
@@ -485,10 +485,11 @@ function markTab(tab) {
 }
 
 /** Choose a tab (the person pressed it, a key moved to it, or an address named it). */
-let disposeNeeds = null;
+let disposeNeeds = null, disposeActivity = null;
 export async function goTab(tab, { focus = false, user = false, item = 0, replace = false } = {}) {
     if (!TEAM_TABS.includes(tab)) tab = 'goals';
     disposeNeeds?.(); disposeNeeds = null;
+    disposeActivity?.(); disposeActivity = null;
     S.navSeq++;
     closeDetailPane();
     leaveMessages(tab);
@@ -544,6 +545,10 @@ async function fillTab(tab, item = 0) {
                 onFilters: (qs) => { if (!S.quiet && S.tab === 'tasks' && !S.item && !S.itemPending) note(here(S.team, 'tasks', null, qs), { replace: true }); } }); // the address keeps the filters (#7782)
             if (stale()) return;
             if (item) await openTaskById(item);
+        } else if (tab === 'activity') {
+            const m = await importOnce('./team_activity_page.js');
+            if (stale()) return;
+            disposeActivity = m.showTeamActivity(host, team);
         } else if (tab === 'artifacts') {
             const m = await importOnce('./team_artifacts_page.js');
             if (stale()) return;
@@ -744,6 +749,7 @@ export async function openBoardLink(team) {
 /** Leave the page: the board's column goes back to its own page and the dock's panels back to the dock. */
 function leaveTeamPage() {
     disposeNeeds?.(); disposeNeeds = null;
+    disposeActivity?.(); disposeActivity = null;
     state.lastTeamTab = S.tab; // the tab it was on, for the way back from another tab (#10008)
     S.navSeq++;
     closeItem(false);
