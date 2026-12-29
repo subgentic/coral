@@ -99,10 +99,16 @@ body.keyboard-open .ac-composer-row .ac-counter { display: none; }
 .artifact-review-form .ac-images-hint { flex: 1 0 100%; }
 .artifact-review-form :is(.ac-picker, button) { order: 1; }
 
-/* On a phone, reserve the decision row for Send and Approve; Cancel follows it. */
+/* On a phone (task #29957, the Operator's screenshot): two even rows under the words, each button as wide as its half of the form and 44 px tall. First the helpers, Add image and Cancel; then the decision, Send request and Approve with comment (Send fills the row when Approve is not offered). The labels wrap rather than run past the edge at 360 px. */
 @media (max-width: 768px) {
-    .artifact-review-form .ac-picker { flex: 1 0 100%; }
-    .artifact-review-form > .artifact-review-cancel { order: 3; }
+    .artifact-review .artifact-review-form { justify-content: stretch; gap: 8px; }
+    .artifact-review .artifact-review-form .ac-picker { display: flex; flex: 1 1 calc(50% - 4px); min-width: 0; margin: 0; order: 1; }
+    .artifact-review .artifact-review-form .ac-picker > .ac-add-image { flex: 1 1 auto; margin: 0; }
+    .artifact-review .artifact-review-form > .artifact-review-cancel { order: 2; }
+    .artifact-review .artifact-review-form > button[type="submit"] { order: 3; }
+    .artifact-review .artifact-review-form > .artifact-review-approve-note { order: 4; }
+    .artifact-review .artifact-review-form > button { flex: 1 1 calc(50% - 4px); min-width: 0; min-height: var(--control-touch-height, 44px); margin: 0; white-space: normal; line-height: 1.2; text-align: center; }
+    .artifact-review .artifact-review-form .ac-picker .ac-add-image { min-height: var(--control-touch-height, 44px); white-space: normal; }
 }
 
 /* The empty board composer shares the space left below wrapped team tabs. Let
