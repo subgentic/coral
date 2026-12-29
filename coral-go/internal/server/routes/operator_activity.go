@@ -421,8 +421,11 @@ func surfaceOf(r *http.Request) string {
 func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.OperatorAction, out []activityRowView) {
 	digests := map[string][]string{}
 	asks := map[string][]int64{}
+	mades := map[string][]string{} // team -> ids of the rows whose maker the row kept (task #29947)
 	for _, r := range rows {
 		switch {
+		case r.Action == board.ActChatSend || r.Action == board.ActMessage || r.Action == board.ActTaskReply:
+			mades[r.Team] = append(mades[r.Team], strconv.FormatInt(r.ID, 10))
 		case r.ItemKind == "file" && r.Team != "":
 			d := r.Version
 			if d == "" {
@@ -441,11 +444,30 @@ func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.Oper
 			decided[team] = m
 		}
 	}
+	made := map[string]map[string]string{} // team -> row id -> the person's opaque key
+	for team, ids := range mades {
+		got, err := h.bs.ActorsOfMany(ctx, []string{team}, []string{board.ActorActivity}, ids)
+		if err != nil {
+			continue
+		}
+		made[team] = map[string]string{}
+		for _, id := range ids {
+			for _, a := range got[board.ActorKey(team, board.ActorActivity, id)] { // oldest first: one is written per row
+				if a.Person != "" {
+					made[team][id] = a.Person
+				}
+			}
+		}
+	}
 	asked := map[string]map[int64]board.AskPeople{}
 	for team, ids := range asks {
 		asked[team] = h.bs.AskPeopleOf(ctx, team, ids)
 	}
 	for i, r := range rows {
+		if r.Action == board.ActChatSend || r.Action == board.ActMessage || r.Action == board.ActTaskReply {
+			out[i].Person = made[r.Team][strconv.FormatInt(r.ID, 10)]
+			continue
+		}
 		switch r.ItemKind {
 		case "file":
 			d := r.Version
