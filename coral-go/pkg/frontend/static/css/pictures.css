@@ -107,7 +107,7 @@ body.keyboard-open .ac-composer-row .ac-counter { display: none; }
     .artifact-review .artifact-review-form > .artifact-review-cancel { order: 2; }
     .artifact-review .artifact-review-form > button[type="submit"] { order: 3; }
     .artifact-review .artifact-review-form > .artifact-review-approve-note { order: 4; }
-    .artifact-review .artifact-review-form > button { flex: 1 1 calc(50% - 4px); min-width: 0; min-height: var(--control-touch-height, 44px); margin: 0; white-space: normal; line-height: 1.2; text-align: center; }
+    .artifact-review .artifact-review-form > button { flex: 1 1 calc(50% - 4px); min-width: 0; min-height: var(--control-touch-height, 44px); margin: 0; white-space: normal; text-align: center; }
     .artifact-review .artifact-review-form .ac-picker .ac-add-image { min-height: var(--control-touch-height, 44px); white-space: normal; }
 }
 
