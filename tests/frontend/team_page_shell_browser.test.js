@@ -53,8 +53,8 @@ const TEAM = `qa-team-${Date.now() % 100000}`;
                 if (mobile) { // #22482: the approved phone shell shows four primary tabs and More, in the strip's order
                     assert.deepEqual(shown.row, TABS.slice(0, 4), 'a phone\'s row is Goals, Needs you, Agents and Tasks');
                     assert.ok(shown.more, 'a phone has the More tabs button');
-                    assert.deepEqual(shown.menu, TABS.slice(4), 'More holds Artifacts, Knowledge, Board, Branches and Linked teams');
-                } else { assert.deepEqual(shown.row, TABS, 'a desktop shows all nine tabs'); assert.ok(!shown.more, 'a desktop has no More tabs button'); }
+                    assert.deepEqual(shown.menu, TABS.slice(4), 'More holds Artifacts, Knowledge, Board, Activity, Branches and Linked teams');
+                } else { assert.deepEqual(shown.row, TABS, 'a desktop shows all ten tabs'); assert.ok(!shown.more, 'a desktop has no More tabs button'); }
             });
             await S.run(`${label}: the tablist is one tab stop with Left, Right, Home and End moving between the tabs (roving tabindex, selection follows focus)`, async () => {
                 await ev(`(() => { const t = window.__tp.tabs().find(x => x.getAttribute('aria-selected') === 'true'); t.focus(); return true; })()`);

@@ -46,7 +46,7 @@ const { BASE } = require('./test_base');
      assert.deepEqual(await ev(`[...document.querySelectorAll('#team-tabs [role=tab]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.tab)`),['goals','needs','agents','tasks','artifacts'],'640px retains its original five primary tabs');
      await ev(`document.getElementById('team-tab-more').click(); true`);
      await waitFor(`!!document.querySelector('#team-tabs-more-menu')?.getClientRects().length && !document.getElementById('team-tabs-more-menu').hidden`,'the original overflow menu at 640px',10000);
-     assert.deepEqual(await ev(`[...document.querySelectorAll('#team-tabs-more-menu [role=menuitem]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.tab)`),['knowledge','messages','branches','linked'],'640px retains the original overflow choices');
+     assert.deepEqual(await ev(`[...document.querySelectorAll('#team-tabs-more-menu [role=menuitem]')].filter(e=>e.getClientRects().length).map(e=>e.dataset.tab)`),['knowledge','messages','activity','branches','linked'],'640px retains the original overflow choices');
      await ev(`document.getElementById('team-tab-more').click(); true`);
     }
    }
