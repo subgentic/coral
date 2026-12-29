@@ -1,4 +1,4 @@
-// The team page at 200% text and on a phone (#7555, QA Reviewer 2's shots): every tab is on screen (the strip wraps, nothing is cut off), the Knowledge tab's count shows without visiting it, Settings rows stack and keep their words whole,
+// The team page at 200% text and on a phone (#7555, QA Reviewer 2's shots): every tab is reachable in the strip or More, the Knowledge tab's count shows without visiting it, Settings rows stack and keep their words whole,
 // the Knowledge table keeps its words whole, the details pane is a sheet (the sidebar is not squeezed to a rail of overlapping letters), and the "Discard your changes?" bar puts the question on its own line with Keep editing
 // (plain, focused first) and Discard (the danger style) under it. 200% text is the root font doubled, as the text200 suites do it. Isolated dev server; the knowledge notes are stubbed in the page.
 const assert = require('node:assert/strict');
@@ -35,12 +35,26 @@ const BROKEN = (sel) => `(() => { const c = document.createElement('canvas').get
             await S.run(`${label}: every tab is reachable in the strip: the selected tab is in view on load and after each press, a fade says there is more, and the page does not scroll sideways`, async () => {
                 const inView = (name) => ev(`(() => { const t = window.__tp.tabs().find(x => window.__tp.tabLabel(x) === ${JSON.stringify(name)}) || document.getElementById('team-tab-more'); const b = t.getBoundingClientRect(), s = t.id === 'team-tab-more' ? { left: 0, right: innerWidth } : window.__tp.tablist().getBoundingClientRect(); /* a phone's tab behind More: More is the one in view, beside the strip */ return b.left >= s.left - 1 && b.right <= s.right + 1 && b.left >= -1 && b.right <= innerWidth + 1; })()`);
                 const r = await ev(`(() => { const t = window.__tp.tablist(); return { over: t.scrollWidth - t.clientWidth, more: t.dataset.more || '', n: window.__tp.allTabs().length, shown: window.__tp.tabs().length, page: document.documentElement.scrollWidth - innerWidth, h: Math.round(t.getBoundingClientRect().height) }; })()`);
-                assert.equal(r.n, 9, 'nine tabs (Needs you second; Settings is a popout, #8853; Branches, goal #11)'); assert.equal(r.shown, mobile ? 4 : 9, 'four phone primary tabs, nine desktop tabs');
-                if (mobile) assert.equal(await ev(`document.querySelectorAll('#team-tabs-more-menu [role=menuitem]').length`),5,'all five secondary tabs remain in More'); assert.ok(r.page <= 1, `the page does not scroll sideways (${r.page})`);
+                assert.equal(r.n, 10, 'ten tabs (Needs you second; Settings is a popout, #8853; Branches, goal #11)'); assert.equal(r.shown, mobile ? 4 : 10, 'four phone primary tabs, ten desktop tabs');
+                if (mobile) {
+                    await ev(`document.getElementById('team-tab-more').click(); true`);
+                    await waitFor(`document.querySelector('#team-tabs-more-menu [data-tab="activity"]')?.getClientRects().length`, 'Activity in More');
+                    assert.equal(await ev(`document.querySelectorAll('#team-tabs-more-menu [role=menuitem]').length`), 6, 'all six secondary tabs remain in More');
+                    const fits = await ev(`(() => {
+                        const item = document.querySelector('#team-tabs-more-menu [data-tab="activity"]');
+                        const box = item.getBoundingClientRect();
+                        return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight &&
+                            item.scrollWidth <= item.clientWidth + 1 && item.scrollHeight <= item.clientHeight + 1;
+                    })()`);
+                    assert.ok(fits, 'Activity is on screen and its label fits in More');
+                    await ev(`document.getElementById('team-tab-more').click(); true`);
+                }
+                assert.ok(r.page <= 1, `the page does not scroll sideways (${r.page})`);
                 if (r.over > 1) assert.ok(r.more, 'the strip scrolls, and a fade at its edge says there is more');
                 assert.equal(await inView('Goals'), true, 'the selected tab (Goals) is in view on load');
-                for (const name of ['Artifacts', 'Knowledge', 'Board', 'Tasks']) {
+                for (const name of ['Artifacts', 'Knowledge', 'Board', 'Activity', 'Tasks']) {
                     await goTab(ev, settle, name); await settle(300);
+                    assert.ok(await ev(`document.documentElement.scrollWidth <= innerWidth + 1`), name + ' keeps the page within the viewport');
                     assert.equal(await inView(name), true, `${name} is in view after it is pressed`);
                     assert.equal(await ev(`window.__tp.allTabs().find(x => window.__tp.tabLabel(x) === ${JSON.stringify(name)}).getAttribute('aria-selected')`), 'true');
                 }

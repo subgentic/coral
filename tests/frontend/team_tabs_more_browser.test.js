@@ -1,4 +1,4 @@
-// Mock v4: five primary phone tabs and More; desktop retains all nine. Keyboard wraps among visible tabs.
+// Mock v4: four primary phone tabs and More; desktop retains all ten. Keyboard wraps among visible tabs.
 const assert = require('node:assert/strict');
 const { connect } = require('./agent_view_harness');
 const { install: installTP, seed, openTeam } = require('./helpers/team_page');
@@ -26,7 +26,7 @@ const TEAM = `qa-tabs-more-${Date.now() % 100000}`;
             await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install(); await coralReady(); await installTP(ev);
             await seed(ev, TEAM); await ev(`window.syncMobileAgentList && window.syncMobileAgentList(); true`); await openTeam(ev, waitFor, TEAM); await settle(400);
             let s = await state();
-            check(`${label}: responsive tab set`, mobile ? JSON.stringify(s.tabs) === JSON.stringify(['goals','needs','agents','tasks']) && s.more : s.tabs.length === 9 && !s.more, JSON.stringify(s));
+            check(`${label}: responsive tab set`, mobile ? JSON.stringify(s.tabs) === JSON.stringify(['goals','needs','agents','tasks']) && s.more : JSON.stringify(s.tabs) === JSON.stringify(['goals','needs','agents','tasks','artifacts','knowledge','messages','activity','branches','linked']) && !s.more && s.page, JSON.stringify(s));
             if (!mobile) continue;
             check(`${label}: each tab is 38 px with an expanded touch area, the page does not scroll sideways, the strip has its fade`, s.h.every(x => x >= 38) && s.page && (!s.scrolls || s.fade), JSON.stringify(s));
             // a tap on Board (sixth) opens it and the strip shows it; the last tab is Linked teams: Right from it wraps to the first, Left from the first wraps to it
