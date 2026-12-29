@@ -91,13 +91,18 @@ func kindOfLink(l store.CloudLink) string {
 // personsShown resolves the distinct person keys of a chat window with one read of the directory (the order the people read uses, so person_n is the number it gives). A key that is not found, or whose link is gone, is
 // left out.
 func (h *SessionsHandler) personsShown(ctx context.Context, keys map[string]bool) map[string]personShown {
+	return personsShownOf(ctx, h.bs, keys)
+}
+
+// personsShownOf is personsShown over a store, for a handler that is not the sessions one (the Activity read, task #29968).
+func personsShownOf(ctx context.Context, bs *board.Store, keys map[string]bool) map[string]personShown {
 	out := map[string]personShown{}
-	if h.bs == nil || len(keys) == 0 {
+	if bs == nil || len(keys) == 0 {
 		return out
 	}
 	now := time.Now()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UTC().Format(time.RFC3339)
-	ps, err := h.bs.HubPeopleAll(ctx, today)
+	ps, err := bs.HubPeopleAll(ctx, today)
 	if err != nil {
 		return out
 	}
@@ -115,7 +120,7 @@ func (h *SessionsHandler) personsShown(ctx context.Context, keys map[string]bool
 			continue
 		}
 		perLink[p.LinkID]++
-		key, err := h.bs.PersonKey(ctx, p.LinkID, p.HubUser)
+		key, err := bs.PersonKey(ctx, p.LinkID, p.HubUser)
 		if err != nil || !keys[key] {
 			continue
 		}
