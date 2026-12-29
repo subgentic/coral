@@ -19,7 +19,8 @@ const YNA = ['Yes', "Yes, and don't ask again for grep commands", 'No'];
     const check = (ok, what) => { if (!ok) failures.push(what); };
     const shot = async n => { const d = process.env.CORAL_SCREENSHOT_DIR; if (!d) return; fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(`${d}/${n}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); };
     // The card of a Claude agent whose pending tool can only be rejected (input.note is the server's permreview note), drawn above a stand-in message box.
-    const card = (input) => ev(`(async () => { const NI = await import(${S} + 'needs_input_card.js'), st = (await import(${S} + 'state.js')).state; const sid = 'or-sid';
+    const card = (input) => ev(`(async () => { const [NI, { state: st }, LH] = await Promise.all([import(${S} + 'needs_input_card.js'), import(${S} + 'state.js'), import(${S} + 'live_history.js'), import(${S} + 'card_attach.js')]); const sid = 'or-sid';
+        LH.resetLiveHistory();
         const row = { session_id: sid, name: 'orch', type: 'live', agent_type: 'claude', display_name: 'Orchestrator', waiting_for_input: true, waiting_kind: 'permission', waiting_summary: 'Wants to run a command' };
         st.liveSessions = [row]; st.currentSession = row;
         NI.pendingToolBySession.clear(); NI.promptOptionsBySession.clear();
@@ -27,7 +28,6 @@ const YNA = ['Yes', "Yes, and don't ask again for grep commands", 'No'];
         NI.promptOptionsBySession.set(sid, { question: 'Do you want to proceed?', options: ${JSON.stringify(YNA)}.map((label, i) => ({ n: i + 1, label, action: 'select', selected: i === 0 })), ask_id: 'ask1', po: {} });
         document.getElementById('q-box')?.remove(); const box = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'q-box', className: 'chat-messages chat-prose' }));
         box.style.cssText = 'position:fixed;left:0;top:0;width:' + Math.min(innerWidth, 720) + 'px;max-height:100vh;overflow:auto;z-index:99999;background:var(--bg-primary);padding:12px;box-sizing:border-box';
-        await import(${S} + 'card_attach.js');
         NI.syncNeedsInputCard(box, row);
         const c = box.querySelector('.chat-needs-input'); for (let i = 0; i < 100 && !c.classList.contains('cni-only-reject'); i++) await new Promise(r => setTimeout(r, 20));
         return true; })()`);
@@ -70,9 +70,13 @@ const YNA = ['Yes', "Yes, and don't ask again for grep commands", 'No'];
                 const refused = await ev(`(async () => { const original = window.fetch; const err = document.getElementById('composer-error'); if (err) err.hidden = true; let posted = null;
                     window.fetch = (url, opts = {}) => { const u = new URL(String(url), location.origin);
                         if (u.pathname.endsWith('/answer-prompt') && opts.method === 'POST') { posted = JSON.parse(opts.body); return Promise.resolve(new Response(JSON.stringify({ error: ${JSON.stringify(HIDDEN)}, code: 'only_reject' }), { status: 409, headers: { 'Content-Type': 'application/json' } })); }
+                        if (u.pathname.endsWith('/chat') && (!opts.method || opts.method === 'GET')) return Promise.resolve(new Response(JSON.stringify({ messages: [], total: 0, start: 0, has_more: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
                         return original(url, opts); };
                     try { const m = await import(${S} + 'prompt_answer.js'); const c = document.querySelector('#q-box .chat-needs-input'), b = c.querySelector('.cni-reject') || [...c.querySelectorAll('.cni-answer')].find(x => x.dataset.label === 'No');
                         await m.sendPromptAnswer(c, Number(b.dataset.n), b.dataset.label, 'select');
+                        // sendPromptAnswer fires a background refreshLiveHistory() on refusal (#28638); drain it against the stubbed /chat before restoring fetch so it cannot clobber the next card's state (#30019).
+                        await Promise.resolve();
+                        await (await import(${S} + 'live_history.js')).refreshLiveHistory();
                     } finally { window.fetch = original; }
                     return { exists: !!err, shown: !!err && !err.hidden, text: err ? err.textContent : '', posted }; })()`);
                 check(!!refused.posted && refused.posted.label === 'No', at + 'Reject answers the refusing option: ' + JSON.stringify(refused.posted));
