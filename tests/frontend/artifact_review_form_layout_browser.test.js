@@ -69,5 +69,5 @@ const { coralReady, framesJs } = require('./helpers/wait');
             await ev(`document.querySelector('.artifact-viewer-close').click(); true`);
         }
     } finally { await client.close(); }
-    console.log('artifact_review_form_foot_browser: ok');
+    console.log('artifact_review_form_layout_browser: ok');
 })().catch(e => { console.error(e); process.exit(1); });
