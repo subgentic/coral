@@ -1,5 +1,6 @@
 // Task #28904: AGY mid-turn prose placement, agy 1.6.3 tool cards (read_file, edit_file, write_file) alongside legacy tools, and Hub byline text spacing.
 //   node agy_chat_tools.test.mjs
+process.env.CORAL_TELEMETRY_DISABLED = '1'; // a jsdom unit test: starts no Coral; kept set for the telemetry census (#30000)
 import assert from 'node:assert/strict';
 import { installDom, importUi } from './helpers/jsdom_env.mjs';
 
