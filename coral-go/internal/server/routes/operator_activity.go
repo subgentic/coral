@@ -79,8 +79,14 @@ type activityRowView struct {
 	// of another kind, has none.
 	// Person and AskedPerson (task #25389): who acted on the row (decided a file, answered a question) and who asked the question, as opaque person keys from the who-did-it store, never a name. Empty for an agent and for a
 	// computer where no one is named; read only by the Operator, like the rest of the record.
-	Person       string                `json:"person,omitempty"`
-	AskedPerson  string                `json:"asked_person,omitempty"`
+	Person      string `json:"person,omitempty"`
+	AskedPerson string `json:"asked_person,omitempty"`
+	// PersonName, PersonFrom, PersonKind and PersonN (task #29968): the Person as a chat row shows them, the Hub-safe four of personShown.put, resolved at the read so a rename shows at once. Never an email, a hub_user
+	// label, a link id or a stamp; none for a row without a person or whose person's link is gone (the reader falls back to "Operator").
+	PersonName   string                `json:"person_name,omitempty"`
+	PersonFrom   string                `json:"person_from,omitempty"`
+	PersonKind   string                `json:"person_kind,omitempty"`
+	PersonN      int                   `json:"person_n,omitempty"`
 	FileN        int                   `json:"file_n,omitempty"`
 	FileLatestN  int                   `json:"file_latest_n,omitempty"`
 	FileVersions []activityFileVersion `json:"file_versions,omitempty"`
@@ -419,6 +425,7 @@ func surfaceOf(r *http.Request) string {
 
 // fillActivityPeople sets each row's Person and AskedPerson: a file's decision from the record_actors store (by the version's digest), a question's from the post that asked it and the post that answered it.
 func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.OperatorAction, out []activityRowView) {
+	defer func() { h.fillActivityPersonShown(ctx, out) }()
 	digests := map[string][]string{}
 	asks := map[string][]int64{}
 	mades := map[string][]string{} // team -> ids of the rows whose maker the row kept (task #29947)
@@ -480,5 +487,31 @@ func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.Oper
 				out[i].AskedPerson, out[i].Person = asked[r.Team][id].Asked, asked[r.Team][id].Answered
 			}
 		}
+	}
+}
+
+// fillActivityPersonShown adds the four display fields to each row that has a Person, through personShown.put (the one place that decides what a person shows as), one read of the directory for the page.
+func (h *BoardHandler) fillActivityPersonShown(ctx context.Context, out []activityRowView) {
+	keys := map[string]bool{}
+	for _, r := range out {
+		if r.Person != "" {
+			keys[r.Person] = true
+		}
+	}
+	if len(keys) == 0 {
+		return
+	}
+	shown := personsShownOf(ctx, h.bs, keys)
+	for i := range out {
+		p, ok := shown[out[i].Person]
+		if !ok {
+			continue
+		}
+		m := map[string]any{}
+		p.put(m)
+		out[i].PersonName, _ = m["person_name"].(string)
+		out[i].PersonFrom, _ = m["person_from"].(string)
+		out[i].PersonKind, _ = m["person_kind"].(string)
+		out[i].PersonN, _ = m["person_n"].(int)
 	}
 }
