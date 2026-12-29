@@ -1003,7 +1003,7 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 			if err == nil {
 				t.h.notePersonMessage(context.Background(), t.sessionID, tracking.MessageViaComposerWS, sentAt)
 				t.announce(msg.Data, "typed") // a held message is announced again when it is typed
-				t.noteCollabSend()
+				t.noteCollabSend(msg.Data)
 			}
 			t.composerAnswer(id, err)
 		}
@@ -1017,7 +1017,7 @@ func (t *terminalStream) composerSend(msg terminalFrame) {
 			t.void(hid)
 		} else {
 			t.h.notePersonMessage(t.ctx, t.sessionID, tracking.MessageViaComposerWS, sentAt)
-			t.noteCollabSend()
+			t.noteCollabSend(msg.Data)
 		}
 		t.composerAnswer(id, err)
 	}()
@@ -1056,13 +1056,23 @@ func exactTargetCode(status int, message string) string {
 	return "session_not_live"
 }
 
-// noteCollabSend leaves the Activity row of a collaborator's composer message that was typed (task #29394): the row POST /api/sessions/live/{name}/send leaves for them (chat_send, the agent,
-// actor collab:<id>), so the owner's Activity names the collaborator whichever way the composer sent. Nobody else's socket writes a row here: theirs is as it was.
-func (t *terminalStream) noteCollabSend() {
-	if t.collab == "" || t.h.bs == nil || t.req == nil {
+// noteCollabSend leaves the Activity row of a composer message that was typed: the row POST /api/sessions/live/{name}/send leaves (chat_send, the agent, the agent's team, a bounded line of the words, who sent it).
+// A server collaborator's socket has done so since task #29394 (actor collab:<id>); the person's own socket does since task #29947, so the Team tab names the sender whichever way the composer sent. A message goes
+// through one path only, so a row is never written twice.
+func (t *terminalStream) noteCollabSend(text string) {
+	if t.h.bs == nil || t.req == nil || t.keyLink {
 		return
 	}
-	_ = t.h.bs.RecordActivity(context.WithoutCancel(t.ctx), activityMetaFor(t.req, "", ""), board.ActChatSend, "agent", t.name, "", "")
+	if t.collab == "" && !humanInputCaller(t.req) { // the owner's own socket leaves the row POST .../send leaves for them, for a person only (task #29947)
+		return
+	}
+	ctx := context.WithoutCancel(t.ctx)
+	team := ""
+	if ls, err := t.h.ss.GetLiveSession(ctx, t.sessionID); err == nil {
+		team = boardOfLive(ls)
+	}
+	meta := activityMetaFor(t.req, "", text) // redacted here, cut and made one line by the store
+	_ = t.h.bs.RecordActivityBy(ctx, meta, board.ActChatSend, "agent", t.name, "", team, activityPersonActor(meta, board.ActChatSend))
 }
 
 // announce keeps who is about to send this input and tells every view of the agent (human_input_views.go), before the input is written. It returns the record's number (0: no person).

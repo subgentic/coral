@@ -116,7 +116,7 @@ func ActivityRecorder(bs *board.Store, nameOf func(id string) string) func(http.
 							meta.Command = red
 						}
 					}
-					_ = bs.RecordActivity(context.WithoutCancel(r.Context()), meta, pend.action, pend.kind, pend.item, "", pend.team)
+					_ = bs.RecordActivityBy(context.WithoutCancel(r.Context()), meta, pend.action, pend.kind, pend.item, "", pend.team, activityPersonActor(meta, pend.action))
 				}
 				return
 			}
@@ -160,7 +160,21 @@ func (h *BoardHandler) recordWords(r *http.Request, action, kind, item, team, ti
 	if h.bs == nil || !humanInputCaller(r) {
 		return
 	}
-	_ = h.bs.RecordActivity(context.WithoutCancel(r.Context()), activityMetaFor(r, title, words), action, kind, item, "", team)
+	meta := activityMetaFor(r, title, words)
+	_ = h.bs.RecordActivityBy(context.WithoutCancel(r.Context()), meta, action, kind, item, "", team, activityPersonActor(meta, action))
+}
+
+// activityPersonActor is the actor to keep as the maker of a row of an action the Team tab names the person of (a message to an agent, a post on a team's board, a reply on a task): "Operator" for a row made at this
+// computer, "hub" for one a Hub connector stamped (the person is then the Hub pair the context carries), and nothing for any other action, whose rows keep no person (task #29947).
+func activityPersonActor(m board.ActivityMeta, action string) string {
+	switch action {
+	case board.ActChatSend, board.ActMessage, board.ActTaskReply:
+		if m.Source == "hub" {
+			return "hub"
+		}
+		return "Operator"
+	}
+	return ""
 }
 
 type activityPendingKey struct{}

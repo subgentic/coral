@@ -47,13 +47,17 @@ func (h *SessionsHandler) Send(w http.ResponseWriter, r *http.Request) {
 	}
 	// Input always names its exact target (session_id + agent_type). A bare name
 	// would reach whatever tmux pane has it, sleeping or archived agents included.
-	if _, status, message := h.validateExactLiveTarget(r.Context(), name, body.AgentType, body.SessionID, false); status != 0 {
+	live, status, message := h.validateExactLiveTarget(r.Context(), name, body.AgentType, body.SessionID, false)
+	if status != 0 {
 		if status == http.StatusServiceUnavailable {
 			writeErrorWith(w, status, message+" No input was sent.", map[string]any{"code": "agent_metadata_unavailable", "not_sent": true})
 		} else {
 			writeExactTargetError(w, status, message)
 		}
 		return
+	}
+	if humanInputCaller(r) { // the Activity row of a person's message names the agent's team and keeps a bounded line of the words (redacted and cut by the recorder); a standalone agent has no team (task #29947)
+		noteActivity(r, board.ActChatSend, "agent", name, boardOfLive(live), "", body.Command)
 	}
 
 	// Only the automated path sends through this closure (a person's send is deliverHumanSend, as a person's): Coral's text.

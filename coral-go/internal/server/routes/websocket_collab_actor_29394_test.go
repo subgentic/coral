@@ -53,9 +53,12 @@ func newWSCollabEnv(t *testing.T) *wsCollabEnv {
 	r := chi.NewRouter()
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			kind := callerDashNoCookie // a request at this computer is a person's, as the identity layer says it
 			if cloud.TunneledAuthentic(req) {
 				req = req.WithContext(cloud.WithVia(req.Context(), cloud.Via{LinkID: wsCollabLink, HubUser: req.Header.Get(tunnel.HubUserHeader)}))
+				kind = callerHub
 			}
+			req = req.WithContext(context.WithValue(req.Context(), callerKindKey{}, kind))
 			next.ServeHTTP(w, req)
 		})
 	})
@@ -215,7 +218,13 @@ func TestWSTerminal_TheOwnersAndAGuestsSocketAreAsBefore(t *testing.T) {
 		require.NotNil(t, readWSFrame(t, ctx, conn, 15*time.Second, func(m map[string]any) bool { return m["type"] == "terminal_input_ack" && m["id"] == float64(7) }), who)
 		conn.Close(websocket.StatusNormalClosure, "")
 	}
-	assert.Empty(t, e.chatSends(t), "nobody but a collaborator gets the new row")
+	// since task #29947 the person's own socket leaves the row POST .../send leaves (a person: here, the owner, a guest at Interact, and the local program), with no team for these standalone agents
+	rows := e.chatSends(t)
+	assert.Len(t, rows, 4, "one row per message, whoever sent it")
+	for _, r := range rows {
+		assert.Empty(t, r.Team)
+		assert.NotContains(t, r.Actor, "collab:", "none of these is the collaborator")
+	}
 	all, err := e.bs.RecentHubOperatorActions(context.Background(), 50)
 	require.NoError(t, err)
 	for _, a := range all {

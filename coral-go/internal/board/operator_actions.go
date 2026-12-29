@@ -332,12 +332,18 @@ type activityExec interface {
 
 // appendActivity adds one row to the chain through q (a transaction, when the action is a write in this database: then the row exists exactly when the action happened). The caller holds s.activityMu.
 func appendActivity(ctx context.Context, q activityExec, now time.Time, m ActivityMeta, action, kind, item, version, team string) error {
+	_, err := appendActivityRow(ctx, q, now, m, action, kind, item, version, team)
+	return err
+}
+
+// appendActivityRow is appendActivity that also says the new row's id.
+func appendActivityRow(ctx context.Context, q activityExec, now time.Time, m ActivityMeta, action, kind, item, version, team string) (int64, error) {
 	var head struct {
 		LastID   int64  `db:"last_id"`
 		LastHash string `db:"last_hash"`
 	}
 	if err := q.GetContext(ctx, &head, `SELECT last_id, last_hash FROM operator_actions_head WHERE one = 1`); err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
+		return 0, err
 	}
 	source := m.Source
 	if source != "hub" {
@@ -360,7 +366,7 @@ func appendActivity(ctx context.Context, q activityExec, now time.Time, m Activi
 	a.Hash = activityHash(a.PrevHash, a)
 	// the row and the head are one step: a failure between them leaves neither (a savepoint inside the caller's transaction), so the chain never shows a break the action did not cause
 	if _, err := q.ExecContext(ctx, `SAVEPOINT activity_row`); err != nil {
-		return err
+		return 0, err
 	}
 	fail := func(err error) error {
 		_, _ = q.ExecContext(ctx, `ROLLBACK TO activity_row`)
@@ -370,18 +376,18 @@ func appendActivity(ctx context.Context, q activityExec, now time.Time, m Activi
 	res, err := q.ExecContext(ctx, `INSERT INTO operator_actions (at, actor, action, item_kind, item_id, version, team, source, hint, surface, title, note, asker, ask, command, command_cut, goal_id, task_id, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		a.At, a.Actor, a.Action, a.ItemKind, a.ItemID, a.Version, a.Team, a.Source, a.Hint, a.Surface, a.Title, a.Note, a.Asker, a.Ask, a.Command, a.CommandCut, a.GoalID, a.TaskID, a.PrevHash, a.Hash)
 	if err != nil {
-		return fail(err)
+		return 0, fail(err)
 	}
 	id, err := res.LastInsertId()
 	if err != nil {
-		return fail(err)
+		return 0, fail(err)
 	}
 	// the anchor is set by the first row ever and moved only by TrimActivity
 	if _, err := q.ExecContext(ctx, `INSERT INTO operator_actions_head (one, last_id, last_hash, first_id, first_prev_hash) VALUES (1, ?, ?, ?, ?) ON CONFLICT(one) DO UPDATE SET last_id = excluded.last_id, last_hash = excluded.last_hash`, id, a.Hash, id, a.PrevHash); err != nil {
-		return fail(err)
+		return 0, fail(err)
 	}
 	_, err = q.ExecContext(ctx, `RELEASE activity_row`)
-	return err
+	return id, err
 }
 
 // resolveThread is the goal and task a row is about, found in the same transaction the row is written in (#14421), or nil for each when there is none or this team does not have it. Only the kinds that
@@ -451,6 +457,20 @@ func (s *Store) recordInTx(ctx context.Context, tx *sqlx.Tx, now time.Time, acti
 // RecordActivity adds a row for an action that is not a write in this database's own transaction (best effort: a crash between the action and its row can lose one row). It never returns an error that
 // should stop the Operator's action: the failure is logged and returned for a test.
 func (s *Store) RecordActivity(ctx context.Context, m ActivityMeta, action, kind, item, version, team string) error {
+	return s.recordActivityBy(ctx, m, action, kind, item, version, team, "")
+}
+
+// ActorActivity is the kind of record_actors row that says who made an Activity row (task #29947): Ref is the row's id, the board its team. It is written with the row, in the same transaction, for the rows whose
+// maker the Team tab names (a message sent to an agent, a post on a team's board, a reply on a task); a row from before it has none.
+const ActorActivity = "activity"
+
+// RecordActivityBy is RecordActivity that also keeps who made the row, as the person the request's context says (a stamped Hub request is that Hub person, "Operator" at this computer is the local person; see actorFields):
+// pass actor "Operator" for an action at this computer and "hub" for a request the connector stamped. An actor that is no person keeps nothing.
+func (s *Store) RecordActivityBy(ctx context.Context, m ActivityMeta, action, kind, item, version, team, actor string) error {
+	return s.recordActivityBy(ctx, m, action, kind, item, version, team, actor)
+}
+
+func (s *Store) recordActivityBy(ctx context.Context, m ActivityMeta, action, kind, item, version, team, actor string) error {
 	s.activityMu.Lock()
 	defer s.activityMu.Unlock()
 	tx, err := s.db.BeginTxx(ctx, nil)
@@ -459,9 +479,16 @@ func (s *Store) RecordActivity(ctx context.Context, m ActivityMeta, action, kind
 		return err
 	}
 	defer tx.Rollback()
-	if err := appendActivity(ctx, tx, time.Now(), m, action, kind, item, version, team); err != nil {
+	id, err := appendActivityRow(ctx, tx, time.Now(), m, action, kind, item, version, team)
+	if err != nil {
 		slog.Warn("[activity] row not recorded", "action", action, "error", err)
 		return err
+	}
+	if actor != "" && id > 0 {
+		if err := noteActor(ctx, tx, team, ActorActivity, strconv.FormatInt(id, 10), "", actor); err != nil { // the maker is part of the row's own transaction: both or neither
+			slog.Warn("[activity] row not recorded", "action", action, "error", err)
+			return err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		slog.Warn("[activity] row not recorded", "action", action, "error", err)
