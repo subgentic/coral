@@ -103,6 +103,111 @@ const { JSDOM } = require('jsdom');
     assert.strictEqual(root.querySelector('a[data-artifact-download]').hasAttribute('href'), false);
     assert.strictEqual(root.querySelectorAll('a')[1].getAttribute('href'), 'https://e/x');
 
+    // ── Hub #30036: downloadMarkdownArtifact requires stored Content-Disposition filename ──
+    const md = await import(pathToFileURL(path.resolve(__dirname, '../../coral-go/pkg/frontend/static/artifact_markdown_download.js')).href);
+    const cdResp = (cd, extra = {}) => ({
+        ok: extra.ok !== undefined ? extra.ok : true,
+        status: extra.status || 200,
+        headers: { get: k => {
+            const lk = String(k).toLowerCase();
+            if (lk === 'content-disposition') return cd;
+            if (lk === 'content-type') return extra.type || 'application/vnd.android.package-archive';
+            if (lk === 'content-length' && extra.len !== undefined) return String(extra.len);
+            return null;
+        } },
+        arrayBuffer: async () => extra.buf || body,
+    });
+    blobs.length = 0; clicked.length = 0;
+    globalThis.fetch = async (u) => { fetched = { u }; return cdResp('attachment; filename="demo.apk"'); };
+    await md.downloadMarkdownArtifact('/api/remote/srv-1/api/artifacts/' + '3'.repeat(64) + '?v=2');
+    assert.strictEqual(blobs.length, 1);
+    assert.strictEqual(blobs[0].type, 'application/octet-stream');
+    assert.strictEqual(clicked.length, 1);
+    assert.strictEqual(clicked[0].download, 'demo.apk');
+
+    // RFC 5987 filename* takes precedence and path traversal is stripped
+    blobs.length = 0; clicked.length = 0;
+    globalThis.fetch = async () => cdResp("attachment; filename=\"fallback.bin\"; filename*=UTF-8''..%2F..%2Fdemo%20v2.patch");
+    await md.downloadMarkdownArtifact('/api/remote/srv-1/api/artifacts/' + '4'.repeat(64) + '?v=2');
+    assert.strictEqual(clicked[0].download, 'demo v2.patch');
+
+    // Missing or empty Content-Disposition rejects without saving
+    blobs.length = 0; clicked.length = 0;
+    globalThis.fetch = async () => cdResp(null);
+    await assert.rejects(md.downloadMarkdownArtifact('/api/remote/srv-1/api/artifacts/' + '5'.repeat(64) + '?v=2'), /file name is unavailable/);
+    globalThis.fetch = async () => cdResp('inline');
+    await assert.rejects(md.downloadMarkdownArtifact('/api/remote/srv-1/api/artifacts/' + '5'.repeat(64) + '?v=2'), /file name is unavailable/);
+    assert.strictEqual(blobs.length, 0);
+    assert.strictEqual(clicked.length, 0);
+
+    // 503, offline, and non-same-origin/non-API URLs reject without saving
+    globalThis.fetch = async () => cdResp('attachment; filename="demo.apk"', { ok: false, status: 503 });
+    await assert.rejects(md.downloadMarkdownArtifact('/api/remote/srv-1/api/artifacts/' + '5'.repeat(64) + '?v=2'), /503/);
+    globalThis.fetch = async () => { throw new TypeError('Failed to fetch'); };
+    await assert.rejects(md.downloadMarkdownArtifact('/api/remote/srv-1/api/artifacts/' + '5'.repeat(64) + '?v=2'), /Failed to fetch/);
+    await assert.rejects(md.downloadMarkdownArtifact('https://evil.example/api/artifacts/' + '5'.repeat(64)), /not a same-origin/);
+    await assert.rejects(md.downloadMarkdownArtifact('/other/' + '5'.repeat(64)), /not a same-origin/);
+    assert.strictEqual(blobs.length, 0);
+    assert.strictEqual(clicked.length, 0);
+
+    // ── Hub #30036: wireMarkdownDownloads strict matching & origin enforcement ──
+    const dApk = 'a'.repeat(64), dPatch = 'b'.repeat(64), dUpper = 'C'.repeat(64), dWrong = 'd'.repeat(64), d65 = 'e'.repeat(65);
+    const mdRoot = dom.window.document.createElement('div');
+    mdRoot.innerHTML = [
+        `<a data-file-ref-raw="/api/artifacts/${dApk}">Misleading Label.exe</a>`,
+        `<a data-file-ref-raw="/api/artifacts/${dPatch}?v=2">Patch Label</a>`,
+        `<a data-file-ref-raw="/api/artifacts/${dUpper}">Upper Label</a>`,
+        `<a data-file-ref-raw="/api/remote/other-box/api/artifacts/${dWrong}">Wrong Computer</a>`,
+        `<a data-file-ref-raw="/api/artifacts/${d65}">Too Long Digest</a>`,
+        `<a data-file-ref-raw="/api/artifacts/${dApk}?v=2&extra=1">Extra Query</a>`,
+        `<a data-file-ref-raw="sibling.md">Sibling</a>`,
+    ].join('');
+    md.wireMarkdownDownloads(mdRoot, 'srv-origin');
+    const mdLinks = [...mdRoot.querySelectorAll('a')];
+    for (let i = 0; i < 3; i++) {
+        assert.strictEqual(mdLinks[i].hasAttribute('data-file-ref-raw'), false, `exact link ${i} consumes data-file-ref-raw`);
+        assert.strictEqual(mdLinks[i].hasAttribute('href'), false, `exact link ${i} has no href`);
+        assert.strictEqual(mdLinks[i].getAttribute('role'), 'button', `exact link ${i} is role=button`);
+    }
+    for (let i = 3; i < mdLinks.length; i++) {
+        assert.strictEqual(mdLinks[i].hasAttribute('data-file-ref-raw'), true, `rejected link ${i} stays untouched`);
+        assert.strictEqual(mdLinks[i].getAttribute('role'), null, `rejected link ${i} is not a download button`);
+    }
+
+    // Clicking wired Markdown links routes to originating server with ?v=2 and uses stored Content-Disposition name (not Markdown label)
+    const calls = [];
+    blobs.length = 0; clicked.length = 0;
+    globalThis.fetch = async (u) => {
+        calls.push(u);
+        if (u.includes(dApk)) return cdResp('attachment; filename="demo.apk"');
+        if (u.includes(dPatch)) return cdResp('attachment; filename="demo.patch"');
+        return cdResp('attachment; filename="upper.bin"');
+    };
+    for (let i = 0; i < 3; i++) mdLinks[i].dispatchEvent(new dom.window.Event('click', { cancelable: true }));
+    await new Promise(r => setTimeout(r, 30));
+    assert.deepStrictEqual(calls, [
+        `https://hub.example/api/remote/srv-origin/api/artifacts/${dApk}?v=2`,
+        `https://hub.example/api/remote/srv-origin/api/artifacts/${dPatch}?v=2`,
+        `https://hub.example/api/remote/srv-origin/api/artifacts/${dUpper.toLowerCase()}?v=2`,
+    ]);
+    assert.deepStrictEqual(clicked.map(c => c.download), ['demo.apk', 'demo.patch', 'upper.bin']);
+
+    // Clicking rejected links produces zero extra fetches
+    const beforeRejected = calls.length;
+    for (let i = 3; i < mdLinks.length; i++) mdLinks[i].dispatchEvent(new dom.window.Event('click', { cancelable: true }));
+    await new Promise(r => setTimeout(r, 20));
+    assert.strictEqual(calls.length, beforeRejected, 'rejected links produce no requests');
+
+    // null, empty, and local origins produce no download buttons
+    for (const badServer of [null, undefined, '', 'local']) {
+        const box = dom.window.document.createElement('div');
+        box.innerHTML = `<a data-file-ref-raw="/api/artifacts/${dApk}">Label</a>`;
+        md.wireMarkdownDownloads(box, badServer);
+        const link = box.querySelector('a');
+        assert.strictEqual(link.getAttribute('role'), null, `server=${String(badServer)} must not bind button`);
+        assert.strictEqual(link.hasAttribute('data-file-ref-raw'), true, `server=${String(badServer)} leaves data-file-ref-raw intact`);
+    }
+
     // ── HTML artifact frame: nothing is granted ──
     const fr = dom.window.document.createElement('iframe');
     f.lockFrame(fr);

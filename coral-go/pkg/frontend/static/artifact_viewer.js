@@ -27,7 +27,7 @@ import { showToast } from './notifications.js';
 // Asked for when used, not imported: this module loads lazily and may only import startup modules statically.
 
 // Viewer-only requests begin together; no serial import/style waterfall on the first row click.
-const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, loadArtifactInventory }, { readersAllowed, readersBlock }, { privateBlock }, { dropboxBlock }, { makeDetails }, { attachComments, commentBoard }, { attachVersions }, { attachFileNavigation }, { attachReview, openingReview, standaloneShare }, { attachVersionChanges }, { artifactSharing }] = await Promise.all([
+const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, loadArtifactInventory }, { readersAllowed, readersBlock }, { privateBlock }, { dropboxBlock }, { makeDetails }, { attachComments, commentBoard }, { attachVersions }, { attachFileNavigation }, { attachReview, openingReview, standaloneShare }, { attachVersionChanges }, { artifactSharing }, { wireMarkdownDownloads }] = await Promise.all([
     importOnce('./artifact_preview.js'),
     importOnce('./artifact_refs.js'),
     importOnce('./artifact_source.js'),
@@ -41,6 +41,7 @@ const [{ renderArtifact }, { linkArtifactRefsIn }, { resolveArtifactSource, load
     importOnce('./artifact_review.js'),
     importOnce('./artifact_version_changes.js'),
     importOnce('./artifact_sharing.js'),
+    importOnce('./artifact_markdown_download.js'),
     importOnce('./preview_find.js'),
     Promise.all([loadStyles('artifact-comments.css'), loadStyles('detail_more.css'), loadStyles('artifact_viewer_header.css'), loadStyles('artifact_sharing.css'), loadStyles('theme_pictures.css')])
 ]);
@@ -209,7 +210,9 @@ function renderArtifactText(el, content, path, server) {
         const pieces = content.length > 50000 && (content.match(/!\[/g) || []).length <= 24 ? markdownPieces(content) : [content]; // the picture cap counts one render, so a file past it is drawn whole
         el.innerHTML = `<div class="prose prose-doc preview-pane-markdown artifact-viewer-markdown">${render(pieces[0])}</div>`;
         const markdown = el.firstElementChild, opts = { server, board: _lastOpts.board };
+        const origin = _lastOpts.sourceNamed && server === _lastOpts.server ? server : null;
         const finish = () => {
+            wireMarkdownDownloads(markdown, origin);
             highlightCodeIn(el);
             if (el.querySelector('pre')) importOnce('./chat_code_blocks.js').then(m => m.addCodeCopyButtons(el, '.artifact-viewer-markdown pre')).catch(() => {}); // chat's Copy and Wrap, with chat's hover rule (task #26900)
             linkArtifactRefsIn(el, { asWritten: true, server });
