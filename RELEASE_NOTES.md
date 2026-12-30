@@ -1,5 +1,34 @@
 # Release Notes
 
+## v2.2.14 — Teams get an Operator Activity tab, and the phone review form gets a tidy button grid
+
+Task numbers in brackets. Built on v2.2.13. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **A team Activity tab** (#29944, #29947, #29968, #29970, #29999): every team has a lazy Activity tab (`/team/<name>/activity`, and under More on a phone) that lists who sent what to which agent. It opens on User messages and filters by person and by agent. Rows show a person's name (Cloud-safe display fields), and a row jumps to its chat. The team now shows ten tabs, and the layout and tab-count tests cover that.
+- **The phone artifact review form is a clean grid** (#29957, #30006): `+ Add image` and `Cancel` share the first row, `Send request` and `Approve with comment` the second, each 44 px tall and edge to edge.
+
+#### Inbox Saved and Cloud Saved
+
+- **Cloud Saved loads Open and Done separately** (#29838, #29848): separate state queries, per-source and per-state notices, a scoped retry, and an Open link for Cloud agents.
+- **Native Inbox Saved needs a fresh, complete owned inventory** (#29850, #29862), and **invalidated Saved review pages are cancelled** with ownership re-checked at dispatch (#29869).
+
+#### Chat
+
+- **Codex assistant prose is never folded into work groups** (#29906).
+
+#### Tests
+
+- **Two CI fixes** (#30000, #30019): the telemetry census sees `CORAL_TELEMETRY_DISABLED=1` in `agy_chat_tools.test.mjs`, and `only_reject_card_browser` no longer races a background history refresh.
+
+### Know before you upgrade
+
+- A person's message to an agent now records up to 200 redacted characters of its text in the owner's Activity table, where the Activity tab reads it.
+- This release makes no change to `pkg/tunnel/`.
+
 ## v2.2.13 — Hub people get names, typed answers are taken once, and Hub shared sends fail closed
 
 Task numbers in brackets. Built on v2.2.12. A prerelease until the Operator promotes it.
