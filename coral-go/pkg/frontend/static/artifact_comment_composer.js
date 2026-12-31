@@ -19,7 +19,7 @@ const btn = (cls, text, label) => { const b = el('button', 'btn ' + cls, text); 
 export const isWritten = cm => !!cm && (!!cm.draft?.trim() || (!cm.editId && !!cm.tray?.hexes().length));
 
 /** The forms of one comments panel: `st` is the panel's state (`st.composing` is what is being written), `run` does a change and redraws, `ownHex` names the version a comment lives on. */
-export function createComposer({ st, render, run, ownHex }) {
+export function createComposer({ st, render, run, ownHex, onPosted }) {
     // the editor of an existing comment, in place of its text
     function editing(c) {
         if (!st.composing || st.composing.editId !== c.id) return null;
@@ -101,10 +101,11 @@ export function createComposer({ st, render, run, ownHex }) {
                     st.composing = null; st.wholeComposer = null;
                     const targets = reviewRecipientLabel(review.snapshot().data?.targets, '');
                     const outcome = await review.send();
+                    onPosted?.();
                     return outcome.status === 'queued' ? { queuedFor: targets || 'the agent' } : targets;
                 }
             }, alsoSend ? 'Review comments sent' : 'Draft saved. Not sent to an agent.');
-            else run(async () => { const c = await api.createComment(cm.hex || st.hex, st.server, { body: text, anchor: cm.anchor, parentId: cm.parentId, board: st.board, images: pictures, atS: cm.atS, endS: cm.endS }); if (tray) tray.destroy(); st.active = c.id; st.scrollCard = true; if (c.notDelivered && !c.sentTo) { st.undelivered.set(cm.parentId != null ? cm.parentId : c.id, c.notDelivered); showToast(`Not delivered: ${c.notDelivered}`, true); } else st.undelivered.delete(cm.parentId != null ? cm.parentId : c.id); if (c.sentTo && st.board === '~no-team') (st.noTeamSent || (st.noTeamSent = new Set())).add(cm.parentId != null ? cm.parentId : c.id); return c.sentTo || (c.queuedFor ? { queuedFor: c.queuedFor } : ''); }, cm.parentId != null ? 'Reply posted' : 'Comment posted');
+            else run(async () => { const c = await api.createComment(cm.hex || st.hex, st.server, { body: text, anchor: cm.anchor, parentId: cm.parentId, board: st.board, images: pictures, atS: cm.atS, endS: cm.endS }); onPosted?.(c?.createdAt); if (tray) tray.destroy(); st.active = c.id; st.scrollCard = true; if (c.notDelivered && !c.sentTo) { st.undelivered.set(cm.parentId != null ? cm.parentId : c.id, c.notDelivered); showToast(`Not delivered: ${c.notDelivered}`, true); } else st.undelivered.delete(cm.parentId != null ? cm.parentId : c.id); if (c.sentTo && st.board === '~no-team') (st.noTeamSent || (st.noTeamSent = new Set())).add(cm.parentId != null ? cm.parentId : c.id); return c.sentTo || (c.queuedFor ? { queuedFor: c.queuedFor } : ''); }, cm.parentId != null ? 'Reply posted' : 'Comment posted');
         });
         ta.addEventListener('keydown', (e) => { if (leaveTextBox(e, box, !editOf && isWritten(cm))) return; if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel.click(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) box.requestSubmit(); });
         return box;

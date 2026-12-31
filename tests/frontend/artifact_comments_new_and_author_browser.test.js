@@ -29,11 +29,30 @@ const HEX_SINGLE = 'b'.repeat(64);
                 { id: 5, parent_id: 1, anchor: { whole: true }, body: 'Fresh reply by Bob', author: { kind: 'agent', issuer: 'local', subject: 'bob', name: 'Bob' }, created_at: agoIso(2), can: { reply: true } },
             ],
         };
+        window.__nextId = 50;
         window.fetch = async (url, o) => {
             const s = String(url);
             const hex = s.includes('/api/artifacts/${HEX_MULTI}') ? '${HEX_MULTI}' : s.includes('/api/artifacts/${HEX_SINGLE}') ? '${HEX_SINGLE}' : null;
             if (!hex) return real(url, o);
-            if (s.includes('/comments')) return Response.json({ comments: window.__rowsByHex[hex], you: { kind: 'owner', can_comment: true } });
+            if (s.includes('/review-drafts')) return Response.json(window.__draftMode ? { drafts_supported: true, drafts: [], count: 0, revision: 1, can_write: true, can_send: true, targets: [{ agent: 'Frontend Dev' }] } : { drafts_supported: false, drafts: [], count: 0, revision: 0, can_write: false, can_send: false });
+            if (s.includes('/comments')) {
+                if ((o?.method || 'GET').toUpperCase() === 'POST') {
+                    const req = JSON.parse(o.body || '{}');
+                    const row = {
+                        id: ++window.__nextId,
+                        parent_id: req.parent_id ?? null,
+                        anchor: req.anchor || { whole: true },
+                        body: req.body || '',
+                        author: { kind: 'owner', issuer: 'local', subject: 'Operator', name: 'Operator' },
+                        created_at: new Date(Date.now() + 2000).toISOString(),
+                        mine: true,
+                        can: { reply: true, edit: true, delete: true },
+                    };
+                    window.__rowsByHex[hex].push(row);
+                    return Response.json(row, { status: 201 });
+                }
+                return Response.json({ comments: window.__rowsByHex[hex], you: { kind: 'owner', can_comment: true } });
+            }
             if (s.includes('/versions')) return Response.json([]);
             return new Response('# Example doc\\n\\nBody text for comments.', { headers: { 'Content-Type': 'text/markdown' } });
         };
@@ -147,10 +166,25 @@ const HEX_SINGLE = 'b'.repeat(64);
         assert.equal(await ev(`document.querySelector('.ac-panel .ac-new-divider')`), null, 'Mark read clears divider immediately');
         assert.equal(await ev(`document.querySelectorAll('.ac-panel .ac-card-new').length`), 0, 'Mark read clears new card highlight');
 
+        // #30500 (C1): posting your own inline reply or whole-doc comment after Mark read must NOT re-trigger '1 new since your last visit'
+        await click('.ac-card[data-id="1"] .ac-replybox');
+        await waitFor(`document.querySelector('.ac-card[data-id="1"] .ac-composer .ac-input') != null`, 'inline reply composer visible');
+        await ev(`(() => { const ta = document.querySelector('.ac-card[data-id="1"] .ac-composer .ac-input'); ta.value = 'Own reply after mark read'; ta.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.ac-card[data-id="1"] .ac-composer .ac-send').click(); return true; })()`);
+        await waitFor(`document.querySelector('.ac-panel')?.textContent?.includes('Own reply after mark read')`, 'own reply rendered');
+        assert.equal(await ev(`document.querySelector('.ac-panel .ac-new-divider')`), null, 'posting own inline reply must not bring back new divider');
+        assert.equal(await ev(`document.querySelectorAll('.ac-panel .ac-card-new').length`), 0, 'posting own inline reply must not mark thread as new');
+
+        await click('.ac-whole');
+        await waitFor(`document.querySelector('.ac-panel > .ac-composer .ac-input') != null`, 'whole-doc composer visible');
+        await ev(`(() => { const ta = document.querySelector('.ac-panel > .ac-composer .ac-input'); ta.value = 'Own comment after mark read'; ta.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.ac-panel > .ac-composer .ac-send').click(); return true; })()`);
+        await waitFor(`document.querySelector('.ac-panel')?.textContent?.includes('Own comment after mark read')`, 'own comment rendered');
+        assert.equal(await ev(`document.querySelector('.ac-panel .ac-new-divider')`), null, 'posting own comment must not bring back new divider');
+        assert.equal(await ev(`document.querySelectorAll('.ac-panel .ac-card-new').length`), 0, 'posting own comment must not mark card as new');
+
         await ev(`document.querySelector('#artifact-viewer .artifact-viewer-close')?.click(); true`);
-        await waitFor(`document.getElementById('artifact-viewer')?.hidden === true`, 'viewer closed after mark read');
+        await waitFor(`document.getElementById('artifact-viewer')?.hidden === true`, 'viewer closed after mark read and own posts');
         await openDoc(HEX_MULTI);
-        assert.equal(await ev(`document.querySelector('.ac-panel .ac-new-divider')`), null, 'reopening after Mark read shows no divider');
+        assert.equal(await ev(`document.querySelector('.ac-panel .ac-new-divider')`), null, 'reopening after Mark read and own posts shows no divider');
 
         // ── 2. Phone 320x568 (touch, dark + light): returning visit + multi-author + Show resolved + keyboard-open ──
         await Emulation.setDeviceMetricsOverride({ width: 320, height: 568, deviceScaleFactor: 1, mobile: true });
@@ -232,7 +266,51 @@ const HEX_SINGLE = 'b'.repeat(64);
         await ev(`document.querySelector('#artifact-viewer .ac-composer .ac-cancel').click(); true`);
         await waitFor(`!document.querySelector('#artifact-viewer .ac-card.ac-composing') && getComputedStyle(document.querySelector('#artifact-viewer .ac-author-filter')).display !== 'none'`, 'canceling reply restores author filter');
 
-        console.log('PASS artifact_comments_new_and_author_browser: LRU cap, returning divider (newest/oldest/mark-read), author filter, 320px dark/light phone layout');
+        // ── 3. Phone P1 (#30489/#30500): draft review mode with keyboard up at 320px & 390px — idle bottom "Add a comment…" composer must NOT cover inline reply buttons ──
+        for (const [w, fullH] of [[320, 640], [390, 844]]) {
+            const kbH = Math.round(fullH * 0.56);
+            await Emulation.setDeviceMetricsOverride({ width: w, height: fullH, deviceScaleFactor: 1, mobile: true });
+            await Emulation.setTouchEmulationEnabled({ enabled: true });
+            await Page.navigate({ url: BASE + '/' }); await Page.loadEventFired(); await install();
+            await coralReady(ev, 'startup', 'liveList', 'liveListLoaded', 'settings');
+            await setupMock();
+            await ev(`window.__draftMode = true; true`);
+
+            await openDoc(HEX_MULTI);
+            await waitFor(`!!document.querySelector('#artifact-viewer .ac-panel > .ac-composer[data-idle-whole]')`, `${w}px draft mode shows bottom idle whole-doc composer`);
+
+            await ev(`document.querySelector('#artifact-viewer .ac-card[data-id="1"] .ac-replybox').click(); true`);
+            await waitFor(`!!document.querySelector('#artifact-viewer .ac-card.ac-composing .ac-composer .ac-save-send')`, `${w}px inline draft reply opens with Save and Send`);
+
+            // Emulate Android virtual keyboard shrinking viewport to 56% height; wait for mobile.js keyboard-open + viewer height to settle
+            await Emulation.setDeviceMetricsOverride({ width: w, height: kbH, deviceScaleFactor: 1, mobile: true });
+            await waitFor(`document.body.classList.contains('keyboard-open') && Math.round(document.getElementById('artifact-viewer').getBoundingClientRect().height) <= ${kbH} + 1`, `${w}px keyboard resize settled`);
+            await ev(`(() => { const comp = document.querySelector('#artifact-viewer .ac-card.ac-composing .ac-composer'); comp.querySelector('.ac-input').focus({ preventScroll: true }); comp.scrollIntoView({ block: 'end' }); return true; })()`);
+
+            const p1 = await ev(`(() => {
+                const idle = document.querySelector('#artifact-viewer .ac-panel > .ac-composer[data-idle-whole]');
+                const idleHidden = !idle || getComputedStyle(idle).display === 'none';
+                const comp = document.querySelector('#artifact-viewer .ac-card.ac-composing .ac-composer');
+                const hits = {};
+                for (const sel of ['.ac-input', '.ac-add-image', '.ac-cancel', '.ac-send:not(.ac-save-send)', '.ac-save-send']) {
+                    const e = comp.querySelector(sel);
+                    const b = e.getBoundingClientRect();
+                    const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+                    hits[sel] = { ok: !!t && (t === e || e.contains(t)), hit: t ? (t.tagName + (t.className ? '.' + String(t.className).trim().replace(/\s+/g, '.') : '')) : 'null' };
+                }
+                return { idleHidden, hits };
+            })()`);
+            assert.equal(p1.idleHidden, true, `${w}px kb: idle whole-doc composer hidden while replying: ${JSON.stringify(p1)}`);
+            for (const [sel, res] of Object.entries(p1.hits)) {
+                assert.equal(res.ok, true, `${w}px kb: inline reply ${sel} unobstructed (hit ${res.hit}): ${JSON.stringify(p1)}`);
+            }
+
+            await Emulation.setDeviceMetricsOverride({ width: w, height: fullH, deviceScaleFactor: 1, mobile: true });
+            await ev(`document.querySelector('#artifact-viewer .ac-card.ac-composing .ac-cancel').click(); true`);
+            await waitFor(`!document.querySelector('#artifact-viewer .ac-panel.ac-replying') && (() => { const n = document.querySelector('#artifact-viewer .ac-panel > .ac-composer[data-idle-whole], #artifact-viewer .ac-panel > .ac-whole'); return !!n && getComputedStyle(n).display !== 'none'; })()`, `${w}px canceling inline reply restores whole-doc comment control`);
+        }
+
+        console.log('PASS artifact_comments_new_and_author_browser: LRU cap, returning divider (newest/oldest/mark-read/own-post), author filter, 320px/390px phone & keyboard-up draft reply layout');
     } finally {
         await client.close();
     }
