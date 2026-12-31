@@ -1,4 +1,3 @@
-import { requestHint } from './auth_request_notice.js';
 // Only the person-gated list supplies scope. An ask is a pointer, never authority.
 import { boardFetch, identityKey, isCloud, isLocalServer, serverHasCapability, serverRow, sessionServer } from './server_base.js';
 import { markHidden } from './visible_marks.js';
@@ -7,6 +6,7 @@ import { el } from './dom_el.js';
 import { pollEvery } from './overload.js';
 import { loadStyles } from './lazy_styles.js';
 import { importOnce } from './import_once.js';
+const { requestHint } = await importOnce('./auth_request_notice.js');
 
 await loadStyles('auth_request_card.css');
 

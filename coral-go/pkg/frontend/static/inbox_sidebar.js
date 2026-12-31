@@ -1,4 +1,3 @@
-import { requestHint } from './auth_request_notice.js';
 const { beginInboxAction, askInboxAction, paintInboxAction, askFeedbackKey } = await importOnce('./inbox_action_feedback.js');
 const HJ = await importOnce('./hub_join.js');
 const { captureRowReturn } = await importOnce('./row_focus_return.js'); // a question's Answer takes the keyboard's way back when pressed (task #27551)
@@ -54,6 +53,7 @@ import { loadStyles } from './lazy_styles.js';
 import { syncDisplayPanels } from './display_panel.js';
 import { onViewShown } from './view_switch.js';
 import { importOnce } from './import_once.js';
+const { requestHint } = await importOnce('./auth_request_notice.js');
 const { isTutorialGuide } = await importOnce('./tutorial_guide.js');
 const { isNeedsUnread } = await importOnce('./needs_unread.js'); // the one unread rule (#22675)
 const { fileContext } = await importOnce('./artifact_file_context.js');

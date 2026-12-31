@@ -1,4 +1,3 @@
-import { requestHint } from './auth_request_notice.js';
 const { captureRowReturn } = await importOnce('./row_focus_return.js');
 const { askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
 const { answerAsk, isTerminalAskConflict, clearUncertainDelivery, confirmAskNewRound } = await importOnce('./leave_at_once.js');
@@ -14,6 +13,7 @@ import { whenText } from './when_text.js';
 import { loadStyles } from './lazy_styles.js';
 import { showToast } from './notifications.js';
 import { importOnce } from './import_once.js';
+const { requestHint } = await importOnce('./auth_request_notice.js');
 import { readAccount } from './account_info.js';
 import { askWhole, listsOf, withoutOperator, askSubjects, fromAnotherComputer, buttonsOffered, noteButtonsOwnerOnly, yesNoButtons, claimButton, settleButton, wakeMember, refreshOperatorAsks, askNow, replyToAsk as replyOnBoard, forgetAsk, questionContextNote } from './operator_asks.js';
 const replyToAsk = (a, text) => a.kind === 'agent' ? importOnce('./agent_ask_answer.js').then(m => m.answerAgentAsk(a, text)) : replyOnBoard(a, text); // a single agent's question (#18106) is answered in its conversation, not on a board
