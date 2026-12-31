@@ -109,6 +109,22 @@ class Filing(unittest.TestCase):
         self.assertIn('deadbeef', call)
         self.assertIn('the first failure', call)
         self.assertIn('--assignee Orchestrator', call)
+        self.assertIn('--goal 386', call, 'a board that requires a goal refuses a task without one (task #30210)')
+
+    def test_the_goal_comes_from_the_flag_then_FLAKE_GOAL(self):
+        self.env['FLAKE_GOAL'] = '412'
+        self.run_cli('--file-tasks')
+        self.run_cli('--file-tasks', '--goal', '57')
+        with open(self.log) as f:
+            calls = [c for c in f.read().splitlines() if c.startswith('task add ')]
+        self.assertEqual(len(calls), 2, calls)
+        self.assertIn('--goal 412', calls[0])
+        self.assertIn('--goal 57', calls[1])
+
+    def test_a_goal_that_is_not_a_number_files_nothing(self):
+        r = self.run_cli('--file-tasks', '--goal', 'x')
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(self.log))
 
     def test_an_open_task_with_the_same_title_is_not_filed_again(self):
         self.wr(self.listing, '#9 in_progress high Someone  Flake: b.test.js\n')
