@@ -14,6 +14,14 @@ assert.deepEqual(ids({ ...AF.EMPTY, q: 'ship' }), [3], 'and the title');
 assert.deepEqual(ids({ ...AF.EMPTY, team: 'beta' }), [2]);
 assert.deepEqual(ids({ ...AF.EMPTY, action: 'goal_close' }), [3]);
 assert.deepEqual(ids({ ...AF.EMPTY, decision: 'deny' }), [2], 'Decision groups the denial actions');
+const authActions = ['auth_approve', 'auth_deny', 'auth_consume', 'auth_notify'];
+for (const action of authActions) {
+    const event = row(1, { action, item_kind: 'auth' });
+    const decision = { auth_approve: 'approve', auth_deny: 'deny' }[action] || '';
+    assert.equal(AF.decisionOf(event), decision, action);
+    assert.equal(AF.inKind(event, 'decisions'), !!decision, action);
+    assert.deepEqual(authActions.filter(a => AF.matches(event, { ...AF.EMPTY, action: a })), [action]);
+}
 assert.equal(AF.decisionOf({action:'ignore'}),'dismiss','ignored asks are Dismissed');
 assert.equal(AF.decisionOf({action:'file_star'}),'','a file star is not an approval');
 assert.equal(AF.matches(row(1,{task_title:'Prepare the launch'}),{...AF.EMPTY,q:'prepare the launch'}),true,'search includes thread context');
