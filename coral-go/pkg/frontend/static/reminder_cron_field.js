@@ -34,5 +34,5 @@ export function cronField({ value = '', onRead = () => {} } = {}) {
         return c.ok ? c.line : '';
     };
     input.addEventListener('input', read);
-    return { box, input, read, zone: zoneSays, show(on) { box.hidden = !on; if (on) read(); else onRead(true); } };
+    return { box, input, read, zone(tz) { zoneSays(tz); if (!box.hidden) read(); }, show(on) { box.hidden = !on; if (on) read(); else onRead(true); } };
 }

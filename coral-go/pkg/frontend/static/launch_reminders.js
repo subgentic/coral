@@ -116,7 +116,8 @@ export function mountLaunchReminders(host, { who = () => 'this agent', onChange 
             ev.preventDefault(); if (!form.reportValidity()) return;
             const k = kind.value, body = { text: text.value.trim(), kind: k };
             if (!body.text) { error.hidden = false; error.textContent = 'Say what to remind it of.'; return; }
-            if (k === 'every') body.every_minutes = Number(every.value); else body.timezone = zf.value();
+            if (k !== 'every') body.timezone = zf.value();
+            if (k === 'every') body.every_minutes = Number(every.value);
             else if (k === 'cron') { const line = cron.read(); if (!line) { cron.input.focus(); return; } body.at = line; }
             else { if (!when.value) { error.hidden = false; error.textContent = 'Choose when.'; return; } body.at = (k === 'weekly' ? `${day.value} ` : '') + when.value.slice(0, 16); }
             if (target.text) { Object.assign(target, body, { changed: !!target.source }); if (k !== 'every') delete target.every_minutes; else delete target.at; } else items.push(body);
