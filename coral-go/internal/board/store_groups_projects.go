@@ -265,6 +265,8 @@ func (s *Store) deleteProject(ctx context.Context, project string, onlyIfUnused 
 		// A goal request holds another team's text and names both teams: it goes with either of them, so a board made again under the name inherits none (the same class as #7357's events).
 		{"DELETE FROM board_goal_requests_in WHERE board_id = ? OR (from_server = '' AND from_board = ?)", 2},
 		{"DELETE FROM board_goal_requests_out WHERE board_id = ? OR (to_server = '' AND to_board = ?)", 2},
+		{"DELETE FROM operator_auth_items WHERE request_id IN (SELECT id FROM operator_auth_requests WHERE board_id = ?)", 1}, // a team's authorization requests go with it (#30181); items first
+		{"DELETE FROM operator_auth_requests WHERE board_id = ?", 1},
 		{"DELETE FROM board_asks WHERE project = ?", 1},
 		{"DELETE FROM board_replies WHERE project = ?", 1},
 		{"DELETE FROM board_clashes WHERE project = ?", 1},            // the clashes filed on a board go with it (#11457)
