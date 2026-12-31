@@ -1,0 +1,12 @@
+/* User messages only (task #30208, chat_user_only.js): the list that stands in for the chat while the header toggle is on. The panel wears the chat's own classes (layout, scrolling and bubble rules come from them). */
+#live-history-messages.chat-uo-away { display: none !important; }
+#chat-mine-btn[aria-pressed="true"]:not(#_) { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); padding-inline: 10px; border-radius: var(--radius-md); }
+#chat-mine-btn[aria-pressed="true"]:not(#_):hover { filter: brightness(1.08); }
+.chat-uo-list { list-style: none; margin: 0; padding: 0; }
+.chat-uo-item { margin: 0 0 14px; }
+.chat-uo-item .chat-bubble.human { margin-bottom: 4px; }
+.chat-uo-more { display: flex; justify-content: flex-end; }
+.chat-uo-context { color: var(--text-muted); }
+.chat-uo-older { display: block; margin: 0 auto 12px; }
+.chat-uo-empty { margin: 24px 0; text-align: center; color: var(--text-muted); }
+.chat-uo-context-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; position: sticky; top: 0; z-index: 1; background: var(--bg-primary); padding: 6px 0; }
