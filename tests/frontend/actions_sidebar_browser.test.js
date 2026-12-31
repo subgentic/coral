@@ -76,7 +76,15 @@ const { removeBoards, removeTeams } = require('./helpers/board_cleanup');
         const want = [liveName, 'terminal', agent.session_id];
         const calls = {};
         for (const act of ['agent-info', 'agent-kill', 'agent-restart', 'agent-rename', 'agent-icon']) {
-            calls[act] = await ev(`(() => { window.__calls.length = 0; const el = ${agentItem(act)}; if (!el) return 'missing'; el.click(); return window.__calls.slice(); })()`);
+            // A click on an item closes the menu, and the row's menu is drawn only when it opens (#4611): a redraw of the live list after that leaves the row without its items until the menu opens again.
+            // So when an item is not there, open the menu again and look again (#29453).
+            for (let attempt = 0; attempt < 40; attempt++) {
+                calls[act] = await ev(`(() => { window.__calls.length = 0; const el = ${agentItem(act)};
+                    if (!el) { const k = ${row}?.querySelector('[data-on-click="kebab-toggle"]'); if (k && k.nextElementSibling.style.display === 'none') k.click(); return 'missing'; }
+                    el.click(); return window.__calls.slice(); })()`);
+                if (calls[act] !== 'missing') break;
+                await new Promise(r => setTimeout(r, 100));
+            }
         }
         const expect = { 'agent-info': 'showInfoDirect', 'agent-kill': 'killSessionDirect', 'agent-restart': 'restartDirect', 'agent-rename': 'renameAgent', 'agent-icon': 'setAgentIcon' };
         const ok = Object.entries(expect).every(([a, fn]) => Array.isArray(calls[a]) && calls[a].length === 1 && calls[a][0][0] === fn && JSON.stringify(calls[a][0].slice(1)) === JSON.stringify(want));
