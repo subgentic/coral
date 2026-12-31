@@ -7,7 +7,8 @@ import { loadStyles } from './lazy_styles.js';
 await loadStyles('remind_cron.css'); // the Custom line's few rules are in the lazy sheet, not the start CSS
 const { oneLine } = await importOnce('./reminder_dialog.js');
 const { checkCron, nextRun } = await importOnce('./reminder_cron.js'); // the Custom (cron) line's check, the server's rules (#21330)
-const { cronWords, atWords, localZone } = await importOnce('./job_words.js'); // a lazy module loads the others it needs through importOnce, so a failed load is retried
+const { cronWords, atWords, localZone } = await importOnce('./job_words.js');
+const { zoneField, zoneWords } = await importOnce('./reminder_zone_field.js'); // Time zone (task #30182) // a lazy module loads the others it needs through importOnce, so a failed load is retried
 
 export const REPEATS = [[0, "Don't repeat", ''], [1800, 'Every 30 minutes', 'every 30 minutes'], [3600, 'Every hour', 'every hour'], [14400, 'Every 4 hours', 'every 4 hours'], [86400, 'Every day', 'every day']];
 export const CUSTOM = 'cron'; // the Repeat choice that takes a cron line (#21330)
@@ -17,7 +18,7 @@ const MAX_MESSAGE = 1000;
 let dialog = null;
 const close = () => { if (dialog && dialog.open) dialog.close(); };
 
-/** Open the dialog for `name`. opts: onSend({ message, seconds, cron, timezone }) -> Promise<{ ok, error }> (seconds is 0 for no repeat; for Custom (cron) it is 0, cron is the checked line and timezone this computer's), custom (true: Repeat also has Custom (cron)), opener (the button, to take the focus back). */
+/** Open the dialog for `name`. opts: onSend({ message, seconds, cron, timezone }) -> Promise<{ ok, error }> (seconds is 0 for no repeat; for Custom (cron) it is 0, cron is the checked line and timezone the one picked, this computer's by default), custom (true: Repeat also has Custom (cron)), opener (the button, to take the focus back). */
 export function openRemindDialog(name, opts) {
     if (!dialog) {
         dialog = mk('dialog', 'modal-content dlg-confirm reminder-dialog remind-dialog');
@@ -38,8 +39,8 @@ export function openRemindDialog(name, opts) {
     const rl = mk('label', null, 'Repeat'); rl.htmlFor = 'remind-repeat';
     const repeat = mk('select'); repeat.id = 'remind-repeat';
     for (const [secs, word] of REPEATS) { const o = mk('option', null, word); o.value = String(secs); repeat.append(o); }
-    // Custom (cron) (#21330): a line of five fields in this computer's time zone, read back in words with the next time it fires; a line the server would refuse is said in one line and Remind stays off
-    let cronBox = null, cronInput = null, cronWords_ = null, cronErr = null;
+    // Custom (cron) (#21330): a line of five fields in a time zone (this computer's unless the person picks another, #30182), read back in words with the next time it fires; a line the server would refuse is said in one line and Remind stays off
+    let cronBox = null, cronInput = null, cronWords_ = null, cronErr = null, zone = null, zoneHint = null;
     if (opts.custom) {
         const o = mk('option', null, 'Custom (cron)'); o.value = CUSTOM; repeat.append(o);
         cronBox = mk('div', 'remind-cron'); cronBox.hidden = true;
@@ -48,7 +49,9 @@ export function openRemindDialog(name, opts) {
         cronInput.setAttribute('aria-describedby', 'remind-cron-words remind-cron-error');
         cronWords_ = mk('div', 'reminder-hint remind-cron-words'); cronWords_.id = 'remind-cron-words'; cronWords_.setAttribute('role', 'status');
         cronErr = mk('div', 'field-error remind-cron-error'); cronErr.id = 'remind-cron-error'; cronErr.hidden = true;
-        cronBox.append(cl, cronInput, mk('div', 'reminder-hint', `Minute hour day month weekday, in this computer's time zone (${localZone()}). At most every 5 minutes.`), cronWords_, cronErr);
+        zoneHint = mk('div', 'reminder-hint');
+        zone = zoneField({ plain: true, onRead: (ok, tz) => { zoneHint.textContent = `Minute hour day month weekday, in ${zoneWords(tz)}. At most every 5 minutes.`; if (repeat.value === CUSTOM) go.disabled = !ok || !cronGood; } });
+        cronBox.append(cl, cronInput, zoneHint, cronWords_, cronErr, zone.box); zone.read();
     }
     const serverErr = mk('div', 'field-error reminder-server-error'); serverErr.hidden = true; serverErr.setAttribute('role', 'alert');
     form.append(ml, message, mhint, messageErr, rl, repeat, ...(cronBox ? [cronBox] : []), serverErr);
@@ -58,6 +61,7 @@ export function openRemindDialog(name, opts) {
     acts.append(cancel, go);
     dialog.append(head, form, acts);
     /** Reads the line back: the words and the next run, or why it will not do (and Remind off). Returns the checked line, or '' when there is none to send. */
+    let cronGood = false;
     const readCron = () => {
         if (!cronBox) return '';
         const on = repeat.value === CUSTOM; cronBox.hidden = !on;
@@ -66,10 +70,10 @@ export function openRemindDialog(name, opts) {
         const c = text ? checkCron(text) : { ok: false, error: '' };
         cronWords_.textContent = ''; cronErr.hidden = true; cronInput.removeAttribute('aria-invalid');
         if (c.ok) {
-            const next = nextRun(c.line);
+            const next = zone.value() === localZone() ? nextRun(c.line) : null; // worked out in this computer's zone only (task #30182)
             cronWords_.textContent = `${cronWords(c.line)}${next ? ` · next ${atWords(next.toISOString())}` : ''}`;
         } else if (text) { cronErr.textContent = c.error; cronErr.hidden = false; cronInput.setAttribute('aria-invalid', 'true'); }
-        go.disabled = !c.ok;
+        cronGood = c.ok; go.disabled = !c.ok || !zone.read();
         return c.ok ? c.line : '';
     };
     if (cronBox) { repeat.addEventListener('change', () => { readCron(); if (repeat.value === CUSTOM) cronInput.focus(); }); cronInput.addEventListener('input', readCron); }
@@ -86,7 +90,7 @@ export function openRemindDialog(name, opts) {
         message.value = text;
         go.disabled = true; cancel.disabled = true; dialog.dataset.busy = '1';
         let res;
-        try { res = await opts.onSend({ message: text, seconds: cron ? 0 : Number(repeat.value), ...(cron ? { cron, timezone: localZone() } : {}) }); } catch (err) { res = { ok: false, error: (err && err.message) || 'Could not send the reminder.' }; }
+        try { res = await opts.onSend({ message: text, seconds: cron ? 0 : Number(repeat.value), ...(cron ? { cron, timezone: zone.value() } : {}) }); } catch (err) { res = { ok: false, error: (err && err.message) || 'Could not send the reminder.' }; }
         go.disabled = false; cancel.disabled = false; delete dialog.dataset.busy; readCron();
         if (res && res.ok) { close(); return; }
         serverErr.textContent = (res && res.error) || 'Could not send the reminder.'; serverErr.hidden = false;
