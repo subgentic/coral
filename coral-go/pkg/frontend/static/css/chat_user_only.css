@@ -8,5 +8,5 @@
 .chat-uo-more { display: flex; justify-content: flex-end; }
 .chat-uo-context { color: var(--text-muted); }
 .chat-uo-older { display: block; margin: 0 auto 12px; }
-.chat-uo-empty { margin: 24px 0; text-align: center; color: var(--text-muted); }
-.chat-uo-context-bar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; position: sticky; top: 0; z-index: 1; background: var(--bg-primary); padding: 6px 0; }
+.chat-uo-nobody { margin: 24px 0; text-align: center; color: var(--text-muted); }
+.chat-uo-context-head { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; position: sticky; top: 0; z-index: 1; background: var(--bg-primary); padding: 6px 0; }
