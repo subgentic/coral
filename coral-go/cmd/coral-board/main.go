@@ -136,6 +136,8 @@ func main() {
 		cmdWorker()
 	case "ask":
 		cmdAsk()
+	case "auth":
+		cmdAuth()
 	case "workflow":
 		cmdWorkflow()
 	case "automation":

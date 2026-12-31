@@ -26,7 +26,7 @@ var boardAreas = []clihelp.Area{
 	{
 		Name: "questions", Summary: "Ask a teammate or the Operator a question and wait for the answer.",
 		What:     "A question is a post that stays open until each person it names answers. A question to the Operator lands in their Needs you. Do not block on it: keep doing work you can do.",
-		Commands: []string{"ask"},
+		Commands: []string{"ask", "auth"},
 		Examples: []string{
 			`coral-board post --ask "@Operator Ship v2 today?" --yes-no   # Approve / Deny buttons`,
 			`coral-board post --ask "@Reviewer is this ready?"           # a question to a teammate`,

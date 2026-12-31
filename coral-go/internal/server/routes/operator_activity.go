@@ -374,7 +374,7 @@ var activityActions = map[string]bool{
 	board.ActMarkUnread: true, board.ActFileTags: true, board.ActFileStar: true, board.ActFileUnstar: true, board.ActFileKeep: true, board.ActPreviewTrust: true, board.ActPreviewUntrust: true, board.ActFileRelease: true, board.ActFileDelete: true, board.ActFileShare: true, board.ActFileEdit: true, board.ActFileEditSend: true,
 	board.ActSavedAdd: true, board.ActSavedUpdate: true, board.ActSavedRemove: true, board.ActChatFlag: true, board.ActChatSend: true, board.ActRunSeen: true, board.ActAgentsRecord: true, board.ActKeepFullAccess: true,
 	board.ActGoalCreate: true, board.ActGoalEdit: true, board.ActGoalDriver: true, board.ActGoalMove: true, board.ActGoalRequestAdd: true, board.ActGoalRequestNo: true, board.ActInboxHide: true, board.ActAgentSleep: true, board.ActAgentWake: true, board.ActWorktreeKept: true, board.ActSettingChange: true, board.ActLinkKeyMake: true, board.ActLinkKeyRevoke: true, board.ActFileComment: true, board.ActFileReply: true, board.ActFileVersion: true, board.ActFileReview: true,
-	board.ActCollabAction: true, board.ActSkillApprove: true, board.ActSkillReject: true, board.ActSkillRemove: true, board.ActSkillImport: true, board.ActSkillScriptsAck: true, board.ActSkillSecretAck: true,
+	board.ActCollabAction: true, board.ActAuthApprove: true, board.ActAuthDeny: true, board.ActAuthConsume: true, board.ActSkillApprove: true, board.ActSkillReject: true, board.ActSkillRemove: true, board.ActSkillImport: true, board.ActSkillScriptsAck: true, board.ActSkillSecretAck: true,
 }
 
 // recordActivity adds the row of an Operator action that is not a write in the board database's own transaction (best effort: a crash between the action and its row can lose one row, and a row that cannot
@@ -431,7 +431,7 @@ func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.Oper
 	mades := map[string][]string{} // team -> ids of the rows whose maker the row kept (task #29947)
 	for _, r := range rows {
 		switch {
-		case r.Action == board.ActChatSend || r.Action == board.ActMessage || r.Action == board.ActTaskReply:
+		case isMadeAction(r.Action):
 			mades[r.Team] = append(mades[r.Team], strconv.FormatInt(r.ID, 10))
 		case r.ItemKind == "file" && r.Team != "":
 			d := r.Version
@@ -471,7 +471,7 @@ func (h *BoardHandler) fillActivityPeople(ctx context.Context, rows []board.Oper
 		asked[team] = h.bs.AskPeopleOf(ctx, team, ids)
 	}
 	for i, r := range rows {
-		if r.Action == board.ActChatSend || r.Action == board.ActMessage || r.Action == board.ActTaskReply {
+		if isMadeAction(r.Action) {
 			out[i].Person = made[r.Team][strconv.FormatInt(r.ID, 10)]
 			continue
 		}
@@ -514,4 +514,13 @@ func (h *BoardHandler) fillActivityPersonShown(ctx context.Context, out []activi
 		out[i].PersonKind, _ = m["person_kind"].(string)
 		out[i].PersonN, _ = m["person_n"].(int)
 	}
+}
+
+// isMadeAction is an action whose row keeps its maker in the who-did-it store (activityPersonActor).
+func isMadeAction(a string) bool {
+	switch a {
+	case board.ActChatSend, board.ActMessage, board.ActTaskReply, board.ActAuthApprove, board.ActAuthDeny:
+		return true
+	}
+	return false
 }

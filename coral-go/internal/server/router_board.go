@@ -321,6 +321,13 @@ func (s *Server) registerBoardMessageRoutes(r chi.Router, boardHandler *routes.B
 	r.Get("/api/needs-you", boardHandler.NeedsYou)                                                             // what waits for the Operator, in one read, for the Hub's phone push (#11596): the owner's alone
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/asks/{messageID}/close", boardHandler.CloseAsk) // close a question answered elsewhere (ask close, #11417)
 	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/asks/{messageID}/answer", boardHandler.AnswerOperatorAsk)
+	// Scoped, single-use authorization requests (task #30181, goal #533): the worker makes, reads and uses its own through its token; the person decides on the card. create, consume and withdraw are never forwarded through the tunnel.
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/auth-requests", boardHandler.CreateAuthRequest)
+	r.Get("/api/board/{project}/auth-requests", boardHandler.ListAuthRequests)
+	r.Get("/api/board/{project}/auth-requests/{id}", boardHandler.GetAuthRequest)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/auth-requests/{id}/decide", boardHandler.DecideAuthRequest)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/auth-requests/{id}/consume", boardHandler.ConsumeAuthRequest)
+	r.With(routes.RefuseSignInLink).Post("/api/board/{project}/auth-requests/{id}/withdraw", boardHandler.WithdrawAuthRequest)
 	r.Post("/api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim", boardHandler.ClaimAskButton)   // the Operator's click on a button an agent declared on a question: claims it once, answers with the stored action (#11643)
 	r.Post("/api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle", boardHandler.SettleAskButton) // the page ran an open or wake action: done closes the question, failed gives the button back
 	r.Get("/api/board/{project}/messages/all", boardHandler.ListAllMessages)

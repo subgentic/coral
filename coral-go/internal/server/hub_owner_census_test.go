@@ -24,17 +24,21 @@ import (
 
 // hubStampNotNeeded: Activity routes that are deliberately not stamped, with why.
 var hubStampNotNeeded = map[string]string{
-	"POST /api/board/{project}/automation/post":       "an automation run's own token reaches it, loopback only, from a shell step on this computer; it is never sent through the Hub (#21502)",
-	"POST /api/board/{project}/goal-images":           "a picture is bigger than the stamp's 64 KB body cap and would never be stamped; it stays local-only until a bounded design exists (Security, #13694)",
-	"POST /api/board/{project}/field-images":          "a picture is bigger than the stamp's 64 KB body cap and would never be stamped; it stays local-only until a bounded design exists (Security, #13694)",
-	"POST /api/field-images":                          "a picture is bigger than the stamp's 64 KB body cap and would never be stamped; it stays local-only until a bounded design exists (Security, #13694)",
-	"POST /api/quota/refresh":                         "the Operator's own re-read of the subscription limit numbers (#28569): operator-only and never through the Hub (TierNever), so no stamp could reach it; it changes no state and writes no Activity row",
-	"POST /api/system/update/check-hub":               "the Hub owner's update check: it changes the computer itself (its own owner route)",
-	"POST /api/system/update/relaunch":                "the Hub owner's relaunch: it changes the computer itself (its own owner route)",
-	"PUT /api/settings":                               "this computer's settings (the Dismiss of a banner is local to its dashboard)",
-	"POST /api/sessions/live/{sessionID}/sleep":       "a Sleep by the Hub owner is not stamped, so it writes no Activity row on the remote; the stamp list is Security's to widen (#13694 tiers, a count pin); the person at this computer's own click writes one (#16972)",
-	"POST /api/sessions/live/{sessionID}/wake":        "a Wake by the Hub owner is not stamped, so it writes no Activity row on the remote; the stamp list is Security's to widen (#13694 tiers, a count pin); the person at this computer's own click writes one (#16972)",
-	"POST /api/sessions/live/{name}/keep-full-access": "the Hub owner's set or clear is allowed (owner-refuse, Launch) but not stamped, so it writes no Activity row on the remote: the stamp list is Security's to widen (#13694 tiers, a count pin); the person at this computer's own click does write one (#14061)",
+	"POST /api/board/{project}/automation/post":             "an automation run's own token reaches it, loopback only, from a shell step on this computer; it is never sent through the Hub (#21502)",
+	"POST /api/board/{project}/auth-requests/{id}/decide":   "an authorization decision by the Hub owner or a server collaborator: the decision row records the verified provenance (hub_owner or hub_collaborator:<id>) from the connector's role headers, not from a stamp; whether it also needs an Activity stamp is Security's to decide (#30181)",
+	"POST /api/board/{project}/auth-requests":               "a worker's own token route on its own computer: never forwarded through the Hub, so there is nothing to stamp (#30181)",
+	"POST /api/board/{project}/auth-requests/{id}/consume":  "a worker's own token route on its own computer: never forwarded through the Hub, so there is nothing to stamp (#30181)",
+	"POST /api/board/{project}/auth-requests/{id}/withdraw": "a worker's own token route on its own computer: never forwarded through the Hub, so there is nothing to stamp (#30181)",
+	"POST /api/board/{project}/goal-images":                 "a picture is bigger than the stamp's 64 KB body cap and would never be stamped; it stays local-only until a bounded design exists (Security, #13694)",
+	"POST /api/board/{project}/field-images":                "a picture is bigger than the stamp's 64 KB body cap and would never be stamped; it stays local-only until a bounded design exists (Security, #13694)",
+	"POST /api/field-images":                                "a picture is bigger than the stamp's 64 KB body cap and would never be stamped; it stays local-only until a bounded design exists (Security, #13694)",
+	"POST /api/quota/refresh":                               "the Operator's own re-read of the subscription limit numbers (#28569): operator-only and never through the Hub (TierNever), so no stamp could reach it; it changes no state and writes no Activity row",
+	"POST /api/system/update/check-hub":                     "the Hub owner's update check: it changes the computer itself (its own owner route)",
+	"POST /api/system/update/relaunch":                      "the Hub owner's relaunch: it changes the computer itself (its own owner route)",
+	"PUT /api/settings":                                     "this computer's settings (the Dismiss of a banner is local to its dashboard)",
+	"POST /api/sessions/live/{sessionID}/sleep":             "a Sleep by the Hub owner is not stamped, so it writes no Activity row on the remote; the stamp list is Security's to widen (#13694 tiers, a count pin); the person at this computer's own click writes one (#16972)",
+	"POST /api/sessions/live/{sessionID}/wake":              "a Wake by the Hub owner is not stamped, so it writes no Activity row on the remote; the stamp list is Security's to widen (#13694 tiers, a count pin); the person at this computer's own click writes one (#16972)",
+	"POST /api/sessions/live/{name}/keep-full-access":       "the Hub owner's set or clear is allowed (owner-refuse, Launch) but not stamped, so it writes no Activity row on the remote: the stamp list is Security's to widen (#13694 tiers, a count pin); the person at this computer's own click does write one (#14061)",
 }
 
 // neverStamped is what a stamp must never be made for: it changes code or settings on the computer, or its body is bigger than a stamp covers. Every entry must still be a real route (the test fails a

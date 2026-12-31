@@ -13,6 +13,7 @@ import (
 
 // Everything a board has, with the table and key column it is in: DeleteProject must leave none of it for the deleted board and all of it for another.
 var boardOwnedRows = []struct{ table, col string }{
+	{"operator_auth_requests", "board_id"}, // #30181: a team's authorization requests go with it
 	{"agent_team_templates", "project"}, {"board_ask_task_snapshots", "project"}, {"board_goal_task_moves", "board_id"},
 	{"board_message_sessions", "project"}, {"chief_check_messages", "project"},
 	{"board_subscribers", "project"}, {"board_messages", "project"}, {"board_reminders", "project"}, {"board_join_notices", "project"}, {"board_groups", "project"},
@@ -67,7 +68,9 @@ func fillBoard(t *testing.T, s *Store, project string) (taskIDs []int64) {
 	_, err = s.PostChiefCheckMessage(ctx, project, hello.ID, fmt.Sprintf("%032d", hello.ID), "delivery", "@Dev scheduled check")
 	require.NoError(t, err)
 	require.NoError(t, s.NoteActor(ctx, project, ActorTaskVerdict, "1", "approve", "Operator")) // who made a record of this board (#25364)
-	require.NoError(t, noteStep(ctx, s.db, project, 1, StepCreated, "Operator", "", ""))        // a step of one of its tasks (#25366)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO operator_auth_requests (board_id, worker, action, destination, scope_digest, scope_json, state, ttl_s, valid_s, created_at, expires_at) VALUES (?, 'Dev', 'a', 'x', 'd', '{}', 'pending', 1, 1, 't', 't')`, project)
+	require.NoError(t, err)
+	require.NoError(t, noteStep(ctx, s.db, project, 1, StepCreated, "Operator", "", "")) // a step of one of its tasks (#25366)
 	require.NoError(t, s.RecordAsk(ctx, project, hello, []string{"Dev"}))
 	require.NoError(t, s.RecordReply(ctx, project, hello.ID, hello.ID))
 	require.NoError(t, s.CloseAsk(ctx, project, hello.ID, "Dev", "answered in chat"))                                                                                                                                                                                                     // a question closed by hand goes with its board (#11417)

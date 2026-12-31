@@ -36,6 +36,7 @@ GET /api/board-seats/foreign view owner-only
 GET /api/board/{project}/artifacts view owner-only
 GET /api/board/{project}/artifacts/{digest}/edit view owner-only
 GET /api/board/{project}/artifacts/{digest}/edit/send view owner-only
+GET /api/board/{project}/auth-requests interact owner-only
 GET /api/board/{project}/cross-team/settings view owner-only-hub
 GET /api/board/{project}/glossary view owner-only
 GET /api/board/{project}/glossary/{id} view owner-only
@@ -141,6 +142,7 @@ POST /api/board/{project}/asks/{messageID}/answer interact owner-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim interact owner-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle interact owner-only
 POST /api/board/{project}/asks/{messageID}/close interact owner-only
+POST /api/board/{project}/auth-requests/{id}/decide interact owner-only
 POST /api/board/{project}/cross-team/disable launch owner-only-hub
 POST /api/board/{project}/cross-team/enable launch owner-only-hub
 POST /api/board/{project}/cross-team/files/disable launch owner-only-hub

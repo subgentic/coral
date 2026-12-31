@@ -391,3 +391,55 @@ func TestAnEndedRequestSurvivesAReopenOfTheStoreAndATeamDeleteRemovesIt(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, AuthApproved, got.State)
 }
+
+func TestDecidingClosesTheQuestionWithoutWithdrawingAndAnyOtherCloseWithdraws(t *testing.T) {
+	s := testStore(t)
+	now := time.Now()
+	ctx := context.Background()
+	mk := func(worker string, msg int64) *AuthRequest {
+		r, err := s.CreateAuthRequest(ctx, AuthCreate{Board: "t", Worker: worker, WorkerSession: "s-" + worker, Action: "up", Destination: "x.com", Items: []AuthItem{{SHA256: h1}}}, now)
+		require.NoError(t, err)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO board_asks (message_id, project, asker, asked, created_at) VALUES (?, 't', ?, '["Operator"]', ?)`, msg, worker, timefmt.Format(now))
+		require.NoError(t, err)
+		require.NoError(t, s.SetAuthRequestMessage(ctx, "t", r.ID, msg))
+		return r
+	}
+	// decided: the ask is closed by the decision and the approval still stands and is consumable
+	a := mk("A", 11)
+	out, err := s.DecideAuthRequest(ctx, AuthDecide{Board: "t", ID: a.ID, Decision: "approve", Digest: a.ScopeDigest, Provenance: "dashboard_session"}, now)
+	require.NoError(t, err)
+	closed, err := s.AskIsClosed(ctx, "t", 11)
+	require.NoError(t, err)
+	assert.True(t, closed, "the question leaves Needs you")
+	assert.Equal(t, AuthApproved, out.State)
+	_, err = s.ConsumeAuthItem(ctx, AuthConsume{Board: "t", Caller: "A", CallerSession: "s-A", ID: a.ID, Action: "up", Destination: "x.com", ItemSHA: h1}, now)
+	require.NoError(t, err)
+
+	// the Operator's own Ignore (CloseAsk) of an approved request ends it
+	b := mk("B", 12)
+	b = authApprove2(t, s, b, now)
+	require.NoError(t, s.CloseAsk(ctx, "t", 12, "Operator", "ignored"))
+	got, _ := s.GetAuthRequest(ctx, "t", b.ID, now)
+	assert.Equal(t, AuthApproved, b.State)
+	assert.Equal(t, AuthWithdrawn, got.State)
+
+	// the bulk closing of a finished task's questions ends the pending ones too
+	c := mk("C", 13)
+	_, err = s.db.ExecContext(ctx, `INSERT INTO board_ask_closed (message_id, project, closed_by, note, closed_at) VALUES (13, 't', 'Coral', 'Its task finished', ?)`, timefmt.Format(now))
+	require.NoError(t, err)
+	_, err = s.CloseAsksOfFinishedTasks(ctx)
+	require.NoError(t, err)
+	got, _ = s.GetAuthRequest(ctx, "t", c.ID, now)
+	assert.Equal(t, AuthWithdrawn, got.State)
+
+	id, err := s.AuthRequestOfMessage(ctx, "t", 11)
+	require.NoError(t, err)
+	assert.Equal(t, a.ID, id)
+	id, err = s.AuthRequestOfMessage(ctx, "t", 999)
+	require.NoError(t, err)
+	assert.Zero(t, id, "an ordinary question is not a request")
+}
+
+func authApprove2(t *testing.T, s *Store, r *AuthRequest, now time.Time) *AuthRequest {
+	return authApprove(t, s, r, now)
+}

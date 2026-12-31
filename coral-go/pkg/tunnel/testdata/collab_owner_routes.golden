@@ -25,6 +25,7 @@ A owner-only GET /api/board-seats/foreign
 A owner-only GET /api/board/{project}/artifacts
 A owner-only GET /api/board/{project}/artifacts/{digest}/edit
 A owner-only GET /api/board/{project}/artifacts/{digest}/edit/send
+A owner-only GET /api/board/{project}/auth-requests
 A owner-only GET /api/board/{project}/glossary
 A owner-only GET /api/board/{project}/glossary/{id}
 A owner-only GET /api/board/{project}/goal-requests
@@ -106,6 +107,7 @@ A owner-only POST /api/board/{project}/asks/{messageID}/answer
 A owner-only POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim
 A owner-only POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle
 A owner-only POST /api/board/{project}/asks/{messageID}/close
+A owner-only POST /api/board/{project}/auth-requests/{id}/decide
 A owner-only POST /api/board/{project}/goal-images
 A owner-only POST /api/board/{project}/goals/{id}/done-state
 A owner-only POST /api/board/{project}/goals/{id}/driver

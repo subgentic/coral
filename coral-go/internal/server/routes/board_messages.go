@@ -196,6 +196,9 @@ func (h *BoardHandler) PostMessage(w http.ResponseWriter, r *http.Request) {
 			errBadRequest(w, "reply_to is not a message of this board")
 			return
 		}
+		if h.refuseScopedAsk(w, r, project, body.ReplyTo) { // the question of an authorization request is decided on its card (task #30181)
+			return
+		}
 	}
 	if derr == nil && body.Ask && !body.Again && !body.DryRun && guideAsk == "" && !cloud.Tunneled(r) && h.answerDuplicateOperatorAsk(w, r, project, body, asked) {
 		return

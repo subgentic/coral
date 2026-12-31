@@ -47,6 +47,8 @@ const (
 	AuthDestinationMax = 200
 
 	AuthDecisionKind = "auth" // operator_decisions.kind
+	// AuthCloser is who closes the ask of a request when it is decided, so the question leaves Needs you. That closing is not a withdrawal: the closed checks and the close hooks skip it.
+	AuthCloser       = "Coral authorization"
 	ActorAuthRequest = "auth_request"
 )
 
@@ -440,7 +442,7 @@ func (s *Store) DecideAuthRequest(ctx context.Context, in AuthDecide, now time.T
 	}
 	if r.MessageID > 0 {
 		var closed int
-		if err := tx.GetContext(ctx, &closed, `SELECT count(*) FROM board_ask_closed WHERE project = ? AND message_id = ?`, in.Board, r.MessageID); err != nil {
+		if err := tx.GetContext(ctx, &closed, `SELECT count(*) FROM board_ask_closed WHERE project = ? AND message_id = ? AND closed_by <> ?`, in.Board, r.MessageID, AuthCloser); err != nil {
 			return nil, err
 		}
 		if closed > 0 {
@@ -465,6 +467,11 @@ func (s *Store) DecideAuthRequest(ctx context.Context, in AuthDecide, now time.T
 	}
 	if n, _ := res.RowsAffected(); n != 1 {
 		return nil, ErrAuthNotPending
+	}
+	if r.MessageID > 0 { // the question leaves Needs you; the closing is ours and is not a withdrawal
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO board_ask_closed (message_id, project, closed_by, note, closed_at) VALUES (?, ?, ?, ?, ?)`, r.MessageID, in.Board, AuthCloser, "decided in the authorization card", d.At); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
@@ -568,7 +575,7 @@ func (s *Store) ConsumeAuthItem(ctx context.Context, in AuthConsume, now time.Ti
 	}
 	if r.MessageID > 0 {
 		var closed int
-		if err := tx.GetContext(ctx, &closed, `SELECT count(*) FROM board_ask_closed WHERE project = ? AND message_id = ?`, in.Board, r.MessageID); err != nil {
+		if err := tx.GetContext(ctx, &closed, `SELECT count(*) FROM board_ask_closed WHERE project = ? AND message_id = ? AND closed_by <> ?`, in.Board, r.MessageID, AuthCloser); err != nil {
 			return nil, err
 		}
 		if closed > 0 {
@@ -632,6 +639,21 @@ func (s *Store) closeAuth(ctx context.Context, state, why, where string, args ..
 // WithdrawAuthRequestsOfAsk ends the requests of a question that was closed or withdrawn.
 func (s *Store) WithdrawAuthRequestsOfAsk(ctx context.Context, board string, messageID int64) (int64, error) {
 	return s.closeAuth(ctx, AuthWithdrawn, "its question was closed", `board_id = ? AND message_id = ?`, board, messageID)
+}
+
+// withdrawAuthOfClosedAsks ends the requests whose question was closed by anyone but the decision itself (the bulk closing of finished tasks' questions).
+func (s *Store) withdrawAuthOfClosedAsks(ctx context.Context) {
+	_, _ = s.closeAuth(ctx, AuthWithdrawn, "its question was closed", `message_id > 0 AND EXISTS (SELECT 1 FROM board_ask_closed c WHERE c.project = operator_auth_requests.board_id AND c.message_id = operator_auth_requests.message_id AND c.closed_by <> ?)`, AuthCloser)
+}
+
+// AuthRequestOfMessage is the request an ask message carries, if it is one (0 for an ordinary question): the generic answer, button and reply paths refuse such a question.
+func (s *Store) AuthRequestOfMessage(ctx context.Context, board string, messageID int64) (int64, error) {
+	var id int64
+	err := s.db.GetContext(ctx, &id, `SELECT id FROM operator_auth_requests WHERE board_id = ? AND message_id = ?`, board, messageID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
 }
 
 // WithdrawAuthRequest is the worker taking its own request back.

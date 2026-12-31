@@ -39,6 +39,7 @@ type ownerPost struct {
 var ownerBoardPosts = map[string]ownerPost{
 	"POST /api/board/{}/asks/{}/answer":             {"TestOperatorCloudHubAnswerUsesExistingPersonalOwnerCheck", "typed answer sets Operator identity server-side and validates the existing personal owner check"},
 	"POST /api/board/{}/asks/{}/close":              {"TestTheOwnersIgnoreAndUndoWorkThroughTheRealGuard", "Ignore and Undo of a question: reads the actor's name to decide who may close; takes the verified Hub owner as the Operator itself (#13883)"},
+	"POST /api/board/{}/auth-requests/{}/decide":    {"", "an authorization decision: person-gated (buttonClickCaller, operatorDecisionCredentials, provenance), the decider is recorded from the verified session (owner or collaborator), never from a name (#30181)"},
 	"POST /api/board/{}/asks/{}/buttons/{}/claim":   {"", "a button's click: person-gated by humanInputCaller, no name read"},
 	"POST /api/board/{}/asks/{}/buttons/{}/settle":  {"", "the second half of a button's click: person-gated, no name read"},
 	"POST /api/board/{}/proposals/{}/approve":       {"", "the Operator's decision on a proposal: person-gated, no name read"},

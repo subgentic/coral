@@ -168,7 +168,7 @@ func (h *BoardHandler) recordWords(r *http.Request, action, kind, item, team, ti
 // computer, "hub" for one a Hub connector stamped (the person is then the Hub pair the context carries), and nothing for any other action, whose rows keep no person (task #29947).
 func activityPersonActor(m board.ActivityMeta, action string) string {
 	switch action {
-	case board.ActChatSend, board.ActMessage, board.ActTaskReply:
+	case board.ActChatSend, board.ActMessage, board.ActTaskReply, board.ActAuthApprove, board.ActAuthDeny:
 		if m.Source == "hub" {
 			return "hub"
 		}

@@ -72,6 +72,8 @@ func checkKnownFlags(args []string) error {
 		spec = clihelp.FlagSpec{Bools: []string{"--json", "--check", "--wait"}, Values: []string{"--type", "--commit", "--ref", "--reason", "--batch", "--template", "--name", "--set", "-f", "--file", "--amount", "--unit", "--what", "--timeout"}, Positional: 3}
 	case "heavy":
 		spec = clihelp.FlagSpec{Values: []string{"--pool", "--timeout", "--min-mem"}, Positional: -1} // everything after -- is the command
+	case "auth":
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--action", "--destination", "--summary", "--ttl", "--valid", "--file", "--digest", "--consume-id", "--board"}, Positional: 3}
 	case "ask":
 		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--note", "--board"}, Positional: 4}
 	case "playbook":

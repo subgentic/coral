@@ -127,6 +127,8 @@ GET /api/board/{project} view
 GET /api/board/{project}/artifacts view
 GET /api/board/{project}/artifacts/{digest}/edit view
 GET /api/board/{project}/artifacts/{digest}/edit/send view
+GET /api/board/{project}/auth-requests interact
+GET /api/board/{project}/auth-requests/{id} never
 GET /api/board/{project}/automation-jobs never
 GET /api/board/{project}/automation-jobs/{id} never
 GET /api/board/{project}/automation-jobs/{id}/runs never
@@ -482,6 +484,10 @@ POST /api/board/{project}/asks/{messageID}/answer interact
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim interact
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle interact
 POST /api/board/{project}/asks/{messageID}/close interact
+POST /api/board/{project}/auth-requests never
+POST /api/board/{project}/auth-requests/{id}/consume never
+POST /api/board/{project}/auth-requests/{id}/decide interact
+POST /api/board/{project}/auth-requests/{id}/withdraw never
 POST /api/board/{project}/automation-jobs never
 POST /api/board/{project}/automation-jobs/{id}/run never
 POST /api/board/{project}/automation-jobs/{id}/toggle never

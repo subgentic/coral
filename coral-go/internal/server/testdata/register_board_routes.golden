@@ -32,6 +32,8 @@ GET /api/board/{project} | (*BoardHandler).GetBoardInfo-fm
 GET /api/board/{project}/artifacts | (*BoardHandler).ListTeamArtifacts-fm
 GET /api/board/{project}/artifacts/{digest}/edit | (*BoardHandler).GetArtifactEdit-fm
 GET /api/board/{project}/artifacts/{digest}/edit/send | (*SessionsHandler).getEditSend-fm
+GET /api/board/{project}/auth-requests | (*BoardHandler).ListAuthRequests-fm
+GET /api/board/{project}/auth-requests/{id} | (*BoardHandler).GetAuthRequest-fm
 GET /api/board/{project}/automation-jobs | (*BoardHandler).GrantedJobs-fm
 GET /api/board/{project}/automation-jobs/{id} | (*BoardHandler).GrantedJob-fm
 GET /api/board/{project}/automation-jobs/{id}/runs | (*BoardHandler).GrantedJobRuns-fm
@@ -126,6 +128,10 @@ POST /api/board/{project}/asks/{messageID}/answer | (*BoardHandler).AnswerOperat
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim | (*BoardHandler).ClaimAskButton-fm
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle | (*BoardHandler).SettleAskButton-fm
 POST /api/board/{project}/asks/{messageID}/close | (*BoardHandler).CloseAsk-fm
+POST /api/board/{project}/auth-requests | (*BoardHandler).CreateAuthRequest-fm
+POST /api/board/{project}/auth-requests/{id}/consume | (*BoardHandler).ConsumeAuthRequest-fm
+POST /api/board/{project}/auth-requests/{id}/decide | (*BoardHandler).DecideAuthRequest-fm
+POST /api/board/{project}/auth-requests/{id}/withdraw | (*BoardHandler).WithdrawAuthRequest-fm
 POST /api/board/{project}/automation-jobs | (*BoardHandler).CreateGrantedJob-fm
 POST /api/board/{project}/automation-jobs/{id}/run | (*BoardHandler).RunGrantedJob-fm
 POST /api/board/{project}/automation-jobs/{id}/toggle | (*BoardHandler).ToggleGrantedJob-fm

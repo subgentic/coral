@@ -74,6 +74,8 @@ GET /api/board/{project} | board-claims
 GET /api/board/{project}/artifacts | board-claims +token-session
 GET /api/board/{project}/artifacts/{digest}/edit | board-claims | operator-only
 GET /api/board/{project}/artifacts/{digest}/edit/send | board-claims +token-session | operator-only
+GET /api/board/{project}/auth-requests | board-claims | operator-only
+GET /api/board/{project}/auth-requests/{id} | board-claims
 GET /api/board/{project}/automation-jobs | board-claims +token-session
 GET /api/board/{project}/automation-jobs/{id} | board-claims +token-session
 GET /api/board/{project}/automation-jobs/{id}/runs | board-claims +token-session
@@ -269,6 +271,10 @@ POST /api/board/{project}/asks/{messageID}/answer | board-claims +token-session 
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim | board-claims +token-session | operator-only
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle | board-claims | operator-only
 POST /api/board/{project}/asks/{messageID}/close | board-claims
+POST /api/board/{project}/auth-requests | board-claims +token-session
+POST /api/board/{project}/auth-requests/{id}/consume | board-claims +token-session
+POST /api/board/{project}/auth-requests/{id}/decide | board-claims +token-session | operator-only
+POST /api/board/{project}/auth-requests/{id}/withdraw | board-claims +token-session
 POST /api/board/{project}/automation-jobs | board-claims +token-session
 POST /api/board/{project}/automation-jobs/{id}/run | board-claims +token-session
 POST /api/board/{project}/automation-jobs/{id}/toggle | board-claims +token-session
