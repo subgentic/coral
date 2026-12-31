@@ -142,10 +142,12 @@
     .preview-main > .ac-panel .ac-lock { order: 2; min-width: 44px; min-height: 44px; }
     .preview-main > .ac-panel > .ac-composer { position: sticky; bottom: calc(-1 * var(--space-md)); background: var(--bg-secondary); padding: 6px 0 calc(var(--space-md)); margin-bottom: calc(-1 * var(--space-md)); z-index: 1; }
     .preview-main > .ac-panel > .ac-whole { position: sticky; bottom: calc(-1 * var(--space-md)); background: var(--bg-secondary); z-index: 1; flex: none; } /* the button to comment on the whole document stays at the sheet's foot, reachable with no scroll (#20660) */
+    .preview-main > .ac-panel.ac-replying > :is(.ac-composer[data-idle-whole], .ac-whole) { display: none; }
 }
 @media (min-width: 768px) and (max-height: 600px) { /* a short laptop window (150% zoom on 1280 x 800 is 853 x 533, walk 60, #17300): the comment box and its buttons stay at the panel's foot, the two help lines under it give their room (the keyboard-up rule above) */
     .ac-panel > .ac-composer { position: sticky; bottom: calc(-1 * var(--space-md)); background: var(--bg-secondary); padding: 6px 0 calc(var(--space-md)); margin-bottom: calc(-1 * var(--space-md)); z-index: 1; gap: 4px; }
     .ac-panel > .ac-composer :is(.ac-sendhint, .ac-images-hint) { display: none; }
+    .ac-panel.ac-replying > .ac-composer[data-idle-whole] { display: none; }
 }
 /* The toolbar toggle remains available beside the document and above its sheet. */
 .preview-toolbar .ac-toggle:not([hidden]) { display: inline-flex; align-items: center; min-height: 28px; margin-left: auto; flex: 0 0 auto; }
@@ -364,9 +366,11 @@
     .ac-panel .ac-filters .ac-showresolved { flex: 1 1 auto; white-space: normal; }
     .ac-filters .ac-sort { flex: none; }
     .ac-filters .ac-author-filter { order: 3; flex: 1 1 8rem; min-height: var(--control-touch-height, 44px); }
-    /* While replying inside a thread on a phone sheet, fold filter rows out of the sticky header and give the sheet room so the reply box and buttons stay unobstructed (#30312). */
+    /* While replying inside a thread on a phone sheet, fold filter rows out of the sticky header, hide the idle bottom composer, and give the sheet room so the reply box and buttons stay unobstructed (#30312, #30500). */
     .ac-panel.ac-replying { max-height: min(calc(100% - var(--ac-foot, 0px)), max(75%, 24rem)); scroll-padding-top: 5rem; }
     .ac-panel.ac-replying :is(.ac-filters, .ac-showearlier, .ac-latest-jump) { display: none; }
+    .ac-panel.ac-replying > :is(.ac-composer[data-idle-whole], .ac-whole) { display: none; }
+    body.keyboard-open .ac-panel.ac-replying .ac-composer :is(.ac-sendhint, .ac-images-hint) { display: none; }
 }
 .ac-sort { display: flex; order: 1; max-width: 100%; border: 1px solid var(--border); padding: 2px; border-radius: var(--radius-lg); background: var(--bg-primary); }
 .ac-sort .btn { min-width: 0; padding: 4px 7px; border: 0; font-size: var(--fs-sm); color: var(--text-secondary); background: transparent; }
