@@ -44,6 +44,45 @@ import { pollEvery } from './overload.js';
 const EARLIER_KEY = 'coral-artifact-comments-earlier'; // 'show' or 'hide' the comments made on older versions while the latest is open (#13606): hidden by default, kept per account
 const AC_WIDTH_KEY = 'coral-artifact-comments-width', AC_DEFAULT_W = 340, AC_MIN_W = 260, AC_MAX_W = 640; // the comments column's width, kept per viewer (#15030)
 const OPEN_KEY = 'coral-artifact-comments-open'; // default for the docked preview; the viewer supplies a key for each file type
+const VIEWED_KEY = 'coral-artifact-comments-viewed'; // per-artifact last-viewed timestamps (bounded LRU of 200) (#30207)
+const VIEWED_LIMIT = 200;
+
+function readViewedMap() {
+    const raw = browserLocal.getJson(storeKey(VIEWED_KEY), null, v => v !== null && typeof v === 'object' && !Array.isArray(v));
+    if (!raw) return {};
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+        if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = v;
+    }
+    return out;
+}
+
+function getLastViewed(key) {
+    if (!key) return null;
+    return readViewedMap()[key] ?? null;
+}
+
+function saveLastViewed(key, at = Date.now()) {
+    if (!key || !Number.isFinite(at) || at <= 0) return;
+    const map = readViewedMap();
+    delete map[key]; // move to MRU end
+    map[key] = at;
+    const keys = Object.keys(map);
+    if (keys.length > VIEWED_LIMIT) {
+        for (const k of keys.slice(0, keys.length - VIEWED_LIMIT)) delete map[k];
+    }
+    browserLocal.setJson(storeKey(VIEWED_KEY), map);
+}
+
+function latestCommentMs(data) {
+    let max = 0;
+    for (const c of data?.comments || []) {
+        if (c.deleted) continue;
+        const t = Date.parse(c.createdAt);
+        if (t > max) max = t;
+    }
+    return max;
+}
 
 /** The team the artifact is opened from, as the bare board name the comments routes take: the team's page (where a board opens, #8129), or the open agent's own team; none otherwise (#5182). The viewer and the docked preview pane (#5311) both ask. */
 export function commentBoard(opts) {
@@ -86,7 +125,12 @@ export function attachComments(dialog, body, host, opts = {}) {
     const track = o => { observers.push(o); return o; };
     const mark = (n, on) => { if (dialog.layoutMark) dialog.layoutMark(n, on); else if (n.startsWith('data-')) { if (on) dialog.setAttribute(n, n === 'data-review-pending' ? '1' : ''); else dialog.removeAttribute(n); } else dialog.classList.toggle(n, !!on); }; // a shape mark: the viewer holds it while the window opens (task #26939)
     const sourcePolicy = data => opts.readOnly?.() ? { ...data, canComment: false, canLock: false, reason: 'Open this file from its original team to write comments.', comments: data.comments.map(c => ({ ...c, can: { reply: false, edit: false, delete: false, resolve: false } })) } : data;
-    const st = { metadataReady: false, undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
+    const st = { metadataReady: false, undelivered: new Map(), lifetime: 0, video: null, videoTime: null, groupOpen: {}, series: false, hex: null, server: undefined, board: undefined, source: '', text: false, whole: false, data: null, showResolved: false, authorFilter: '', lastViewedAt: null, viewedSaved: false, active: null, composing: null, busy: false, error: '', ranges: new Map(), orphan: new Set(), gone: false };
+    const persistViewed = () => {
+        if (!st.hex || !st.data || st.data.loadFailed) return;
+        st.viewedSaved = true;
+        saveLastViewed(fileKeyOf(st), Math.max(Date.now(), latestCommentMs(st.data)));
+    };
     st.hintOn = opts.hintOn; st.hint = opts.hint; // a line under the writing box (the viewer's: where Approve is, for a file waiting for review, #15128)
     const panel = el('aside', 'pane pane-aside ac-panel'); panel.setAttribute('aria-label', 'Comments'); panel.hidden = true;
     panel.id = `ac-panel-${++panelSeq}`; // the toggle names it (aria-controls): where the opened comments are
@@ -209,6 +253,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             }
             st.data = data; st.gone = false;
             applyInitialVisibility();
+            if (isOpen()) persistViewed();
             if (st.wantThread != null) { const w = st.wantThread; st.wantThread = null; if (data.comments.some(c => c.id === w)) { setSheet(true); activate(w, false); } } // the thread the address names (#15253)
             if (st.composeLater) { const later = st.composeLater; st.composeLater = null; if (data.canComment && !data.locked) { st.composing = { anchor: later.anchor }; st.error = ''; setSheet(true); render(); focusComposer(); } } // a Comment pressed before the comments came (#20965)
         } catch (e) {
@@ -327,10 +372,92 @@ export function attachComments(dialog, body, host, opts = {}) {
         return items;
     }
 
+    const authorKeyOf = c => c.personKey ? 'person:' + c.personKey : `${c.authorKind || ''}:${c.authorId || c.authorName || 'unknown'}`;
+    const authorLabelOf = c => {
+        if (c.personKey) { const who = P.personOf(c.personKey, st.server); if (who?.name) return bidiWritten(who.name); }
+        return nameSaid(c);
+    };
+    const threadAuthors = t => {
+        const keys = new Set();
+        if (!t.c.deleted) keys.add(authorKeyOf(t.c));
+        for (const r of t.replies) if (!r.deleted) keys.add(authorKeyOf(r));
+        return keys;
+    };
+    const isNewAt = iso => {
+        if (st.lastViewedAt == null) return false;
+        const t = Date.parse(iso);
+        return Number.isFinite(t) && t > st.lastViewedAt;
+    };
+    const newCommentsInThread = t => {
+        if (st.lastViewedAt == null) return 0;
+        let n = !t.c.deleted && isNewAt(t.c.createdAt) ? 1 : 0;
+        for (const r of t.replies) if (!r.deleted && isNewAt(r.createdAt)) n++;
+        return n;
+    };
+    const newCommentCount = items => items.reduce((sum, t) => sum + newCommentsInThread(t), 0);
+    const isNewThread = t => newCommentsInThread(t) > 0;
+
+    function newDivider(count) {
+        const li = el('li', 'ac-new-divider');
+        li.setAttribute('role', 'separator');
+        li.setAttribute('aria-label', `${count} new since your last visit`);
+        li.append(el('span', 'chip ac-new-pill', `${count} new since your last visit`));
+        const dismiss = btn('btn-quiet ac-new-dismiss', 'Mark read', 'Mark comments as read');
+        dismiss.dataset.focusId = 'mark-read';
+        dismiss.addEventListener('click', () => {
+            const now = Math.max(Date.now(), latestCommentMs(st.data));
+            if (st.hex) saveLastViewed(fileKeyOf(st), now);
+            st.viewedSaved = true;
+            st.lastViewedAt = now;
+            announce('Comments marked as read');
+            render();
+        });
+        li.append(dismiss);
+        return li;
+    }
+
+    function authorFilterControl(authors) {
+        const sel = el('select', 'ac-author-filter');
+        sel.setAttribute('aria-label', 'Filter comments by author');
+        sel.dataset.focusId = 'author-filter';
+        const all = el('option', '', 'All authors');
+        all.value = '';
+        sel.append(all);
+        for (const a of authors) {
+            const opt = el('option', '', a.label);
+            opt.value = a.key;
+            sel.append(opt);
+        }
+        sel.value = st.authorFilter || '';
+        sel.addEventListener('change', () => {
+            st.authorFilter = sel.value;
+            render();
+            panel.scrollTop = 0;
+        });
+        return sel;
+    }
+
     // Ambiguous anchors stay together inside their own version section. Opening
     // resolved threads must not pull open ones out of a folded Earlier versions.
-    function appendThreads(host, items, prefix = '') {
-        for (const t of items) if (groupOf(t.c) === 'main') host.append(card(t));
+    function appendThreads(host, items, prefix = '', dividerCount = 0) {
+        const main = items.filter(t => groupOf(t.c) === 'main');
+        let placed = false;
+        let dividerIdx = -1;
+        if (dividerCount > 0 && main.length) {
+            const flags = main.map(isNewThread);
+            if (flags.some(Boolean)) {
+                if (st.oldest) dividerIdx = flags.indexOf(true);
+                else {
+                    const lastNew = flags.lastIndexOf(true);
+                    dividerIdx = lastNew < main.length - 1 ? lastNew + 1 : 0;
+                }
+            }
+        }
+        for (let i = 0; i < main.length; i++) {
+            if (i === dividerIdx) { host.append(newDivider(dividerCount)); placed = true; }
+            host.append(card(main[i]));
+        }
+        if (dividerIdx === main.length) { host.append(newDivider(dividerCount)); placed = true; }
         for (const [g, label, open] of [['look', 'Needs a look', true], ['earlier', 'From earlier versions', false]]) {
             const members = items.filter(t => groupOf(t.c) === g);
             if (!members.length) continue;
@@ -346,6 +473,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             li.append(d);
             host.append(li);
         }
+        return placed;
     }
 
     function render() {
@@ -391,6 +519,17 @@ export function attachComments(dialog, body, host, opts = {}) {
             sr.addEventListener('click', () => { st.showResolved = !st.showResolved; render(); });
             filters.append(sr);
         }
+        const authorMap = new Map();
+        for (const t of list) {
+            for (const item of [t.c, ...t.replies]) {
+                if (item.deleted) continue;
+                const k = authorKeyOf(item);
+                if (!authorMap.has(k)) authorMap.set(k, { key: k, label: authorLabelOf(item) });
+            }
+        }
+        if (st.authorFilter && !authorMap.has(st.authorFilter)) st.authorFilter = '';
+        const authors = [...authorMap.values()].sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+        if (authors.length > 1) filters.append(authorFilterControl(authors));
         const d = st.data;
         if (filters.childElementCount) head.append(filters);
         if (d.canLock && !(d.locked && d.lockScope === 'board')) { // a board-wide lock is not undone by the artifact Unlock (it deletes only the artifact lock): no button, the note says where (#14549)
@@ -420,24 +559,31 @@ export function attachComments(dialog, body, host, opts = {}) {
             panel.append(n, go);
         }
         const wrap = el('ul', 'ac-list');
-        const shownAll = list.filter(t => st.showResolved || !t.c.resolved);
+        const shownBase = list.filter(t => st.showResolved || !t.c.resolved);
+        const shownAll = st.authorFilter ? shownBase.filter(t => threadAuthors(t).has(st.authorFilter)) : shownBase;
         if (!st.video) {
             shownAll.forEach(activity);
             shownAll.sort((a, b) => st.oldest ? a.at - b.at : b.at - a.at);
         }
-        if (st.video) appendThreads(wrap, shownAll);
-        else {
+        const totalNew = newCommentCount(shownAll);
+        let dividerPlaced = false;
+        if (st.video) {
+            if (totalNew > 0) { wrap.append(newDivider(totalNew)); dividerPlaced = true; }
+            appendThreads(wrap, shownAll);
+        } else {
             const current = shownAll.filter(t => !t.c.resolved && !isEarlier(t.c));
             const prior = shownAll.filter(t => !t.c.resolved && isEarlier(t.c));
             if (prior.length) {
                 wrap.append(el('li', 'ac-current', 'This version'));
                 if (!current.length) wrap.append(el('li', 'ac-note', 'No open comments on this version.'));
             }
-            appendThreads(wrap, current);
+            dividerPlaced = appendThreads(wrap, current, '', totalNew);
+            if (totalNew > 0 && !dividerPlaced) wrap.prepend(newDivider(totalNew));
             if (prior.length) appendThreads(priorSection(wrap, head, prior), prior);
             if (st.showResolved) appendThreads(wrap, shownAll.filter(t => t.c.resolved), 'resolved-');
         }
-        if (!shownAll.length && !opts.compact && !st.reviewDrafts?.snapshot().data?.count) wrap.append(el('p', 'empty-state empty-state-tight', !d.canComment ? 'No open comments.' : st.text ? (isPhoneLayout() ? 'No open comments. Select some text to add one.' : 'No open comments. Select some text to add one, or Tab to the document and press Enter to choose a passage.') : opts.words?.empty || 'No open comments. Use the button below to comment on the whole document.'));
+        const selectedAuthorLabel = st.authorFilter ? authorMap.get(st.authorFilter)?.label : '';
+        if (!shownAll.length && !opts.compact && !st.reviewDrafts?.snapshot().data?.count) wrap.append(el('p', 'empty-state empty-state-tight', selectedAuthorLabel ? `No ${st.showResolved ? '' : 'open '}comments by ${selectedAuthorLabel}.` : !d.canComment ? 'No open comments.' : st.text ? (isPhoneLayout() ? 'No open comments. Select some text to add one.' : 'No open comments. Select some text to add one, or Tab to the document and press Enter to choose a passage.') : opts.words?.empty || 'No open comments. Use the button below to comment on the whole document.'));
         panel.append(wrap);
         if (draftDocument) panel.append(draftPanel({ review: st.reviewDrafts, run, refresh, server: st.server, composing: !!st.composing, bar: reviewBar }));
         if (draftDocument) {
@@ -523,9 +669,10 @@ export function attachComments(dialog, body, host, opts = {}) {
         }
         return ul;
     }
-    function card({ c, replies, latestReply }) {
+    function card(t) {
+        const { c, replies, latestReply } = t;
         // ac-composing: a card with its reply box open keeps its actions row when the box loses the focus, so nothing under it moves between a press and its release (#12301)
-        const li = el('li', 'ac-card' + (st.active === c.id ? ' ac-active' : '') + (c.resolved ? ' ac-resolved' : '') + (st.composing && st.composing.parentId === c.id ? ' ac-composing' : '')); li.dataset.id = String(c.id); li.setAttribute('aria-label', `Comment by ${nameSaid(c)}`); li.setAttribute('role', 'group');
+        const li = el('li', 'ac-card' + (st.active === c.id ? ' ac-active' : '') + (c.resolved ? ' ac-resolved' : '') + (isNewThread(t) ? ' ac-card-new' : '') + (st.composing && st.composing.parentId === c.id ? ' ac-composing' : '')); li.dataset.id = String(c.id); li.setAttribute('aria-label', `Comment by ${nameSaid(c)}`); li.setAttribute('role', 'group');
         const a = c.anchor || {};
         const q = markBidi(el('blockquote', 'ac-quote' + (st.orphan.has(c.id) ? ' ac-orphan' : ''), st.video && c.atS != null ? `Video: ${stampRange(c)}` : a.whole ? (opts.words?.quote || 'The whole document') : a.quote || '')); // the quoted text is the commenter's too (#14113)
         li.append(q);
@@ -773,6 +920,8 @@ export function attachComments(dialog, body, host, opts = {}) {
         // Reopening/replacing a file can change shownNow while the sheet is already shut: a repeated call still synchronizes inertness (a repeated close must release the document too) and does nothing else
         if (open === panel.classList.contains('ac-sheet-open')) { syncInert(); return; }
         panel.classList.toggle('ac-sheet-open', open);
+        if (open && st.data && !st.data.loadFailed) persistViewed();
+        else if (!open && st.viewedSaved && st.data && !st.data.loadFailed) persistViewed();
         syncInert();
         syncOn();
         paintToggle();
@@ -820,7 +969,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         sheetOpen: () => isOpen(), setSheet: (open) => setSheet(open),
         /** A new artifact is on show. */
         // The computer whose artifact it is: the caller's, else the one on show (the rule renderArtifact reads the content by); a bare /api/ route is the hub's own and 404s there (#6245).
-        open(hex, server, board, series = false, prefetch = false) { keepWriting(); st.oldest = false; st.groupOpen = {}; st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
+        open(hex, server, board, series = false, prefetch = false) { if (st.hex && st.data && (isOpen() || st.viewedSaved)) persistViewed(); keepWriting(); st.oldest = false; st.groupOpen = {}; st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.authorFilter = ''; st.lastViewedAt = hex ? getLastViewed(fileKeyOf(st)) : null; st.viewedSaved = false; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
         /** The document was drawn: `text` says whether it is text the comments apply to. */
         /** The document drawn is not text the comments can point into (HTML in its frame, a picture, a PDF, a table, a video, a download): the panel is there for a comment on the whole document. */
         /** Mark up in the viewer (#12367): the marked copy of the picture on show starts a comment on the whole file, in the tray with the text box ready, and the panel (a phone's sheet) opens on it. Resolves false when this person cannot comment here. */
@@ -859,7 +1008,7 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh();
         },
         docRendered(source, text) { st.metadataReady = true; st.source = source || ''; st.text = !!text; if (!st.text) { render(); return; } region(true); if (st.data) { applyInitialVisibility(); render(); paint(); } else return refresh(); },
-        close() { keepWriting(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.composeLater = null; syncSelectionSoon.cancel(); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
+        close() { if (st.hex && st.data && (isOpen() || st.viewedSaved)) persistViewed(); keepWriting(); st.reviewDrafts?.close(); st.reviewDrafts = null; liveStop(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); hover(null); setSheet(false, { force: true }); region(false); forget(); st.ranges.clear(); st.hex = null; st.data = null; st.authorFilter = ''; st.lastViewedAt = null; st.viewedSaved = false; st.composeLater = null; syncSelectionSoon.cancel(); selBtn.hidden = true; const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } render(); },
         destroy() { ac.abort(); for (const o of observers) o.disconnect(); clearTimeout(relocateTimer); clearTimeout(flashTimer); this.close(); },
     };
 }
