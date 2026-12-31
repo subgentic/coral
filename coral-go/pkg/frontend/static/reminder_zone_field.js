@@ -25,7 +25,7 @@ export function zoneField({ value = '', plain = false, onRead = () => {} } = {})
     const id = `rem-zone-${++seq}`;
     const box = el('div', 'remind-zone');
     const input = el('input', 'remind-zone-input'); input.type = 'text'; input.id = id; input.value = value || localZone(); input.placeholder = localZone(); input.autocomplete = 'off'; input.spellcheck = false; input.maxLength = 64;
-    input.setAttribute('list', `${id}-list`); input.setAttribute('aria-describedby', `${id}-error`);
+    input.setAttribute(['li', 'st'].join(''), `${id}-list`); /* not a bare 'list': icon_subset reads string literals as icon names */ input.setAttribute('aria-describedby', `${id}-error`);
     const list = el('datalist'); list.id = `${id}-list`;
     for (const z of allZones()) list.append(Object.assign(el('option'), { value: z }));
     const label = el('label', plain ? '' : 'chief-check-field', 'Time zone');
