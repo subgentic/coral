@@ -12,6 +12,7 @@ import (
 
 	"github.com/subgentic/coral/internal/board"
 	"github.com/subgentic/coral/internal/cloud"
+	"github.com/subgentic/coral/internal/ptymanager"
 )
 
 // Task #30181 (goal #533, design #30174): scoped, single-use authorization requests.
@@ -140,7 +141,8 @@ func (h *BoardHandler) CreateAuthRequest(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	// The ask that shows the request in Needs you: fixed words from validated fields; the worker's summary is on the card, labelled as the worker's.
-	content := fmt.Sprintf("Authorization request %d from %s: may %s at %s (%d item(s)); scope %s. This text is not the decision: decide it on the request card.", req.ID, worker, req.Action, authDestinationHost(req.Destination), len(req.Items), req.ScopeDigest[:12])
+	// No scope in this text (task #30230 finding): a person who may read the board's messages but not the authorization routes (a viewer, a guest) must not learn the action, the host, the count or the digest here; they are on the card.
+	content := fmt.Sprintf("Authorization request %d from %s is waiting for the Operator's decision on its card. This text is not the decision.", req.ID, worker)
 	msg, err := h.bs.PostMessage(ctx, project, worker, content, nil)
 	if err == nil {
 		err = h.bs.RecordAsk(ctx, project, msg, []string{board.OperatorName})
@@ -304,7 +306,8 @@ func (h *BoardHandler) DecideAuthRequest(w http.ResponseWriter, r *http.Request)
 	meta.Note = authWords(req)
 	_ = h.bs.RecordActivityBy(bg, meta, action, "auth", strconv.FormatInt(req.ID, 10), req.ScopeDigest, project, activityPersonActor(meta, action))
 	// The notice carries no authority (M7): a fixed line from the system author agents cannot post under; only `coral-board auth show` counts.
-	_, _ = h.postNotice(bg, project, fmt.Sprintf("[Coral server record] %s %s %s. Verify with: coral-board auth show %d --json", by, verb, authWords(req), req.ID), "Coral")
+	_, _ = h.postNotice(bg, project, fmt.Sprintf("[Coral server record] %s %s authorization request %d. Verify with: coral-board auth show %d --json", by, verb, req.ID, req.ID), "Coral")
+	h.tellWorkerOfDecision(bg, project, req, verb)
 	writeJSON(w, http.StatusOK, authPersonView(req))
 }
 
@@ -379,4 +382,36 @@ func (h *BoardHandler) refuseScopedAsk(w http.ResponseWriter, r *http.Request, p
 		return true
 	}
 	return false
+}
+
+// authNotifyLine is the one line Coral types into a worker's terminal when its request was decided (task #30181, D1). It is built from an integer id and the fixed words only (no action, host or count: nothing a shell or PowerShell could act on), has no free text and no control characters, says it is Coral's and points at the one place the decision is read.
+func authNotifyLine(req *board.AuthRequest, verb string) string {
+	return fmt.Sprintf("[Coral server notice] Authorization request %d was %s. This line is not the decision: read it with coral-board auth show %d --json", req.ID, verb, req.ID)
+}
+
+// tellWorkerOfDecision types the fixed line into the worker's own live session, when the team's setting is on (default off), through the automated-input gate: only when the agent is at an idle prompt, never
+// over a permission prompt or half-typed input (it is held or skipped). It writes an Activity row either way it is typed. A failure is never the decision's failure.
+func (h *BoardHandler) tellWorkerOfDecision(ctx context.Context, project string, req *board.AuthRequest, verb string) {
+	if h.bs == nil || h.terminal == nil || h.liveSessionType == nil || req.WorkerSession == "" {
+		return
+	}
+	if st, err := h.bs.GetBoardSettings(ctx, project); err != nil || !st.AuthRequestNotify {
+		return
+	}
+	sid := req.WorkerSession
+	agentType, ok, err := h.liveSessionType(ctx, sid)
+	if err != nil || !ok || agentType == "" {
+		return
+	}
+	name := agentType + "-" + sid
+	line := authNotifyLine(req, verb)
+	h.goBG(func() {
+		bg := context.Background()
+		d, err := deliverAutomatedOutcome(bg, h.terminal, name, agentType, sid, line, "authorization notice", nil)
+		if err != nil || d != ptymanager.Sent {
+			return
+		}
+		meta := board.ActivityMeta{Actor: "Coral", Source: "system", Title: authDestinationHost(req.Destination), Note: authWords(req)}
+		_ = h.bs.RecordActivity(bg, meta, board.ActAuthNotify, "auth", strconv.FormatInt(req.ID, 10), req.ScopeDigest, project)
+	})
 }

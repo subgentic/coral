@@ -101,7 +101,7 @@ func parseBoardSettingValue(key, value string) (any, error) {
 			return nil, fmt.Errorf("max_open_goals must be a whole number from 0 to %d", board.MaxOpenGoalsCeiling)
 		}
 		return n, nil
-	case "require_goal", "goal_requests", "goals_need_approval", "tasks_need_approval", "roles_only", "cross_team_messaging", "cross_team_artifacts":
+	case "require_goal", "goal_requests", "goals_need_approval", "tasks_need_approval", "roles_only", "cross_team_messaging", "cross_team_artifacts", "auth_request_notify":
 		switch strings.ToLower(strings.TrimSpace(value)) {
 		case "true", "on", "1", "yes":
 			return true, nil

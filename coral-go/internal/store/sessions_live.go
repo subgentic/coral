@@ -160,8 +160,9 @@ func (s *SessionStore) RegisterLiveSession(ctx context.Context, ls *LiveSession)
 }
 
 // UnregisterLiveSession marks a live session as inactive (preserves the record for history).
-func (s *SessionStore) UnregisterLiveSession(ctx context.Context, sessionID string) error {
+func (s *SessionStore) UnregisterLiveSession(ctx context.Context, sessionID string) (err error) {
 	defer s.db.InvalidateSessionTokens() // after the commit (or the rollback): never before it (#4303)
+	defer func() { s.endAuthRequestsOf(ctx, sessionID, err) }()
 	return s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
 		if err := clearAutoAcceptTx(ctx, tx, sessionID, AutoAcceptRunEnded, false); err != nil {
 			return err
@@ -355,8 +356,9 @@ func (s *SessionStore) GetLiveSession(ctx context.Context, sessionID string) (*L
 }
 
 // ReplaceLiveSession replaces an old session with a new one, carrying forward metadata.
-func (s *SessionStore) ReplaceLiveSession(ctx context.Context, oldSessionID string, newSession *LiveSession) error {
+func (s *SessionStore) ReplaceLiveSession(ctx context.Context, oldSessionID string, newSession *LiveSession) (err error) {
 	defer s.db.InvalidateSessionTokens() // after the commit (or the rollback): never before it (#4303)
+	defer func() { s.endAuthRequestsOf(ctx, oldSessionID, err) }()
 	return s.db.WithTx(ctx, func(tx *sqlx.Tx) error {
 		// The agent's search level (an agent on no launched team) goes to the session that continues it; a new agent that only reuses the name starts at own (task #26557).
 		if _, err := tx.ExecContext(ctx, `UPDATE OR IGNORE board_search_reach SET session_id = ? WHERE session_id = ?`, newSession.SessionID, oldSessionID); err != nil {
@@ -936,4 +938,13 @@ func (s *SessionStore) SetLivePermissionMode(ctx context.Context, sessionID, mod
 func (s *SessionStore) SetLivePermissionModeIfEmpty(ctx context.Context, sessionID, mode string) error {
 	_, err := s.db.ExecContext(ctx, "UPDATE live_sessions SET permission_mode = ? WHERE session_id = ? AND (permission_mode IS NULL OR permission_mode = '')", mode, sessionID)
 	return err
+}
+
+// endAuthRequestsOf ends the open authorization requests of a session that ended or was replaced (task #30181, Security M4): an approval made for a worker session does not pass to the session that
+// replaces it. It runs only after the change committed; a failure to end them is not fatal here (consume also checks the caller's session id against the one stored).
+func (s *SessionStore) endAuthRequestsOf(ctx context.Context, sessionID string, err error) {
+	if err != nil || s.db.TaskEngine == nil {
+		return
+	}
+	_, _ = s.db.TaskEngine.InvalidateAuthRequestsOfSessionID(context.WithoutCancel(ctx), sessionID)
 }

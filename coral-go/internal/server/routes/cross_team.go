@@ -236,7 +236,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	viaHub := cloud.Tunneled(r)
-	touchesCrossTeam := body.CrossTeamMessaging != nil || body.CrossTeamServers != nil || body.CrossTeamArtifacts != nil || body.CrossTeamAllowed != nil || body.RequireGoal != nil || body.GoalRequests != nil // whether a board requires a goal is the owner's through Coral Hub too (the operator, 2026-10-24, #7329)
+	touchesCrossTeam := body.CrossTeamMessaging != nil || body.CrossTeamServers != nil || body.CrossTeamArtifacts != nil || body.CrossTeamAllowed != nil || body.RequireGoal != nil || body.GoalRequests != nil || body.AuthRequestNotify != nil // whether a board requires a goal is the owner's through Coral Hub too (the operator, 2026-10-24, #7329)
 	var hubID callerIdentity
 	if viaHub {
 		if touchesCrossTeam {
@@ -290,6 +290,10 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 		}
 		body.HealthPatch = p
 		body.Health = &merged
+	}
+	if body.AuthRequestNotify != nil && viaHub && !hubID.IsActualOwner() { // what Coral types into a worker's terminal is the owner of this computer's to switch, not a collaborator's (task #30181)
+		writeError(w, http.StatusForbidden, "owner_only", "only the owner of this computer can change what Coral types into an agent")
+		return
 	}
 	if body.GoalsRemindMin != nil && (*body.GoalsRemindMin < 0 || *body.GoalsRemindMin > board.MaxGoalsRemindMin) {
 		errBadRequest(w, fmt.Sprintf("goals_remind_min is 0 (only on goal changes) to %d", board.MaxGoalsRemindMin))

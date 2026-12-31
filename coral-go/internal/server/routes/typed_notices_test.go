@@ -56,6 +56,7 @@ func TestTypedNoticeCensus(t *testing.T) {
 		typedcensus.C("board ask answered from Needs you by a server collaborator", typedBoardAskAnswerByCollaborator("Which database?", "Postgres"), typedBoardAskAnswerByCollaborator(h, h)),
 		typedcensus.C("single agent dismissed by a server collaborator", typedAgentAskDismissedByCollaborator("Which database?"), typedAgentAskDismissedByCollaborator(h)),
 		typedcensus.C("single agent dismissed", typedAgentAskDismissed("Which database?"), typedAgentAskDismissed(h)),
+		typedcensus.C("authorization request decided", authNotifyLine(&board.AuthRequest{ID: 7, Action: "upload_attachments", Destination: "https://concur.example.com/x", Items: make([]board.AuthItem, 2)}, "approved"), authNotifyLine(&board.AuthRequest{ID: 7, Action: "upload_attachments", Destination: h, Items: make([]board.AuthItem, 2)}, "approved")),
 		typedcensus.C("dialog timeout", dialogTimeoutNotice, dialogTimeoutNotice),
 		typedcensus.C("auto recommend", autoRecommendNotice, autoRecommendNotice),
 		typedcensus.C("resource place skipped", skippedPlaceText("mac-heavy"), skippedPlaceText(h)),
@@ -124,6 +125,7 @@ func TestEveryTypedSenderIsInTheCensus(t *testing.T) {
 		typedcensus.S("reminders.go", `msg, "reminder", nil)`, 1, "typedSoloReminder (census: solo agent reminder)"),
 		typedcensus.S("agent_asks.go", `ask.SessionName, agentType, sessionID, text, "operator answer"`, 1, "typedAgentAskAnswer (census: single agent answer)"),
 		typedcensus.S("agent_asks.go", `ask.SessionName, agentType, sessionID, text, "operator dismissed"`, 1, "typedAgentAskDismissed (census: single agent dismissed)"),
+		typedcensus.S("auth_requests.go", `line, "authorization notice"`, 1, "authNotifyLine (census: authorization request decided, task #30181): fixed words, an integer id, the validated action and an ASCII host"),
 		typedcensus.S("auto_recommend.go", `autoRecommendNotice, "recommended-pick notice"`, 1, "census: auto-recommend (fixed, no digit)"),
 	})
 }

@@ -77,6 +77,8 @@ type BoardSettings struct {
 	GoalRequests bool `json:"goal_requests"`
 	// GoalsRemindMin is how often coral-board read re-prints unchanged open goals, in minutes (default 30; 0 = only when open goals change) (#28338).
 	GoalsRemindMin int `json:"goals_remind_min"`
+	// AuthRequestNotify: when the Operator decides a worker's authorization request, Coral types ONE fixed line into that worker's terminal (validated fields only, labelled as Coral's, pointing at coral-board auth show), and only when the worker sits at an idle input prompt (task #30181, D1). Off by default; the owner of this computer sets it, never a Hub collaborator.
+	AuthRequestNotify bool `json:"auth_request_notify"`
 	// MessagingStored and ArtifactsStored say that the owner set the switch (to either value), as against the default (#11708). They are sent as cross_team_messaging_set and cross_team_artifacts_set so the page can say
 	// "on (default)" and "on": between two teams on one computer only the set "on" counts (ExplicitMessagingOn, ExplicitFilesOn).
 	MessagingStored bool `json:"cross_team_messaging_set"`
@@ -118,12 +120,15 @@ type BoardSettingsUpdate struct {
 	GoalRequests *bool `json:"goal_requests"`
 	// GoalsRemindMin sets the open-goals reminder timer in minutes (0 = only on goal changes; default 30) (#28338).
 	GoalsRemindMin *int `json:"goals_remind_min"`
+	// AuthRequestNotify turns the fixed terminal line of an authorization decision on or off (#30181).
+	AuthRequestNotify *bool `json:"auth_request_notify"`
 }
 
 const (
 	settingCrossTeamMessaging = "cross_team_messaging"
 	settingCrossTeamServers   = "cross_team_servers"
 	settingCrossTeamArtifacts = "cross_team_artifacts"
+	settingAuthRequestNotify  = "auth_request_notify"
 )
 
 // AllowsServer reports whether a relayed message from server may reach this board.
@@ -278,6 +283,8 @@ func (s *Store) GetBoardSettings(ctx context.Context, project string) (BoardSett
 			out.TasksNeedApproval = r.Value == "true"
 		case settingGoalRequests:
 			out.GoalRequests = r.Value == "true"
+		case settingAuthRequestNotify:
+			out.AuthRequestNotify = r.Value == "true"
 		case settingGoalsRemindMin:
 			var n int
 			if _, err := fmt.Sscanf(r.Value, "%d", &n); err == nil && n >= 0 && n <= MaxGoalsRemindMin {
@@ -373,6 +380,11 @@ func (s *Store) UpdateBoardSettings(ctx context.Context, project string, u Board
 	}
 	if u.GoalRequests != nil {
 		if err := upsert(tx, settingGoalRequests, fmt.Sprint(*u.GoalRequests)); err != nil {
+			return BoardSettings{}, err
+		}
+	}
+	if u.AuthRequestNotify != nil {
+		if err := upsert(tx, settingAuthRequestNotify, fmt.Sprint(*u.AuthRequestNotify)); err != nil {
 			return BoardSettings{}, err
 		}
 	}
