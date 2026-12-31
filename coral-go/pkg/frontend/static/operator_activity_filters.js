@@ -8,6 +8,8 @@ import { browserLocal } from './safe_storage.js';
 
 /** What the record holds, in the words the folder says, and the order the Action filter lists them. */
 export const ACTION_LABEL = {
+    auth_approve: 'Approved a worker request', auth_deny: 'Denied a worker request',
+    auth_consume: 'Reported using an authorization', auth_notify: 'Sent a worker an authorization notice',
     proposal: 'Answered a proposal', goal_review: 'Reviewed a goal',
     skill_approve: 'Approved a skill', skill_reject: 'Rejected a skill', skill_remove: 'Removed a skill', skill_import: 'Imported a skill', skill_scripts_ack: 'Acknowledged skill scripts', skill_secret_ack: 'Acknowledged a skill secret',
     approve: 'Approved', changes: 'Asked for changes', deny: 'Denied', ignore: 'Dismissed', supersede: 'Superseded older version', unignore: 'Put back', save: 'Saved for later', unsave: 'Moved back to Needs you',
@@ -23,7 +25,7 @@ export const ACTION_LABEL = {
 };
 export const DECISION_LABEL = { approve: 'Approved', changes: 'Asked for changes', deny: 'Denied', answer: 'Answered', dismiss: 'Dismissed' };
 export const DECISIONS = Object.keys(DECISION_LABEL);
-export const decisionOf = row => ({ ignore: 'dismiss', wait_dismiss: 'dismiss', inbox_hide: 'dismiss', prompt_answer: 'answer', prompt_allow: 'approve', prompt_reject: 'deny', skill_approve: 'approve', skill_reject: 'deny' }[row.action] || (DECISIONS.includes(row.action) ? row.action : ''));
+export const decisionOf = row => ({ ignore: 'dismiss', wait_dismiss: 'dismiss', inbox_hide: 'dismiss', prompt_answer: 'answer', prompt_allow: 'approve', prompt_reject: 'deny', skill_approve: 'approve', skill_reject: 'deny', auth_approve: 'approve', auth_deny: 'deny' }[row.action] || (DECISIONS.includes(row.action) ? row.action : ''));
 
 /** The kinds of action the folder's chips show (#15724, the Operator's pick of design B): the page opens on Everything, and a chip narrows the record to one kind. The full record stays one chip away. */
 export const KINDS = ['decisions', 'answers', 'permissions', 'files', 'words'];
