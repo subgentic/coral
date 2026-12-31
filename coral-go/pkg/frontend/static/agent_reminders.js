@@ -8,6 +8,7 @@ import { importOnce } from './import_once.js';
 import { loadStyles } from './lazy_styles.js';
 const { scheduleWords, INTERVALS } = await importOnce('./chief_checks_model.js');
 const { cronField, CRON_KIND } = await importOnce('./reminder_cron_field.js'); // Custom (cron), as the team's Remind dialog has it (task #25612)
+const { zoneField } = await importOnce('./reminder_zone_field.js'); // Time zone, as the CLI's --tz (task #30182)
 await Promise.all([loadStyles('agent_reminders.css'), loadStyles('chief-checks.css')]); // not at start (page_weight)
 
 export const KINDS = [['once', 'Once'], ['every', 'Repeat'], ['daily', 'Daily'], ['weekdays', 'Weekdays'], ['weekly', 'Weekly'], CRON_KIND]; // New agent's Reminders tab (launch_reminders.js) offers the same
@@ -95,9 +96,9 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         const every = el('select'); for (const [v, t] of INTERVALS) every.append(Object.assign(el('option', '', t), { value: String(v) })); field('Repeat every', every);
         const day = el('select'); for (const [v, t] of DAYS) day.append(Object.assign(el('option', '', t), { value: v })); field('Day', day);
         const when = el('input'); field('Time', when);
-        let save = null; const cron = cronField({ onRead: ok => { if (save) save.disabled = !ok; } }); form.append(cron.box); // a line that will not do keeps Save off
+        let save = null, cronOk = true, zoneOk = true; const gate = () => { if (save) save.disabled = !cronOk || !zoneOk; }; const cron = cronField({ onRead: ok => { cronOk = ok; gate(); } }); form.append(cron.box); // a line that will not do keeps Save off
         form.append(el('p', 'chief-check-hint', `The reminder wakes ${who} and stays open until it marks it done.`));
-        const timezone = el('input'); timezone.value = current?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; field('Time zone', timezone);
+        const zone = zoneField({ value: current?.timezone, onRead: (ok, tz) => { zoneOk = ok || zone.box.hidden; cron.zone(tz); gate(); } }); form.append(zone.box); // a name the browser does not know keeps Save off
         const wake = el('input'); wake.type = 'checkbox'; wake.checked = current ? current.wake_if_asleep !== false : true; field('Wake the agent if asleep', wake);
         const error = el('p', 'chief-check-error'); error.setAttribute('role', 'alert'); error.hidden = true;
         const footer = el('div', 'chief-check-actions');
@@ -105,7 +106,7 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         const discard = el('button', 'btn', 'Discard changes'); discard.type = 'button'; discard.hidden = true;
         save = el('button', 'btn btn-primary', 'Save reminder'); save.type = 'submit';
         footer.append(error, cancel, discard, save); form.append(footer); dialog.append(heading, form);
-        const sync = () => { const k = kind.value; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; when.parentElement.hidden = k === 'every' || k === 'cron'; when.type = k === 'once' ? 'datetime-local' : 'time'; when.parentElement.firstChild.textContent = k === 'once' ? 'Date and time' : 'Time'; when.value = ''; cron.show(k === 'cron'); };
+        const sync = () => { const k = kind.value; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; when.parentElement.hidden = k === 'every' || k === 'cron'; when.type = k === 'once' ? 'datetime-local' : 'time'; when.parentElement.firstChild.textContent = k === 'once' ? 'Date and time' : 'Time'; when.value = ''; cron.show(k === 'cron'); zone.box.hidden = k === 'every'; zone.read(); };
         kind.addEventListener('change', () => { sync(); if (kind.value === 'cron') cron.input.focus(); }); sync();
         if (current) {
             text.value = current.instruction || current.name || '';
@@ -128,7 +129,7 @@ export async function mountAgentReminders(host, team, agent, slots = null) { // 
         form.addEventListener('input', () => { dirty = true; }); form.addEventListener('change', () => { dirty = true; });
         form.addEventListener('submit', async ev => {
             ev.preventDefault(); if (busy || !form.reportValidity()) return;
-            const body = { text: text.value.trim(), ...(current ? {} : board ? { board, to: agent.subscriber_id || agent.name } : { session_id: agent.session_id }), timezone: timezone.value.trim() || 'UTC', no_wake: !wake.checked, ...(current && reminderText(current).named ? { name: current.name } : {}) };
+            const body = { text: text.value.trim(), ...(current ? {} : board ? { board, to: agent.subscriber_id || agent.name } : { session_id: agent.session_id }), timezone: zone.value(), no_wake: !wake.checked, ...(current && reminderText(current).named ? { name: current.name } : {}) };
             if (!body.text) { error.hidden = false; error.textContent = 'Say what to remind it of.'; return; }
             if (kind.value === 'every') { body.kind = 'every'; body.every_minutes = Number(every.value); if (!current) body.timezone = 'UTC'; }
             else if (kind.value === 'cron') { const line = cron.read(); if (!line) { cron.input.focus(); return; } body.kind = 'cron'; body.at = line; } // the line as the server keeps it, in this computer's zone

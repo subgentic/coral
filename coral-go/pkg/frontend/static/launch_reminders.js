@@ -9,6 +9,7 @@ const { INTERVALS, scheduleWords } = await importOnce('./chief_checks_model.js')
 const { KINDS, DAYS } = await importOnce('./agent_reminders.js');
 const { cronWords } = await importOnce('./job_words.js');
 const { cronField } = await importOnce('./reminder_cron_field.js'); // Custom (cron), one of KINDS (task #25612)
+const { zoneField } = await importOnce('./reminder_zone_field.js'); // Time zone, as the CLI's --tz (task #30182)
 await loadStyles('launch_reminders.css').catch(() => {});
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -20,6 +21,10 @@ const FULL = `An agent starts with ${MAX_REMINDERS} reminders at most. Remove on
 
 /** A draft in the words of POST /api/reminders: { text, kind: once|every|daily|weekdays|weekly, at, every_minutes }, plus where it came from (source) and whether the person changed it. */
 export function draftWords(d) {
+    const words = draftWhen(d);
+    return d.kind === 'every' || !d.timezone || d.timezone === zone() ? words : `${words} · ${d.timezone}`; // a zone other than this computer's is said on the card (task #30182)
+}
+function draftWhen(d) {
     const dayName = c => (DAYS.find(([v]) => v === c) || [c, c])[1];
     if (d.kind === 'once') return `Once, ${String(d.at || '').replace('T', ' ')}`;
     if (d.kind === 'every') { const n = Number(d.every_minutes) || 15; return n === 60 ? 'Every hour' : n % 60 === 0 ? `Every ${n / 60} hours` : `Every ${n} minutes`; }
@@ -90,16 +95,20 @@ export function mountLaunchReminders(host, { who = () => 'this agent', onChange 
         const [d0, t0] = target.kind === 'weekly' ? String(target.at || '').split(' ') : ['Mon', target.kind === 'once' || target.kind === 'cron' ? '' : target.at || ''];
         const day = el('select'); for (const [v, t] of DAYS) day.append(Object.assign(el('option', '', t), { value: v })); day.value = d0 || 'Mon'; field('Day', day);
         const when = el('input'); const whenLabel = field('Time', when).parentElement;
-        let save = null; const cron = cronField({ value: target.kind === 'cron' ? target.at || '' : '', onRead: ok => { if (save) save.disabled = !ok; } }); form.append(cron.box); // a template's line opens filled
+        let save = null, cronOk = true; const cron = cronField({ value: target.kind === 'cron' ? target.at || '' : '', onRead: ok => { cronOk = ok; gate(); } }); form.append(cron.box); // a template's line opens filled
+        let zoneOk = true; const gate = () => { if (save) save.disabled = !cronOk || !zoneOk; };
+        const hint = el('p', 'chief-check-hint');
+        const hintWords = tz => `${kind.value === 'once' ? 'Date and time are' : 'Time is'} in ${tz === zone() ? `${zoneName()}, this computer's` : tz}. The reminder wakes ${who()} and stays open until it marks it done.`;
+        const zf = zoneField({ value: target.timezone, onRead: (ok, tz) => { zoneOk = ok || zf.box.hidden; cron.zone(tz); hint.textContent = hintWords(tz); gate(); } }); form.append(zf.box);
         let wasOnce = null;
         const sync = () => {
-            const k = kind.value, isOnce = k === 'once'; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; whenLabel.hidden = k === 'every' || k === 'cron'; cron.show(k === 'cron');
+            const k = kind.value, isOnce = k === 'once'; every.parentElement.hidden = k !== 'every'; day.parentElement.hidden = k !== 'weekly'; whenLabel.hidden = k === 'every' || k === 'cron'; cron.show(k === 'cron'); zf.box.hidden = k === 'every'; zf.read();
             when.type = isOnce ? 'datetime-local' : 'time'; whenLabel.firstChild.textContent = isOnce ? 'Date and time' : 'Time';
             if (isOnce !== wasOnce) when.value = wasOnce === null ? (target.kind === 'once' ? String(target.at || '').slice(0, 16) : (t0 || '').slice(0, 5)) : ''; // a time and a date are not the same value: switching between them starts empty
             wasOnce = isOnce;
         };
         kind.addEventListener('change', () => { sync(); if (kind.value === 'cron') cron.input.focus(); });
-        form.append(el('p', 'chief-check-hint', `${target.kind === 'once' ? 'Date and time are' : 'Time is'} in ${zoneName()}, this computer's. The reminder wakes ${who()} and stays open until it marks it done.`));
+        form.append(hint);
         const error = el('p', 'chief-check-error'); error.setAttribute('role', 'alert'); error.hidden = true;
         const acts = el('div', 'chief-check-actions'); save = el('button', 'btn btn-primary', 'Save reminder'); save.type = 'submit';
         acts.append(save, button('Cancel', () => close())); form.append(error, acts); sync();
@@ -107,7 +116,7 @@ export function mountLaunchReminders(host, { who = () => 'this agent', onChange 
             ev.preventDefault(); if (!form.reportValidity()) return;
             const k = kind.value, body = { text: text.value.trim(), kind: k };
             if (!body.text) { error.hidden = false; error.textContent = 'Say what to remind it of.'; return; }
-            if (k === 'every') body.every_minutes = Number(every.value);
+            if (k === 'every') body.every_minutes = Number(every.value); else body.timezone = zf.value();
             else if (k === 'cron') { const line = cron.read(); if (!line) { cron.input.focus(); return; } body.at = line; }
             else { if (!when.value) { error.hidden = false; error.textContent = 'Choose when.'; return; } body.at = (k === 'weekly' ? `${day.value} ` : '') + when.value.slice(0, 16); }
             if (target.text) { Object.assign(target, body, { changed: !!target.source }); if (k !== 'every') delete target.every_minutes; else delete target.at; } else items.push(body);

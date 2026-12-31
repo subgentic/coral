@@ -7,11 +7,12 @@ import { loadStyles } from './lazy_styles.js';
 await loadStyles('remind_cron.css');
 const { checkCron, nextRun } = await importOnce('./reminder_cron.js'); // the server's rules (store.CronLine has the last word)
 const { cronWords, atWords, localZone } = await importOnce('./job_words.js');
+const { zoneWords } = await importOnce('./reminder_zone_field.js');
 
 export const CRON_KIND = ['cron', 'Custom (cron)'];
 let seq = 0;
 
-/** The field. Returns { box, input, read(), show(on) }: read() says the line in words or why it will not do and returns the checked line ('' when there is none);
+/** The field. Returns { box, input, read(), show(on), zone(tz) (the hint names the zone the line is read in) }: read() says the line in words or why it will not do and returns the checked line ('' when there is none);
  *  onRead(ok) is told after each read whether the line will do (the editor turns its Save on or off). */
 export function cronField({ value = '', onRead = () => {} } = {}) {
     const id = `rem-cron-${++seq}`;
@@ -22,15 +23,16 @@ export function cronField({ value = '', onRead = () => {} } = {}) {
     label.append(input);
     const words = el('div', 'reminder-hint remind-cron-words'); words.id = `${id}-words`; words.setAttribute('role', 'status');
     const error = el('div', 'field-error remind-cron-error'); error.id = `${id}-error`; error.hidden = true;
-    box.append(label, el('div', 'reminder-hint', `Minute hour day month weekday, in this computer's time zone (${localZone()}). At most every 5 minutes.`), words, error);
+    const hint = el('div', 'reminder-hint'); let tzNow = ''; const zoneSays = tz => { tzNow = tz || ''; hint.textContent = `Minute hour day month weekday, in ${zoneWords(tz)}. At most every 5 minutes.`; }; zoneSays();
+    box.append(label, hint, words, error);
     const read = () => {
         const text = input.value.trim(), c = text ? checkCron(text) : { ok: false, error: '' };
         words.textContent = ''; error.hidden = true; input.removeAttribute('aria-invalid');
-        if (c.ok) { const next = nextRun(c.line); words.textContent = `${cronWords(c.line)}${next ? ` · next ${atWords(next.toISOString())}` : ''}`; }
+        if (c.ok) { const next = !tzNow || tzNow === localZone() ? nextRun(c.line) : null; /* the next run is worked out in this computer's zone only: another zone's is the row's Next (task #30182) */ words.textContent = `${cronWords(c.line)}${next ? ` · next ${atWords(next.toISOString())}` : ''}`; }
         else if (text) { error.textContent = c.error; error.hidden = false; input.setAttribute('aria-invalid', 'true'); }
         onRead(c.ok);
         return c.ok ? c.line : '';
     };
     input.addEventListener('input', read);
-    return { box, input, read, show(on) { box.hidden = !on; if (on) read(); else onRead(true); } };
+    return { box, input, read, zone: zoneSays, show(on) { box.hidden = !on; if (on) read(); else onRead(true); } };
 }
