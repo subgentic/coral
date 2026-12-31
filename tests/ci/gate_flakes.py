@@ -13,8 +13,9 @@ Two second tries exist in the CDP gate and both count here:
 A suite that is not green in its part's newest attempt is a plain failure, not a flake: it is not listed here.
 
 Library: flakes(paths, commit, run_id) -> [{test, kind, blocking, part, commit, run_id, first_failure}], paths being results.json files (a file under a folder named cdp-<part>-a<attempt> is that part's attempt; any other is attempt 1 of its own part).
-CLI:  gate_flakes.py [--commit SHA] [--run ID] [--out flakes.json] [--file-tasks [--dry-run]] results.json...
-      --file-tasks files one task per flake with `coral-board task add` (assignee $FLAKE_ASSIGNEE, default Orchestrator), unless an open task of the same title exists. Exit 0 with none, 3 when flakes were found (so a caller can fail on it)."""
+CLI:  gate_flakes.py [--commit SHA] [--run ID] [--out flakes.json] [--file-tasks [--dry-run] [--goal N]] results.json...
+      --file-tasks files one task per flake with `coral-board task add` (assignee $FLAKE_ASSIGNEE, default Orchestrator; goal --goal, else $FLAKE_GOAL,
+      else 386, the test audit goal: a board that requires a goal refuses a task without one, task #30210), unless an open task of the same title exists. Exit 0 with none, 3 when flakes were found (so a caller can fail on it)."""
 import json, os, re, subprocess, sys
 
 _ATTEMPT = re.compile(r'cdp-(\d+)-a(\d+)$')
@@ -80,7 +81,10 @@ def body_of(f):
         '', 'First failure output:', f['first_failure'] or '(none was recorded)'])
 
 
-def file_tasks(fl, dry_run=False, run=subprocess.run):
+DEFAULT_GOAL = '386'
+
+
+def file_tasks(fl, dry_run=False, run=subprocess.run, goal=DEFAULT_GOAL):
     """Files a task per flake unless an open one with the title exists; returns the titles filed (or that would be)."""
     existing = run(['coral-board', 'task', 'list'], capture_output=True, text=True).stdout if not dry_run else ''
     filed = []
@@ -88,9 +92,9 @@ def file_tasks(fl, dry_run=False, run=subprocess.run):
         t = title_of(f)
         if t in existing and not re.search(re.escape(t) + r'.*(completed|cancelled)', existing):
             continue
-        cmd = ['coral-board', 'task', 'add', t, '--assignee', os.environ.get('FLAKE_ASSIGNEE', 'Orchestrator'), '--priority', 'high', '--body', body_of(f)]
+        cmd = ['coral-board', 'task', 'add', t, '--assignee', os.environ.get('FLAKE_ASSIGNEE', 'Orchestrator'), '--priority', 'high', '--goal', goal, '--body', body_of(f)]
         if dry_run:
-            print('would run:', ' '.join(cmd[:4]), '...')
+            print('would run:', ' '.join(cmd[:4]), '--goal', goal, '...')
         else:
             run(cmd, check=True)
         filed.append(t)
@@ -99,13 +103,15 @@ def file_tasks(fl, dry_run=False, run=subprocess.run):
 
 def main(argv):
     commit, run_id, out, do_file, dry, paths = os.environ.get('GITHUB_SHA', ''), os.environ.get('GITHUB_RUN_ID', ''), '', False, False, []
+    goal = os.environ.get('FLAKE_GOAL') or DEFAULT_GOAL
     i = 0
     while i < len(argv):
         a = argv[i]
-        if a in ('--commit', '--run', '--out') and i + 1 < len(argv):
+        if a in ('--commit', '--run', '--out', '--goal') and i + 1 < len(argv):
             v = argv[i + 1]
             if a == '--commit': commit = v
             elif a == '--run': run_id = v
+            elif a == '--goal': goal = v
             else: out = v
             i += 2
             continue
@@ -113,6 +119,9 @@ def main(argv):
         elif a == '--dry-run': dry = True
         else: paths.append(a)
         i += 1
+    if not goal.isdigit():
+        print(f'gate_flakes.py: --goal (or FLAKE_GOAL) must be a goal number, got {goal!r}', file=sys.stderr)
+        return 2
     fl = flakes(paths, commit, run_id)
     if out:
         with open(out, 'w') as o:
@@ -120,7 +129,7 @@ def main(argv):
     for f in fl:
         print(f"FLAKE ({f['kind']}): {f['test']}")
     if do_file and fl:
-        for t in file_tasks(fl, dry):
+        for t in file_tasks(fl, dry, goal=goal):
             print('filed:' if not dry else 'would file:', t)
     return 3 if fl else 0
 
