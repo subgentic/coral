@@ -43,6 +43,9 @@ func TestReassignOfAPendingTaskOrToTheSameOwnerDoesNotTellAnyone(t *testing.T) {
 
 	// A pending task moves: nothing was started, so nobody is told to stop.
 	postJSON(t, base+"/tasks/1/reassign", map[string]string{"subscriber_id": "Orchestrator", "assignee": "Backend Dev"}).Body.Close()
+	// Let that notice be built and posted before the next request: the same-owner reassign below puts #2 back to pending (it clears the claim), and a notice still
+	// being built would then find Backend Dev with no active task and say "reassigned to you" instead of the deferred line (#29511, the 1-in-5657 flake).
+	h.WaitBackground()
 	// An in-progress task "moves" to its own owner: they are not told it was taken.
 	postJSON(t, base+"/tasks/2/reassign", map[string]string{"subscriber_id": "Orchestrator", "assignee": "Backend Dev"}).Body.Close()
 
