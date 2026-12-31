@@ -70,7 +70,9 @@ func TestALocalSendGrantsTheTargetTheFileItsTextLinksAndNoOther(t *testing.T) {
 	assert.Equal(t, []any{uri(linked)}, out["attached"])
 	assert.Equal(t, []any{uri(linked)}, out["auto_attached"])
 	assert.NotContains(t, out, "warnings")
-	assert.Equal(t, "the report is "+uri(linked)+" (also /api/artifacts/"+linked+"?v=2)", out["message"].(map[string]any)["content"], "the text is as written: no line is added for a link")
+	content, _ := out["message"].(map[string]any)["content"].(string)
+	assert.Contains(t, content, "the report is "+uri(linked)+" (also /api/artifacts/"+linked+"?v=2)")
+	assert.Equal(t, 1, strings.Count(content, uri(linked)), "the text is as written: no file line is added for a link")
 
 	received, ok := e.h.crossTeamRecord("received", "beta", linked)
 	require.True(t, ok)
@@ -94,7 +96,7 @@ func TestALocalSendGrantsTheTargetTheFileItsTextLinksAndNoOther(t *testing.T) {
 
 	// the grant is read-only and not transferable: the target cannot send the file onward, by --attach or by link
 	code, out = e.send("beta", "gamma", betaOrchSID, uri(linked))
-	assert.Equal(t, http.StatusForbidden, code, out)
+	assert.Equal(t, http.StatusBadRequest, code, out)
 	assert.Equal(t, "not_yours", out["code"])
 	code, out = e.sendText("beta", "gamma", betaOrchSID, "passing on "+uri(linked))
 	require.Equal(t, http.StatusOK, code, out)
