@@ -487,7 +487,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         const keptBar = { nodes: [...reviewBar.childNodes], html: reviewBar.innerHTML, hidden: reviewBar.hidden, key: reviewBar._barKey };
         panel.replaceChildren(); reviewBar.replaceChildren(); reviewBar.hidden = true;
         const show = (st.text || st.whole) && !st.gone && !!st.data;
-        const wasShown = st.shownNow; panel.hidden = !show; st.shownNow = show; syncToggle(); if (wasShown !== show) syncInert(); // inertness follows a change of shown (a file reopened or replaced); every live redraw re-running it lost the panel's scroll and the reply box's scroll into view (task #24697)
+        const wasShown = st.shownNow; panel.hidden = !show; panel.classList.toggle('ac-replying', !!(show && st.composing && st.composing.parentId)); st.shownNow = show; syncToggle(); if (wasShown !== show) syncInert(); // inertness follows a change of shown (a file reopened or replaced); every live redraw re-running it lost the panel's scroll and the reply box's scroll into view (task #24697)
         if (show && columnForced() && !isOpen()) setSheet(true);
         syncOn();
         paintToggle();
