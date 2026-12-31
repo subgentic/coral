@@ -1,5 +1,19 @@
 # Release Notes
 
+## v2.2.16 — Artifact comments sort by latest activity and fold away older versions
+
+Task numbers in brackets. Built on v2.2.15. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **The Comments sidebar on an artifact is easier to follow** (#30155, #30183): threads sort by their latest activity, Newest first by default with an Oldest toggle (a video keeps its timeline order). Comments on the version you are viewing are listed as **This version**, and comments left on older versions fold into a collapsible **Earlier versions (N)** section with a `vN` badge and muted styling. A thread with newer replies shows an activity cue and a jump to the latest reply. On a 320 px phone the sheet header keeps its close button on the title row.
+
+### Know before you upgrade
+
+- This release makes no change to `pkg/tunnel/`.
+
 ## v2.2.15 — Markdown download links from a computer work in Cloud, and the chat box stops scrolling sideways
 
 Task numbers in brackets. Built on v2.2.14. A prerelease until the Operator promotes it.
