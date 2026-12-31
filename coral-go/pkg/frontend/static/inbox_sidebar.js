@@ -1,3 +1,4 @@
+import { requestHint } from './auth_request_notice.js';
 const { beginInboxAction, askInboxAction, paintInboxAction, askFeedbackKey } = await importOnce('./inbox_action_feedback.js');
 const HJ = await importOnce('./hub_join.js');
 const { captureRowReturn } = await importOnce('./row_focus_return.js'); // a question's Answer takes the keyboard's way back when pressed (task #27551)
@@ -384,9 +385,9 @@ const goalDoneLine = g => `Goal looks done: ${markedText(g.title)}`;
 // Identical question text can represent distinct scopes. Never answer one as a duplicate of another.
 function separateRequests(ask) {
     const copies = ask.duplicates || [];
-    if (!ask.auth_request_id && !copies.some(a => a.auth_request_id)) return [ask];
-    const all = [ask, ...copies], plain = all.filter(a => !a.auth_request_id);
-    const scoped = all.filter(a => a.auth_request_id).map(a => ({ ...a, duplicates: [] }));
+    if (!requestHint(ask) && !copies.some(requestHint)) return [ask];
+    const all = [ask, ...copies], plain = all.filter(a => !requestHint(a));
+    const scoped = all.filter(requestHint).map(a => ({ ...a, duplicates: [] }));
     if (plain.length) scoped.push({ ...plain[0], duplicates: plain.slice(1) });
     return scoped;
 }

@@ -31,6 +31,18 @@ const { coralReady } = require('./helpers/wait');
             assert.ok(r < 300, `subscribe ${id}: ${r}`);
         }
         await open();
+        const notice = 'document.querySelector("#team-settings-workspace input[name=auth_request_notify]")';
+        assert.equal(await ev(notice + '?.checked'), false, 'terminal notice defaults off');
+        await ev(`window.noticeWrites=[]; window.originalFetch=window.fetch;
+            window.fetch=(url,opts={})=>{
+                if(String(url).endsWith('/${TEAM}/settings') && opts.method==='PUT'){
+                    noticeWrites.push(JSON.parse(opts.body)); return Response.json({auth_request_notify:true});
+                }
+                return originalFetch(url,opts);
+            };
+            ${notice}.click(); document.querySelector('#team-settings-workspace .sv-save').click(); true`);
+        await waitFor('noticeWrites.length===1','save terminal notice');
+        assert.deepEqual(await ev('noticeWrites'), [{subscriber_id:'Operator',auth_request_notify:true}]);
         let st = await state();
         assert.equal(st.lead, 'Only the Operator on this computer can change these.');
         assert.deepEqual([st.require_goal, st.roles_only], [false, false], 'local: the goal rule and the workers-only switch are editable');

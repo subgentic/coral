@@ -1,3 +1,4 @@
+import { requestHint } from './auth_request_notice.js';
 // Only the person-gated list supplies scope. An ask is a pointer, never authority.
 import { boardFetch, identityKey, isCloud, isLocalServer, serverHasCapability, serverRow, sessionServer } from './server_base.js';
 import { markHidden } from './visible_marks.js';
@@ -174,7 +175,8 @@ function mount(node, server, board, matches) {
 }
 
 export function mountAsk(node, ask) {
-    mount(node, sessionServer(ask), ask.board, r => r.id === ask.auth_request_id && r.message_id === ask.id);
+    const id = requestHint(ask);
+    if (positive(id)) mount(node, sessionServer(ask), ask.board, r => r.id === id && r.message_id === ask.id);
 }
 
 let chat;
