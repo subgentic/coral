@@ -242,6 +242,12 @@ export function needsLedger(cfg) {
         return box;
     }
     function rowNode(row, depth, ctx) {
+        if (row.operatorAsk?.auth_request_id) {
+            const host = el('div', 'auth-ask');
+            host.dataset.rowKey = keyOf(row);
+            importOnce('./auth_request_card.js').then(m => m.mountAsk(host, row.operatorAsk)).catch(() => {});
+            return host;
+        }
         const a = about(row), isQuestion = question(row), isPermission = permission(row), file = !!row.review, key = keyOf(row), fresh = !!unread(row), wait = cfg.agentWait?.(row) || null, ask = isQuestion && !wait && !!row.operatorAsk && !cfg.askInRow?.(row); // wait: a row on Waiting on an agent (task #23162); ask: a question to the Operator (a check's or an automation's approval keeps its row: its script and card are read before Approve), one row as tall as a file's: its options, reply box and words past the first line are in the question it opens (task #27128)
         const words = safe(cfg.words(row)).replace(/^\s*@Operator\s*:?\s*/i, ''), lines = words.split('\n').filter(Boolean);
         const title = wait?.title ? safe(wait.title).replace(/^\s*@Operator\s*:?\s*/i, '') : file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));

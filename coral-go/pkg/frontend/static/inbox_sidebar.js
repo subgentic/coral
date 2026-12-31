@@ -381,7 +381,16 @@ function openClosedResult(g, item) {
 }
 const goalDoneLine = g => `Goal looks done: ${markedText(g.title)}`;
 /** A question an agent asked the Operator (post --ask, wait --operator, #11417): a row of Needs you, opened whole in a dialog with a Reply box. */
-const askRows = () => operatorAsks().map(a => ({ operatorAsk: a, session_id: askKey(a), display_name: a.asker, board_project: a.board, board_label: a.board_label || '', server: a.server || '', waiting_kind: 'ask', waiting_summary: lineOfAsk(a), waiting_since: a.at }));
+// Identical question text can represent distinct scopes. Never answer one as a duplicate of another.
+function separateRequests(ask) {
+    const copies = ask.duplicates || [];
+    if (!ask.auth_request_id && !copies.some(a => a.auth_request_id)) return [ask];
+    const all = [ask, ...copies], plain = all.filter(a => !a.auth_request_id);
+    const scoped = all.filter(a => a.auth_request_id).map(a => ({ ...a, duplicates: [] }));
+    if (plain.length) scoped.push({ ...plain[0], duplicates: plain.slice(1) });
+    return scoped;
+}
+const askRows = () => operatorAsks().flatMap(separateRequests).map(a => ({ operatorAsk: a, session_id: askKey(a), display_name: a.asker, board_project: a.board, board_label: a.board_label || '', server: a.server || '', waiting_kind: 'ask', waiting_summary: lineOfAsk(a), waiting_since: a.at }));
 // A question's one line, by its words: a draw reads the rows several times and a busy Needs you has 230 questions, each line a dozen Markdown passes (task #27105). askLine reads only the text.
 const askLines = new Map();
 const lineOfAsk = a => { const t = String(a?.text ?? ''); let l = askLines.get(t); if (l === undefined) { if (askLines.size > 2000) askLines.clear(); askLines.set(t, l = askLine(a)); } return l; };
