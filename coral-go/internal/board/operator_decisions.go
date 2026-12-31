@@ -96,6 +96,9 @@ func (s *Store) ensureOperatorDecisionsSchema(ctx context.Context) error {
 	if err := s.ensureAskSubmissionsSchema(ctx); err != nil {
 		return err
 	}
+	if err := s.ensureAuthRequestsSchema(ctx); err != nil {
+		return err
+	}
 	return s.addOperatorDecisionsDecidedBy(ctx)
 }
 func insertOperatorDecision(ctx context.Context, tx *sqlx.Tx, d *OperatorDecision) error {
