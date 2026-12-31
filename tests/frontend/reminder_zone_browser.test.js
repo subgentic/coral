@@ -84,7 +84,7 @@ const BASE = require('./test_base').BASE;
         check('a template\'s reminder in another zone says it on the card', /Asia\/Tokyo/.test(card), card);
         await ev(`[...document.querySelectorAll('#lr-host button')].find(b => b.textContent === 'Edit').click(); true`); await settle(250);
         const L = '#lr-host form.launch-rem-form';
-        check('Edit opens on that zone, and the hint names it', (await ev(`document.querySelector('${L} input.remind-zone-input')?.value`)) === 'Asia/Tokyo' && /Asia\/Tokyo/.test(await ev(`document.querySelector('${L} p.chief-check-hint:last-of-type')?.textContent || ''`)));
+        check('Edit opens on that zone, and the hint names it', (await ev(`document.querySelector('${L} input.remind-zone-input')?.value`)) === 'Asia/Tokyo' && /Asia\/Tokyo/.test(await ev(`[...document.querySelectorAll('${L} p.chief-check-hint')].map(x => x.textContent).find(t => /wakes/.test(t)) || ''`)));
         await set(`${L} input.remind-zone-input`, 'Europe/London'); await settle(100);
         await ev(`document.querySelector('${L} button[type=submit]').click(); true`); await settle(250);
         const d = await ev(`window.__lr.drafts()`);
