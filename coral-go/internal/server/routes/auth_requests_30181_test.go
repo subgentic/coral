@@ -109,6 +109,9 @@ func TestAWorkerCreatesARequestAndTheServerOwnsTheScope(t *testing.T) {
 	require.NotNil(t, msg.Ask)
 	assert.Contains(t, msg.Content, "This text is not the decision")
 	assert.NotContains(t, msg.Content, "attach 2 receipts", "the worker's own words are on the card, not in the question")
+	for _, leak := range []string{"upload_attachments", "concur", "2 item", m["scope_digest"].(string)[:12]} {
+		assert.NotContains(t, msg.Content, leak, "no scope in the generic board message: a viewer reads it")
+	}
 	// a body that names another worker changes nothing
 	w = a.create(arAgent("Worker", "s1"), strings.Replace(arBody, `"action"`, `"worker":"Orchestrator","action"`, 1))
 	assert.Equal(t, 201, w.Code)
@@ -327,6 +330,9 @@ func TestTheDecisionLeavesAFixedServerRecordNoticeAndTheAskLeavesNeedsYou(t *tes
 	require.NotEmpty(t, notice)
 	assert.Contains(t, notice, "coral-board auth show "+strconv.FormatInt(id, 10))
 	assert.NotContains(t, notice, "a.pdf", "names are the worker's claim and stay out")
+	for _, leak := range []string{"upload_attachments", "concur", "item(s)", digest[:12]} {
+		assert.NotContains(t, notice, leak, "no scope in the notice a viewer reads")
+	}
 	// and the question is closed for Needs you
 	req, _ := a.bs.GetAuthRequest(context.Background(), arTeam, id, time.Now())
 	closed, err := a.bs.AskIsClosed(context.Background(), arTeam, req.MessageID)

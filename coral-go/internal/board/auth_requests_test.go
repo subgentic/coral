@@ -443,3 +443,45 @@ func TestDecidingClosesTheQuestionWithoutWithdrawingAndAnyOtherCloseWithdraws(t 
 func authApprove2(t *testing.T, s *Store, r *AuthRequest, now time.Time) *AuthRequest {
 	return authApprove(t, s, r, now)
 }
+
+// Security M4: a worker session that ended or was replaced takes its pending and approved requests with it, by session id alone; another session's are untouched.
+func TestEndingASessionInvalidatesItsRequestsAndOnlyThose(t *testing.T) {
+	s := testStore(t)
+	now := time.Now()
+	// a new request with the same scope would replace an open one, so the pending request has its own destination
+	pending, err := s.CreateAuthRequest(context.Background(), AuthCreate{Board: "t", Worker: "Worker", WorkerSession: "sess-1", Action: "upload_attachments", Destination: "https://other.example.com/", Items: []AuthItem{{SHA256: h1, Name: "x", Size: 1}}}, now)
+	require.NoError(t, err)
+	approved := authApprove(t, s, authNew(t, s, now, h2), now)
+	other, err := s.CreateAuthRequest(context.Background(), AuthCreate{Board: "t", Worker: "Other", WorkerSession: "sess-2", Action: "upload_attachments", Destination: "sys", Items: []AuthItem{{SHA256: h3, Name: "x", Size: 1}}}, now)
+	require.NoError(t, err)
+	n, err := s.InvalidateAuthRequestsOfSessionID(context.Background(), "sess-1")
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, n)
+	for _, id := range []int64{pending.ID, approved.ID} {
+		got, err := s.GetAuthRequest(context.Background(), "t", id, now)
+		require.NoError(t, err)
+		assert.Equal(t, AuthInvalidated, got.State)
+	}
+	_, err = consume(s, approved, h2, now)
+	assert.Error(t, err, "an invalidated approval is not usable")
+	got, _ := s.GetAuthRequest(context.Background(), "t", other.ID, now)
+	assert.Equal(t, AuthPending, got.State)
+	n, err = s.InvalidateAuthRequestsOfSessionID(context.Background(), "")
+	require.NoError(t, err)
+	assert.EqualValues(t, 0, n, "an empty session id ends nothing")
+}
+
+func TestTheAuthRequestNotifySettingIsOffByDefaultAndStoredPerTeam(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	st, err := s.GetBoardSettings(ctx, "t")
+	require.NoError(t, err)
+	assert.False(t, st.AuthRequestNotify)
+	on := true
+	_, err = s.UpdateBoardSettings(ctx, "t", BoardSettingsUpdate{AuthRequestNotify: &on})
+	require.NoError(t, err)
+	st, _ = s.GetBoardSettings(ctx, "t")
+	assert.True(t, st.AuthRequestNotify)
+	other, _ := s.GetBoardSettings(ctx, "u")
+	assert.False(t, other.AuthRequestNotify, "per team")
+}

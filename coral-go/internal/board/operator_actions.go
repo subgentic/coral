@@ -77,6 +77,7 @@ const (
 	ActTaskReply    = "task_reply"    // the Operator's words on a task
 	ActAuthApprove  = "auth_approve"  // the Operator (or a server collaborator) approved a worker's scoped authorization request (task #30181)
 	ActAuthDeny     = "auth_deny"     // ... denied one
+	ActAuthNotify   = "auth_notify"   // Coral typed the fixed decision line into the worker's terminal (setting auth_request_notify, default off)
 	ActAuthConsume  = "auth_consume"  // the worker used one item of an approved request: its own report, not enforcement
 	ActPromptAnswer = "prompt_answer" // an answer that is neither: a question's option or a typed answer; the note is the option's label
 	ActPromptAllow  = "prompt_allow"  // a permission prompt answered Yes (once or always); the note is the option's label, which says which

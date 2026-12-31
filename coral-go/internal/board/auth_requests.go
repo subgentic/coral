@@ -666,6 +666,14 @@ func (s *Store) InvalidateAuthRequestsOfSession(ctx context.Context, worker, ses
 	return s.closeAuth(ctx, AuthInvalidated, "the worker's session ended or was replaced", `worker = ? AND worker_session = ? AND worker_session <> ''`, worker, session)
 }
 
+// InvalidateAuthRequestsOfSessionID ends every open request made from a session that ended or was replaced, by the session id alone (the session store knows no worker name) (M4).
+func (s *Store) InvalidateAuthRequestsOfSessionID(ctx context.Context, session string) (int64, error) {
+	if session == "" {
+		return 0, nil
+	}
+	return s.closeAuth(ctx, AuthInvalidated, "the worker's session ended or was replaced", `worker_session = ?`, session)
+}
+
 // InvalidateAuthRequestsOfWorker ends every open request of a worker on a team whose seat was replaced or removed.
 func (s *Store) InvalidateAuthRequestsOfWorker(ctx context.Context, board, worker string) (int64, error) {
 	return s.closeAuth(ctx, AuthInvalidated, "the worker left the team or was replaced", `board_id = ? AND worker = ?`, board, worker)
