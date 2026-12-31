@@ -89,6 +89,7 @@ body.popout-mode.popout-terminal-blocked .attach-image-btn { pointer-events: non
     transition: border-color 0.15s;
     resize: none;
     min-height: 0;
+    overflow-x: hidden;
     line-height: var(--lh-body);
 }
 
