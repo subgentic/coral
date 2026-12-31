@@ -165,6 +165,7 @@ registerActions({ 'chat-status-switch': backToChat });
 /** Draw the line for the chat `container` (#live-history-messages) of `session`: working when the container carries data-turn (pending_messages.js sets it, the turn's start in ms). */
 export function syncStatusBar(container, session, bare = false) {
     if (!container) return;
+    if (!bare && session?.board_project) importOnce('./auth_request_card.js').then(m => m.mountChat(container, session)).catch(() => {});
     const bar = barFor(container);
     if (!bar._facts && !bare) { // bare: the line drawn for Terminal's Chat switch reads no facts until the chat shows (task #27418)
         bar._facts = {}; importOnce('./chat_status_facts.js').then(m => { bar._facts = m; bar._waits = m.waitingWhat; draw(bar, container, state.currentSession || session); }).catch(() => { bar._facts = null; }); }

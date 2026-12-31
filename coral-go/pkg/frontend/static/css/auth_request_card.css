@@ -1,0 +1,42 @@
+.capture-wrapper:not(.chat-mode) .auth-chat { display: none; }
+.auth-chat {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-height: 40vh;
+    overflow: auto;
+}
+.auth-card, .auth-result {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    margin-block: 8px;
+    padding: var(--card-pad);
+    border: var(--card-border);
+    border-radius: var(--card-radius);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: var(--fs-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.auth-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.auth-card code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.auth-card p code { display: block; }
+.auth-card summary {
+    cursor: pointer;
+    color: var(--accent);
+    padding-block: 12px;
+}
+.auth-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.auth-actions button { min-height: var(--control-touch-height); }

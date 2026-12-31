@@ -126,7 +126,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     // Dismiss closes a question with no answer and nothing said to the agent, as the row's own Dismiss does (#12599): the same route and the same toast with Undo. A wait has no ask row to close, so it has no Dismiss.
     const dismiss = document.createElement('button'); dismiss.type = 'button'; dismiss.className = 'btn btn-quiet'; dismiss.textContent = 'Dismiss, no reply'; dismiss.title = 'Take it out of Needs you; nobody is told'; dismiss.hidden = missingCloudSource || (a.kind !== 'ask' && a.kind !== 'agent') || (fromAnotherComputer(a) && decisionNeedsPerson(a.server)); // the close route is served for this computer's question and, through the Hub, for the computer's owner (coral-hub batch-125): a phone's rows have no Dismiss of their own (#14419), so the dialog must
     row.append(...(dismiss.hidden ? [close] : [dismiss, close])); // Dismiss alone at the far left (the quiet, different exit: nobody is told), Close at the right (#16371, #15816's footer; Send reply is on the row right under the reply box, #13148, the Operator: 'The send reply is too far away from text input')
-    let tray = null;
+    let tray = null, roundClosed = false;
     let away = false;
     let entry = 0; // a phone: the box's history entry, so Back closes it first (task #26992)
     const takeEntry = () => {
@@ -136,12 +136,26 @@ export async function openAskDialog(a, onDone, runners = {}) {
     };
     const leave = () => { if (away) return; away = true; if (entry) { popOverlay(entry); entry = 0; } dlg.close(); if (onDone) onDone(); restoreRow(); };
     const finish = () => { leave(); if (roundClosed) clearUncertainDelivery(a); if (tray) { tray.detach(); tray.listen(null); } dlg.remove(); }; // the tray stays for the question (trays)
+    if (a.auth_request_id) {
+        // A deep link may open the question without going through the ledger.
+        const { mountAsk } = await importOnce('./auth_request_card.js');
+        const host = document.createElement('div');
+        title.textContent = 'Authorization request';
+        dlg.append(title, host, close);
+        close.addEventListener('click', finish);
+        dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
+        document.body.append(dlg);
+        dlg.showModal();
+        takeEntry();
+        mountAsk(host, a);
+        return;
+    }
     const forget = () => { drafts.delete(draftKey); trays.delete(draftKey); if (tray) { tray.destroy(); tray = null; } }; // answered or dismissed: nothing is kept
     const comeBack = () => { if (away && dlg.isConnected) { away = false; dlg.showModal(); takeEntry(); } }; // refused: the same dialog, with the words and pictures as they were
     /** Send an answer: the dialog closes and the row goes as it is sent (task #26937); a refusal brings both back and throws. */
     const confirmFresh = document.createElement('button'); confirmFresh.type = 'button'; confirmFresh.className = 'btn'; confirmFresh.textContent = 'Send as fresh answer'; confirmFresh.dataset.confirmNewRound = '1'; confirmFresh.hidden = true;
     const answer = async (send, duplicates = false) => { leave(); try { const got = await answerAsk(a, send, { duplicates }); forget(); finish(); return got; } catch (e) { comeBack(); throw e; } };
-    let sending = false, roundClosed = false, pendingNewRound = null; const choices = [];
+    let sending = false, pendingNewRound = null; const choices = [];
     const picturesBlocked = () => !!tray && (tray.busy() || tray.failed());
     const replyText = () => [box.value.trim(), tray ? tray.hexes().map(h => `coral://artifacts/${h}`).join('\n') : ''].filter(Boolean).join('\n\n');
     const sync = () => {
