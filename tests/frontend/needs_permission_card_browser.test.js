@@ -18,6 +18,15 @@ const { coralReady, framesJs } = require('./helpers/wait');
     const setCard = po => ev(`window.__card = ${JSON.stringify(po)}; window.__reads = 0; window.__posts = []; true`);
     const dialog = () => ev(`(() => { const d = document.querySelector('dialog.inbox-ask-dialog[open]'); return d ? { title: d.querySelector('#inbox-card-title').textContent, text: d.textContent.replace(/\\s+/g, ' '), buttons: [...d.querySelectorAll('.inbox-ask-offers-list button')].map(b => b.textContent), err: (d.querySelector('.inbox-ask-error') || {}).textContent || '' } : null; })()`);
     const openRow = async () => { await ev(`document.querySelector('${T} .nl-permission .nl-title').click(); true`); await waitFor(`!!document.querySelector('dialog.inbox-ask-dialog[open] .inbox-card-body > *')`, 'the card dialog', 8000); };
+    // Native close removes [open] immediately, but the previous card stays in the DOM
+    // until its close event. Scroll and answer only the currently open permission card.
+    const commandBody = 'dialog.inbox-card-dialog[open] .inbox-card-body';
+    const answerCommand = () => ev(`(() => {
+        const body = document.querySelector('${commandBody}');
+        body.querySelector('pre:last-of-type').scrollTop = 9999;
+        body.querySelector('button').click();
+        return true;
+    })()`);
     const closeDialog = () => ev(`[...document.querySelectorAll('dialog.inbox-ask-dialog[open] .inbox-ask-buttons button')].find(b => b.textContent === 'Close')?.click(); true`);
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
@@ -62,17 +71,15 @@ const { coralReady, framesJs } = require('./helpers/wait');
             const command = { title: 'Bash command', question: 'Proceed?', target: "python3 - <<'EOF'\n" + 'print(42)\n'.repeat(45) + 'EOF', ask_id: 'heredoc', options: [{ n: 1, label: 'Yes' }, { n: 2, label: 'No' }] };
             await setCard(command);
             await openRow();
-            await ev(`document.querySelector('.inbox-card-body pre:last-of-type').scrollTop = 9999;
-                document.querySelector('.inbox-card-body button').click(); true`);
-            await waitFor('window.__posts.length === 1', at + 'stable heredoc sent');
+            await answerCommand();
+            await waitFor(`window.__posts.length === 1 && !document.querySelector('dialog.inbox-card-dialog[open]')`, at + 'stable heredoc sent and dialog closed');
             check(await ev("window.__posts[0].ask_id === 'heredoc' && window.__posts[0].label === 'Yes'"), at + 'scroll preserves command identity');
             for (const conflict of [false, true]) {
                 await setCard(command);
                 await openRow();
-                await ev(`window.__gone = ${conflict}; if (!window.__gone) window.__card = null;
-                    document.querySelector('.inbox-card-body pre:last-of-type').scrollTop = 9999;
-                    document.querySelector('.inbox-card-body button').click(); true`);
-                await waitFor(`!document.querySelector('.inbox-card-body button')`, at + 'cleared prompt removes choices');
+                await ev(`window.__gone = ${conflict}; if (!window.__gone) window.__card = null; true`);
+                await answerCommand();
+                await waitFor(`!!document.querySelector('${commandBody}') && !document.querySelector('${commandBody} button')`, at + 'cleared prompt removes choices');
                 const gone = await dialog();
                 check(/no longer open/i.test(gone.text) && !gone.err && await ev('window.__posts.length') === Number(conflict), at + 'gone prompt has no change warning or retry');
                 await ev('window.__gone = false; true');
