@@ -325,6 +325,7 @@ func (s *Store) CreateAuthRequest(ctx context.Context, in AuthCreate, now time.T
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	s.closeEndedAuthAsks(ctx, in.Board) // the request this one replaced leaves Needs you (#30498)
 	s.inboxChanged()
 	return s.GetAuthRequest(ctx, in.Board, id, now)
 }
@@ -339,8 +340,14 @@ func (s *Store) SetAuthRequestMessage(ctx context.Context, board string, id, mes
 // sweepAuth moves requests whose clock ran out to expired. It only ever moves toward an end.
 func (s *Store) sweepAuth(ctx context.Context, board string, now time.Time) {
 	t := timefmt.Format(now)
+	var due int
+	// the Needs you reads call this too (#30498): a read finds nothing to do almost always, and then takes no write
+	if err := s.reader().GetContext(ctx, &due, `SELECT count(*) FROM (SELECT 1 FROM operator_auth_requests WHERE board_id = ? AND ((state = ? AND expires_at <= ?) OR (state = ? AND valid_until <= ?)) LIMIT 1)`, board, AuthPending, t, AuthApproved, t); err == nil && due == 0 {
+		return
+	}
 	_, _ = s.db.ExecContext(ctx, `UPDATE operator_auth_requests SET state = ?, ended_why = 'not decided in time' WHERE board_id = ? AND state = ? AND expires_at <= ?`, AuthExpired, board, AuthPending, t)
 	_, _ = s.db.ExecContext(ctx, `UPDATE operator_auth_requests SET state = ?, ended_why = 'not used in time' WHERE board_id = ? AND state = ? AND valid_until <= ?`, AuthExpired, board, AuthApproved, t)
+	s.closeEndedAuthAsks(ctx, board)
 }
 
 const authCols = `id, board_id, message_id, worker, worker_session, action, destination, scope_digest, summary, state, ttl_s, valid_s, created_at, expires_at, decided_at, valid_until, decision_id, ended_why`
@@ -621,6 +628,23 @@ func (s *Store) ConsumeAuthItem(ctx context.Context, in AuthConsume, now time.Ti
 	return &AuthReceipt{Receipt: receipt, Remaining: left, State: state}, nil
 }
 
+// closeEndedAuthAsks closes the question of every request that is no longer waiting (replaced, expired, withdrawn, invalidated), so it leaves Needs you and the unread count with its card
+// (task #30498). The closer is AuthCloser: that closing is not a withdrawal. A question that anyone else closed keeps its closer (INSERT OR IGNORE).
+func (s *Store) closeEndedAuthAsks(ctx context.Context, board string) {
+	q := `INSERT OR IGNORE INTO board_ask_closed (message_id, project, closed_by, note, closed_at)
+		SELECT message_id, board_id, ?, 'the authorization request ended', ? FROM operator_auth_requests WHERE message_id > 0 AND state <> ?`
+	args := []any{AuthCloser, nowUTC(), AuthPending}
+	if board != "" {
+		q += ` AND board_id = ?`
+		args = append(args, board)
+	}
+	if res, err := s.db.ExecContext(ctx, q, args...); err == nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			s.inboxChanged()
+		}
+	}
+}
+
 // closeAuth moves matching pending or approved requests to an end state; it can never move toward approved (M9).
 func (s *Store) closeAuth(ctx context.Context, state, why, where string, args ...any) (int64, error) {
 	q := `UPDATE operator_auth_requests SET state = ?, ended_why = ? WHERE state IN (?, ?) AND ` + where
@@ -631,6 +655,7 @@ func (s *Store) closeAuth(ctx context.Context, state, why, where string, args ..
 	}
 	n, _ := res.RowsAffected()
 	if n > 0 {
+		s.closeEndedAuthAsks(ctx, "")
 		s.inboxChanged()
 	}
 	return n, nil

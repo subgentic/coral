@@ -711,6 +711,7 @@ type OpenAsk struct {
 
 // OpenAsks are the unanswered questions of the board asked less than askMaxAge ago, one row per member still owing, oldest first. A member who has left the board is not asked.
 func (s *Store) OpenAsks(ctx context.Context, project string, now time.Time) ([]OpenAsk, error) {
+	s.sweepAuth(ctx, project, now) // an expired authorization request leaves Needs you with its card (#30498)
 	var asks []askRow
 	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at > ? ORDER BY message_id`, project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout)); err != nil {
 		return nil, err
@@ -756,6 +757,7 @@ func (s *Store) withAsks(ctx context.Context, project string, msgs []Message, er
 // OpenAsksOf are the unanswered questions of the board asked less than askMaxAge ago that are still owed by member (oldest first), whether or not that member is subscribed to the board: the
 // Operator reads the board without being a member of it until their first post (#11417), and a question to them must show all the same. Each row is one question: Member is the one named.
 func (s *Store) OpenAsksOf(ctx context.Context, project, member string, now time.Time) ([]OpenAsk, error) {
+	s.sweepAuth(ctx, project, now)
 	var asks []askRow
 	if err := s.reader().SelectContext(ctx, &asks, `SELECT message_id, asker, asked, created_at FROM board_asks WHERE project = ? AND created_at > ? ORDER BY message_id`, project, now.Add(-askMaxAge).UTC().Format(timefmt.Layout)); err != nil {
 		return nil, err

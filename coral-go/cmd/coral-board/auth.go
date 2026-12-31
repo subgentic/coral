@@ -204,6 +204,13 @@ func cmdAuthWithdraw(args []string) {
 	fs := flag.NewFlagSet("auth-withdraw", flag.ContinueOnError)
 	board := fs.String("board", "", "the board")
 	clihelp.ParseFlags(fs, args[1:], func() string { return authUsageText })
-	goalCall("POST", fmt.Sprintf("/%s/auth-requests/%d/withdraw", url.PathEscape(authBoard(*board)), id), map[string]any{}, "withdrawing the request", 200)
+	data := goalCall("POST", fmt.Sprintf("/%s/auth-requests/%d/withdraw", url.PathEscape(authBoard(*board)), id), map[string]any{}, "withdrawing the request", 200) // a missing or foreign request is a 404: the call exits 1
+	var out struct {
+		Withdrawn bool `json:"withdrawn"`
+	}
+	if json.Unmarshal(data, &out) == nil && !out.Withdrawn {
+		fmt.Printf("Request %d had already ended: nothing to withdraw.\n", id)
+		return
+	}
 	fmt.Printf("Withdrew request %d.\n", id)
 }

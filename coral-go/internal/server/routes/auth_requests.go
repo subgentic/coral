@@ -370,6 +370,12 @@ func (h *BoardHandler) WithdrawAuthRequest(w http.ResponseWriter, r *http.Reques
 		errInternalServer(w, "could not withdraw the request")
 		return
 	}
+	if n == 0 { // nothing was open: a request that is not this worker's own (or does not exist) is a clean not-found (#30498); one of its own that already ended is not an error
+		if req, gerr := h.bs.GetAuthRequest(r.Context(), urlParam(r, "project"), id, time.Now()); gerr != nil || req == nil || req.Worker != worker {
+			errNotFound(w, "no such authorization request")
+			return
+		}
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"withdrawn": n > 0})
 }
 
