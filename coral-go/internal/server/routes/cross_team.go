@@ -441,6 +441,8 @@ func (h *BoardHandler) PostExternalMessage(w http.ResponseWriter, r *http.Reques
 			return
 		}
 	}
+	// After every refusal: a send that is refused charges no upload window and grants nothing. The links are read from the text as written, with --attach's own lines on it.
+	linked, linkTried := h.linkLocalArtifacts(ctx, r, &body, target, senderSession, role, attached)
 	inbound, outbound, err := h.bs.PostCrossTeamMessage(ctx, board.CrossTeamPost{
 		ChiefBoard: h.chiefBoardNow(ctx),
 		Origin: board.MessageOrigin{
@@ -466,8 +468,18 @@ func (h *BoardHandler) PostExternalMessage(w http.ResponseWriter, r *http.Reques
 		_ = h.bs.RecordReply(ctx, body.FromBoard, outbound.ID, body.ReplyTo)
 	}
 	resp := map[string]any{"message": inbound, "mirror": outbound, "delivered_to": recipients}
-	if len(attached) > 0 {
-		resp["attached"] = h.recordCrossTeamArtifacts(attached, body.FromBoard, target, body.SubscriberID, outbound.ID, inbound.ID)
+	if all := append(attached, linked...); len(all) > 0 {
+		ids := h.recordCrossTeamArtifacts(all, body.FromBoard, target, body.SubscriberID, outbound.ID, inbound.ID)
+		resp["attached"] = ids
+		if len(linked) > 0 {
+			resp["auto_attached"] = ids[len(attached):]
+		}
+	}
+	if linkTried { // the links the text names that the target was not given (task #30209): named as a relayed send names them (#5499)
+		if links := unattachedArtifactLinks(body.Content, &attachPrepared{atts: append(attached, linked...)}); len(links) > 0 {
+			resp["warnings"] = []string{"unattached_artifact_links"}
+			resp["unattached_links"] = links
+		}
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -592,11 +604,26 @@ func (h *BoardHandler) crossTeamAttachments(ctx context.Context, r *http.Request
 	if len(m.Attach) == 0 {
 		return nil, nil
 	}
+	if refused := h.localFilesGate(ctx, m.FromBoard, target, role); refused != nil {
+		return nil, refused
+	}
+	sender := h.attachSenderFor(ctx, r, m.FromBoard, m.SubscriberID, senderSession)
+	attached, refused := h.resolveAttachments(m.Attach, sender)
+	if refused != nil {
+		return nil, refused.write
+	}
+	m.Content += attachmentLines(attached)
+	return attached, nil
+}
+
+// localFilesGate is whether a file may go from board from to board target on this computer, for --attach and for a link in the text alike (task #30209): both boards' files switches SET on
+// (#11708), and, with the list in force or between a launched pair, a link that shares files with this sender (#9893, #27312). nil when it may; else the refusal.
+func (h *BoardHandler) localFilesGate(ctx context.Context, from, target, role string) answer {
 	var off, unset []string
-	for _, b := range []string{m.FromBoard, target} {
+	for _, b := range []string{from, target} {
 		settings, err := h.bs.GetBoardSettings(ctx, b)
 		if err != nil {
-			return nil, func(w http.ResponseWriter) { errInternalServer(w, err.Error()) }
+			return func(w http.ResponseWriter) { errInternalServer(w, err.Error()) }
 		}
 		if !settings.ExplicitFilesOn() {
 			if settings.CrossTeamArtifacts && !settings.ArtifactsStored {
@@ -607,31 +634,73 @@ func (h *BoardHandler) crossTeamAttachments(ctx context.Context, r *http.Request
 		}
 	}
 	if len(off) > 0 || len(unset) > 0 {
-		return nil, func(w http.ResponseWriter) {
+		return func(w http.ResponseWriter) {
 			writeError(w, http.StatusForbidden, "artifacts_off", joinRefusals(textFilesNotSet, unset, textFilesOff, off))
 		}
 	}
 	// With the list in force, a link may turn files off for one sender (#9893): the sender is already admitted, so saying so reveals nothing.
-	launched := h.bs.LaunchedPair(ctx, m.FromBoard, target) // a launch link opens messages only (#27312): its entries say no files, with the list in force or not
+	launched := h.bs.LaunchedPair(ctx, from, target) // a launch link opens messages only (#27312): its entries say no files, with the list in force or not
 	if (h.allowlistOn(ctx) || launched) && role != crossTeamOperatorID {
 		refuseFiles := func(w http.ResponseWriter) {
 			writeError(w, http.StatusForbidden, "link_files_off", "the link between these teams does not share files: ask the Operator to turn files on for it (coral-board link <team> <other>, without --no-files)")
 		}
 		settings, err := h.bs.GetBoardSettings(ctx, target)
 		if err != nil {
-			return nil, refuseFiles // fails closed: what cannot be read does not grant files
+			return refuseFiles // fails closed: what cannot be read does not grant files
 		}
-		if senderID, ok := h.senderIDOf(ctx, m.FromBoard); !ok || !settings.AllowsFilesFrom(board.LocalServer, senderID) {
-			return nil, refuseFiles
+		if senderID, ok := h.senderIDOf(ctx, from); !ok || !settings.AllowsFilesFrom(board.LocalServer, senderID) {
+			return refuseFiles
 		}
+	}
+	return nil
+}
+
+// linkLocalArtifacts are the files a local send's text names by link (task #30209), after the ones --attach named: each becomes a received row on the target board and a shared row on the
+// sender's, exactly as --attach makes them, so the target's agents read, list and cite that one file and nothing else of the sender's. Nothing here is a new permission: the gate is --attach's
+// own (localFilesGate), and so is each file's check (for an agent, its team's own upload made while on the board; the stored object, read through and hashed; 8 MiB; the hourly upload window),
+// within the limits of one send (4 files and 16 MiB, the --attach ones counted). A link that fails any of it is not granted and the message is sent all the same. tried is false when the gate
+// is closed: then nothing was looked up and the reply says nothing of links, as before.
+func (h *BoardHandler) linkLocalArtifacts(ctx context.Context, r *http.Request, m *externalMessage, target, senderSession, role string, attached []attachedArtifact) (linked []attachedArtifact, tried bool) {
+	ids := linkedArtifactIDs(m.Content)
+	if len(ids) == 0 || h.localFilesGate(ctx, m.FromBoard, target, role) != nil {
+		return nil, false
+	}
+	if len(ids) > maxLinkedConsidered { // a text of thousands of links must not cost a store lookup for each (#5504 review)
+		ids = ids[:maxLinkedConsidered]
+	}
+	have := map[string]bool{}
+	count := len(attached)
+	var total int64
+	for _, a := range attached {
+		have[a.ID] = true
+		total += a.Size
 	}
 	sender := h.attachSenderFor(ctx, r, m.FromBoard, m.SubscriberID, senderSession)
-	attached, refused := h.resolveAttachments(m.Attach, sender)
-	if refused != nil {
-		return nil, refused.write
+	for _, id := range ids {
+		if have[id] {
+			continue
+		}
+		if count >= maxCrossTeamAttachments {
+			break
+		}
+		meta, ok := h.objectMeta(id)
+		if !ok || meta.Size < 1 || meta.Size > maxCrossTeamAttachBytes || total+meta.Size > maxCrossTeamAttachTotal {
+			continue
+		}
+		atts, refused := h.resolveAttachments([]string{"coral://artifacts/" + id}, sender)
+		if refused != nil || len(atts) != 1 {
+			continue
+		}
+		// The size that counts is the one read from the file itself (the sidecar's is only a first filter).
+		if atts[0].Size > maxCrossTeamAttachBytes || total+atts[0].Size > maxCrossTeamAttachTotal {
+			continue
+		}
+		linked = append(linked, atts[0])
+		have[id] = true
+		total += atts[0].Size
+		count++
 	}
-	m.Content += attachmentLines(attached)
-	return attached, nil
+	return linked, true
 }
 
 // recordCrossTeamArtifacts writes each attached artifact's shared row (on the sender's board, with the mirror) and
