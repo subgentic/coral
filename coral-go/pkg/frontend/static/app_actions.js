@@ -211,7 +211,7 @@ registerActions({
     'header-view-switch': () => importOnce('./chat_status_bar.js').then(m => m.headerViewSwitch()), // the header's one switch icon (#26822)
     'live-view-switch': () => document.querySelector('#chat-status-bar .chat-status-terminal')?.click(), // More uses the status switch even when the line is hidden (#26753)
     'chat-find-toggle': () => window.toggleChatFind(),
-    'chat-mine-toggle': () => importOnce('./chat_my_messages.js').then(m => m.toggleMineView()),
+    'chat-user-only-toggle': () => importOnce('./chat_user_only.js').then(m => m.toggleUserOnly()), // the header's User messages only (task #30208)
     'phone-nav': el => { // the phone's bottom bar (#11472, #11535): Agents, Inbox, Automations, Analytics; Tasks and Chats are in the drawer (the ☰ in the top bar opens the menu: m-top-menu)
         const arg = el.dataset.arg;
         const tab = { 'nav-agents': 'agents', 'nav-automations': 'automations', 'nav-analytics': 'tokens' }[arg];

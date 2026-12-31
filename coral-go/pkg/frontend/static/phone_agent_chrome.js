@@ -39,7 +39,7 @@ if (DESKTOP_HEADER_MORE && header && !byId('agent-header-more-btn')) {
 
 if (header && !document.body.classList.contains('popout-mode') && !byId('phone-agent-more-btn')) {
     const sources = [
-        ['chat-find-btn', 'Find'], ['terminal-copy-screen-btn', 'Copy screen'], // Your messages (in More on a phone, task #26796) is held out of v2.1.48 with the header toggle (task #26820)
+        ['chat-find-btn', 'Find'], ['chat-mine-btn', 'User messages only'], ['terminal-copy-screen-btn', 'Copy screen'], // User messages only (task #30208), a check item in More on a phone (the held-out Your messages toggle's place, tasks #26796 and #26820)
         ['notice-pause-btn', 'Pause'], ['agent-reminders-open', 'Reminder'],
         ['live-view-switch-menu', 'Switch view'],
     ];
