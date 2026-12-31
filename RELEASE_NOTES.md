@@ -1,5 +1,20 @@
 # Release Notes
 
+## v2.2.15 — Markdown download links from a computer work in Cloud, and the chat box stops scrolling sideways
+
+Task numbers in brackets. Built on v2.2.14. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Download links in a Markdown artifact work from Coral Hub** (#30037, Hub #30036): a relative link of the form `/api/artifacts/<64-hex digest>` (optionally `?v=2`) in a strict Markdown artifact now downloads the file from the computer the artifact came from. The download is inert (`application/octet-stream`) and uses the filename the computer stored.
+- **The chat message box never shows a sideways scrollbar** (#30130): `overflow-x: hidden` on the box, with a browser test that keeps it so.
+
+### Know before you upgrade
+
+- This release makes no change to `pkg/tunnel/`.
+
 ## v2.2.14 — Teams get an Operator Activity tab, and the phone review form gets a tidy button grid
 
 Task numbers in brackets. Built on v2.2.13. A prerelease until the Operator promotes it.
