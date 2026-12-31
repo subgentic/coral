@@ -19,6 +19,8 @@ import (
 
 // activityActionLabel is ACTION_LABEL of operator_activity_filters.js: the search covers the words a row's action is shown with.
 var activityActionLabel = map[string]string{
+	"auth_approve": "Approved a worker request", "auth_deny": "Denied a worker request",
+	"auth_consume": "Reported using an authorization", "auth_notify": "Sent a worker an authorization notice",
 	"proposal": "Answered a proposal", "goal_review": "Reviewed a goal",
 	"skill_approve": "Approved a skill", "skill_reject": "Rejected a skill", "skill_remove": "Removed a skill", "skill_import": "Imported a skill", "skill_scripts_ack": "Acknowledged skill scripts", "skill_secret_ack": "Acknowledged a skill secret",
 	"approve": "Approved", "changes": "Asked for changes", "deny": "Denied", "ignore": "Dismissed", "supersede": "Superseded older version", "unignore": "Put back", "save": "Saved for later", "unsave": "Moved back to Needs you",
@@ -35,7 +37,7 @@ var activityActionLabel = map[string]string{
 
 // activityDecisionLabel is DECISION_LABEL, and activityDecisionOf decisionOf: the decision a row records, in the Decision filter's terms.
 var activityDecisionLabel = map[string]string{"approve": "Approved", "changes": "Asked for changes", "deny": "Denied", "answer": "Answered", "dismiss": "Dismissed"}
-var activityDecisionAlias = map[string]string{"ignore": "dismiss", "wait_dismiss": "dismiss", "inbox_hide": "dismiss", "prompt_answer": "answer", "prompt_allow": "approve", "prompt_reject": "deny", "skill_approve": "approve", "skill_reject": "deny"}
+var activityDecisionAlias = map[string]string{"ignore": "dismiss", "wait_dismiss": "dismiss", "inbox_hide": "dismiss", "prompt_answer": "answer", "prompt_allow": "approve", "prompt_reject": "deny", "skill_approve": "approve", "skill_reject": "deny", "auth_approve": "approve", "auth_deny": "deny"}
 
 func activityDecisionOf(action string) string {
 	if d, ok := activityDecisionAlias[action]; ok {
