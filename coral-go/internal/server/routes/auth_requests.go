@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/subgentic/coral/internal/httputil"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -80,7 +81,7 @@ func authErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, board.ErrAuthInvalid):
 		errBadRequest(w, err.Error())
 	case errors.Is(err, board.ErrAuthTooMany):
-		writeError(w, http.StatusTooManyRequests, "too_many_requests", err.Error())
+		httputil.WriteActionLimit(w, 0, "too_many_auth_requests", err.Error()) // a per-action limit (open requests per worker), marked as one: it clears when a request ends, not at a time
 	case errors.Is(err, board.ErrAuthScopeChanged):
 		writeError(w, http.StatusConflict, "scope_changed", "the request's scope is not the one that was shown")
 	case errors.Is(err, board.ErrAuthExpired):
