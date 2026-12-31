@@ -76,7 +76,7 @@ export function openRemindDialog(name, opts) {
         cronGood = c.ok; go.disabled = !c.ok || !zone.read();
         return c.ok ? c.line : '';
     };
-    if (cronBox) { repeat.addEventListener('change', () => { readCron(); if (repeat.value === CUSTOM) cronInput.focus(); }); cronInput.addEventListener('input', readCron); }
+    if (cronBox) { repeat.addEventListener('change', () => { readCron(); if (repeat.value === CUSTOM) cronInput.focus(); }); cronInput.addEventListener('input', readCron); zone.input.addEventListener('input', readCron); }
     message.addEventListener('input', () => { if (message.value.trim()) { messageErr.hidden = true; message.removeAttribute('aria-invalid'); } });
     dialog.addEventListener('close', () => { if (opts.opener && opts.opener.isConnected) opts.opener.focus({ preventScroll: true }); }, { once: true });
 

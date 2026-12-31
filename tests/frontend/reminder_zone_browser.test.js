@@ -65,7 +65,7 @@ const BASE = require('./test_base').BASE;
         check('Daily shows the zone box', await shown(Z));
         await set(`${E} select`, 'every'); await settle(150);
         check('Repeat (every few minutes) hides it', !(await shown(Z)));
-        await ev(`document.querySelector('${E} button.btn:not(.btn-primary)').click(); true`); await settle(250);
+        await ev(`document.querySelector('${E} button.btn:not(.btn-primary)').click(); true`); await settle(100); await ev(`[...document.querySelectorAll('${E} button')].find(b => b.textContent === 'Discard changes').click(); true`); await settle(250); // Cancel asks first, then Discard changes
 
         // Edit keeps the saved zone
         await ev(`[...document.querySelectorAll('#ar-host .chief-check-card')].find(c => /Weekly sync/.test(c.textContent)).querySelector('button').click(); true`); await settle(250);
