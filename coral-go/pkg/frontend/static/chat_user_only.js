@@ -26,7 +26,6 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const isMine = m => m && m.type === 'user' && (m.coral_notice === false || (m.coral_notice !== true && (String(m.content || '').trim() || m.attachments) && !isCoralNudge(unwrapPastedContent(m.content))));
 
 /** Whether the view is on. */
-export const userOnlyOn = () => on;
 
 function url(session, params) { return `/api/sessions/live/${encodeURIComponent(session.name)}/chat?${params}`; }
 
@@ -124,9 +123,9 @@ async function loadOlder({ first = false } = {}) {
 }
 
 function empty() {
-    let n = panel.querySelector('.chat-uo-empty');
+    let n = panel.querySelector('.chat-uo-nobody');
     if (list.children.length || hasMore) { n?.remove(); return; }
-    if (!n) { n = document.createElement('p'); n.className = 'chat-uo-empty'; panel.insertBefore(n, list); }
+    if (!n) { n = document.createElement('p'); n.className = 'chat-uo-nobody'; panel.insertBefore(n, list); }
     n.textContent = 'Nobody has typed in this chat yet.';
 }
 
@@ -139,6 +138,8 @@ function watchTop() {
     io?.disconnect();
     io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(es => { if (es.some(e => e.isIntersecting) && !contextOf) loadOlder().then(fill); }, { root: panel, rootMargin: '200px 0px 0px 0px' }) : null;
     io?.observe(olderBtn);
+    // the observer reports only a change: a page that left the button inside the margin would never be followed by the next, so reaching the top reads it too
+    if (!panel._topWatch) { panel._topWatch = true; panel.addEventListener('scroll', () => { if (hasMore && !loading && !contextOf && panel.scrollTop < 120) loadOlder().then(fill); }, { passive: true }); }
 }
 
 /** The newest messages, now and then: a new one a person types joins the list at the bottom. */
@@ -173,7 +174,7 @@ async function showContext(li, m) {
         const data = await resp.json();
         if (!on || g !== generation) return;
         const view = document.createElement('div'); view.className = 'chat-uo-context-view';
-        const bar = document.createElement('div'); bar.className = 'chat-uo-context-bar';
+        const bar = document.createElement('div'); bar.className = 'chat-uo-context-head';
         const back = document.createElement('button'); back.type = 'button'; back.className = 'btn btn-quiet btn-xs chat-uo-back'; back.textContent = 'Back to user messages';
         const full = document.createElement('button'); full.type = 'button'; full.className = 'btn btn-quiet btn-xs chat-uo-open-full'; full.textContent = 'Open in the full chat';
         bar.append(back, full); view.append(bar);

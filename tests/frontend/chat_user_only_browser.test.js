@@ -108,8 +108,8 @@ const none = Array.from({ length: 6 }, (_, i) => ({ type: 'assistant', text: `On
             await select('none');
             await waitFor(`!document.getElementById('chat-user-only')`, `${mode}: opening another agent turns it off`, 6000);
             await toggle();
-            await waitFor(`!!document.querySelector('#chat-user-only .chat-uo-empty')`, `${mode}: a chat nobody typed in`, 10000);
-            check(`${mode}: it says so`, (await ev(`document.querySelector('#chat-user-only .chat-uo-empty').textContent`)) === 'Nobody has typed in this chat yet.');
+            await waitFor(`!!document.querySelector('#chat-user-only .chat-uo-nobody')`, `${mode}: a chat nobody typed in`, 10000);
+            check(`${mode}: it says so`, (await ev(`document.querySelector('#chat-user-only .chat-uo-nobody').textContent`)) === 'Nobody has typed in this chat yet.');
             await toggle();
             await waitFor(`!document.getElementById('chat-user-only')`, `${mode}: off again`, 6000);
 
