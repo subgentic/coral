@@ -363,7 +363,10 @@
     }
     .ac-panel .ac-filters .ac-showresolved { flex: 1 1 auto; white-space: normal; }
     .ac-filters .ac-sort { flex: none; }
-    .ac-filters .ac-author-filter { order: 3; flex: 1 0 100%; min-height: var(--control-touch-height, 44px); }
+    .ac-filters .ac-author-filter { order: 3; flex: 1 1 8rem; min-height: var(--control-touch-height, 44px); }
+    /* While replying inside a thread on a phone sheet, fold filter rows out of the sticky header and give the sheet room so the reply box and buttons stay unobstructed (#30312). */
+    .ac-panel.ac-replying { max-height: min(calc(100% - var(--ac-foot, 0px)), max(75%, 24rem)); scroll-padding-top: 5rem; }
+    .ac-panel.ac-replying :is(.ac-filters, .ac-showearlier, .ac-latest-jump) { display: none; }
 }
 .ac-sort { display: flex; order: 1; max-width: 100%; border: 1px solid var(--border); padding: 2px; border-radius: var(--radius-lg); background: var(--bg-primary); }
 .ac-sort .btn { min-width: 0; padding: 4px 7px; border: 0; font-size: var(--fs-sm); color: var(--text-secondary); background: transparent; }

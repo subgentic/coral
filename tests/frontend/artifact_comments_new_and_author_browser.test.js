@@ -215,6 +215,23 @@ const HEX_SINGLE = 'b'.repeat(64);
         assert.equal(kbState.sort, 'none', 'keyboard-open hides sort');
         assert.notEqual(kbState.resolved, 'none', 'keyboard-open keeps Show resolved');
 
+        // Inline reply on a phone sheet keeps .ac-input, .ac-send, and .ac-cancel unobstructed (#30312), and Cancel restores the author filter
+        await ev(`document.querySelector('#artifact-viewer .ac-replybox').click(); true`);
+        await waitFor(`!!document.querySelector('#artifact-viewer .ac-card.ac-composing .ac-composer .ac-input')`, 'inline reply composer opens on phone');
+        const replyHit = await ev(`(() => {
+            const out = {};
+            for (const k of ['.ac-input', '.ac-send', '.ac-cancel']) {
+                const e = document.querySelector('#artifact-viewer .ac-composer ' + k);
+                const b = e.getBoundingClientRect();
+                const t = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+                out[k] = t === e || e.contains(t);
+            }
+            return out;
+        })()`);
+        assert.ok(replyHit['.ac-input'] && replyHit['.ac-send'] && replyHit['.ac-cancel'], `320px inline reply controls unobstructed: ${JSON.stringify(replyHit)}`);
+        await ev(`document.querySelector('#artifact-viewer .ac-composer .ac-cancel').click(); true`);
+        await waitFor(`!document.querySelector('#artifact-viewer .ac-card.ac-composing') && getComputedStyle(document.querySelector('#artifact-viewer .ac-author-filter')).display !== 'none'`, 'canceling reply restores author filter');
+
         console.log('PASS artifact_comments_new_and_author_browser: LRU cap, returning divider (newest/oldest/mark-read), author filter, 320px dark/light phone layout');
     } finally {
         await client.close();
