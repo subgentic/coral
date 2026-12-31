@@ -12,7 +12,7 @@ const { coralReady } = require('./helpers/wait');
             [320, 'approve', 200], [390, 'deny', 200], [1280, 'approve', 409, 'scope_changed'],
             [390, 'deny', 409, 'already_decided'], [320, 'approve', 409, 'expired'], [390, 'deny', 403],
         ]) {
-            await Emulation.setDeviceMetricsOverride({ width, height: 850, deviceScaleFactor: 1, mobile: width < 500 });
+            await Emulation.setDeviceMetricsOverride({ width, height: width === 320 ? 640 : 844, deviceScaleFactor: 1, mobile: width < 500 });
             await Page.navigate({ url: BASE + '/' });
             await Page.loadEventFired();
             await install();
@@ -48,6 +48,7 @@ const { coralReady } = require('./helpers/wait');
                 const fixture = document.createElement('div'), history = document.createElement('div');
                 fixture.className='capture-wrapper chat-mode';
                 history.className='chat-messages live-history-panel';
+                fixture.style.cssText='position:fixed;top:0;left:0;width:min(100%,325px);height:65vh;z-index:10000';
                 fixture.append(history); document.body.append(fixture);
                 window.testState = state;
                 window.chat = (name) => {
@@ -59,10 +60,42 @@ const { coralReady } = require('./helpers/wait');
             })()`);
             const cards = 'document.querySelectorAll(".auth-card")';
             await waitFor(`${cards}.length===2`, 'chat and Needs You show original request', 12000);
+            const checkDock = async role => {
+                const dir = process.env.CORAL_SCREENSHOT_DIR;
+                if (dir) {
+                    const fs = require('node:fs');
+                    fs.mkdirSync(dir, { recursive: true });
+                    fs.writeFileSync(dir + '/approval-' + role + '-' + width + '.png', (await Page.captureScreenshot()).data, 'base64');
+                }
+                const result = await ev(`(() => {
+                    const dock=document.querySelector('.auth-chat'), edge=dock.getBoundingClientRect();
+                    const details=dock.querySelector('details'), body=dock.querySelector('.auth-scope');
+                    const checks=[];
+                    for (const open of [false,true]) {
+                        details.open=open;
+                        for (const end of [false,true]) {
+                            if (body) body.scrollTop=end ? body.scrollHeight : 0;
+                            for (const button of dock.querySelectorAll('button')) {
+                                const r=button.getBoundingClientRect();
+                                const clear=[r.top+3,r.bottom-3].every(y=>button.contains(document.elementFromPoint(r.left+r.width/2,y)));
+                                checks.push(clear && r.height>=44 && r.top>=edge.top && r.bottom<=edge.bottom &&
+                                    (!body || body.getBoundingClientRect().bottom<=r.top));
+                            }
+                        }
+                    }
+                    details.open=false;
+                    if (body) body.scrollTop=0;
+                    return {checks,height:edge.height,limit:innerHeight*.34,divider:getComputedStyle(dock).borderBottomWidth};
+                })()`);
+                assert(result.checks.length===8 && result.checks.every(Boolean) && result.height<=result.limit && parseFloat(result.divider)>0,
+                    width+' '+role+' '+JSON.stringify(result));
+            };
+            await checkDock('Orchestrator');
             await ev('chat("Other"); true');
             await waitFor('!document.querySelector(".auth-chat .auth-card")', 'unrelated worker hidden');
             await ev('document.querySelectorAll(".nl-group-toggle[aria-expanded=false]").forEach(b=>b.click());chat("Builder"); true');
             await waitFor('document.querySelector(".auth-chat .auth-card")', 'worker card');
+            await checkDock('worker');
             const layout = await ev(`[...${cards}].map(c=>{
                 c.querySelector('details').open=true;
                 return [c.clientWidth,c.scrollWidth,c.parentElement.className,c.closest("[hidden]")?.className,c.innerText.slice(0,100), !c.querySelector('img') &&

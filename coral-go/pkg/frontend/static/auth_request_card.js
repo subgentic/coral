@@ -34,26 +34,28 @@ function valid(r, board) {
 
 function card(group, r) {
     const root = el('article', 'auth-card');
+    const scope = el('div', 'auth-scope');
     const host = r.destination.replace(/^https?:\/\//, '').split('/')[0];
     const title = el('strong');
     title.append(el('bdi', '', safe(r.worker)), ' requests ', el('code', '', r.action));
-    root.append(el('small', '', safe(group.board) + ' · Request #' + r.id), title,
+    const count = r.items.length + (r.items.length === 1 ? ' item' : ' items');
+    scope.append(el('small', '', safe(group.board) + ' · Request #' + r.id + ' · ' + count), title,
         el('strong', '', 'Destination host: ' + host));
-    if (host !== r.destination) root.append(el('code', '', r.destination));
+    if (host !== r.destination) scope.append(el('code', '', r.destination));
     const items = el('details');
-    items.append(el('summary', '', r.items.length + (r.items.length === 1 ? ' item' : ' items') + ' · once per file'));
+    items.append(el('summary', '', 'File details · once per file'));
     for (const i of r.items) {
         const item = el('p');
         item.append(el('bdi', '', safe(i.name) || 'Unnamed'), ' · ' + i.size + ' bytes', el('code', '', 'SHA-256 ' + i.sha256));
         items.append(item);
     }
-    root.append(items, el('span', '', 'Names are the worker’s words. Sizes are also worker claims. SHA-256 identifies the claimed content.'));
+    scope.append(items, el('span', '', 'Names are the worker’s words. Sizes are also worker claims. SHA-256 identifies the claimed content.'));
     if (r.summary) {
         const summary = el('div');
         summary.append('Worker says: ', el('bdi', '', safe(r.summary)));
-        root.append(summary);
+        scope.append(summary);
     }
-    root.append(el(r.non_default_ttl ? 'strong' : 'span', '',
+    scope.append(el(r.non_default_ttl ? 'strong' : 'span', '',
         (r.non_default_ttl ? 'Custom limits. ' : '') + 'Pending for ' + r.pending_ttl_s + ' seconds, expires ' +
         new Date(r.expires_at).toLocaleString() + '. Valid for ' + r.valid_ttl_s + ' seconds after approval.'),
         el('span', '', 'Use is self-reported. Coral cannot verify the bytes or destination or prevent other actions. Approval does not override the worker’s separate tool permission check.'));
@@ -67,7 +69,7 @@ function card(group, r) {
         });
         actions.append(button);
     }
-    root.append(actions);
+    root.append(scope, actions);
     return root;
 }
 

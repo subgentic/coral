@@ -1,9 +1,32 @@
 .capture-wrapper:not(.chat-mode) .auth-chat { display: none; }
 .auth-chat {
-    flex: 0 1 auto;
+    --auth-height: min(32vh, 320px);
+    flex: 0 0 auto;
     min-width: 0;
-    max-height: 40vh;
+    max-height: var(--auth-height);
     overflow: auto;
+    scroll-snap-type: y proximity;
+}
+.auth-chat:not(:empty) {
+    border-bottom: var(--card-border);
+}
+.auth-chat .auth-card {
+    margin-block: 0;
+    gap: 0;
+    max-height: var(--auth-height);
+    scroll-snap-align: start;
+}
+.auth-chat .auth-scope {
+    overflow-y: auto;
+    min-height: 0;
+    gap: 4px;
+    padding-bottom: 12px;
+    mask-image: linear-gradient(to bottom, black calc(100% - 12px), transparent);
+}
+.auth-chat .auth-actions {
+    flex: none;
+    padding-top: 8px;
+    border-top: var(--card-border);
 }
 .auth-card, .auth-result {
     box-sizing: border-box;
@@ -19,7 +42,7 @@
     white-space: normal;
     overflow-wrap: anywhere;
 }
-.auth-card {
+.auth-card, .auth-scope {
     display: flex;
     flex-direction: column;
     gap: 8px;
