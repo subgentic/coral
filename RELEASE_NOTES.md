@@ -1,5 +1,28 @@
 # Release Notes
 
+## v2.2.17 — Scoped worker approvals, a user-messages-only chat view and comment catch-up
+
+Task numbers in brackets. Built on v2.2.16. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Delegated worker approvals** (#30181, #30230, #30331, #30332, #30498, #30503, #30528): a worker can ask its owner for one scoped, single-use approval. The request shows as an approval card in the Orchestrator's chat, in Needs you and in the worker's own chat; the computer's owner and admin-level collaborators can approve or decline. A team setting, `auth_request_notify` (off by default, owner only), sends a terminal notice to the worker. A scoped approval is the worker's own report, not enforcement: the provider's permission check remains the only enforcement. Activity labels and filters cover the new authorization events. Beta fixes: an ended, replaced, expired or withdrawn request no longer leaves a phantom unread count in Needs you, withdrawing an unknown request is a 404, and the chat approval card keeps its buttons visible while the details scroll.
+- **A "User messages only" chat view** (#30208): the chat page can show only a person's messages, filtered on the server (`user_only=1`), with a jump back to the surrounding context.
+- **Reminder time zones** (#30182): a Time zone picker in the agent's reminder editor, New agent's Reminders tab and the team's Remind dialog.
+- **Artifact comments catch-up** (#30207, #30312, #30500): a "N new since your last visit" divider with Mark read, a quick author filter, your own comments and replies stay read, and on a phone the inline reply box stays above the keyboard at 320 and 390 px.
+
+#### Smaller changes
+
+- **Cross-team links on one computer** (#30209): a `coral://artifacts/` link in a message grants the other team on the same computer read-only access to that one file.
+- **One-shot run history pruning** (#28925): `oneshot_runs_kept` (default 50) trims old one-shot runs and never removes a pending or running one.
+- **Test and flake fixes** (#29483, #29453, #29511, #30210): fewer false reds in the gates; the flake-task script now passes a goal.
+
+### Know before you upgrade
+
+- This release adds scoped approval routes to `pkg/tunnel/` (the owner routes for listing and deciding a request, one capability appended after the first 16, and the `user_only` chat query key); an older computer refuses the new key and the chat page falls back to its normal walk. The Security Reviewer reviewed these changes.
+
 ## v2.2.16 — Artifact comments sort by latest activity and fold away older versions
 
 Task numbers in brackets. Built on v2.2.15. A prerelease until the Operator promotes it.
