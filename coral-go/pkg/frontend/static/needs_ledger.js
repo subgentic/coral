@@ -1,4 +1,3 @@
-import { requestHint } from './auth_request_notice.js';
 const { beginInboxAction, restoreInboxAction, askFeedbackKey } = await importOnce('./inbox_action_feedback.js');
 const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','fold'], { newColumn: true }); // Compact: New in its own column (task #24523); only Needs you's rows are New, so only it gives New a column (task #24609: an empty 44 px track widened team Tasks' State)
@@ -8,6 +7,7 @@ import { el, foldRow } from './dom_el.js';
 import { markHidden } from './visible_marks.js';
 import { versionLineOf } from './utils.js';
 import { importOnce } from './import_once.js';
+const { requestHint } = await importOnce('./auth_request_notice.js');
 const { toolbarToggle } = await importOnce('./toolbar_toggle.js');
 const P = await importOnce('./people.js'); // who made the goal and the tasks (task #25389)
 const { moreMenu: sharedMenu } = await importOnce('./more_menu.js');
