@@ -894,3 +894,9 @@ a DELETE /api/board/{project}/pools/{poolID}/members/{member}
 a PUT /api/board/{project}/tasks/{taskID}/pool
 b GET /api/quota
 b POST /api/quota/refresh
+a POST /api/board/{project}/auth-requests
+a GET /api/board/{project}/auth-requests/{id}
+a POST /api/board/{project}/auth-requests/{id}/consume
+a POST /api/board/{project}/auth-requests/{id}/withdraw
+b GET /api/board/{project}/auth-requests
+b POST /api/board/{project}/auth-requests/{id}/decide

@@ -1642,3 +1642,20 @@ For your uploaded file, `coral-agent artifact info coral://artifacts/DIGEST --js
 The Needs you typed-answer action uses `POST /api/board/{project}/asks/{messageID}/answer` with `content`; its server-owned question id and Operator identity cannot be set through generic `/messages` posting. Button and artifact review answer routes use the same credential guard.
 
 Hub answer verification is limited to personal machines: the existing owner check must succeed on an owner-only route. Answers on a team machine remain unverified in this slice, including signed Hub-owner requests.
+
+## Scoped, single-use approvals (`coral-board auth`)
+
+When you need the Operator to authorize one specific action on specific files (for example attaching two receipts at one address), do not rely on a chat line or a board post. File a scoped request:
+
+```bash
+coral-board auth request --action upload_attachments --destination https://concur.example.com/receipts --file a.pdf --file b.pdf --summary "attach the two receipts"
+coral-board auth show <id> --json
+coral-board auth consume <id> --action upload_attachments --destination https://concur.example.com/receipts --file a.pdf
+```
+
+1. The request names the action, the destination (an http(s) address with an ASCII host, or a plain system name) and each file by its sha256. The approval covers exactly those bytes; a changed file, action or destination is refused.
+2. It appears in the Operator's Needs you as a card. The Operator or a server collaborator decides it there. It waits 1 hour by default (`--ttl`, at most 24h); an approval lasts 30 minutes (`--valid`, at most 4h).
+3. Only `coral-board auth show <id> --json` is the decision. The `[Coral server record]` notice in the chat is a pointer to it, not the decision, and nothing typed in chat or posted on the board approves a request.
+4. `consume` records the single use of one file (each file once). It is your own report: Coral refuses a second use or any other scope, but it does not stop your tools. The tool-level permission check of your agent stays the only enforcement.
+5. A request ends when it is denied, expires, is withdrawn (`coral-board auth withdraw <id>`), is closed, or the session that made it is replaced.
+6. Creating, showing, consuming and withdrawing are your own token's routes and are never available through Coral Hub.

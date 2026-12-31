@@ -867,6 +867,9 @@ func (s *Store) CloseAsk(ctx context.Context, project string, messageID int64, b
 		note = string(r[:MaxAskCloseNote])
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO board_ask_closed (message_id, project, closed_by, note, closed_at) VALUES (?, ?, ?, ?, ?)`, messageID, project, by, note, nowUTC())
+	if err == nil && by != AuthCloser { // closing the question of an authorization request ends the request (#30181)
+		_, err = s.WithdrawAuthRequestsOfAsk(ctx, project, messageID)
+	}
 	return err
 }
 
@@ -881,6 +884,7 @@ func (s *Store) CloseAsksOfFinishedTasks(ctx context.Context) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	s.withdrawAuthOfClosedAsks(ctx)
 	return res.RowsAffected()
 }
 

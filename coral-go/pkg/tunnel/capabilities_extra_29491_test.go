@@ -172,7 +172,7 @@ func TestTheLongestHelloStaysWithinBothBoundsAndTheByteLimit(t *testing.T) {
 	hub.next(t)
 	assert.LessOrEqual(t, len(seen.Capabilities), 16, "a Hub of v2.2.0 and older reads more than 16 as none: add the next capability to the extras in client.go")
 	assert.LessOrEqual(t, len(seen.Capabilities)+len(seen.ExtraCapabilities), 32)
-	assert.Equal(t, 24, len(seen.Capabilities)+len(seen.ExtraCapabilities), "16 in Capabilities and 8 in extra_capabilities: a new capability is a decision, update this with it (task #29516)")
+	assert.Equal(t, 25, len(seen.Capabilities)+len(seen.ExtraCapabilities), "16 in Capabilities and 9 in extra_capabilities: a new capability is a decision, update this with it (task #29516)")
 	assert.Contains(t, seen.ExtraCapabilities, CapServerCollabControlsActor)
 	raw, err := json.Marshal(seen)
 	require.NoError(t, err)

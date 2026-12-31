@@ -5,19 +5,20 @@ import "github.com/subgentic/coral/internal/server/routes"
 // pairRecordedRoutes are the tunnel-reachable write routes (method + route pattern) that routes.RecordPairWrites records with the (link, Hub person) pair (#20369, multi-Hub). A route is added here in
 // the same commit as its proof in pair_census_test.go (pairProven), and its golden line turns from pending to recorded. Batch 1: device keys, the cloud link, the system update and the settings toggles; batch 2: artifacts, Dropbox, upload, saved, pinned folders.
 var pairRecordedRoutes = routes.PairRecorded{
-	"POST /api/device-keys/certificate": true,
-	"PUT /api/people/me/name":           true, // a Hub person names themselves (#25340); the row keeps the stamp, never the name
-	"POST /api/device-keys/message":     true,
-	"POST /api/device-keys/pair":        true,
-	"POST /api/cloud/cross-team-links":  true,
-	"POST /api/system/update/check-hub": true,
-	"POST /api/system/update/relaunch":  true,
-	"PUT /api/settings/git-diff-mode":   true,
-	"POST /api/auto-accept/disable-all": true,
-	"POST /api/hub-auto-accept":         true,
-	"PUT /api/custom-models":            true,
-	"PUT /api/custom-modes":             true,
-	"POST /api/live/links/{id}/stop":    true, // a phone's Stop of a Live link (#25887); the row keeps the stamp, never the link id
+	"POST /api/device-keys/certificate":                   true,
+	"PUT /api/people/me/name":                             true, // a Hub person names themselves (#25340); the row keeps the stamp, never the name
+	"POST /api/device-keys/message":                       true,
+	"POST /api/device-keys/pair":                          true,
+	"POST /api/cloud/cross-team-links":                    true,
+	"POST /api/system/update/check-hub":                   true,
+	"POST /api/system/update/relaunch":                    true,
+	"PUT /api/settings/git-diff-mode":                     true,
+	"POST /api/auto-accept/disable-all":                   true,
+	"POST /api/hub-auto-accept":                           true,
+	"PUT /api/custom-models":                              true,
+	"PUT /api/custom-modes":                               true,
+	"POST /api/board/{project}/auth-requests/{id}/decide": true, // a Hub owner or server collaborator decides an authorization request (#30181); the decision row keeps the provenance, never a name
+	"POST /api/live/links/{id}/stop":                      true, // a phone's Stop of a Live link (#25887); the row keeps the stamp, never the link id
 
 	// Batch 2 (#20369): artifacts, Dropbox, the upload, saved messages and pinned folders.
 	"DELETE /api/artifacts/{id}":                      true,

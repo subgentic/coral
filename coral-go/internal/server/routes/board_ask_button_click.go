@@ -56,6 +56,9 @@ func (h *BoardHandler) ClaimAskButton(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if h.refuseScopedAsk(w, r, project, askID) {
+		return
+	}
 	ctx := r.Context()
 	b, err := h.bs.AskButtonByID(ctx, project, askID, buttonID)
 	if errors.Is(err, board.ErrButtonUnknown) {

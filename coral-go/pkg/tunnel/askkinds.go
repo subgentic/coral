@@ -52,6 +52,8 @@ var askRoutes = []struct{ method, pattern, kind string }{
 	{"POST", "/api/board/{project}/asks/{id}/buttons/{id}/claim", AskKindAskButton},
 	{"POST", "/api/board/{project}/asks/{id}/buttons/{id}/settle", AskKindAskButton},
 	{"POST", "/api/board/{project}/asks/{id}/close", AskKindAskButton},
+	// An authorization request is decided on its card by the enrolled owner and nobody else: an added link never passes it, whatever its list says (task #30181).
+	{"POST", "/api/board/{project}/auth-requests/{id}/decide", AskKindLocalOnly},
 	{"POST", "/api/board/{project}/proposals/{id}/approve", AskKindLocalOnly},
 	{"POST", "/api/board/{project}/proposals/{id}/reject", AskKindLocalOnly},
 	// A decision on a file sent for review closes the questions that carry its id (settleAsksAbout), and approving a plan or a release is the Operator's own: it stays at this computer for an added link.

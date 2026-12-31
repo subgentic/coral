@@ -388,6 +388,11 @@ var routeTable = cat(
 	// the handler checks a closed body for a request that came through the Hub (the tags of the local route, narrowed to a-z, 0-9, space and hyphen). Interact: it moves no work and runs nothing; it only records what the Operator has seen.
 	owner(OwnerRefuse, rules(http.MethodPut, TierInteract, "/api/board/{project}/artifacts/{id}/tags")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/asks/{messageID}/answer")),
+	// Scoped, single-use authorization requests (task #30181, goal #533): through the Hub only the list read and the decision, and only for the OWNER (and a server collaborator, who has the owner's rights here, D3). A
+	// viewer, a guest, a grantee and an added link are refused before the handler runs. Creating, reading one, using and withdrawing a request are the worker's own routes on its Coral: they are in NO list here, so the
+	// tunnel's default deny refuses them (Security M2).
+	owner(OwnerRefuse, rules(http.MethodGet, TierInteract, "/api/board/{project}/auth-requests")),
+	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/auth-requests/{id}/decide")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim")),
 	owner(OwnerRefuse, rules(http.MethodPost, TierInteract, "/api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle")),
 	// Ignore, and Undo of an Ignore, in the Operator's own Needs you table drawn on the Hub (#13446, #13450): POST .../asks/{messageID}/close {note} puts a question away (or, with undo, opens it again). The OWNER'"'"'s alone through the Hub: the machine refuses

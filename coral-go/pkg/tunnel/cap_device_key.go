@@ -21,6 +21,12 @@ const CapPeopleSelfNameID = "people_self_name_id/1"
 // It is sent in extra_capabilities, never in the first 16 (#29491).
 const CapBoardAskSubmission = "board_ask_submission/1"
 
+// CapOperatorAuthRequest is the capability "operator_auth_request/1" in Hello.extra_capabilities (task #30181, goal #533): on this Coral a team's worker can file a scoped, single-use authorization request, and the
+// Hub owner (or a server collaborator) can list the pending ones and decide one on its card: GET /api/board/{project}/auth-requests and POST /api/board/{project}/auth-requests/{id}/decide (an owner route,
+// {decision, scope_digest}; 409 scope_changed / expired / already_decided / closed, 403 owner_only for anyone else). Creating, using and withdrawing a request are the worker's own routes and are never forwarded. A Coral
+// without it has neither route, so a Hub must not draw the card. It is sent in extra_capabilities, never in the first 16 (#29491).
+const CapOperatorAuthRequest = "operator_auth_request/1"
+
 // CapServerCollabImageUpload is the capability "server_collab_image_upload/1" in Hello.extra_capabilities (task #29749, Hub #29747): on this Coral a server collaborator's picture for a question's answer
 // (POST /api/agent-asks/{id}/images) or for a team's question or goal (POST /api/board/{project}/goal-images) is stored as theirs (uploader collab:<id>, role collaborator, uploaded_by collaborator) and is a row of the
 // Operator's Activity under collab:<id> (ask_image, goal_image), without the picture's bytes, name or digest; the owner's picture is stored as the Operator's and writes no collaborator row. No route or tier changed.

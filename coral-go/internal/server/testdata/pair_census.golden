@@ -48,6 +48,7 @@ POST /api/board/{project}/asks/{messageID}/answer recorded
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/claim recorded
 POST /api/board/{project}/asks/{messageID}/buttons/{buttonID}/settle recorded
 POST /api/board/{project}/asks/{messageID}/close recorded
+POST /api/board/{project}/auth-requests/{id}/decide recorded
 POST /api/board/{project}/cross-team/disable recorded
 POST /api/board/{project}/cross-team/enable recorded
 POST /api/board/{project}/cross-team/files/disable recorded
