@@ -348,6 +348,20 @@
 }
 
 /* Document activity. The controls wrap independently of the lock and sheet close. */
+.ac-filters { display: contents; }
+@media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
+    /* Keep Close beside the title. The compact keyboard layout still uses a single row. */
+    body:not(.keyboard-open) .ac-filters {
+        display: flex;
+        order: 3;
+        flex: 1 0 100%;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--space-sm);
+    }
+    .ac-panel .ac-filters .ac-showresolved { flex: 1 1 auto; white-space: normal; }
+    .ac-filters .ac-sort { flex: none; }
+}
 .ac-sort { display: flex; order: 1; max-width: 100%; border: 1px solid var(--border); padding: 2px; border-radius: var(--radius-lg); background: var(--bg-primary); }
 .ac-sort .btn { min-width: 0; padding: 4px 7px; border: 0; font-size: var(--fs-sm); color: var(--text-secondary); background: transparent; }
 .ac-sort .btn[aria-pressed="true"] { color: var(--link-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }

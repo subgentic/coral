@@ -372,7 +372,8 @@ export function attachComments(dialog, body, host, opts = {}) {
         opts.onCount?.(openCount()); // a goal's Comments tab says how many are open (#11955)
         opts.onState?.({ composing: !!(st.composing && st.composing.anchor), count: openCount() }); // a file's diff (#13528): its icon says the count, and closes an empty thread whose composer was cancelled
         head.append(h);
-        if (!st.video && list.length) head.append(sortControl());
+        const filters = el('div', 'ac-filters');
+        if (!st.video && list.length) filters.append(sortControl());
         // Comments of earlier versions: hidden unless chosen, with how many (and how many of those still need an answer) so they stay findable (#13606).
         const earlierAll = allThreads().filter(t => hiddenEarlier(t.c) && !t.c.deleted);
         if (earlierAll.length) {
@@ -388,9 +389,10 @@ export function attachComments(dialog, body, host, opts = {}) {
         if (nResolved || st.showResolved) {
             const sr = btn('ac-showresolved', st.showResolved ? 'Hide resolved' : `Show resolved (${nResolved})`); sr.setAttribute('aria-pressed', String(st.showResolved));
             sr.addEventListener('click', () => { st.showResolved = !st.showResolved; render(); });
-            head.append(sr);
+            filters.append(sr);
         }
         const d = st.data;
+        if (filters.childElementCount) head.append(filters);
         if (d.canLock && !(d.locked && d.lockScope === 'board')) { // a board-wide lock is not undone by the artifact Unlock (it deletes only the artifact lock): no button, the note says where (#14549)
           // one small lock beside the heading (#13578): closed lock = locked; the explanation is its tip, not a box
             const why = d.locked ? `Comments are locked: nobody can add comments to this ${opts.words?.subject || 'file'}. Press to unlock.` : `Locking stops anyone adding comments to this ${opts.words?.subject || 'file'}. You can unlock it any time.`;

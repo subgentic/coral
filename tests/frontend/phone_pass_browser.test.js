@@ -155,6 +155,15 @@ const LONG = 'worktree-agent-a1b2c3d4e5f60718/feature/calm-the-dashboard-remove-
             await audit(`${tag} the comments sheet`, '#artifact-viewer');
             const head = await ev(`(() => { const t = document.querySelector('#artifact-viewer .ac-title').getBoundingClientRect(), x = document.querySelector('#artifact-viewer .ac-sheet-close').getBoundingClientRect(), f = document.querySelector('#artifact-viewer .ac-showresolved').getBoundingClientRect(); return { sameRow: Math.abs((t.top + t.height / 2) - (x.top + x.height / 2)) < 12, filtersBelow: f.top >= t.bottom - 2 }; })()`);
             check(`${tag}: the sheet's close button is on the title's row and Show resolved has a row of its own`, head.sameRow && head.filtersBelow, JSON.stringify(head));
+            const filters = await ev(`(() => {
+                const panel = document.querySelector('#artifact-viewer .ac-panel');
+                const title = panel.querySelector('.ac-title').getBoundingClientRect();
+                const sort = panel.querySelector('.ac-sort').getBoundingClientRect();
+                const resolved = panel.querySelector('.ac-showresolved').getBoundingClientRect();
+                return { below: sort.top >= title.bottom - 2, together: sort.right <= resolved.left && sort.bottom > resolved.top && resolved.bottom > sort.top,
+                    fits: [panel, ...panel.querySelectorAll('.ac-sort button, .ac-showresolved')].every(n => n.scrollWidth <= n.clientWidth + 1) };
+            })()`);
+            check(`${tag}: sort and Show resolved fit side by side below Comments`, filters.below && filters.together && filters.fits, JSON.stringify(filters));
             await ev(`document.querySelector('#artifact-viewer .ac-whole')?.click(); true`); await settle(400);
             await ev(`document.querySelector('#artifact-viewer .ac-composer .ac-input').focus(); true`);
             await audit(`${tag} the comment composer`, '#artifact-viewer');
