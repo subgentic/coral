@@ -30,7 +30,7 @@ const { jsonError, presetNameText, presetInstructionsText, presetLabel, renderIn
 const saveRefusal = async (response, fallback) => (isCloud() && response.status === 403 ? await refusalOf(response.clone(), false) : jsonError(response, fallback));
 
 const GOVERNANCE_KEYS = ['require_goal', 'goal_requests', ...GR_KEYS];
-const OWNER_KEYS = [...XT_KEYS, ...OG_KEYS, ...RS_KEYS, 'goals_need_approval', 'tasks_need_approval'];
+const OWNER_KEYS = ['auth_request_notify', ...XT_KEYS, ...OG_KEYS, ...RS_KEYS, 'goals_need_approval', 'tasks_need_approval'];
 const ownerReason = 'Only the owner of this computer can change this.';
 
 function settingLock(st, key) {
@@ -179,6 +179,7 @@ function settingsGroups(st) {
             { key: 'roles_only', type: 'toggle', label: 'The Orchestrator starts only this team\'s workers', help: 'On: an agent of this team can start only the workers listed on the Agents tab, with coral-board worker launch. You can still start any agent. A team started with workers has it on.' }, // roles_only (task #25150, design #25133 slice 6)
             { key: 'wf_goals', type: 'heading', level: 1, label: 'Goals, tasks and approval' },
             approvalField({ id: 'tsr-approval' }),
+            { key: 'auth_request_notify', type: 'toggle', label: 'Send authorization notices to worker terminals', help: 'After approval or denial, Coral sends a fixed notice at the worker’s idle prompt. The worker must still check the decision. Off by default.' },
             { key: 'require_goal', type: 'toggle', label: 'Require a goal', help: requireGoalSentence },
             { key: 'goal_requests', type: 'toggle', label: 'Accept goal requests', help: 'Allow other teams to send goal requests to this team.' },
             { key: 'max_open_goals', type: 'number', id: 'tsr-max-goals', label: 'Open goals', unit: 'at most (0 is no limit)', min: 0, max: 1000, step: 1, compact: true, attrs: { inputmode: 'numeric' }, help: 'A goal past the limit is refused. Goals waiting for your approval count.' },
@@ -263,7 +264,7 @@ function loadSettings(st) {
             else st.view.removeGroup('guides');
         }
         st.q('.prompt-inspection-content').innerHTML = inspectionResponse.ok ? renderInspection(await inspectionResponse.json(), st.workingMode, { id: splitKey(st.team).name, name: boardLabel(st.team) }) : `<p class="sv-help">Prompt inspection: ${escapeHtml(await refusalOf(inspectionResponse, answeredLocally(st.team)))}</p>`;
-        return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', require_goal: Boolean(boardSettings?.require_goal), goal_requests: Boolean(boardSettings?.goal_requests), roles_only: Boolean(boardSettings?.roles_only), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
+        return { mode: st.workingMode.mode || 'none', dependency_guidance: Boolean(st.workingMode.dependency_guidance), asks_are_tasks: Boolean(st.workingMode.asks_are_tasks), ...xtValues, custom_instructions: st.workingMode.custom_instructions || '', auth_request_notify: boardSettings?.auth_request_notify === true, require_goal: Boolean(boardSettings?.require_goal), goal_requests: Boolean(boardSettings?.goal_requests), roles_only: Boolean(boardSettings?.roles_only), max_open_goals: Number(boardSettings?.max_open_goals) || 0, goals_need_approval: Boolean(boardSettings?.goals_need_approval), tasks_need_approval: Boolean(boardSettings?.tasks_need_approval), planning_approval: presetOf({ goals_need_approval: boardSettings?.goals_need_approval, tasks_need_approval: boardSettings?.tasks_need_approval, require_goal: boardSettings?.require_goal }), ...(st.healthBase ? healthToValues(st.healthBase) : {}), ...(orch.values || {}), ...(size.values || {}), ...(guides.values || {}) };
     };
 }
 
@@ -288,7 +289,7 @@ export function saveSettings(st) { // exported for put_settled_502.test.mjs
                 else failures.push(await jsonError(response, 'Could not save working mode.'));
             } catch (error) { failures.push(error.message); }
         }
-        for (const [key, words] of [['require_goal', 'require a goal'], ['goal_requests', 'goal requests'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
+        for (const [key, words] of [['auth_request_notify', 'authorization notices'], ['require_goal', 'require a goal'], ['goal_requests', 'goal requests'], ['roles_only', 'the workers-only switch']]) if (key in changes) {
             try {
                 const response = await fetch(st.boardSettingsURL, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscriber_id: 'Operator', [key]: values[key] }) });
                 const settled = await settlePut(response, () => fetch(st.boardSettingsURL, { cache: 'no-store' }), j => Boolean(j[key]) === Boolean(values[key]));

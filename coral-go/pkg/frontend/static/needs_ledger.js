@@ -1,3 +1,4 @@
+import { requestHint } from './auth_request_notice.js';
 const { beginInboxAction, restoreInboxAction, askFeedbackKey } = await importOnce('./inbox_action_feedback.js');
 const { withRowModes } = await importOnce('./list_row_modes.js');
 const modeRows = withRowModes(['name','status','team','agent','updated','fold'], { newColumn: true }); // Compact: New in its own column (task #24523); only Needs you's rows are New, so only it gives New a column (task #24609: an empty 44 px track widened team Tasks' State)
@@ -242,7 +243,7 @@ export function needsLedger(cfg) {
         return box;
     }
     function rowNode(row, depth, ctx) {
-        if (row.operatorAsk?.auth_request_id) {
+        if (requestHint(row.operatorAsk)) {
             const host = el('div', 'auth-ask');
             host.dataset.rowKey = keyOf(row);
             importOnce('./auth_request_card.js').then(m => m.mountAsk(host, row.operatorAsk)).catch(() => {});

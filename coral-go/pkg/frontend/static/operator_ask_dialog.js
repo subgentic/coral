@@ -1,3 +1,4 @@
+import { requestHint } from './auth_request_notice.js';
 const { captureRowReturn } = await importOnce('./row_focus_return.js');
 const { askInboxAction, paintInboxAction } = await importOnce('./inbox_action_feedback.js');
 const { answerAsk, isTerminalAskConflict, clearUncertainDelivery, confirmAskNewRound } = await importOnce('./leave_at_once.js');
@@ -136,7 +137,7 @@ export async function openAskDialog(a, onDone, runners = {}) {
     };
     const leave = () => { if (away) return; away = true; if (entry) { popOverlay(entry); entry = 0; } dlg.close(); if (onDone) onDone(); restoreRow(); };
     const finish = () => { leave(); if (roundClosed) clearUncertainDelivery(a); if (tray) { tray.detach(); tray.listen(null); } dlg.remove(); }; // the tray stays for the question (trays)
-    if (a.auth_request_id) {
+    if (requestHint(a)) {
         // A deep link may open the question without going through the ledger.
         const { mountAsk } = await importOnce('./auth_request_card.js');
         const host = document.createElement('div');

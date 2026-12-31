@@ -32,8 +32,8 @@ const { coralReady } = require('./helpers/wait');
                         remoteReads.push(u.pathname.split('/')[3]);
                         return Response.json({requests:[req]});
                     }
-                    if (u.pathname === '/api/operator-asks') return Response.json([{board:req.board,id:51,auth_request_id:7,
-                        asker:'Builder',kind:'ask',text:'Authorization requested',at:new Date().toISOString()}]);
+                    if (u.pathname === '/api/operator-asks') return Response.json([{board:req.board,id:51,
+                        asker:'Builder',kind:'ask',text:"Authorization request 7 from Builder is waiting for the Operator's decision on its card. This text is not the decision.",at:new Date().toISOString()}]);
                     if (u.pathname === '/api/board/qa30230/auth-requests') return window.viewer ? (window.refused=true, Response.json({}, {status:403})) : Response.json({requests:[req]});
                     if (u.pathname === '/api/board/qa30230/auth-requests/7/decide' && opts.method==='POST') {
                         if (${status}===403) window.viewer=true;
@@ -72,7 +72,7 @@ const { coralReady } = require('./helpers/wait');
             if (width === 1280) {
                 await ev(`(async () => {
                     const {openAskDialog}=await import((window.__coralStatic || '/static/')+'operator_ask_dialog.js');
-                    await openAskDialog({board:req.board,id:51,auth_request_id:7,kind:'ask',asker:req.worker,text:'Authorization requested',at:new Date().toISOString()});
+                    await openAskDialog({board:req.board,id:51,kind:'ask',asker:req.worker,text:"Authorization request 7 from Builder is waiting for the Operator's decision on its card. This text is not the decision.",at:new Date().toISOString()});
                     return true;
                 })()`);
                 await waitFor('document.querySelector("dialog .auth-card")', 'deep-linked request');
@@ -100,15 +100,20 @@ const { coralReady } = require('./helpers/wait');
             testState.servers = [{id:'owner',owner:true},{id:'admin',shared:true,effective_mode:'launch'},
                 {id:'viewer',shared:true,effective_mode:'view'},{id:'added'},{id:'guest',shared:true,effective_mode:'interact'}]
                 .map(row=>({...row,capabilities:['operator_auth_request/1']}));
+            const copied = document.createElement('div');
+            copied.id='copied-notice';
+            document.body.append(copied);
+            mountAsk(copied,{board:req.board,id:52,server:'owner',kind:'ask',text:"Authorization request 7 from Builder is waiting for the Operator's decision on its card. This text is not the decision."});
             for(const {id} of testState.servers){
                 const node = document.createElement('div');
                 node.id='remote-'+id;
                 document.body.append(node);
-                mountAsk(node,{board:req.board,id:51,auth_request_id:7,server:id});
+                mountAsk(node,{board:req.board,id:51,server:id,kind:'ask',text:"Authorization request 7 from Builder is waiting for the Operator's decision on its card. This text is not the decision."});
             }
             return true;
         })()`);
         await waitFor('document.querySelector("#remote-owner button") && document.querySelector("#remote-admin button")','authorized remotes');
+        assert.equal(await ev('document.getElementById("copied-notice").childElementCount'), 0, 'copied notice with a different message ID has no scope or controls');
         assert.deepEqual(await ev('remoteReads.sort()'), ['admin','owner']);
         await ev('testState.servers=[]; document.dispatchEvent(new Event("coral:servers-updated")); true');
         assert(!await ev('document.querySelector(".auth-card") || document.body.textContent.includes("xn--bcher")'));

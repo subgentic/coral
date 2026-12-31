@@ -97,7 +97,7 @@ const { coralReady } = require('./helpers/wait');
             await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
             await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'the settings page to load', 15000);
             for (const key of ['require_goal', 'goal_requests']) assert.equal(await locked(key), mode !== 'launch', mode + ' ' + key);
-            for (const key of ['planning_approval', 'goals_need_approval', 'tasks_need_approval']) assert.equal(await locked(key), true, mode + ' ' + key + ' stays owner-only under server_collab_governance/1');
+            for (const key of ['auth_request_notify', 'planning_approval', 'goals_need_approval', 'tasks_need_approval']) assert.equal(await locked(key), true, mode + ' ' + key + ' stays owner-only under server_collab_governance/1');
             assert.equal(await ev(`!!document.querySelector('#team-settings-guides .gr-name')`), mode === 'launch', mode + ' roster');
         }
         assert.match(await ev(`document.querySelector('#team-settings-workspace .sv-row[data-key=planning_approval] .sv-help')?.textContent || ''`), /Only the owner of this computer can change this/, 'planning_approval shows owner-only lock reason for Launch collaborator');
@@ -151,7 +151,7 @@ const { coralReady } = require('./helpers/wait');
         await ev(`document.querySelector('#qa-ts-host').remove(); window.__deny = null; window.__puts = []; window.__shared = false; window.__owner = true; window.__mode = 'launch'; window.__caps = []; true`);
         await ev(`import((window.__coralStatic || '/static/') + 'team_settings_page.js').then(m => m.showTeamSettingsPage(${JSON.stringify(TEAM)}, { page: document.body.appendChild(Object.assign(document.createElement('div'), { id: 'qa-ts-host', style: 'position:fixed;inset:0;display:flex;z-index:50;background:var(--bg-primary)' })) })); true`);
         await waitFor(`!!document.querySelector('#team-settings-workspace .sv[data-ready]')`, 'owner settings page to load', 15000);
-        for (const key of ['planning_approval', 'goals_need_approval', 'tasks_need_approval', 'require_goal', 'goal_requests']) {
+        for (const key of ['auth_request_notify', 'planning_approval', 'goals_need_approval', 'tasks_need_approval', 'require_goal', 'goal_requests']) {
             assert.equal(await locked(key), false, 'owner unlocks ' + key);
         }
         await ev(`(() => {
