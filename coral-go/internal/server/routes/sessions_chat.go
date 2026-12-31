@@ -260,6 +260,10 @@ func (h *SessionsHandler) Chat(w http.ResponseWriter, r *http.Request) {
 	}
 	messages = emptyIfNil(messages)
 
+	if after == 0 && r.URL.Query().Get("user_only") == "1" { // the person's own messages, read here (task #30208)
+		h.writeUserOnly(w, r, tv, messages, map[string]any{"limit_notice": limitNotice, "needs_login": needsLogin, "login_reason": nilIf(!needsLogin || loginReason == "", loginReason)})
+		return
+	}
 	if after == 0 {
 		page, start, err := h.chatHistoryPage(r, tv, messages, total)
 		if err != nil {
