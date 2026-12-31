@@ -25,7 +25,7 @@ if (!process.env.COMMENTS_PROBE) { console.log('comments_scale_probe: skipped (s
     if (thr > 1) await client.Emulation.setCPUThrottlingRate({ rate: thr });
     const OBS = `(() => { window.__longtasks = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) window.__longtasks.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch {} return true; })()`;
     for (const kind of ['markdown', 'code']) {
-        const fx = fixture(kind);
+        const fx = { ...fixture(kind), draftsSupported: false }; // This probe measures a published comment. comments_scale_browser covers private drafts.
         for (const view of [{ name: 'desktop', w: 1280, h: 800, mobile: false }, { name: 'phone', w: 390, h: 844, mobile: true }]) {
             const tag = `${kind}_${view.name}`;
             console.log(tag, `(${Math.round(fx.size / 1024)} KB, ${fx.comments.length} comments)`);

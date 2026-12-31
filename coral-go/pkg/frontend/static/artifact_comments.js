@@ -274,6 +274,80 @@ export function attachComments(dialog, body, host, opts = {}) {
         const target = (k.cls === 'ac-lock' && panel.querySelector('.ac-lock')) || cand[0] || panel.querySelector('.ac-card.ac-active') || panel.querySelector('.ac-filter[aria-pressed="true"]');
         if (target) { if (!target.matches('button, textarea, a') && target.tabIndex < 0) target.tabIndex = -1; target.focus({ preventScroll: true }); }
     }
+    // Sort the panel only. The highlight index and the video's timeline keep their own order.
+    function activity(t) {
+        let latest = t.c, at = Date.parse(latest.createdAt) || 0;
+        for (const reply of t.replies) {
+            const when = Date.parse(reply.createdAt);
+            if (when > at) { latest = reply; at = when; }
+        }
+        t.at = at;
+        if (latest !== t.c) t.latestReply = latest;
+    }
+
+    function sortControl() {
+        const sort = el('div', 'ac-sort');
+        sort.setAttribute('role', 'group');
+        sort.setAttribute('aria-label', 'Sort comments by latest activity');
+        for (const oldest of [false, true]) {
+            const b = btn(oldest ? 'ac-oldest' : 'ac-newest', oldest ? 'Oldest' : 'Newest');
+            b.setAttribute('aria-pressed', String(!!st.oldest === oldest));
+            b.addEventListener('click', () => {
+                st.oldest = oldest;
+                render();
+                panel.scrollTop = 0;
+            });
+            sort.append(b);
+        }
+        return sort;
+    }
+
+    function priorSection(wrap, head, prior) {
+        const li = el('li', 'ac-groupitem'), details = el('details', 'ac-prior');
+        const summary = el('summary', '', `Earlier versions (${prior.length})`);
+        summary.dataset.focusId = 'prior';
+        const latest = prior.reduce((best, t) => t.latestReply && (!best || t.at > best.at) ? t : best, null);
+        if (latest) {
+            const age = ago(latest.latestReply.createdAt);
+            summary.append(el('span', 'ac-prior-time', `Reply · ${age}`));
+            const jump = btn('ac-latest-jump', `Latest reply on a v${latest.c.fromVersion} thread · ${age}`);
+            jump.addEventListener('click', () => {
+                activate(latest.c.id, false);
+                const target = panel.querySelector('.ac-card.ac-active');
+                if (target) { target.tabIndex = -1; target.focus({ preventScroll: true }); }
+            });
+            head.append(jump);
+        }
+        const items = el('ul', 'ac-list');
+        details.append(summary, items);
+        details.open = st.groupOpen.prior ?? true;
+        details.addEventListener('toggle', () => { if (panel.contains(details)) st.groupOpen.prior = details.open; });
+        li.append(details);
+        wrap.append(li);
+        return items;
+    }
+
+    // Ambiguous anchors stay together inside their own version section. Opening
+    // resolved threads must not pull open ones out of a folded Earlier versions.
+    function appendThreads(host, items, prefix = '') {
+        for (const t of items) if (groupOf(t.c) === 'main') host.append(card(t));
+        for (const [g, label, open] of [['look', 'Needs a look', true], ['earlier', 'From earlier versions', false]]) {
+            const members = items.filter(t => groupOf(t.c) === g);
+            if (!members.length) continue;
+            const key = prefix + g;
+            const li = el('li', 'ac-groupitem'), d = el('details', 'ac-group');
+            d.open = st.groupOpen[key] ?? open;
+            d.dataset.group = g;
+            const summary = el('summary', '', `${label} (${members.length})`);
+            summary.dataset.focusId = key;
+            d.append(summary);
+            for (const t of members) d.append(card(t));
+            d.addEventListener('toggle', () => { if (panel.contains(d)) st.groupOpen[key] = d.open; });
+            li.append(d);
+            host.append(li);
+        }
+    }
+
     function render() {
         const wasDraftDocument = dialog.classList.contains('av-draft-document');
         const draftDocument = !!st.reviewDrafts?.snapshot().data?.drafts_supported;
@@ -298,6 +372,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         opts.onCount?.(openCount()); // a goal's Comments tab says how many are open (#11955)
         opts.onState?.({ composing: !!(st.composing && st.composing.anchor), count: openCount() }); // a file's diff (#13528): its icon says the count, and closes an empty thread whose composer was cancelled
         head.append(h);
+        if (!st.video && list.length) head.append(sortControl());
         // Comments of earlier versions: hidden unless chosen, with how many (and how many of those still need an answer) so they stay findable (#13606).
         const earlierAll = allThreads().filter(t => hiddenEarlier(t.c) && !t.c.deleted);
         if (earlierAll.length) {
@@ -344,17 +419,21 @@ export function attachComments(dialog, body, host, opts = {}) {
         }
         const wrap = el('ul', 'ac-list');
         const shownAll = list.filter(t => st.showResolved || !t.c.resolved);
-        const shown = shownAll.filter(t => groupOf(t.c) === 'main');
-        for (const t of shown) wrap.append(card(t));
-        const groups = [['look', 'Needs a look', true], ['earlier', 'From earlier versions', false]];
-        for (const [g, label, open] of groups) {
-            const members = shownAll.filter(t => groupOf(t.c) === g);
-            if (!members.length) continue;
-            const li = el('li', 'ac-groupitem'), d = el('details', 'ac-group'); d.open = st.groupOpen[g] ?? open; d.dataset.group = g;
-            d.append(el('summary', '', `${label} (${members.length})`));
-            for (const t of members) d.append(card(t));
-            d.addEventListener('toggle', () => { st.groupOpen[g] = d.open; });
-            li.append(d); wrap.append(li);
+        if (!st.video) {
+            shownAll.forEach(activity);
+            shownAll.sort((a, b) => st.oldest ? a.at - b.at : b.at - a.at);
+        }
+        if (st.video) appendThreads(wrap, shownAll);
+        else {
+            const current = shownAll.filter(t => !t.c.resolved && !isEarlier(t.c));
+            const prior = shownAll.filter(t => !t.c.resolved && isEarlier(t.c));
+            if (prior.length) {
+                wrap.append(el('li', 'ac-current', 'This version'));
+                if (!current.length) wrap.append(el('li', 'ac-note', 'No open comments on this version.'));
+            }
+            appendThreads(wrap, current);
+            if (prior.length) appendThreads(priorSection(wrap, head, prior), prior);
+            if (st.showResolved) appendThreads(wrap, shownAll.filter(t => t.c.resolved), 'resolved-');
         }
         if (!shownAll.length && !opts.compact && !st.reviewDrafts?.snapshot().data?.count) wrap.append(el('p', 'empty-state empty-state-tight', !d.canComment ? 'No open comments.' : st.text ? (isPhoneLayout() ? 'No open comments. Select some text to add one.' : 'No open comments. Select some text to add one, or Tab to the document and press Enter to choose a passage.') : opts.words?.empty || 'No open comments. Use the button below to comment on the whole document.'));
         panel.append(wrap);
@@ -376,7 +455,14 @@ export function attachComments(dialog, body, host, opts = {}) {
             const whole = btn('ac-whole', st.video ? 'Comment at playhead' : opts.words?.whole || 'Comment on the whole document'); whole.addEventListener('click', () => { const time = st.video?.current(); st.composing = { anchor: opts.wholeAnchor ? opts.wholeAnchor() : { whole: true }, ...time, ...(time ? { timeLabel: stampRange(time) } : {}) }; st.error = ''; render(); focusComposer(); });
             panel.append(whole);
         }
-        const act = panel.querySelector('.ac-card.ac-active'); if (act && st.scrollCard) { st.scrollCard = false; act.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }); }
+        const act = panel.querySelector('.ac-card.ac-active'); if (act && st.scrollCard) {
+            st.scrollCard = false;
+            for (let d = act.closest('.ac-group, .ac-prior'); d; d = d.parentElement.closest('.ac-group, .ac-prior')) {
+                d.open = true;
+                st.groupOpen[d.querySelector('summary').dataset.focusId] = true;
+            }
+            act.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() });
+        }
         syncInert();
         restoreFocus(kept);
     }
@@ -403,8 +489,8 @@ export function attachComments(dialog, body, host, opts = {}) {
             if (c.resolved) m.append(el('span', 'chip ac-pill ac-pill-resolved', 'resolved'));
             if (c.fromVersion != null) {
                 const g = groupOf(c);
-                if (g === 'main') m.append(el('span', 'ac-from', `from v${c.fromVersion}`)); // muted text, not a pill
-                else m.append(el('span', 'chip ac-pill ac-pill-orphan', g === 'look' ? 'text appears twice' : 'text no longer present'));
+                m.append(el('span', 'ac-from ac-version', `from v${c.fromVersion}`));
+                if (g !== 'main') m.append(el('span', 'chip ac-pill ac-pill-orphan', g === 'look' ? 'text appears twice' : 'text no longer present'));
             } else if (st.orphan.has(c.id)) m.append(el('span', 'chip ac-pill ac-pill-orphan', 'text changed'));
             if (opts.outdated && opts.outdated(c)) m.append(el('span', 'chip ac-pill ac-pill-orphan', 'outdated')); // a comment on an agent's diff whose lines are no longer in it (#12536): kept, never dropped, and never sent again
             if (!c.deleted && c.can.resolve) {
@@ -435,12 +521,17 @@ export function attachComments(dialog, body, host, opts = {}) {
         }
         return ul;
     }
-    function card({ c, replies }) {
+    function card({ c, replies, latestReply }) {
         // ac-composing: a card with its reply box open keeps its actions row when the box loses the focus, so nothing under it moves between a press and its release (#12301)
         const li = el('li', 'ac-card' + (st.active === c.id ? ' ac-active' : '') + (c.resolved ? ' ac-resolved' : '') + (st.composing && st.composing.parentId === c.id ? ' ac-composing' : '')); li.dataset.id = String(c.id); li.setAttribute('aria-label', `Comment by ${nameSaid(c)}`); li.setAttribute('role', 'group');
         const a = c.anchor || {};
         const q = markBidi(el('blockquote', 'ac-quote' + (st.orphan.has(c.id) ? ' ac-orphan' : ''), st.video && c.atS != null ? `Video: ${stampRange(c)}` : a.whole ? (opts.words?.quote || 'The whole document') : a.quote || '')); // the quoted text is the commenter's too (#14113)
         li.append(q);
+        if (latestReply) {
+            const cue = el('span', 'ac-latest', `Latest reply · ${ago(latestReply.createdAt)}`);
+            cue.title = latestReply.createdAt;
+            li.append(cue);
+        }
         li.append(entry(c, true));
         for (const r of replies) li.append(entry(r, false));
         if (st.ask && st.ask.id === c.id) li.append(askBlock());
@@ -727,7 +818,7 @@ export function attachComments(dialog, body, host, opts = {}) {
         sheetOpen: () => isOpen(), setSheet: (open) => setSheet(open),
         /** A new artifact is on show. */
         // The computer whose artifact it is: the caller's, else the one on show (the rule renderArtifact reads the content by); a bare /api/ route is the hub's own and 404s there (#6245).
-        open(hex, server, board, series = false, prefetch = false) { keepWriting(); st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
+        open(hex, server, board, series = false, prefetch = false) { keepWriting(); st.oldest = false; st.groupOpen = {}; st.metadataReady = false; pendingRead = null; st.reviewDrafts?.close(); st.reviewDrafts = null; liveStart(); st.lifetime++; resetAsk(); st.video?.close(); st.video = null; st.videoTime = null; dialog.classList.remove('avc-video'); st.series = !!series; region(false); { const hl = window.CSS && CSS.highlights; if (hl) { hl.delete('ac-comment'); hl.delete('ac-active'); } } forget(); st.hex = hex; st.server = server || contextServer(); st.board = board; st.data = null; st.active = null; st.composeLater = null; st.composing = null; st.wholeComposer = null; st.wholeComposerClosed = false; st.error = ''; st.text = false; st.whole = prefetch; st.gone = false; st.filter = 'open'; st.visibilitySet = false; render(); setSheet(false, { force: true }); importOnce('./open_link.js').then(m => { st.wantThread = m.takeThread('coral://artifacts/' + hex); }).catch(() => {}); return prefetch ? refresh() : undefined; },
         /** The document was drawn: `text` says whether it is text the comments apply to. */
         /** The document drawn is not text the comments can point into (HTML in its frame, a picture, a PDF, a table, a video, a download): the panel is there for a comment on the whole document. */
         /** Mark up in the viewer (#12367): the marked copy of the picture on show starts a comment on the whole file, in the tray with the text box ready, and the panel (a phone's sheet) opens on it. Resolves false when this person cannot comment here. */

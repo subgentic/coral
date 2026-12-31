@@ -79,9 +79,9 @@ const { coralReady } = require('./helpers/wait');
             const toggleText = await ev(`document.querySelector('#artifact-viewer .ac-showearlier').textContent`);
             assert.equal(toggleText, 'Show 1 resolved from earlier versions', `${at}: the toggle says how many resolved ones are hidden`);
             assert.deepEqual(await ev(`[...document.querySelectorAll('#artifact-viewer .ac-card')].map(c => c.dataset.id)`), ['10', '1', '3', '2'], `${at}: this version's own comment and the earlier versions' unresolved ones are listed (the resolved one is hidden): #15188`);
-            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-list > .ac-card[data-id="3"] .ac-from').textContent`), /^from v1$/, `${at}: an unresolved comment whose text is gone is carried, marked from v1`);
-            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-list > .ac-card[data-id="3"] .ac-from-note').textContent`), /Its text is not in this version/, `${at}: and says its text is not in this version`);
-            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-list > .ac-card[data-id="3"] .ac-old-thread').textContent`), /^Written on version 1, before this one\. Your reply is added to this comment, on version 1\.$/, `${at}: and warns, before a reply, that the thread is on an earlier version`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-prior[open] .ac-list > .ac-card[data-id="3"] .ac-from').textContent`), /^from v1$/, `${at}: an unresolved comment whose text is gone is carried, marked from v1`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-prior[open] .ac-list > .ac-card[data-id="3"] .ac-from-note').textContent`), /Its text is not in this version/, `${at}: and says its text is not in this version`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-prior[open] .ac-list > .ac-card[data-id="3"] .ac-old-thread').textContent`), /^Written on version 1, before this one\. Your reply is added to this comment, on version 1\.$/, `${at}: and warns, before a reply, that the thread is on an earlier version`);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .ac-showearlier').getAttribute('aria-pressed')`), 'false');
             if (process.env.CORAL_SCREENSHOT_DIR) { require('node:fs').mkdirSync(process.env.CORAL_SCREENSHOT_DIR, { recursive: true }); require('node:fs').writeFileSync(`${process.env.CORAL_SCREENSHOT_DIR}/doc-earlier-hidden-${w}.png`, Buffer.from((await Page.captureScreenshot({ format: 'png' })).data, 'base64')); }
             await ev(`(() => { const p = document.querySelector('#artifact-viewer .ac-panel'); if (!p.classList.contains('ac-sheet-open')) document.querySelector('#artifact-viewer .ac-toggle').click(); return true; })()`); // a closed panel is inert and cannot hold focus
@@ -93,8 +93,8 @@ const { coralReady } = require('./helpers/wait');
             assert.equal(await ev(`document.querySelector('#artifact-viewer .ac-showearlier').textContent`), 'Hide earlier versions');
             await waitFor(`document.querySelectorAll('#artifact-viewer .ac-card').length >= 3`, `${at}: the comments`, 6000);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .ac-card[data-id="2"] .ac-kind').textContent`), 'agent', `${at}: an agent says agent, not owner`);
-            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-card[data-id="1"] .ac-from').textContent`), /^from v2$/, `${at}: a carried comment says where it is from, in plain text`);
-            assert.equal(await ev(`!!document.querySelector('#artifact-viewer .ac-list > .ac-card[data-id="1"]')`), true, `${at}: and is a card of the main list`);
+            assert.match(await ev(`document.querySelector('#artifact-viewer .ac-card[data-id="1"] .ac-from').textContent`), /^from v2$/, `${at}: a carried comment names its version`);
+            assert.equal(await ev(`!!document.querySelector('#artifact-viewer .ac-prior[open] .ac-list > .ac-card[data-id="1"]')`), true, `${at}: and is a card in the expanded earlier versions list`);
             assert.equal(await ev(`document.querySelector('#artifact-viewer .ac-group[data-group="look"] summary').textContent`), 'Needs a look (1)');
             assert.equal(await ev(`document.querySelector('#artifact-viewer .ac-group[data-group="look"]').open`), true);
             assert.match(await ev(`document.querySelector('#artifact-viewer .ac-group[data-group="look"] .ac-pill').textContent`), /text appears twice/);

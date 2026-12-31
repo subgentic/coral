@@ -346,3 +346,21 @@
     .preview-review-strip { padding: var(--space-xs) var(--space-md); }
     .preview-review-actions .btn { min-height: var(--control-touch-height, 44px); }
 }
+
+/* Document activity. The controls wrap independently of the lock and sheet close. */
+.ac-sort { display: flex; order: 1; max-width: 100%; border: 1px solid var(--border); padding: 2px; border-radius: var(--radius-lg); background: var(--bg-primary); }
+.ac-sort .btn { min-width: 0; padding: 4px 7px; border: 0; font-size: var(--fs-sm); color: var(--text-secondary); background: transparent; }
+.ac-sort .btn[aria-pressed="true"] { color: var(--link-text); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ac-panel .ac-latest-jump { order: 4; flex-basis: 100%; justify-content: flex-start; text-align: left; white-space: normal; padding: 2px 0; background: transparent; border: 0; }
+.ac-current, .ac-prior > summary { font-size: var(--fs-md); font-weight: var(--fw-strong); }
+.ac-prior { border-top: 1px solid var(--border); }
+.ac-prior > summary { padding: 12px 0; cursor: pointer; }
+.ac-prior-time { display: inline-block; margin-inline-start: 8px; }
+.ac-latest, .ac-prior-time, .ac-panel .ac-latest-jump { font-size: var(--fs-sm); color: var(--link-text); }
+.ac-prior .ac-card:not(.ac-active):not(:hover) { background: color-mix(in srgb, var(--bg-primary) 35%, var(--bg-secondary)); }
+.ac-prior .ac-quote:not(.ac-orphan) { border-color: var(--text-muted); }
+.ac-version { background: var(--bg-tertiary); color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 1px 5px; font-weight: var(--fw-strong); }
+@media (max-width: 720px) {
+    .ac-sort .btn, .ac-prior > summary { min-height: var(--control-touch-height); }
+    body.keyboard-open :is(.ac-sort, .ac-latest-jump) { display: none; }
+}
