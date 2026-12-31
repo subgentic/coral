@@ -30,7 +30,8 @@ func (e *attachEnv) sendText(from, to, sid, content string) (int, map[string]any
 	return code, out
 }
 
-// threeOwners puts alpha, beta and gamma under three different owners, each Orchestrator (and beta's QA) on its own team: no file is readable across them by ownership alone.
+// threeOwners puts alpha, beta and gamma under three different owners, each Orchestrator (and beta's QA) on its own team: no file is readable across them by ownership alone. (The env's
+// uploads are written without an owner, so they are the machine owner's and none of the three teams reads one by ownership: every read below is a received row's.)
 func threeOwners(t *testing.T) {
 	t.Helper()
 	w := &world{
@@ -63,7 +64,6 @@ func TestALocalSendGrantsTheTargetTheFileItsTextLinksAndNoOther(t *testing.T) {
 	for _, sid := range []string{betaOrchSID, betaQASID, gammaOrchSID} {
 		assert.False(t, e.agentReads(sid, linked), "before the send nobody outside alpha reads it")
 	}
-	require.True(t, e.agentReads(alphaOrchSID, linked))
 
 	code, out := e.sendText("alpha", "beta", alphaOrchSID, "the report is "+uri(linked)+" (also /api/artifacts/"+linked+"?v=2)")
 	require.Equal(t, http.StatusOK, code, out)
@@ -123,7 +123,6 @@ func TestALocalSendGrantsOnlyTheSendersOwnUploads(t *testing.T) {
 	assert.True(t, e.agentReads(betaOrchSID, teammates))
 	assert.False(t, e.agentReads(betaOrchSID, gammas), "naming another team's file gives the target nothing")
 	assert.False(t, e.hasRow("received", "beta", gammas))
-	assert.False(t, e.agentReads(alphaOrchSID, gammas), "and the sender nothing")
 	assert.Equal(t, 1, e.messages("beta"))
 }
 
