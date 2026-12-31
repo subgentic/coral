@@ -358,6 +358,9 @@ removes older ones hourly. The folder is capped at `uploads_max_mb` (default 102
 50-102400): a new upload evicts the oldest uploads to fit, never one from the last hour;
 if it still doesn't fit the answer is `507` with the reason.
 
+### One-shot run history
+`oneshot_runs_kept` (default 50, 1-10000) is how many finished one-shot (API task) runs are kept, the same as an ordinary scheduled job's 50: when a new one-shot run starts, older finished ones beyond the limit are deleted (and quiet ones beyond 10, counted apart). A run that is pending or running is never deleted. Lowering the limit trims on the next one-shot run.
+
 ### Delete an upload
 
 ```

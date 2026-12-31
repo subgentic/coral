@@ -86,6 +86,7 @@ var settingRows = map[string]struct{ good, bad string }{
 	"uploads_retention_days":      {`30`, `400`},
 	"uploads_max_mb":              {`"500"`, `10`},
 	"call_metrics_retention_days": {`14`, `91`},
+	"oneshot_runs_kept":           {`50`, `0`},
 	"knowledge_timeout_s":         {`120`, `0`},
 	"agent_launch_limit":          {`"16"`, `-1`},
 	"default_prompt_orchestrator": {`"Lead the team."`, `["x"]`},

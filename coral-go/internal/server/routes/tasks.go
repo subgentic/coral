@@ -204,6 +204,7 @@ func (h *TasksHandler) SubmitTask(w http.ResponseWriter, r *http.Request) {
 		errInternalServer(w, err.Error())
 		return
 	}
+	_, _ = h.sched.PruneOneshotRuns(r.Context(), store.ScheduledRunsKept) // bounded as an ordinary job's history is; best effort
 	writeJSON(w, http.StatusOK, map[string]any{"run_id": runID, "status": "pending"})
 }
 
