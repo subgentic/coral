@@ -27,8 +27,7 @@ var (
 	pastedTagRe  = regexp.MustCompile(`</?pasted_content(?:\s+id="[^"<>]*")?\s*>`)
 	slashLeadRe  = regexp.MustCompile(`^(?:/[a-zA-Z0-9_-]+\s*)+`)
 	healthNudge  = regexp.MustCompile(`(?i)^\[Coral health check\]`)
-	nudgeAtLead  = regexp.MustCompile(`(?i)^@[^@\n\r]+?\s+(?:You have|\[Task #|\[New Task #|\[Wait resolved\]|\[Coral\b)`)
-	nudgeAtStrip = regexp.MustCompile(`(?i)^@[^@\n\r]+?\s+`)
+	nudgeAtLead  = regexp.MustCompile(`(?i)^@[^@\n\r]+?\s+((?:You have|\[Task #|\[New Task #|\[Wait resolved\]|\[Coral\b).*)$`)
 	nudgePats    = []*regexp.Regexp{ // pending_messages.js CORAL_NUDGE_RES: the words Coral types into an agent, for a turn with no recorded origin
 		regexp.MustCompile(`(?i)^You have (?:\d+ )?unread messages? on the message board`),
 		regexp.MustCompile(`(?i)^You have tasks available`),
@@ -48,8 +47,8 @@ func isCoralNudgeText(content string) bool {
 		return true
 	}
 	text := strings.TrimSpace(healthNudge.ReplaceAllString(raw, ""))
-	if nudgeAtLead.MatchString(text) {
-		text = strings.TrimSpace(nudgeAtStrip.ReplaceAllString(text, ""))
+	if m := nudgeAtLead.FindStringSubmatch(text); m != nil { // "@QA Engineer [Task #4 ..." : the page's lookahead strip, as a capture
+		text = strings.TrimSpace(m[1])
 	}
 	for _, re := range nudgePats {
 		if re.MatchString(text) {
