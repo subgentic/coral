@@ -22,6 +22,7 @@ const (
 	GitPollIntervalS         = "git_poll_interval_s"
 	KnowledgeTimeoutS        = "knowledge_timeout_s"
 	CallMetricsRetentionDay  = "call_metrics_retention_days"
+	OneshotRunsKept          = "oneshot_runs_kept"
 	UploadsRetentionDays     = "uploads_retention_days"
 	UploadsMaxMB             = "uploads_max_mb"
 	ArtifactPreviewMaxMB     = "artifact_preview_max_mb"
@@ -242,6 +243,7 @@ func init() {
 	register(Spec{Key: ArtifactRetentionKinds, Kind: KindOpaque, Apply: ApplyLive, Doc: "Which kinds the retention applies to."})
 	register(whole(UploadsRetentionDays, "30", 1, 365, ReadClamp, ApplyLive, "Days an upload is kept."))
 	register(whole(UploadsMaxMB, "1024", 50, 102_400, ReadClamp, ApplyLive, "Cap of the uploads folder in MB."))
+	register(whole(OneshotRunsKept, "50", 1, 10_000, ReadClamp, ApplyLive, "How many finished one-shot (API task) runs are kept; older ones are deleted when a new one starts. A pending or running run is never deleted."))
 	register(whole(CallMetricsRetentionDay, "14", 1, 90, ReadClamp, ApplyLive, "Days call metrics are kept."))
 	s = whole(KnowledgeTimeoutS, "120", 1, 86_400, ReadDefault, ApplyLive, "Seconds the knowledge indexer gives one call; below 30 reads as the default.")
 	s.ReadBounded, s.ReadMin, s.ReadMax = true, 30, math.MaxInt64

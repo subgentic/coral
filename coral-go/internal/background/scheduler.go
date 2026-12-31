@@ -18,6 +18,7 @@ import (
 	at "github.com/subgentic/coral/internal/agenttypes"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safego"
+	setreg "github.com/subgentic/coral/internal/settings"
 	"github.com/subgentic/coral/internal/store"
 )
 
@@ -378,6 +379,25 @@ type runConfig struct {
 	tag             string // "scheduled" or "task"
 }
 
+// oneshotRunsKept is how many finished one-shot runs are kept: the oneshot_runs_kept setting, 50 when it is unset or unreadable.
+func (s *JobScheduler) oneshotRunsKept(ctx context.Context) int {
+	if s.sessionStore == nil {
+		return store.ScheduledRunsKept
+	}
+	cur, err := s.sessionStore.GetSettings(ctx)
+	if err != nil {
+		return store.ScheduledRunsKept
+	}
+	return int(setreg.Int(cur, setreg.OneshotRunsKept))
+}
+
+// pruneOneshotRuns bounds the one-shot run history as an ordinary job's is; a pending or running run is never deleted. Best effort.
+func (s *JobScheduler) pruneOneshotRuns(ctx context.Context) {
+	if _, err := s.store.PruneOneshotRuns(ctx, s.oneshotRunsKept(ctx)); err != nil {
+		s.logger.Warn("could not prune the one-shot runs", "error", err)
+	}
+}
+
 // FireOneshot submits a one-shot task run from the API.
 // Returns the run_id. Returns ConcurrencyLimitError if at capacity.
 func (s *JobScheduler) FireOneshot(ctx context.Context, config map[string]interface{}) (int64, error) {
@@ -398,6 +418,7 @@ func (s *JobScheduler) FireOneshot(ctx context.Context, config map[string]interf
 	if err != nil {
 		return 0, err
 	}
+	s.pruneOneshotRuns(ctx)
 
 	repoPath, _ := config["repo_path"].(string)
 	baseBranch, _ := config["base_branch"].(string) // empty: the repository's current branch, chosen when the run's worktree is made (#6701)

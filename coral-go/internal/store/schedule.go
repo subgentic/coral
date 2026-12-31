@@ -225,6 +225,19 @@ func (s *ScheduleStore) PruneScheduledRuns(ctx context.Context, jobID int64, kee
 	return res.RowsAffected()
 }
 
+// PruneOneshotRuns deletes the one-shot (API task) runs beyond the newest keep, the same rule PruneScheduledRuns applies to an ordinary job: a run that is pending or running is never deleted. It returns how many
+// were deleted, and 0 when no one-shot run was ever made (the sentinel job does not exist yet).
+func (s *ScheduleStore) PruneOneshotRuns(ctx context.Context, keep int) (int64, error) {
+	var id int64
+	if err := s.db.GetContext(ctx, &id, "SELECT id FROM scheduled_jobs WHERE name = '__oneshot__'"); err != nil {
+		if err == sql.ErrNoRows {
+			return 0, nil
+		}
+		return 0, err
+	}
+	return s.PruneScheduledRuns(ctx, id, keep)
+}
+
 // UpdateScheduledRun updates allowed fields on a run.
 func (s *ScheduleStore) UpdateScheduledRun(ctx context.Context, runID int64, fields map[string]interface{}) error {
 	quietRunText(fields)
