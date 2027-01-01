@@ -25,9 +25,12 @@ const fresh = () => { const b = document.createElement('div'); b.id = 'live-hist
 for (const chrome of [[], ['pending-messages'], ['chat-answer-receipt'], ['chat-needs-input'], ['pending-messages', 'chat-answer-receipt'], ['composer-waiting composer-waiting-empty'], ['pending-messages', 'composer-waiting']]) {
     const box = fresh();
     for (const cls of chrome) { const d = document.createElement('div'); d.className = cls; box.appendChild(d); }
+    // waiting_options.js keeps its marker the chat's last element: whatever the chat adds after it goes before it (a MutationObserver, put()).
+    const marker = box.querySelector('.composer-waiting');
+    const keepMarkerLast = () => { if (marker) for (let n = marker.nextSibling; n; n = marker.nextSibling) box.insertBefore(n, marker); };
     for (const n of [1, 2, 3, 4, 5, 6]) {
-        renderMessage(call(n), box, 'codex');
-        if (n % 2) renderMessage(out(n), box, 'codex');
+        renderMessage(call(n), box, 'codex'); keepMarkerLast();
+        if (n % 2) { renderMessage(out(n), box, 'codex'); keepMarkerLast(); }
     }
     assert.deepEqual(shape(box).filter(s => !chrome.some(c => c.split(' ')[0] === s)), ['group(6)'], `live (${chrome.join('+') || 'no trailing rows'}): six consecutive Codex steps are one group`);
 }
