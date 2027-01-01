@@ -26,3 +26,8 @@
 :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-title-meta .ir-refs { min-width: 0; overflow: hidden; white-space: nowrap; }
 :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-goal-named { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root:not([data-row-size=compact]) .saved-ledger .ir-row.ir-mode-row .ir-quote-line { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* A previous-year timestamp includes four more digits, also at 200% text. */
+@media (min-width: 768px) {
+    .ir-list.saved-ledger { --ir-time-w: max(62px, calc(7 * var(--fs-ledger-meta))); }
+}
