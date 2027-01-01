@@ -46,6 +46,7 @@ const BROKEN = `(() => { const c = document.createElement('canvas').getContext('
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, PRELOAD, install } = await connect();
+    await Emulation.setTimezoneOverride({ timezoneId: 'UTC' }); // Match CI even when the runner is still on Dec 31.
     const { settle, coralReady } = require('./helpers/wait').bind(ev);
     const shot = require('./helpers/scene_shots')(Page, 'text200-sidebar');
     const problems = [];
@@ -83,6 +84,12 @@ const BROKEN = `(() => { const c = document.createElement('canvas').getContext('
                             await waitFor(`!!document.getElementById('team-task-title')?.getClientRects().length`, 'the task detail heading', 6000);
                             assert.equal(await ev(`document.getElementById('team-task-title').textContent.trim()`), `#${task.id} ${task.title}`, `${where}: the heading must have the seeded task ID and title`);
                         }
+                    }
+                    if (name === 'Inbox, the Saved table' && !mobile) {
+                        const dates = await ev(`[...document.querySelectorAll('.saved-ledger time.ir-time')].filter(t => t.getClientRects().length)
+                            .map(t => ({ text: t.textContent, width: t.clientWidth, needed: t.scrollWidth }))`);
+                        assert.equal(dates.length, INBOX_SAVED.length, where + ': both timestamps visible');
+                        for (const date of dates) assert.ok(date.needed <= date.width + 1, where + ': full date fits ' + JSON.stringify(date));
                     }
                     if (name === 'Inbox, the Saved table' && mobile && font === 32) {
                         const savedNames = await ev(`(() => { const rem=parseFloat(getComputedStyle(document.documentElement).fontSize); return [...document.querySelectorAll('#group-table-view .sl-row')].filter(tr => tr.getClientRects().length).map(tr => { const mail = tr.querySelector('.ir-name'), button = mail; if (!button) return null; const r=button.getBoundingClientRect(), row=tr.getBoundingClientRect(), cs=getComputedStyle(button); return { mail: !!mail, whiteSpace: cs.whiteSpace, ellipsis: cs.textOverflow, text:button.textContent, width:r.width, need:8*rem, height:r.height, lineHeight:parseFloat(cs.lineHeight), clamp:cs.webkitLineClamp, inside:r.left>=row.left && r.right<=row.right+1 && r.top>=row.top-12.5 && r.bottom<=row.bottom+12.5 /* the 44 px tap area (padding-block 12 px, margin-block -12 px) reaches past the text */ }; }).filter(Boolean); })()`);

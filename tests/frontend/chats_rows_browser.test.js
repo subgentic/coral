@@ -9,6 +9,7 @@ const S = `(window.__coralStatic || '/static/')`;
 
 (async () => {
     const { client, Page, Emulation, ev, waitFor, sleep, PRELOAD, install } = await connect();
+    await Emulation.setTimezoneOverride({ timezoneId: 'UTC' }); // Match CI even when the runner is still on Dec 31.
     const results = [];
     const check = (label, cond, detail) => { results.push(!!cond); console.log(`[${cond ? 'PASS' : 'FAIL'}] ${label}${detail !== undefined ? ' - ' + detail : ''}`); };
     try {
@@ -31,6 +32,10 @@ const S = `(window.__coralStatic || '/static/')`;
                     { session_id: 'eeeeee1', title: 'An extremely long chat title that goes on and on and on, well past what one row of the sidebar can hold at any size at all', source_type: 'codex', display_name: 'A-long-agent-name' },
                     { type: 'group', session_id: 'board:team-a', title: 'team-a', updated_at: at(0, 13, 5), message_count: 23, subscriber_count: 4 } ];
                 const w = await import(${S} + 'when_text.js'); window.__exp = { fix: w.whenText(rows[0].last_timestamp), rev: w.whenText(rows[1].last_timestamp), yest: w.whenText(rows[2].last_timestamp), grp: w.whenText(rows[8].updated_at) };
+                // Ten days ago can fall in the previous year. Check the calendar date independently of whenText.
+                const older = new Date(rows[3].last_timestamp);
+                window.__exp.older = older.toLocaleDateString('en-US', { month: 'short', day: 'numeric',
+                    year: older.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
                 m.renderHistorySessions(rows, rows.length, 1, 50); return true; })()`);
             await waitFor(`document.querySelectorAll('#history-sessions-list li[data-session-id], #history-sessions-list li[data-board]').length === 9`, 'the nine rows', 8000);
             await sleep(300); // sleep-ok: the list lays out
@@ -39,7 +44,7 @@ const S = `(window.__coralStatic || '/static/')`;
             const by = t => rows.find(r => r.title && r.title.startsWith(t));
             const exp = await ev(`window.__exp`);
             check(`${tag}: each chat says when as text, in the one format (the same words as when_text.js gives its stamp: a time of day in the viewer's clock for today and yesterday, "N min ago" under an hour), and two chats of one day are told apart`, by('Fix the flaky').facts.includes(exp.fix) && by('Review the plan').facts.includes(exp.rev) && by('Yesterday afternoon').facts.includes(exp.yest) && /yesterday \d{1,2}:\d\d( [AP]M)?/.test(exp.yest) && exp.fix !== exp.rev, JSON.stringify([exp, by('Fix the flaky').facts, by('Review the plan').facts, by('Yesterday afternoon').facts]));
-            check(`${tag}: how long it ran still follows ("ran 21 min") and an older day is its date alone (no time)`, new RegExp(exp.fix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ', ran 21 min').test(by('Fix the flaky').facts) && /^Ada · [A-Z][a-z]{2} \d{1,2}, ran 15 min$/.test(by('Last week').facts) && !/\d\d:\d\d/.test(by('Last week').facts), by('Last week').facts);
+            check(`${tag}: how long it ran still follows ("ran 21 min") and an older day is its date alone (no time)`, new RegExp(exp.fix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ', ran 21 min').test(by('Fix the flaky').facts) && by('Last week').facts === `Ada · ${exp.older}, ran 15 min` && !/\d\d:\d\d/.test(by('Last week').facts), by('Last week').facts);
             const grp = by('team-a');
             check(`${tag}: the Group row is laid out as a chat row: its name and Group badge, then one line of facts (messages, members, when) in the same words, no row of its own for the date`, grp && grp.badge === 'Group' && !grp.top && /23 msgs/.test(grp.facts) && /4 members/.test(grp.facts) && grp.facts.includes(exp.grp), JSON.stringify(grp));
             const long = by('An extremely long');
