@@ -340,10 +340,6 @@ async function refreshHistory() {
         const catchingUp = catchUpAfterHidden;
         if (catchingUp && agentViewVisible()) catchUpAfterHidden = false;
         _renderHistoryReply(container, session, data);
-        if (catchingUp) {
-            // Rows that arrived while the chat was hidden skip #27265's tall-reply stop (#28008).
-            for (const x of container.children) { x._tallSeen = true; x._tallDone = true; }
-        }
         _syncAfterHistory(container, session, data);
     } catch (e) {
         if (e.name === 'AbortError') {
