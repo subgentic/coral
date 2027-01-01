@@ -565,3 +565,4 @@ node saved_cloud_states_29838_unit.test.mjs
 node goals_default_collapsed.test.mjs
 node codex_step_grouping.test.mjs
 node auth_request_notice_unit.test.mjs
+node queued_tooltip.test.mjs

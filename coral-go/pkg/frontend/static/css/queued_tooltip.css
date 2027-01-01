@@ -1,0 +1,62 @@
+/* #30713: Lazy popover styles for the sidebar 'queued' pill tooltip. Loaded only when a queued pill renders. */
+.status-queued[data-queued-tip] {
+    cursor: help;
+}
+
+.status-queued[data-queued-tip]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+/* Suppress the enclosing agent-row session tooltip while the queued pill tooltip is open. */
+.session-group-item.queued-tip-open > .session-tooltip {
+    display: none !important;
+}
+
+.queued-tooltip {
+    position: fixed;
+    z-index: 100010;
+    pointer-events: none;
+    max-width: min(320px, calc(100vw - 16px));
+    box-sizing: border-box;
+    padding: 8px 10px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 8px 24px rgba(var(--black-rgb), 0.42);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    font-weight: var(--fw-regular);
+    line-height: var(--lh-ui);
+    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+[data-theme="light"] .queued-tooltip {
+    background: var(--card-fill);
+    box-shadow: 0 8px 24px rgba(var(--black-rgb), 0.16);
+}
+
+.queued-tooltip-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.queued-tooltip-reason {
+    color: var(--text-primary);
+    font-weight: var(--fw-medium);
+}
+
+.queued-tooltip-task {
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+}
+
+.queued-tooltip-more {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+}
