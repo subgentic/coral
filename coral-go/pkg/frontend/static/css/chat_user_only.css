@@ -1,6 +1,6 @@
 /* User messages only (task #30208, chat_user_only.js): the list that stands in for the chat while the header toggle is on. The panel wears the chat's own classes (layout, scrolling and bubble rules come from them). */
 #live-history-messages.chat-uo-away { display: none !important; }
-#chat-mine-btn[aria-pressed="true"]:not(#_) { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); padding-inline: 10px; border-radius: var(--radius-md); }
+#chat-mine-btn[aria-pressed="true"]:not(#_) { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--text-on-accent); }
 #chat-mine-btn[aria-pressed="true"]:not(#_):hover { filter: brightness(1.08); }
 .chat-uo-list { list-style: none; margin: 0; padding: 0; }
 .chat-uo-item { margin: 0 0 14px; }
@@ -9,4 +9,29 @@
 .chat-uo-context { color: var(--text-muted); }
 .chat-uo-older { display: block; margin: 0 auto 12px; }
 .chat-uo-nobody { margin: 24px 0; text-align: center; color: var(--text-muted); }
-.chat-uo-context-head { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; position: sticky; top: 0; z-index: 1; background: var(--bg-primary); padding: 6px 0; }
+/* The controls have their own row outside the message scroller. */
+#chat-user-only:has(.chat-uo-context-view) { padding: 0; overflow: hidden; min-height: 0; }
+.chat-uo-context-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.chat-uo-context-head {
+    display: flex;
+    flex-wrap: wrap;
+    flex: none;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-light);
+    box-shadow: var(--shadow-md);
+    z-index: 1;
+}
+.chat-uo-context-head .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 10rem;
+    gap: 6px;
+    padding-inline: 8px;
+    min-height: var(--control-touch-height);
+    white-space: normal;
+}
+.chat-uo-open-full { background: var(--bg-primary); color: var(--text-primary); border-color: var(--text-secondary); }
+.chat-uo-context-body { overflow-y: auto; padding: 12px; }

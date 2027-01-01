@@ -25,4 +25,11 @@ for (const f of files) {
 }
 assert.deepEqual(loud, [], `an icon span without aria-hidden (a screen reader reads its ligature name as a word):\n${loud.slice(0, 20).join('\n')}`);
 assert.deepEqual(unnamed, [], `an icon-only control without an aria-label:\n${unnamed.slice(0, 20).join('\n')}`);
+
+// The user-only filter has no visible caption. Its SVG is decorative and the button owns the name.
+const live = fs.readFileSync(path.join(fe, 'templates/includes/views/live_session.html'), 'utf8');
+const filter = live.match(/<button[^>]*id="chat-mine-btn"[^>]*>[\s\S]*?<\/button>/)?.[0];
+assert.match(filter, /aria-label="User messages only"/);
+assert.match(filter, /aria-pressed="false"/);
+assert.match(filter, />\s*<svg[^>]*aria-hidden="true"[^>]*>.*<\/svg>\s*<\/button>/s);
 console.log(`icon_aria_hidden: ok (${files.length} files: every icon span is aria-hidden, every icon-only control has an aria-label)`);

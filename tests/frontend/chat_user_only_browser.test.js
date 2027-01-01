@@ -22,7 +22,7 @@ const none = Array.from({ length: 6 }, (_, i) => ({ type: 'assistant', text: `On
     const check = (name, ok, detail = '') => { if (ok) console.log('PASS', name); else { failed++; console.log('FAIL', name, detail); } };
     try {
         await Page.enable(); await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
-        for (const [mode, width, height, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true]]) {
+        for (const [mode, width, height, mobile] of [['1280', 1280, 800, false], ['390', 390, 844, true], ['320', 320, 640, true]]) {
             await Emulation.setDeviceMetricsOverride({ width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
             await Page.navigate({ url: BASE }); await Page.loadEventFired(); await install();
             await coralReady(ev, 'startup', 'liveList', 'settings');
@@ -55,16 +55,40 @@ const none = Array.from({ length: 6 }, (_, i) => ({ type: 'assistant', text: `On
             await select('uo');
             await waitFor(`document.querySelectorAll('#live-history-messages .chat-bubble').length > 0`, `${mode}: the chat is drawn`, 10000);
 
+            const headerFits = () => ev(`(() => {
+                const head = document.querySelector('#live-session-view .terminal-header');
+                return head.scrollWidth <= head.clientWidth + 1 && head.getBoundingClientRect().right <= innerWidth + 1;
+            })()`);
+            const appearance = () => ev(`(() => {
+                const b = document.getElementById('chat-mine-btn'), style = getComputedStyle(b);
+                return { width: b.offsetWidth, color: style.color, background: style.backgroundColor };
+            })()`);
+            const off = await appearance();
+            check(mode + ': header fits', await headerFits());
             // the toggle
             if (!mobile) {
                 await waitFor(`(b => b && b.getClientRects().length)(document.getElementById('chat-mine-btn'))`, `${mode}: the button shows in the chat header`, 6000);
-                const b = await ev(`(() => { const b = document.getElementById('chat-mine-btn'); return { pressed: b.getAttribute('aria-pressed'), text: b.textContent.replace(/\\s+/g, ' ').trim(), h: Math.round(b.getBoundingClientRect().height), action: b.dataset.onClick }; })()`);
-                check(`${mode}: the header toggle is off and says "User messages only"`, b.pressed === 'false' && /User messages only|User only/.test(b.text) && b.h >= 32, JSON.stringify(b));
+                const b = await ev(`(() => {
+                    const button = document.getElementById('chat-mine-btn'), r = button.getBoundingClientRect();
+                    const find = document.getElementById('chat-find-btn').getBoundingClientRect();
+                    return { pressed: button.getAttribute('aria-pressed'), name: button.getAttribute('aria-label'), title: button.title,
+                        text: button.textContent.trim(), icon: !!button.querySelector('svg')?.getClientRects().length,
+                        aligned: r.width === find.width && r.height === find.height && r.top === find.top && r.left >= find.right };
+                })()`);
+                check(mode + ': named icon matches Find', b.pressed === 'false' && b.name === 'User messages only' &&
+                    b.title.includes(b.name) && b.title.includes('Shift+U') && !b.text && b.icon && b.aligned, JSON.stringify(b));
             } else {
                 check(`${mode}: a phone has no toggle in the header`, await ev(`!document.getElementById('chat-mine-btn').getClientRects().length`));
             }
             await toggle();
             await waitFor(`document.querySelectorAll('#chat-user-only .chat-uo-item').length === 25`, `${mode}: the newest 25 of a person's messages`, 10000);
+            check(mode + ': filtered header fits', await headerFits());
+            if (!mobile) {
+                await waitFor(`getComputedStyle(document.getElementById('chat-mine-btn')).backgroundColor !== ${JSON.stringify(off.background)}`, 'pressed background after transition');
+                const active = await appearance();
+                check(mode + ': pressed icon highlighted without resizing', active.width === off.width &&
+                    (active.color !== off.color || active.background !== off.background), JSON.stringify({off, active}));
+            }
             const on = await ev(`(() => { const p = document.getElementById('chat-user-only'), c = document.getElementById('live-history-messages');
                 return { pressed: document.getElementById('chat-mine-btn').getAttribute('aria-pressed'), chatShown: c.getClientRects().length > 0,
                     texts: [...p.querySelectorAll('.chat-uo-item .message-text')].map(x => x.textContent.trim()), hidden: [...p.querySelectorAll('.chat-uo-context')].slice(-2).map(b => b.textContent),
@@ -90,6 +114,27 @@ const none = Array.from({ length: 6 }, (_, i) => ({ type: 'assistant', text: `On
             // the context of one message: the 30 messages around it, in the list's place
             await ev(`document.querySelector('#chat-user-only .chat-uo-item[data-index="300"] .chat-uo-context').click(); true`);
             await waitFor(`!!document.querySelector('#chat-user-only .chat-uo-context-view .chat-bubble')`, `${mode}: the messages around it are drawn`, 10000);
+            const barFits = await ev(`(() => {
+                const bar = document.querySelector('.chat-uo-context-head'), body = document.querySelector('.chat-uo-context-body');
+                const r = bar.getBoundingClientRect(), style = getComputedStyle(bar);
+                const clear = [...bar.querySelectorAll('button')].every(b => {
+                    const box = b.getBoundingClientRect();
+                    return box.height >= 44 && box.right <= innerWidth && b.contains(document.elementFromPoint(box.left+box.width/2, box.top+box.height/2));
+                });
+                const top = body.getBoundingClientRect().top;
+                const saved = body.scrollTop;
+                body.scrollTop += 40;
+                const fixed = bar.getBoundingClientRect().top === r.top;
+                body.scrollTop = saved;
+                return clear && r.bottom <= top && body.scrollHeight > body.clientHeight &&
+                    fixed && parseFloat(style.borderBottomWidth)>0;
+            })()`);
+            check(mode + ': context controls stay above scrolling messages', barFits);
+            if (process.env.CORAL_SCREENSHOT_DIR) {
+                const fs = require('node:fs'), dir = process.env.CORAL_SCREENSHOT_DIR;
+                fs.mkdirSync(dir, {recursive:true});
+                fs.writeFileSync(dir + '/context-' + mode + '.png', (await Page.captureScreenshot()).data, 'base64');
+            }
             const ctx = await ev(`(() => { const v = document.querySelector('#chat-user-only .chat-uo-context-view'), t = v.querySelector('.chat-search-target'); return { n: v.querySelectorAll('.chat-bubble').length, target: t && t.textContent.trim().slice(0, 30), listHidden: document.querySelector('#chat-user-only .chat-uo-list').hidden, last: window.__m.requests.filter(r => r.kind === 'chat').at(-1) }; })()`);
             check(`${mode}: it is the message with the ones around it, marked, and the list is set aside`, ctx.n >= 20 && /Person message 30/.test(ctx.target || '') && ctx.listHidden, JSON.stringify(ctx));
             await ev(`document.querySelector('#chat-user-only .chat-uo-back').click(); true`);
@@ -101,6 +146,19 @@ const none = Array.from({ length: 6 }, (_, i) => ({ type: 'assistant', text: `On
             await waitFor(`!document.getElementById('chat-user-only') && !!document.querySelector('#live-history-messages [data-msg-key="k300"].chat-search-target')`, `${mode}: Open in the full chat shows the message in the chat itself`, 20000);
             check(`${mode}: the toggle is off again`, await ev(`document.getElementById('chat-mine-btn').getAttribute('aria-pressed')`) === 'false');
 
+            if (!mobile) {
+                const shortcut = async () => {
+                    const key = {key:'U', code:'KeyU', modifiers:9, windowsVirtualKeyCode:85};
+                    await client.Input.dispatchKeyEvent({...key,type:'rawKeyDown'});
+                    await client.Input.dispatchKeyEvent({...key,type:'keyUp'});
+                };
+                await shortcut();
+                await waitFor('!!document.querySelector(".chat-uo-context")', 'Alt+Shift+U opens user messages');
+                await ev('document.querySelector(".chat-uo-context").click(); true');
+                await waitFor('!!document.querySelector(".chat-uo-back")', 'context before shortcut');
+                await shortcut();
+                await waitFor('!document.getElementById("chat-user-only")', 'shortcut exits context into full chat');
+            }
             // a chat with a few messages: no older button, short list; a chat nobody typed in says so
             await select('few'); await toggle();
             await waitFor(`document.querySelectorAll('#chat-user-only .chat-uo-item').length === 2`, `${mode}: a chat of two messages`, 10000);
