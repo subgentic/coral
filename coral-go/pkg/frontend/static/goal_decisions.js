@@ -31,7 +31,7 @@ const safe = t => markHidden(String(t || ''), { strict: true });
 const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.addEventListener('click', run); return b; };
 const entries = new Map(), folds = new Map();
 // Each goal's reads and fold, kept for as long as the page lives, the goals of the list being drawn last (newest): a list of more than 200 goals (each computer sends up to 100 open and 100 finished,
-// so a Hub with a remote team's computer passes it) dropped from a map of 200 the goals it was still drawing, and each came back with its default, the top two open (task #25297, the Operator:
+// so a Hub with a remote team's computer passes it) dropped from a map of 200 the goals it was still drawing, and each came back with its default fold (task #25297, the Operator:
 // "I'm seeing the goals expand after a while"). A goal of the list is never dropped; the oldest of the others go once there are more than 200.
 const KEPT = 200;
 const keep = (map, key, make) => { const v = map.has(key) ? map.get(key) : make(); map.delete(key); map.set(key, v); return v; };
@@ -158,7 +158,7 @@ export function goalTracker({ goals, teamOf, openGoal, openTeam, openFile, close
         const team = g.board_id, key = JSON.stringify([team, g.id]);
         keep(entries, key, () => ({ items: [], tasks: [], answered: [], at: 0, loaded: false, busy: false, error: '', cursor: '', waiters: [] }));
         const st = entries.get(key), card = el('section', 'goal-decision-card'); card.dataset.goalKey = key;
-        keep(folds, key, () => !teamPage && index < 2); // a goal seen before keeps the fold it has; a new one: the top two open
+        keep(folds, key, () => false); // a goal seen before keeps the fold it has; a new one starts collapsed (#30575)
         const body = el('div', 'goal-decision-body'), groupId = `ir-g-${String(team).replace(/[^\w-]/g, '_')}-${g.id}`;
         const open = opener => openGoal(g, 'tasks', opener);
         const start = () => Backlog.startGoal(team, g, { onStarted: () => { folds.set(key, true); }, onOpen: () => openGoal(g, 'tasks') });

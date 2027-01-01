@@ -82,6 +82,8 @@ const SHOTS = process.env.CORAL_SCREENSHOT_DIR;
             }
             // the question under a goal is indented, as in Needs you (the Operator's review of task #24522: "not seeing a proper indentation for the question"): its icon and its words start under
             // the goal's title, not under the goal's flag, and the Done when line starts there too.
+            await ev(`(() => { const h = document.querySelector('#group-table-view .goal-decision-head'); if (h && h.getAttribute('aria-expanded') !== 'true') h.click(); return true; })()`);
+            await waitFor(`!!document.querySelector('#group-table-view .goal-decision-body:not([hidden]) .ir-row')`, `${label}: expanded goal question row`, 10000);
             const gi = await indent('#group-table-view .goal-decision-head', '.goal-decision-body');
             check(`${label}: the question's icon starts under the goal's title, not its flag`, !!gi && gi.qIcon >= gi.title - 6, JSON.stringify(gi));
             check(`${label}: the question's words start right of the goal's title, as in Needs you`, !!gi && !!needsIndent && gi.qTitle - gi.title >= 16 && Math.abs((gi.qTitle - gi.title) - (needsIndent.qTitle - needsIndent.title)) <= 40, JSON.stringify({ goals: gi, needs: needsIndent }));

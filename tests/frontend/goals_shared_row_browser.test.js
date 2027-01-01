@@ -58,6 +58,8 @@ const TEXT_BOUNDS = `(scope => [...document.querySelectorAll(scope + ' .ir-row .
                     return R(url, opts); }; return true; })()`);
             await ev(`(async () => { window.switchNavTab('hub-inbox'); const m = await import(${S} + 'inbox_tab.js'); await m.selectInboxTab('goals'); return true; })()`);
             await waitFor(`document.querySelectorAll('${T} .ir-goal').length >= 2`, `${at}two goal rows`, 20000);
+            assert.equal(await ev(`[...document.querySelectorAll('${T} .goal-decision-head')].every(h => h.getAttribute('aria-expanded') === 'false')`), true, `${at}goals start collapsed on open (#30575)`);
+            await ev(`[...document.querySelectorAll('${T} .goal-decision-head')].forEach(h => h.click()); true`);
             await waitFor(`document.querySelectorAll('${T} .ir-task').length >= 4`, `${at}the tasks of the open goals`, 20000);
             if (w === 1280) {
                 await ev(`import(${S}+'kbd_areas.js').then(()=>true)`);

@@ -71,13 +71,13 @@ const GOALS = [
                 const fold = () => ev(`(() => { const b = document.querySelector('.inbox-folder-toolbar .inbox-fold-all'), r = b && b.getBoundingClientRect(), tg = [...document.querySelectorAll('.goal-decision-toggle')].map(t => t.getAttribute('aria-expanded')); return { label: b && b.getAttribute('aria-label'), icon: b && b.querySelector('.material-icons').textContent, title: b && b.title, w: r && Math.round(r.width), h: r && Math.round(r.height), tg, robot: !!document.querySelector('.inbox-folder-toolbar .agent-copy'), afterFilters: !!(b && b.nextElementSibling?.matches('.list-bar-toggle')) }; })()`);
                 const press = async () => { await ev(`document.querySelector('.inbox-folder-toolbar .inbox-fold-all').click(); true`); await settle(250); };
                 let f = await fold();
-                check(`${label}: some goals are open, so the icon says Collapse all (unfold_less), just left of Filters; no robot (task #24045; mock v4, task #22678)`, f.label === 'Collapse all' && f.icon === 'unfold_less' && f.title === f.label && f.tg.includes('true') && f.tg.includes('false') && f.afterFilters && !f.robot, JSON.stringify(f));
+                check(`${label}: all goals start collapsed (#30575), so the icon says Expand all (unfold_more), just left of Filters; no robot (task #24045; mock v4, task #22678)`, f.label === 'Expand all' && f.icon === 'unfold_more' && f.title === f.label && f.tg.length === 5 && f.tg.every(x => x === 'false') && f.afterFilters && !f.robot, JSON.stringify(f));
                 check(`${label}: the icon is on the bar's row`, f.w>0 && f.h>0, JSON.stringify(f));
                 if (mobile) check(`${label}: a 44 px target`, f.w >= 44 && f.h >= 44, `${f.w}x${f.h}`);
                 await press(); f = await fold();
-                check(`${label}: pressed, every goal is folded and the icon says Expand all (unfold_more)`, f.tg.length === 5 && f.tg.every(x => x === 'false') && f.label === 'Expand all' && f.icon === 'unfold_more', JSON.stringify(f));
+                check(`${label}: pressed, every goal is open and the icon says Collapse all (unfold_less)`, f.tg.length === 5 && f.tg.every(x => x === 'true') && f.label === 'Collapse all' && f.icon === 'unfold_less', JSON.stringify(f));
                 await press(); f = await fold();
-                check(`${label}: pressed again, every goal is open and the icon says Collapse all (unfold_less)`, f.tg.every(x => x === 'true') && f.label === 'Collapse all' && f.icon === 'unfold_less', JSON.stringify(f));
+                check(`${label}: pressed again, every goal is folded and the icon says Expand all (unfold_more)`, f.tg.length === 5 && f.tg.every(x => x === 'false') && f.label === 'Expand all' && f.icon === 'unfold_more', JSON.stringify(f));
             }
 
             check(`${label}: the six states are one State menu in the row (task #24554, was six chips), without horizontal page overflow`, await ev(`document.querySelectorAll('.gc-states.filter-menu [role=menuitemcheckbox]').length===6 && document.documentElement.scrollWidth<=innerWidth`));

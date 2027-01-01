@@ -562,3 +562,4 @@ node artifact_scripts_cloud_gating.test.mjs
 node cloud_team_links_origin.test.mjs
 node controls_shared_send_safeguard_29755_unit.test.mjs
 node saved_cloud_states_29838_unit.test.mjs
+node goals_default_collapsed.test.mjs

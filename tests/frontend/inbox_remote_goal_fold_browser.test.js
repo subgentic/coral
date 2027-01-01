@@ -34,12 +34,11 @@ const { coralReady } = require('./helpers/wait');
             const heads = `[...document.querySelectorAll('.goal-decision-card')]`;
             const state = () => ev(`${heads}.slice(0, 6).map(c => ({ key: c.dataset.goalKey, open: c.querySelector('.goal-decision-head').getAttribute('aria-expanded') }))`);
             const before = await state();
-            assert.equal(before[0].open, 'true', 'the top goal starts open: ' + JSON.stringify(before));
-            assert.equal(before[5].open, 'false', 'the sixth starts folded: ' + JSON.stringify(before));
+            assert.ok(before.every(x => x.open === 'false'), 'all goals start collapsed on open (#30575): ' + JSON.stringify(before));
             const top = before[0].key, sixth = before[5].key;
             const head = key => `document.querySelector('.goal-decision-card[data-goal-key=' + ${JSON.stringify(JSON.stringify(key))} + '] .goal-decision-head')`;
-            await ev(`${head(top)}.querySelector('.goal-decision-toggle').click(); ${head(sixth)}.querySelector('.goal-decision-toggle').click(); true`);
-            assert.deepEqual(await ev(`[${head(top)}.getAttribute('aria-expanded'), ${head(sixth)}.getAttribute('aria-expanded')]`), ['false', 'true'], 'the person folded the top goal and opened the sixth');
+            await ev(`${head(top)}.querySelector('.goal-decision-toggle').click(); ${head(top)}.querySelector('.goal-decision-toggle').click(); ${head(sixth)}.querySelector('.goal-decision-toggle').click(); true`);
+            assert.deepEqual(await ev(`[${head(top)}.getAttribute('aria-expanded'), ${head(sixth)}.getAttribute('aria-expanded')]`), ['false', 'true'], 'the person kept the top goal folded and opened the sixth');
             await shot(`inbox-remote-goal-fold-${width}-before`);
             const readOf = `Number((${head(top)}?.textContent.match(/ read (\\d+)/) || [])[1] || 0)`;
             for (let read = 1; read <= 3; read++) { // the Inbox's own poll reads again with a changed payload and draws again: what wakes it is the Inbox tab's update (inbox_tab.js updateInboxTab -> liveGoals), at most once a second here (globalThis.__coralGoalsMs)
