@@ -185,9 +185,9 @@ async function showContext(li, m) {
         view.append(body);
         const target = body.querySelector(`[data-msg-key="${CSS.escape(m.key || '')}"]`);
         target?.classList.add('chat-search-target');
-        list.hidden = true; olderBtn.hidden = true; panel.append(view);
+        list.hidden = true; olderBtn.hidden = true; panel.classList.add('chat-uo-in-context'); panel.append(view);
         target ? target.scrollIntoView({ block: 'center' }) : (panel.scrollTop = 0);
-        back.addEventListener('click', () => { view.remove(); list.hidden = false; olderBtn.hidden = !hasMore; contextOf = null; li.scrollIntoView({ block: 'center' }); li.querySelector('.chat-uo-context')?.focus(); say('Back to user messages'); });
+        back.addEventListener('click', () => { view.remove(); panel.classList.remove('chat-uo-in-context'); list.hidden = false; olderBtn.hidden = !hasMore; contextOf = null; li.scrollIntoView({ block: 'center' }); li.querySelector('.chat-uo-context')?.focus(); say('Back to user messages'); });
         full.addEventListener('click', async () => { const k = m.key, i = m.index; await toggleUserOnly(false); const h = await importOnce('./live_history.js'); h.jumpToLiveMessage(k, i); });
         back.focus();
         say(`The messages around message ${m.index + 1}`);
