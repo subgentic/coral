@@ -242,7 +242,6 @@
       "coral-go/pkg/frontend/static/state.js"
     ],
     "artifact_scripts_cloud_gating.test.mjs": [
-      "coral-go/pkg/frontend/static/api.js",
       "coral-go/pkg/frontend/static/artifact_host.html",
       "coral-go/pkg/frontend/static/artifact_preview.js",
       "coral-go/pkg/frontend/static/artifact_scripts.js",
