@@ -18,6 +18,7 @@ var identityWords = map[string]bool{"subscriber": true, "session": true, "sender
 // notIdentityFields are decoded fields that look like an identity but do not say who a request is
 // from or for: each with why. A new one needs a line here, or to be added to identityKeys.
 var notIdentityFields = map[string]string{
+	"launched_by_board":  "PUT /api/teams/detail/{name}/owner (task #30721): the team that started a team, the Operator's own statement; the route checks both teams exist, and only the Operator may send it (an agent token is refused), so it never says who a request is from",
 	"as_sha":             "the Queues page's deployDoc (task #26735) decodes the server's own GET /api/merges answer (mergesRow): the commit that holds a change, a SHA; never read from a request",
 	"branch_by":          "as as_sha: who named a merge batch's release branch, read back from the server's own /api/merges answer, never from a request",
 	"requested_by":       "as as_sha: who asked for a merge, read back from the server's own /api/merges answer, never from a request",

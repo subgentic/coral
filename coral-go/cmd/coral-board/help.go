@@ -15,7 +15,7 @@ var commands = map[string]bool{
 	"subscribers": true, "status": true, "working-mode": true, "leave": true,
 	"delete": true, "export": true, "peek": true, "waiting": true, "task": true, "workflow": true, "automation": true,
 	"wait": true, "send": true, "targets": true, "health": true, "link": true, "unlink": true, "links": true,
-	"queue": true, "merges": true, "queues": true, "glossary": true, "pool": true, "resource": true, "heavy": true, "goal": true, "playbook": true, "ask": true, "auth": true, "reviewer": true, "template": true, "seats": true, "settings": true, "wake": true, "sleep": true, "stop": true, "interrupt": true, "restart": true, "remind": true, "search": true, "worker": true,
+	"queue": true, "merges": true, "queues": true, "glossary": true, "pool": true, "resource": true, "heavy": true, "goal": true, "playbook": true, "ask": true, "auth": true, "reviewer": true, "template": true, "seats": true, "settings": true, "team-grant": true, "team-owner": true, "wake": true, "sleep": true, "stop": true, "interrupt": true, "restart": true, "remind": true, "search": true, "worker": true,
 }
 
 // textFlags take free text that is sent to the server.
@@ -86,6 +86,10 @@ func commandUsage(cmd string, rest []string) string {
 		return poolUsageText
 	case "heavy":
 		return heavyUsageText
+	case "team-grant":
+		return teamGrantUsageText
+	case "team-owner":
+		return teamOwnerUsageText
 	case "wake", "sleep":
 		return wakeUsageText
 	case "stop":

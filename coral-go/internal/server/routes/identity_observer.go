@@ -312,9 +312,11 @@ func (o *IdentityObserver) Middleware(next http.Handler) http.Handler {
 						// A team's Orchestrator, for the members of its own board (#8558): the handler checks that the target is on that board.
 					} else if seatResourceRoutes[r.Method+" "+route] && o.callerIsResourceSeat(r, owner) {
 						// The team's Orchestrator seat, while the Operator's grant has the main switch and the resources setting on (task #27795): the handler checks the seat again and says each decision on its board.
+					} else if launcherManagedRoutes[r.Method+" "+route] && o.callerIsGrantSeat(r, owner) {
+						// The Orchestrator seat of a team, for a team that board started (task #30721): the handler checks that the target is one, and that the change gives it no more than its launching team has.
 					} else {
 						o.refuse(w, http.StatusForbidden, "forbidden_for_agent",
-							"An agent can't "+operatorOnlyRoutes[r.Method+" "+route]+": that is for the Operator"+operatorOnlyWhere(r.Method+" "+route)+orchestratorOwnBoardWords(r.Method+" "+route)+seatResourceWords(r.Method+" "+route))
+							"An agent can't "+operatorOnlyRoutes[r.Method+" "+route]+": that is for the Operator"+operatorOnlyWhere(r.Method+" "+route)+orchestratorOwnBoardWords(r.Method+" "+route)+seatResourceWords(r.Method+" "+route)+launcherManagedWords(r.Method+" "+route))
 						return
 					}
 				}
@@ -726,6 +728,20 @@ func (o *IdentityObserver) callerIsResourceSeat(r *http.Request, owner *store.Se
 		return false
 	}
 	return o.bs.OrchSeatMayDefineResources(r.Context(), sub.Project, owner.SessionID)
+}
+
+// callerIsGrantSeat is whether the token's session is the seat of an enabled Orchestrator grant on the board it is on, for a call that did not come through a Hub (task #30721). It only opens the door to the handler, which
+// checks the seat again against the team being changed.
+func (o *IdentityObserver) callerIsGrantSeat(r *http.Request, owner *store.SessionTokenOwner) bool {
+	if o.bs == nil || owner == nil || owner.SessionID == "" || r.Header.Get(tunnel.ViaHeader) != "" {
+		return false
+	}
+	sub, err := o.bs.GetSubscriptionBySessionName(r.Context(), owner.SessionName)
+	if err != nil || sub == nil || sub.IsActive == 0 {
+		return false
+	}
+	g, err := o.bs.GetOrchGrant(r.Context(), sub.Project)
+	return err == nil && g.Enabled && g.SeatSession == owner.SessionID
 }
 
 func (o *IdentityObserver) callerIsOrchestrator(ctx context.Context, owner *store.SessionTokenOwner) bool {

@@ -49,6 +49,10 @@ func checkKnownFlags(args []string) error {
 		spec = clihelp.FlagSpec{Values: []string{"--board"}, Positional: 1}
 	case "restart":
 		spec = clihelp.FlagSpec{Bools: []string{"--when-idle"}, Values: []string{"--board", "--model"}, Positional: 1}
+	case "team-grant":
+		spec = clihelp.FlagSpec{Bools: []string{"--json"}, Values: []string{"--enabled", "--stop", "--seat", "--max-per-hour", "--max-live", "--idle-minutes"}, Positional: 2}
+	case "team-owner":
+		spec = clihelp.FlagSpec{Bools: []string{"--clear"}, Positional: 2}
 	case "settings":
 		spec = clihelp.FlagSpec{Values: []string{"--board"}, Positional: 3}
 	case "status":

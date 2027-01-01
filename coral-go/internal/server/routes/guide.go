@@ -324,10 +324,11 @@ func (h *BoardHandler) GuideRoster(w http.ResponseWriter, r *http.Request) {
 	if refuseNonOwner(w, r) {
 		return
 	}
-	if !operatorWrites(w, r, "read or change the guides' names on a board") {
+	project := chi.URLParam(r, "project")
+	r, _, ok := manageTeam(w, r, h.bs, h.liveSession, project, "read or change the guides' names on a board", true) // the Operator, or the Orchestrator of the team that started this one (task #30721)
+	if !ok {
 		return
 	}
-	project := chi.URLParam(r, "project")
 	if r.Method == http.MethodGet {
 		roster, err := h.bs.GetGuideRoster(r.Context(), project)
 		if err != nil {

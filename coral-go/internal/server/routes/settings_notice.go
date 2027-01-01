@@ -44,6 +44,9 @@ func settingsChanger(r *http.Request) (who, actorID string) {
 	if id, ok := collabCaller(r); ok {
 		return "A server collaborator, a person the owner invited and not the Operator (collab:" + id + "),", "collab:" + id
 	}
+	if l := launcherLabel(r); l != "" { // the Orchestrator of the team that started this one (task #30721): named as it is, never as the Operator
+		return "The Orchestrator of the launching team (" + l + "),", l
+	}
 	a := callerActor(r)
 	switch {
 	case a.Kind == ActorToken && a.Name != "":

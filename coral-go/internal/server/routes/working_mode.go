@@ -20,6 +20,10 @@ func (h *BoardHandler) GetWorkingMode(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, mode)
 }
 func (h *BoardHandler) SetWorkingMode(w http.ResponseWriter, r *http.Request) {
+	r, _, ok := manageTeam(w, r, h.bs, h.liveSession, urlParam(r, "project"), "change a team's working mode", false) // the Operator, or the Orchestrator of the team that started this one (task #30721)
+	if !ok {
+		return
+	}
 	var in struct {
 		board.WorkingMode
 		Images      json.RawMessage `json:"images"` // the custom instructions' pictures (#20767): {"custom_instructions": [hex]}

@@ -75,7 +75,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 	}
 	project := chi.URLParam(r, "project")
 	if r.Method == http.MethodGet {
-		if !operatorWrites(w, r, "read what a board's orchestrator may do") {
+		if _, _, ok := manageTeam(w, r, h.bs, h.ss.GetLiveSession, project, "read what a board's orchestrator may do", true); !ok {
 			return
 		}
 		g, err := h.bs.GetOrchGrant(r.Context(), project)
@@ -97,8 +97,13 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 		}{g, parent})
 		return
 	}
-	if !operatorWrites(w, r, "change what a board's orchestrator may do") {
+	r, launcherOf, ok := manageTeam(w, r, h.bs, h.ss.GetLiveSession, project, "change what a board's orchestrator may do", true) // the Operator, or the Orchestrator of the team that started this one (task #30721)
+	if !ok {
 		return
+	}
+	setBy := "Operator"
+	if launcherOf != "" {
+		setBy = launcherLabel(r)
 	}
 	var body orchGrantBody
 	if !readJSON(w, r, &body) {
@@ -162,7 +167,18 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 			return
 		}
 	}
-	if err := h.bs.SetOrchGrant(r.Context(), g, "Operator"); err != nil {
+	if launcherOf != "" { // never more than the launching team's own grant
+		p, err := h.bs.GetOrchGrant(r.Context(), launcherOf)
+		if err != nil {
+			errInternalServer(w, "could not read the launching team's grant")
+			return
+		}
+		if why := launcherGrantRaise(p, cur, g); why != "" {
+			orchRefusal(w, http.StatusForbidden, "beyond_launcher", why)
+			return
+		}
+	}
+	if err := h.bs.SetOrchGrant(r.Context(), g, setBy); err != nil {
 		if errors.Is(err, board.ErrOrchGrantInvalid) {
 			errBadRequest(w, err.Error())
 			return
@@ -173,7 +189,7 @@ func (h *SessionsHandler) OrchestratorGrant(w http.ResponseWriter, r *http.Reque
 	h.recordSeatIdentity(r.Context(), project, g.SeatSession)                    // who the seat is, from the Operator's own save (task #28698)
 	noteSettingsChange(h.bs, r, project, orchGrantShown(cur), orchGrantShown(g)) // what the Orchestrator is told changed (#13173)
 	if cur.Enabled != g.Enabled || cur.AutoWakeOnAssign != g.AutoWakeOnAssign || cur.StopEnabled != g.StopEnabled || cur.ResourcesEnabled != g.ResourcesEnabled || cur.AutomationsEnabled != g.AutomationsEnabled || cur.AutomationsMax != g.AutomationsMax || cur.AutomationsMinIntervalMin != g.AutomationsMinIntervalMin || cur.AutomationsShellNeedsApproval != g.AutomationsShellNeedsApproval || cur.TeamsEnabled != g.TeamsEnabled || cur.MaxTeams != g.MaxTeams || cur.SeatSession != g.SeatSession || cur.MaxPerHour != g.MaxPerHour || cur.MaxLive != g.MaxLive || cur.IdleMin != g.IdleMin {
-		if id, err := h.bs.ReserveLifecycle(r.Context(), project, "grant", "Operator", h.orchGrantWords(r.Context(), g), nil); err == nil {
+		if id, err := h.bs.ReserveLifecycle(r.Context(), project, "grant", setBy, h.orchGrantWords(r.Context(), g), nil); err == nil {
 			_ = h.bs.FinishLifecycle(r.Context(), id, "ok", "")
 		}
 	}

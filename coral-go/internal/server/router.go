@@ -964,6 +964,7 @@ func (s *Server) registerSystem(r *chi.Mux, h *routeHandlers) {
 	r.Delete("/api/teams/detail/{name}", teamsHandler.DeleteTeam)
 	r.Post("/api/teams/detail/{name}/resurrect", sessHandler.ResurrectTeam)
 	r.Put("/api/teams/detail/{name}/home-folder", sessHandler.SetTeamHomeFolder)
+	r.With(routes.RefuseSignInLink).Put("/api/teams/detail/{name}/owner", sessHandler.SetTeamOwner) // which team started this one (task #30721)
 	r.Get("/api/teams/detail/{name}/uncommitted", sessHandler.TeamUncommitted)
 	r.With(routes.RefuseSignInLink).Post("/api/teams/detail/{name}/commit", sessHandler.TeamCommit)
 	r.Put("/api/team-members/{memberID}/search-access", sessHandler.SetMemberSearchAccess)

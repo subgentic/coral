@@ -184,6 +184,10 @@ func main() {
 		cmdRemind()
 	case "settings":
 		cmdSettings()
+	case "team-grant":
+		cmdTeamGrant()
+	case "team-owner":
+		cmdTeamOwner()
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n", cmd)
 		printUsage()
