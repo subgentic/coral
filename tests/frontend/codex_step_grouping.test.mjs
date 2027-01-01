@@ -21,15 +21,15 @@ const fresh = () => { const b = document.createElement('div'); b.id = 'live-hist
     renderTranscript([1, 2, 3, 4, 5, 6].map(n => call(n)), box, 'codex');
     assert.deepEqual(shape(box), ['group(6)'], 'history: six consecutive Codex steps are one group');
 }
-// 2. Live: the same steps one poll at a time, with their outputs arriving between, and the chat's trailing rows on the page.
-for (const chrome of [[], ['pending-messages'], ['chat-answer-receipt'], ['chat-needs-input'], ['pending-messages', 'chat-answer-receipt']]) {
+// 2. Live: the same steps one poll at a time, with their outputs arriving between, and the chat's trailing rows on the page. The waiting-messages marker (waiting_options.js) sits last in the chat while team messages wait: it is a trailing row too (#30592).
+for (const chrome of [[], ['pending-messages'], ['chat-answer-receipt'], ['chat-needs-input'], ['pending-messages', 'chat-answer-receipt'], ['composer-waiting composer-waiting-empty'], ['pending-messages', 'composer-waiting']]) {
     const box = fresh();
     for (const cls of chrome) { const d = document.createElement('div'); d.className = cls; box.appendChild(d); }
     for (const n of [1, 2, 3, 4, 5, 6]) {
         renderMessage(call(n), box, 'codex');
         if (n % 2) renderMessage(out(n), box, 'codex');
     }
-    assert.deepEqual(shape(box).filter(s => !chrome.includes(s)), ['group(6)'], `live (${chrome.join('+') || 'no trailing rows'}): six consecutive Codex steps are one group`);
+    assert.deepEqual(shape(box).filter(s => !chrome.some(c => c.split(' ')[0] === s)), ['group(6)'], `live (${chrome.join('+') || 'no trailing rows'}): six consecutive Codex steps are one group`);
 }
 // 3. Real replies and the person's messages still end a run (#4105, #7419).
 {
