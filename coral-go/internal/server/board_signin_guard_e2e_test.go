@@ -238,7 +238,6 @@ var writeRoutesWithoutTheGuard = map[string]string{
 	"POST /api/workflows/runs/{runID}/seen":                                "ids only",
 	"PUT /api/settings/git-diff-mode":                                      "one of a few fixed words",
 	"PUT /api/teams/detail/{name}/home-folder":                             "a folder's path on this computer, not text for others",
-	"PUT /api/teams/detail/{name}/owner":                                   "a team name the Operator chose: no text for others",
 	"POST /api/board/{project}/external-artifacts":                         "a received file: its metadata (the name) is checked in the handler, as JSON decoded and percent-decoded; its bytes are stored as sent (#232)",
 	"DELETE /api/artifacts/series/{series_id}":                             "a delete: no text is kept",
 	"DELETE /api/artifacts/{id}":                                           "a delete: no text is kept",
