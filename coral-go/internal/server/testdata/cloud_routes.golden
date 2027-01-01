@@ -855,6 +855,7 @@ PUT /api/teams/detail/{name}/daily-knowledge interact
 PUT /api/teams/detail/{name}/daily-knowledge/auto-apply interact
 PUT /api/teams/detail/{name}/home-folder never
 PUT /api/teams/detail/{name}/knowledge/{agentName} never
+PUT /api/teams/detail/{name}/owner never
 PUT /api/themes/{name} never
 PUT /api/views/{id} never
 PUT /api/workflows/{workflowID} never

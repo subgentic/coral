@@ -232,12 +232,15 @@ var boardAreas = []clihelp.Area{
 	{
 		Name: "settings", Summary: "Team rules, Coral settings, export and delete (mostly the Operator's).",
 		What:     "Working mode is the rules every agent is told. Coral settings are the Operator's. You can read and export; changing most of it is refused for an agent.",
-		Commands: []string{"working-mode", "settings", "export", "delete"},
+		Commands: []string{"working-mode", "settings", "team-grant", "team-owner", "export", "delete"},
 		Examples: []string{
 			`coral-board working-mode                            # read the team's rules`,
 			`coral-board export --output chat.md                 # export the chat (json, markdown or html)`,
 			`coral-board settings set <key> <value>              # Operator only`,
-			`coral-board settings set --board <team> goals_remind_min 30  # Operator only: per-team setting`,
+			`coral-board settings set --board <team> goals_remind_min 30  # Operator, or the Orchestrator of the team that started <team> (never more than its own)`,
+			`coral-board team-grant get <team>                   # what a team's Orchestrator may do (Operator, or the team that started it)`,
+			`coral-board team-grant set <team> --max-live 3      # within your own team's grant`,
+			`coral-board team-owner <team> <launching-team>      # Operator only: which team started <team>`,
 		},
 		Rules: []string{"settings, delete and working-mode changes are the Operator's."},
 		More:  []string{"settings-system", "team-config"},

@@ -232,6 +232,26 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 		noteEnforceDiffers("board-settings", r)
 	}
 	if !allowed {
+		// The Orchestrator of the team that started this one may change it too (task #30721), and never to more than its own team has: a launched team does not get a setting its launcher lacks.
+		if r2, parent, ok := launchedBy(r, h.bs, h.liveSession, urlParam(r, "project")); ok {
+			p, perr := h.bs.GetBoardSettings(r.Context(), parent)
+			c, cerr := h.bs.GetBoardSettings(r.Context(), urlParam(r, "project"))
+			if perr != nil || cerr != nil {
+				errInternalServer(w, "could not read the settings")
+				return
+			}
+			why := launcherSettingsRaise(p, c, body.BoardSettingsUpdate)
+			if hp := bytes.TrimSpace(body.HealthRaw); why == "" && len(hp) > 0 && !bytes.Equal(hp, []byte("null")) {
+				why = launcherRaise("health", "the health setup is the Operator's alone")
+			}
+			if why != "" {
+				orchRefusal(w, http.StatusForbidden, "beyond_launcher", why)
+				return
+			}
+			r, allowed = r2, true
+		}
+	}
+	if !allowed {
 		errForbidden(w, "only the Operator can change board settings")
 		return
 	}
@@ -348,19 +368,13 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 	}
 	if body.RequireGoal != nil && *body.RequireGoal != beforeRequire.RequireGoal && !viaHub { // through Coral Hub the record names the hub user (recordHubSettings)
 		// Who changed it and when, in the board's settings log like the other owner changes (#7116).
-		actor := callerActor(r).Name
-		if actor == "" {
-			actor = crossTeamOperatorID
-		}
+		actor := editLogActor(r)
 		if err := h.bs.AppendEditLog(context.WithoutCancel(r.Context()), project, actor, "require_goal", fmt.Sprint(beforeRequire.RequireGoal), fmt.Sprint(*body.RequireGoal)); err != nil {
 			slog.Warn("goals: could not log a require_goal change", "board", project, "error", err)
 		}
 	}
 	if body.GoalRequests != nil && *body.GoalRequests != beforeRequire.GoalRequests && !viaHub { // through Coral Hub the record names the hub user (recordHubSettings)
-		actor := callerActor(r).Name
-		if actor == "" {
-			actor = crossTeamOperatorID
-		}
+		actor := editLogActor(r)
 		if err := h.bs.AppendEditLog(context.WithoutCancel(r.Context()), project, actor, "goal_requests", fmt.Sprint(beforeRequire.GoalRequests), fmt.Sprint(*body.GoalRequests)); err != nil {
 			slog.Warn("goals: could not log a goal_requests change", "board", project, "error", err)
 		}
@@ -377,10 +391,7 @@ func (h *BoardHandler) UpdateBoardSettings(w http.ResponseWriter, r *http.Reques
 	}
 	if body.CrossTeamAllowed != nil && !viaHub { // through Coral Hub the record names the hub user (recordHubSettings)
 		// Every successful edit is audited by id: who (the verified Operator identity), when, and the list before and after (ids only).
-		actor := callerActor(r).Name
-		if actor == "" {
-			actor = crossTeamOperatorID
-		}
+		actor := editLogActor(r)
 		if err := h.bs.AppendEditLog(context.WithoutCancel(r.Context()), project, actor, "cross_team_allowed", allowedForLog(before.CrossTeamAllowed), allowedForLog(settings.CrossTeamAllowed)); err != nil {
 			slog.Warn("cross-team: could not log a list edit", "board", project, "error", err)
 		}

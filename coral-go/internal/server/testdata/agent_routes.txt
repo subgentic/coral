@@ -720,6 +720,7 @@ b PUT /api/system/codex-trust-hooks
 b PUT /api/system/hub-operator
 b PUT /api/system/terminal-backend
 b PUT /api/teams/detail/{name}/home-folder
+b PUT /api/teams/detail/{name}/owner
 b GET /api/teams/detail/{name}/uncommitted
 b POST /api/teams/detail/{name}/commit
 b PUT /api/team-members/{memberID}/search-access

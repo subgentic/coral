@@ -528,3 +528,35 @@ func (s *Store) OrchSeatMayDefineResources(ctx context.Context, project, session
 	g, err := s.GetOrchGrant(ctx, project)
 	return err == nil && g.Enabled && g.ResourcesEnabled && g.SeatSession != "" && g.SeatSession == sessionID
 }
+
+// ErrTeamParentCycle: linking child under parent would make a team its own ancestor.
+var ErrTeamParentCycle = errors.New("a team cannot be started by a team it started")
+
+// SetTeamParent is the Operator's record that parent started child (task #30721): it links a team that was launched before the link was kept, or launched by hand, so the launching team's Orchestrator can
+// manage it (within the launching team's own grant). An empty parent clears the link. It never takes a slot of the parent's start limit and never links a team to itself or to one of its own descendants.
+func (s *Store) SetTeamParent(ctx context.Context, child, parent string) error {
+	child, parent = strings.TrimSpace(child), strings.TrimSpace(parent)
+	if child == "" {
+		return fmt.Errorf("%w: a team is needed", ErrOrchGrantInvalid)
+	}
+	if parent == "" {
+		_, err := s.db.ExecContext(ctx, `DELETE FROM board_team_child WHERE child = ?`, child)
+		return err
+	}
+	if parent == child {
+		return fmt.Errorf("%w: a team cannot be started by itself", ErrOrchGrantInvalid)
+	}
+	for at, hops := parent, 0; at != "" && hops < 64; hops++ { // walk up from the new parent: meeting child would close a loop
+		if at == child {
+			return ErrTeamParentCycle
+		}
+		up, _, err := s.TeamParent(ctx, at)
+		if err != nil {
+			return err
+		}
+		at = up
+	}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO board_team_child (child, parent, seat_session, at) VALUES (?, ?, '', ?)
+		ON CONFLICT(child) DO UPDATE SET parent = excluded.parent, seat_session = '', at = excluded.at`, child, parent, nowUTC())
+	return err
+}

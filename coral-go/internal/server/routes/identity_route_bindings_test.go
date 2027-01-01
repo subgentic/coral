@@ -34,7 +34,7 @@ import (
 //   unbound          it reaches none: the request names what it is about, nothing compares the caller
 //   inline           the handler is not a method of a known handler type
 // "operator-only" marks routes an agent token is refused (operatorOnlyRoutes); "operator-or-seat" marks the ones of those the team's Orchestrator seat may
-// also use while the Operator's resources setting is on (seatResourceRoutes, task #27795).
+// also use while the Operator's resources setting is on (seatResourceRoutes, task #27795); "operator-or-launcher" marks the ones the Orchestrator seat of the team that started a team may also use for that team (launcherManagedRoutes, task #30721).
 
 func parseRouterSource(t *testing.T) (*ast.File, *token.FileSet) {
 	t.Helper()
@@ -242,6 +242,8 @@ func routeBindings(t *testing.T) []string {
 				if _, ok := operatorOnlyRoutes[method+" "+path]; ok {
 					if seatResourceRoutes[method+" "+path] {
 						flags += " | operator-or-seat"
+					} else if launcherManagedRoutes[method+" "+path] {
+						flags += " | operator-or-launcher"
 					} else {
 						flags += " | operator-only"
 					}

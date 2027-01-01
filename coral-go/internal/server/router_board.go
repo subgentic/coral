@@ -71,6 +71,7 @@ func (s *Server) configureBoardHandlers(h *routeHandlers) (*routes.BoardHandler,
 	boardHandler.SetArchivedSessionLookup(routes.ArchivedSessionLookup(store.NewSessionStore(s.db)))
 	boardHandler.SetLiveSessionLookup(routes.LiveSessionLookup(store.NewSessionStore(s.db)))
 	boardHandler.SetSessionAsleepLookup(routes.SessionAsleepLookup(store.NewSessionStore(s.db)))
+	boardHandler.SetLiveSessionRowLookup(store.NewSessionStore(s.db).GetLiveSession) // who is the launching team's Orchestrator seat (task #30721)
 	boardHandler.SetChangeWords(sessHandler.ChangeRequestWords)
 	boardHandler.SetNameRule(sessHandler.RefuseMemberName)
 	boardHandler.SetMoverRule(mergesHandler(s).RefuseMoverName)

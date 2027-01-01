@@ -30,6 +30,13 @@ func isAgentTool(r *http.Request) bool {
 // every mode since #3929 (only with strict local auth before); the Operator can (the dashboard,
 // an API key, the signed command line). Each agent call is recorded in the identity report.
 var operatorOnlyRoutes = map[string]string{
+	"GET /api/board/{project}/orchestrator-grant":    "read what a board's orchestrator may do",
+	"PUT /api/board/{project}/orchestrator-grant":    "change what a board's orchestrator may do (wake, sleep, archive (Stop), interrupt and start agents)",
+	"GET /api/board/{project}/guide-roster":          "read the names of the guides of a board",
+	"PUT /api/board/{project}/guide-roster":          "change the names of the guides of a board",
+	"PUT /api/board/{project}/settings":              "change a board's settings",
+	"PUT /api/board/{project}/working-mode":          "change a team's working mode",
+	"PUT /api/teams/detail/{name}/owner":             "link a team to the team that started it, or clear the link (task #30721)",
 	"GET /api/playbooks":                             "read local playbook files",
 	"GET /api/playbooks/{id}":                        "read one local playbook file",
 	"GET /api/artifacts/{id}/reveal":                 "check this computer’s file reveal capability",
@@ -110,16 +117,12 @@ var operatorOnlyRoutes = map[string]string{
 	"GET /api/analytics/resource-queue":                 "read how much the resource queue is used and whether it helps coordination (numbers only, #13671)",
 	"GET /api/resources/history":                        "read the runs the resource queue ended, newest first (names and times only, task #29057)",
 	"GET /api/chief":                                    "read which agent the Operator recorded as Chief (#11470)",
-	"GET /api/board/{project}/orchestrator-grant":       "read what a board's orchestrator may do",
-	"PUT /api/board/{project}/orchestrator-grant":       "change what a board's orchestrator may do (wake, sleep, archive (Stop), interrupt and start agents)",
 	"GET /api/board/{project}/lifecycle-log":            "read what agents did to a board's agents",
 	"GET /api/artifacts/{id}/private":                   "read whether an artifact is private to the manager",
 	"PUT /api/artifacts/{id}/private":                   "mark an artifact private to the manager, or clear it",
 	"POST /api/board/{project}/workers":                 "approve a worker for a team",
 	"PUT /api/board/{project}/workers/{name}":           "change a team's approved worker",
 	"DELETE /api/board/{project}/workers/{name}":        "remove a worker from a team",
-	"GET /api/board/{project}/guide-roster":             "read the names of the guides of a board",
-	"PUT /api/board/{project}/guide-roster":             "change the names of the guides of a board",
 	"GET /api/board/{project}/member-grants":            "read who a Hub's people may reach on a team",
 	"POST /api/board/{project}/member-grants":           "give a Hub person access to a team",
 	"DELETE /api/board/{project}/member-grants/{id}":    "end a Hub person's access to a team",
@@ -519,7 +522,6 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/board/{project}/groups/{groupID}/members":               "add a member to a board group",
 	"DELETE /api/board/{project}/groups/{groupID}/members/{sessionID}": "remove a member from a board group",
 	"POST /api/board/submit-review-hook":                               "change the command a team's submit-for-review runs first", // #28424
-	"PUT /api/board/{project}/settings":                                "change a board's settings",
 	"POST /api/sessions/live/{name}/send":                              "type into an agent's terminal",
 	"DELETE /api/sessions/live/{name}/held/{id}":                       "cancel a person's queued chat message",
 	"POST /api/sessions/live/{name}/keys":                              "send keys to an agent's terminal",
@@ -562,7 +564,6 @@ var operatorOnlyRoutes = map[string]string{
 	"POST /api/sessions/live/{sessionID}/wake":                        "wake an agent",
 	"POST /api/sessions/live/{sessionID}/archive":                     "archive an agent",
 	"POST /api/sessions/live/{sessionID}/unarchive":                   "unarchive an agent",
-	"PUT /api/board/{project}/working-mode":                           "change a team's working mode",
 	"POST /api/board/{project}/working-mode/presets":                  "add a working-mode preset",
 	"PUT /api/board/{project}/working-mode/presets/{presetID}":        "change a working-mode preset",
 	"POST /api/board/{project}/working-mode/presets/{presetID}/reset": "reset a working-mode preset",
@@ -862,6 +863,26 @@ var orchestratorOwnBoardRoutes = map[string]bool{
 func orchestratorOwnBoardWords(route string) string {
 	if orchestratorOwnBoardRoutes[route] {
 		return "; an Orchestrator may use it for the agents of its own team"
+	}
+	return ""
+}
+
+// launcherManagedRoutes are operator-only routes that the Orchestrator seat of a team may also use for a team it started (task #30721): the grant, the guide roster, the settings and the working mode of that team.
+// The identity layer lets an agent through only when its token's session is the seat of an enabled grant on its own board (and the call is not through a Hub); the handler then checks that the target is a
+// team this board started, and that nothing in the change gives the team more than its launching team has. Everyone else keeps the 403.
+var launcherManagedRoutes = map[string]bool{
+	"GET /api/board/{project}/orchestrator-grant": true,
+	"PUT /api/board/{project}/orchestrator-grant": true,
+	"GET /api/board/{project}/guide-roster":       true,
+	"PUT /api/board/{project}/guide-roster":       true,
+	"PUT /api/board/{project}/settings":           true,
+	"PUT /api/board/{project}/working-mode":       true,
+}
+
+// launcherManagedWords is what an agent's refusal on such a route adds.
+func launcherManagedWords(route string) string {
+	if launcherManagedRoutes[route] {
+		return "; the Orchestrator of the team that started a team may, within what its own team has"
 	}
 	return ""
 }

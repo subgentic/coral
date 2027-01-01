@@ -18,6 +18,7 @@ import (
 	"github.com/subgentic/coral/internal/devicekey"
 	"github.com/subgentic/coral/internal/ptymanager"
 	"github.com/subgentic/coral/internal/safego"
+	"github.com/subgentic/coral/internal/store"
 )
 
 const taskNudge = "You have tasks available. Run 'coral-board task claim' to start."
@@ -62,6 +63,8 @@ type BoardHandler struct {
 	// board notices are typed only into a live session of the type its name says (#3864).
 	// Nil skips that check (a handler without the sessions database).
 	liveSessionType func(ctx context.Context, sessionID string) (agentType string, ok bool, err error)
+	// liveSession reads a live session row: who is the launching team's Orchestrator seat is decided from it (task #30721). Nil: no one is, and only the Operator manages another team.
+	liveSession liveSessionFn
 	// memberRest says why a member's agent will not read a message now: asleep, terminal gone, ended or archived (SetMemberRestLookup, #13189). Nil: not known.
 	memberRest func(ctx context.Context, project, member string) string
 	// sessionAsleep reports whether a live session is asleep, ended or archived: an approval's message waits for it (SetSessionAsleepLookup). Nil: not known.
@@ -140,6 +143,11 @@ func (h *BoardHandler) SetChangeWords(fn func(r *http.Request, project, hex, tex
 }
 
 // SetSessionAsleepLookup tells the board how to find whether a session is asleep, ended or archived (the approval of an artifact says so).
+// SetLiveSessionRowLookup wires the sessions database's live session read for the launching team's Orchestrator check (task #30721).
+func (h *BoardHandler) SetLiveSessionRowLookup(fn func(ctx context.Context, sessionID string) (*store.LiveSession, error)) {
+	h.liveSession = fn
+}
+
 func (h *BoardHandler) SetSessionAsleepLookup(fn func(ctx context.Context, sessionID string) bool) {
 	h.sessionAsleep = fn
 }

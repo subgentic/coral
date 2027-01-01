@@ -98,7 +98,7 @@ GET /api/board/{project}/goals/{goalID} | board-claims +token-session
 GET /api/board/{project}/groups | board-claims
 GET /api/board/{project}/groups/{groupID}/members | board-claims
 GET /api/board/{project}/guide-asks | board-claims
-GET /api/board/{project}/guide-roster | board-claims | operator-only
+GET /api/board/{project}/guide-roster | board-claims +token-session | operator-or-launcher
 GET /api/board/{project}/health/checks | board-claims +token-session
 GET /api/board/{project}/health/items | board-claims +token-session
 GET /api/board/{project}/health/settings | board-claims +token-session
@@ -109,7 +109,7 @@ GET /api/board/{project}/messages | board-claims
 GET /api/board/{project}/messages/all | board-claims
 GET /api/board/{project}/messages/check | board-claims
 GET /api/board/{project}/messages/search | board-claims
-GET /api/board/{project}/orchestrator-grant | board-claims | operator-only
+GET /api/board/{project}/orchestrator-grant | board-claims +token-session | operator-or-launcher
 GET /api/board/{project}/paused | board-claims
 GET /api/board/{project}/peek | board-claims
 GET /api/board/{project}/playbook/steps | board-claims
@@ -429,20 +429,20 @@ PUT /api/board/{project}/automation-jobs/{id} | board-claims +token-session
 PUT /api/board/{project}/automation-workflows/{id} | board-claims +token-session
 PUT /api/board/{project}/automations/{name} | board-claims +token-session
 PUT /api/board/{project}/glossary/{id} | board-claims
-PUT /api/board/{project}/guide-roster | board-claims | operator-only
+PUT /api/board/{project}/guide-roster | board-claims +token-session | operator-or-launcher
 PUT /api/board/{project}/health/checks/{name} | board-claims +token-session
 PUT /api/board/{project}/health/settings | board-claims +token-session
 PUT /api/board/{project}/heavy-posts | board-claims +token-session
-PUT /api/board/{project}/orchestrator-grant | board-claims | operator-only
+PUT /api/board/{project}/orchestrator-grant | board-claims +token-session | operator-or-launcher
 PUT /api/board/{project}/pools/{poolID} | board-claims
 PUT /api/board/{project}/pools/{poolID}/launch | board-claims
 PUT /api/board/{project}/review-size | board-claims +token-session
-PUT /api/board/{project}/settings | board-claims +token-session | operator-only
+PUT /api/board/{project}/settings | board-claims +token-session | operator-or-launcher
 PUT /api/board/{project}/subscribers/{subscriberID}/review-settings | board-claims | operator-only
 PUT /api/board/{project}/tasks/{taskID}/goal | board-claims
 PUT /api/board/{project}/tasks/{taskID}/pool | board-claims
 PUT /api/board/{project}/workers/{name} | board-claims | operator-only
-PUT /api/board/{project}/working-mode | board-claims | operator-only
+PUT /api/board/{project}/working-mode | board-claims +token-session | operator-or-launcher
 PUT /api/board/{project}/working-mode/presets/{presetID} | board-claims | operator-only
 PUT /api/resources/{name} | token-session
 PUT /api/scheduled/jobs/{jobID} | token-session | operator-only
