@@ -10,7 +10,7 @@
 .chat-uo-older { display: block; margin: 0 auto 12px; }
 .chat-uo-nobody { margin: 24px 0; text-align: center; color: var(--text-muted); }
 /* The controls have their own row outside the message scroller. */
-#chat-user-only:has(.chat-uo-context-view) { padding: 0; overflow: hidden; min-height: 0; }
+#chat-user-only.chat-uo-in-context { padding: 0; overflow: hidden; min-height: 0; }
 .chat-uo-context-view { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .chat-uo-context-head {
     display: flex;
