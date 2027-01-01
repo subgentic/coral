@@ -58,12 +58,13 @@ export function rowTime(at, style = 'ago', now = Date.now()) {
 const timeSaid = (at, now = Date.now()) => { const t = Date.parse(at); if (!Number.isFinite(t)) return ''; const s = ago(at, now) / 1000, n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'} ago`;
     return s < 60 ? 'just now' : s < 3600 ? n(Math.floor(s / 60), 'minute') : s < 86400 ? n(Math.floor(s / 3600), 'hour') : s < 604800 ? n(Math.floor(s / 86400), 'day') : dateWords(t, now); };
 
+const wideTime = s => s.length > 8; // year-bearing dates ("Nov 27, 2026") need more than the 62 px phone reserve (#30575/#30623)
 /** A list's ages move on in place (task #26717): each ago-style time node is rewritten when its words changed, and so is the row's spoken label; nothing is rebuilt, so a selection, a hover or the row's own nodes stay. */
 export function refreshRowTimes(root, now = Date.now()) {
     if (!root) return;
     for (const t of root.querySelectorAll('time.ir-time[data-ago]')) {
         const words = rowTime(t.dateTime, 'ago', now); if (!words) continue;
-        if (t.textContent !== words) t.textContent = words;
+        if (t.textContent !== words) { t.textContent = words; t.closest('.ir-row')?.classList.toggle('ir-time-wide', wideTime(words)); }
         const said = timeSaid(t.dateTime, now), old = t.dataset.said;
         if (said === old) continue;
         t.dataset.said = said;
@@ -177,6 +178,7 @@ export function inboxRow(o) {
     put(o.agent, 'ir-agent');
     const status = make('span', 'ir-status ir-passive'); if (o.status) status.append(o.status); side.append(status);
     put(o.time || make('span'), 'ir-time'); side.lastChild.classList.add('ir-passive');
+    if (wideTime(side.lastChild.textContent || '')) row.classList.add('ir-time-wide');
     if (o.actions) side.append(o.actions); // rowOf's hover bar (parts.hoverBar)
     else if (o.hover?.length || o.more) { const a = make('span', 'ir-actions ir-hover'); a.append(...(o.hover || [])); if (o.more) { o.more.classList.add('ir-more'); a.append(o.more); } side.append(a); }
     const choices = main.querySelector(':scope > .ir-choices'), actions = side.querySelector('.ir-actions');
