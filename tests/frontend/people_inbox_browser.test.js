@@ -53,7 +53,7 @@ const MAYA = ['lnk-25389a01', 'hub-user-0000b001'], JONAS = ['lnk-25389a02', 'hu
 
         console.log('2. The Done rows: an answered question, an approved file, a file sent back, and a question an agent asked and the Operator answered');
         const rows = [
-            { id: 4, at: '2026-12-09T09:30:00Z', actor: 'local', action: 'answer', item_kind: 'question', item_id: '41', title: 'Which database should the staging server use?', note: 'The copy from Monday.', team: B, source: 'local', asked_person: jonas, person: maya },
+            { id: 4, at: '2026-12-09T09:30:00Z', actor: 'local', action: 'answer', item_kind: 'question', item_id: '41', title: 'Which database should the staging server use?', note: 'The copy from Monday.', team: B, source: 'local', asked_person: jonas, person: maya, hint: 'phone', surface: 'inbox' },
             { id: 3, at: '2026-12-09T09:20:00Z', actor: 'local', action: 'approve', item_kind: 'file', item_id: 'a'.repeat(64), version: 'a'.repeat(64), title: 'Invoice export: test report', team: B, source: 'local', person: maya },
             { id: 2, at: '2026-12-09T09:10:00Z', actor: 'local', action: 'changes', item_kind: 'file', item_id: 'b'.repeat(64), version: 'b'.repeat(64), title: 'Billing dashboard mock', note: 'Wider table', team: B, source: 'local', person: jonas },
             { id: 1, at: '2026-12-09T09:00:00Z', actor: 'local', action: 'answer', item_kind: 'question', item_id: '42', title: 'Ship the release?', note: 'Yes', team: B, source: 'local', asked: 'Lead', person: alex },
@@ -72,11 +72,16 @@ const MAYA = ['lnk-25389a01', 'hub-user-0000b001'], JONAS = ['lnk-25389a02', 'hu
             await waitFor(`document.querySelectorAll('#group-table-view .row-person').length === 4`, 'a person\'s mark on each', { timeout: 15000 });
             await settle(300);
         };
-        const read = () => ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => ({ title: r.querySelector('.ir-name')?.textContent.trim(), mark: r.querySelector('.row-person')?.textContent.trim() || '', line: r.querySelector('.ir-context')?.textContent.replace(/\\s+/g, ' ').trim() || '', markRight: !!r.querySelector('.ir-side .row-person') }))`);
+        const read = () => ev(`[...document.querySelectorAll('#group-table-view .al-row')].map(r => ({ title: r.querySelector('.ir-name')?.textContent.trim(), mark: r.querySelector('.row-person')?.textContent.trim() || '', line: r.querySelector('.ir-context')?.textContent.replace(/\\s+/g, ' ').trim() || '', tips: [...r.querySelectorAll('.activity-operator')].map(n => n.title), markRight: !!r.querySelector('.ir-side .row-person') }))`);
         for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
             await open(w, h, mobile);
             const got = await read(), by = t => got.find(x => x.title.includes(t));
             const label = w + 'px';
+            const [asked, answered] = by('staging server').tips;
+            assert.match(asked, /Jonas Weber/);
+            assert.doesNotMatch(asked, /Phone|Inbox/);
+            assert.match(answered, /Maya Chen.*Phone.*Inbox/);
+            assert.ok(![maya, jonas].some(key => (asked + answered).includes(key)));
             assert.equal(by('staging server').mark, 'MC', `${label}: Maya answered`);
             assert.match(by('staging server').line, /asked by Jonas Weber/); assert.match(by('staging server').line, /answered by Maya Chen/);
             assert.equal(by('Invoice export').mark, 'MC'); assert.match(by('Invoice export').line, /approved by Maya Chen/);
