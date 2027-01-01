@@ -113,33 +113,33 @@ func launcherGrantRaise(p, cur, g board.OrchGrant) string {
 			return m
 		}
 	}
-	over := func(name string, now, was, limit int) string { // more is more permissive
-		if now != was && now > limit {
+	// A limit is checked whenever it changes, whatever the feature's switch says (the grant stores it either way), and also when its feature is switched on, even unchanged: the value the switch then puts to
+	// work is compared with the launching team's own (a two-step save, limit first and switch after, gets no further).
+	over := func(name string, now, was, limit int, switchedOn bool) string { // more is more permissive
+		if (now != was || switchedOn) && now > limit {
 			return launcherRaise(name, fmt.Sprintf("%d is more than the launching team's own %d", now, limit))
 		}
 		return ""
 	}
-	if m := over("max_per_hour", g.MaxPerHour, cur.MaxPerHour, p.MaxPerHour); m != "" {
+	teamsOn := g.TeamsEnabled && !cur.TeamsEnabled
+	autoOn := g.AutomationsEnabled && !cur.AutomationsEnabled
+	if m := over("max_per_hour", g.MaxPerHour, cur.MaxPerHour, p.MaxPerHour, false); m != "" {
 		return m
 	}
-	if m := over("max_live", g.MaxLive, cur.MaxLive, p.MaxLive); m != "" {
+	if m := over("max_live", g.MaxLive, cur.MaxLive, p.MaxLive, false); m != "" {
 		return m
 	}
-	if g.TeamsEnabled {
-		if m := over("max_teams", g.MaxTeams, cur.MaxTeams, p.MaxTeams); m != "" {
-			return m
-		}
+	if m := over("max_teams", g.MaxTeams, cur.MaxTeams, p.MaxTeams, teamsOn); m != "" {
+		return m
 	}
-	if g.AutomationsEnabled {
-		if g.AutomationsMax != cur.AutomationsMax && p.AutomationsMax > 0 && (g.AutomationsMax == 0 || g.AutomationsMax > p.AutomationsMax) {
-			return launcherRaise("automations_max", fmt.Sprintf("the launching team's own limit is %d", p.AutomationsMax))
-		}
-		if g.AutomationsMinIntervalMin != cur.AutomationsMinIntervalMin && g.AutomationsMinIntervalMin < p.AutomationsMinIntervalMin {
-			return launcherRaise("automations_min_interval", fmt.Sprintf("%d minutes is shorter than the launching team's own %d", g.AutomationsMinIntervalMin, p.AutomationsMinIntervalMin))
-		}
-		if !g.AutomationsShellNeedsApproval && cur.AutomationsShellNeedsApproval && p.AutomationsShellNeedsApproval {
-			return launcherRaise("automations_shell_needs_approval", "the launching team's shell steps wait for approval, so this team's do too")
-		}
+	if (g.AutomationsMax != cur.AutomationsMax || autoOn) && p.AutomationsMax > 0 && (g.AutomationsMax == 0 || g.AutomationsMax > p.AutomationsMax) {
+		return launcherRaise("automations_max", fmt.Sprintf("the launching team's own limit is %d", p.AutomationsMax))
+	}
+	if (g.AutomationsMinIntervalMin != cur.AutomationsMinIntervalMin || autoOn) && g.AutomationsMinIntervalMin < p.AutomationsMinIntervalMin {
+		return launcherRaise("automations_min_interval", fmt.Sprintf("%d minutes is shorter than the launching team's own %d", g.AutomationsMinIntervalMin, p.AutomationsMinIntervalMin))
+	}
+	if !g.AutomationsShellNeedsApproval && p.AutomationsShellNeedsApproval && (cur.AutomationsShellNeedsApproval || autoOn) {
+		return launcherRaise("automations_shell_needs_approval", "the launching team's shell steps wait for approval, so this team's do too")
 	}
 	if g.IdleMin != cur.IdleMin && g.IdleMin < p.IdleMin { // less idle time before an agent may be put to sleep is more permissive
 		return launcherRaise("idle_minutes", fmt.Sprintf("%d minutes is shorter than the launching team's own %d", g.IdleMin, p.IdleMin))
