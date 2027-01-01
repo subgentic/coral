@@ -118,6 +118,17 @@ async function run() {
   check('assistant message with text and tool_uses keeps prose outside .work-group and folds tool calls inside (#29906)', JSON.stringify(combinedTail.map(x => x.kind)) === '["reply","group","reply"]' && combinedTail[0].final && combinedTail[0].commentary && combinedTail[0].visible && combinedTail[0].opacity === '1' && combinedTail[0].text === combinedProse && !combinedTail[1].open && combinedTail[1].steps === '2 steps' && combinedTail[1].bubbles === 0 && combinedTail[2].text === 'Go for beta.', JSON.stringify(combinedTail));
   check('combined message prose stays visible while its tool group is collapsed (#29906)', await ev(`(() => { const x = ${C}.innerText; return x.includes(${JSON.stringify(combinedProse)}) && !x.includes('board ok'); })()`));
 
+  // Task #30592: consecutive Codex tool steps streamed one poll at a time (an exec_command, then its output, with no prose between) join ONE work group; the group after the last reply counts them all.
+  for (let n = 1; n <= 6; n++) {
+    append({ timestamp: ts(`03:0${n}.000`), type: 'response_item', payload: { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: `step ${n}` }), call_id: `call_seq${n}` } },
+           { timestamp: ts(`03:0${n}.500`), type: 'response_item', payload: { type: 'function_call_output', call_id: `call_seq${n}`, output: `out ${n}` } });
+    await waitFor(`!!${C}.querySelector('[data-tool-use-id="call_seq${n}"]')`, `streamed step ${n}`);
+    await sleep(1200); // the next step comes in a poll of its own
+  }
+  t = await top();
+  const seqTail = t.slice(t.map(x => x.text).lastIndexOf('Go for beta.') + 1);
+  check('six streamed Codex steps with no prose between are one group of six steps (#30592)', seqTail.length === 1 && seqTail[0].kind === 'group' && seqTail[0].steps === '6 steps' && seqTail[0].latest === 'step 6', JSON.stringify(seqTail));
+
   await client.close();
   const failed = results.filter(r => r === 'FAIL').length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
