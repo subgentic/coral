@@ -20,7 +20,7 @@ function pinChat(c) {
     if (r && !r._tallDone) {
         r._tallAt ??= performance.now();
         if (performance.now() - r._tallAt > NEW_REPLY_MS) r._tallDone = true;
-        else if (r.offsetHeight > c.clientHeight) {
+        else if (r.offsetHeight > c.clientHeight * 1.5) { // well past the pane: a reply a little taller than it unpinned a reader who never scrolled (#30635)
             r._tallDone = true; state.autoScroll = false;
             c.scrollTop += r.getBoundingClientRect().top - c.getBoundingClientRect().top;
             noteUnseenChat([{ type: 'assistant' }]); // the end of the reply is unread: the button shows, with its dot
