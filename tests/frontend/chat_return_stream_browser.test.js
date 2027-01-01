@@ -1,7 +1,7 @@
 'use strict';
 // #28008: returning to an agent's live chat after switching to another screen must land
 // at the bottom with autoScroll on, catch up on messages that arrived while away (skipping
-// #27265's tall-reply stop for catch-up rows while preserving it for live tall replies),
+// a tall reply for catch-up rows and for live ones alike: only the reader's own scroll unpins, #30635),
 // and keep streaming live — including in WKWebView when document.hidden=true or when
 // display:none -> flex dispatches scroll(scrollTop=0).
 const assert = require('node:assert/strict');
@@ -143,18 +143,16 @@ if (process.platform === 'win32') { console.log('SKIP shell mock wrapper on Wind
         assert.ok(afterTallLive.dist <= 2, `Scenario A live: chat advances to bottom (${JSON.stringify(afterTallLive)})`);
         console.log('PASS scenario_a_tall_away');
 
-        // Control for #27265: a tall reply arriving WHILE the person is watching still stops at its first line.
+        // #30635: a tall reply arriving WHILE the person is watching is followed to its end too; only the reader's own scroll unpins.
         await sendTo(agentA, 'WATCHING_TALL');
         await waitBackendHas(agentA, 'TALL_WATCH_END', 20000);
         await waitTranscriptDomHas('TALL_WATCH_END', 'watching tall reply rendered', 6000);
         await ev(frames);
         const afterWatchingTall = await scrollState();
-        assert.equal(afterWatchingTall.autoScroll, false, `#27265 control: live tall reply unpins (${JSON.stringify(afterWatchingTall)})`);
-        assert.ok(afterWatchingTall.dist > 100, `#27265 control: stopped at top of tall reply (${JSON.stringify(afterWatchingTall)})`);
-        assert.equal(afterWatchingTall.jumpHidden, false, `#27265 control: jump-to-latest shows (${JSON.stringify(afterWatchingTall)})`);
-        await ev(`document.querySelector('#chat-jump-latest button').click(); true`);
-        await waitFor(`(async () => { const st = await import((window.__coralStatic || '/static/') + 'state.js'); const c = document.getElementById('live-history-messages'); return st.state.autoScroll && (c.scrollHeight - c.scrollTop - c.clientHeight) <= 2; })()`, 're-pinned via jump-to-latest', 5000);
-        console.log('PASS tall_reply_while_watching_control');
+        assert.equal(afterWatchingTall.autoScroll, true, `live tall reply keeps the chat pinned (${JSON.stringify(afterWatchingTall)})`);
+        assert.ok(afterWatchingTall.dist <= 2, `live tall reply is followed to its end (${JSON.stringify(afterWatchingTall)})`);
+        assert.equal(afterWatchingTall.jumpHidden, true, `jump-to-latest stays hidden (${JSON.stringify(afterWatchingTall)})`);
+        console.log('PASS tall_reply_while_watching_followed');
 
         // Scenario B (control): 6 multi-line turns (>1 screen total) arrive while in Inbox.
         await ev(`document.getElementById('nav-tab-hub-inbox').click(); true`);

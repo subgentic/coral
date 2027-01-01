@@ -213,8 +213,7 @@ const { coralReady, framesJs } = require('./helpers/wait');
    for(const run of result.stream)for(const sample of run.measurements){
     assert.equal(sample.pane,run.initial.pane,`${width}: streaming pane top`);
     assert.equal(sample.composer,run.initial.composer,`${width}: streaming composer top`);
-    if(run.pinned&&sample.tall)assert.ok(Math.abs(sample.top)<=1,`${width}: a streaming reply taller than the pane stops at its first line (task #27265)`);
-    else if(run.pinned)assert.ok(Math.abs(sample.gap)<=1,`${width}: streaming follows at bottom`);
+    if(run.pinned)assert.ok(Math.abs(sample.gap)<=1,`${width}: streaming follows at bottom, a reply taller than the pane too (#30635)`);
     else assert.equal(sample.anchor,run.initial.anchor,`${width}: streaming leaves scrolled-up anchor`);
     assert.ok(sample.focus,`${width}: streaming keeps composer focus`);
    }

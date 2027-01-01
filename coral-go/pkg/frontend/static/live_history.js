@@ -26,7 +26,6 @@ let initialLoadDone = false; // whether the initial full load has completed
 let frozenFor = '';          // the session id whose chat already took over from an earlier session's (a restart the feed told us of first)
 let shownFor = '';           // the session id whose messages the chat shows: a different id for the same agent is a restart (#10297)
 let loadingMore = false;     // an older page is being fetched
-let catchUpAfterHidden = false; // rows arriving on the first poll after returning from another screen skip #27265's tall-reply stop (#28008)
 let needsCatchUpRefresh = false; // a return happened while a poll was already in flight (#28008)
 
 
@@ -337,8 +336,6 @@ async function refreshHistory() {
 
         _noteReplyState(session, data);
 
-        const catchingUp = catchUpAfterHidden;
-        if (catchingUp && agentViewVisible()) catchUpAfterHidden = false;
         _renderHistoryReply(container, session, data);
         _syncAfterHistory(container, session, data);
     } catch (e) {
@@ -601,17 +598,14 @@ export function startLiveHistoryPoll() {
     const ticker = backoffTicker(document, async () => { const before = historyMessageCount; await refreshLiveHistory(); return historyMessageCount !== before || document.getElementById("live-history-messages")?.dataset.turn; }); // every second while the agent works (#27521); data-turn is on the chat itself, read by id: a lookup over the page each tick landed inside a typing run (#28180)
     historyPollInterval = pollEvery(ticker.tick, 1000, { machine: () => state.currentSession && sessionServer(state.currentSession), agentView: true });
     // Catch up immediately on returning to the open agent's chat (#28008).
-    const onHidden = () => { catchUpAfterHidden = true; };
     const onShown = () => {
         if (!initialLoadDone) return;
         if (refreshInFlight === historyGeneration) { needsCatchUpRefresh = true; return; }
         refreshLiveHistory();
     };
-    document.addEventListener('coral:agent-view-hidden', onHidden);
     document.addEventListener('coral:agent-view-shown', onShown);
     stopWake = () => {
         ticker.stop();
-        document.removeEventListener('coral:agent-view-hidden', onHidden);
         document.removeEventListener('coral:agent-view-shown', onShown);
         stopWake = null;
     };
@@ -621,7 +615,6 @@ let stopWake = null;
 
 export function stopLiveHistoryPoll() {
     if (stopWake) stopWake();
-    catchUpAfterHidden = false;
     needsCatchUpRefresh = false;
     if (historyPollInterval) {
         clearInterval(historyPollInterval);
