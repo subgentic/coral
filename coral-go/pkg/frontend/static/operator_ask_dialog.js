@@ -138,11 +138,18 @@ export async function openAskDialog(a, onDone, runners = {}) {
     const leave = () => { if (away) return; away = true; if (entry) { popOverlay(entry); entry = 0; } dlg.close(); if (onDone) onDone(); restoreRow(); };
     const finish = () => { leave(); if (roundClosed) clearUncertainDelivery(a); if (tray) { tray.detach(); tray.listen(null); } dlg.remove(); }; // the tray stays for the question (trays)
     if (requestHint(a)) {
-        // A deep link may open the question without going through the ledger.
+        // Use the scrollable reading area without a reply column.
         const { mountAsk } = await importOnce('./auth_request_card.js');
         const host = document.createElement('div');
         title.textContent = 'Authorization request';
-        dlg.append(title, host, close);
+        // On phones the reading wrapper is display:contents. The card polls a visible host.
+        const reader = document.createElement('div');
+        reader.className = 'inbox-ask-reading';
+        reader.style.gridColumn = '1 / -1';
+        reader.append(host);
+        row.className = 'inbox-ask-foot';
+        row.replaceChildren(close);
+        dlg.append(title, reader, row);
         close.addEventListener('click', finish);
         dlg.addEventListener('cancel', e => { e.preventDefault(); finish(); });
         document.body.append(dlg);

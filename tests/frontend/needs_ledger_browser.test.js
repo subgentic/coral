@@ -89,6 +89,20 @@ for(const width of [1280,390]){
  assert.equal(await ev(`document.querySelectorAll('.nl-permission .nl-new').length`),2,'both permissions still need attention after questions are read');
  assert.ok(await ev(`(async()=>{const m=await import((window.__coralStatic||'/static/')+'needs_question_read.js');const a={operatorAsk:{id:99,board:'same-team',at:'2026-11-28T00:00:00Z',text:'A'},server:'one'};m.markQuestionRead(a);return m.questionWasRead(a)&&!m.questionWasRead({...a,server:'two'})&&!m.questionWasRead({...a,operatorAsk:{...a.operatorAsk,text:'Changed'}})})()`),'read marks bind source and request version');
 
+ await ev(`(async()=>{
+    window.__asks.push({...window.__asks[1],id:903,text:"Authorization request 17 from Orchestrator is waiting for the Operator's decision on its card. This text is not the decision."});
+    await (await import((window.__coralStatic||'/static/')+'operator_asks.js')).refreshOperatorAsks(true);
+ })()`);
+ await waitFor(`[...document.querySelectorAll('.nl-question .ir-name')].some(n=>n.textContent==='Authorization request #17')`, 'compact authorization row');
+ assert.ok(await ev(`(() => {
+    const rows = [...document.querySelectorAll('.nl-question')];
+    const auth = rows.find(r=>r.textContent.includes('Authorization request #17'));
+    const plain = rows.find(r=>r.textContent.includes('Two image questions'));
+    return auth.offsetHeight<=plain.offsetHeight+1 && ['.ir-kind','.ir-name','.ir-time','input[type=checkbox]'].every(sel=>auth.querySelector(sel)) &&
+        !auth.querySelector('.auth-card') && !window.__requests.some(([url])=>url.includes('/auth-requests'));
+ })()`),'same question layout without loading scope at '+width);
+ await ev(`[...document.querySelectorAll('.nl-question')].find(r=>r.textContent.includes('Authorization request #17')).querySelector('input[type=checkbox]').click(); true`);
+ await waitFor(`[...document.querySelectorAll('.nl-summary button')].some(b=>b.textContent==='Dismiss' && b.disabled)`, 'bulk dismiss cannot close a request');
  }
 assert.deepEqual(errors,[],'no browser exceptions');
 assert.deepEqual(waitsOnLibrary,[],'checks that wait on the row library (task #22472)');
