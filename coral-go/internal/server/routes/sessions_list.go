@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"reflect"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -364,6 +365,7 @@ type listData struct {
 	latestTurnCtx                                map[string]int
 	boardSubs                                    map[string]*board.Subscriber
 	currentTasks                                 map[string]board.CurrentTask // the task each assignee is on, by board and assignee (#21685)
+	waitingResource                              map[string]string            // lower-cased agent name -> the resource it waits in line for (#30712)
 	unread                                       map[string]int
 	settingsStamps                               map[string]time.Time // when each session's model or level was last set and taken, read once for the list (#28935); nil when it could not be read
 }
@@ -466,6 +468,7 @@ func (h *SessionsHandler) readListData(ctx context.Context, trace *phaseTrace, a
 	d.boardSubs = orEmpty(d.boardSubs)
 	d.unread = orEmpty(d.unread)
 	d.currentTasks = orEmpty(d.currentTasks)
+	d.waitingResource = h.waitingResources()
 	return &d, nil
 }
 
@@ -910,11 +913,16 @@ func marshalsToNull(v any) bool {
 // currentTaskOf is {id, title, status} of the task the agent is on (in progress, else the oldest queued), or nil: always present, so a task that was finished clears the key on the dashboard (#21685). The task's assignee
 // is the agent's job title (the name a task is assigned by), or its subscriber name.
 func (d *listData) currentTaskOf(sub *board.Subscriber) any {
-	return currentTaskFor(d.currentTasks, sub)
+	return currentTaskWith(d.currentTasks, sub, d.waitingResource)
 }
 
 // currentTaskFor is currentTaskOf over any set of current tasks: the live list's, and a history row's (#24621).
 func currentTaskFor(tasks map[string]board.CurrentTask, sub *board.Subscriber) any {
+	return currentTaskWith(tasks, sub, nil)
+}
+
+// currentTaskWith is currentTaskFor that also says, for a queued task, the resource its agent waits in line for (#30712): waiting maps a lower-cased agent name to it.
+func currentTaskWith(tasks map[string]board.CurrentTask, sub *board.Subscriber, waiting map[string]string) any {
 	if sub == nil {
 		return nil
 	}
@@ -927,8 +935,46 @@ func currentTaskFor(tasks map[string]board.CurrentTask, sub *board.Subscriber) a
 			if t.GoalID > 0 { // additive (#22093): the goal the task belongs to, for Needs you
 				m["goal_id"], m["goal_title"] = t.GoalID, t.GoalTitle
 			}
+			if t.Status == "pending" { // additive (#30712): what a queued task waits on, each key only when there is something to say
+				if len(t.BlockedBy) > 0 {
+					m["blocked_by"] = t.BlockedBy
+				}
+				if t.StartAfter != "" {
+					m["start_after"] = t.StartAfter
+				}
+				if t.QueuedCount > 1 {
+					m["queued_count"] = t.QueuedCount
+				}
+				for _, n := range []string{sub.SessionName, sub.SubscriberID, sub.JobTitle} {
+					if r := waiting[strings.ToLower(strings.TrimSpace(n))]; n != "" && r != "" {
+						m["waiting_resource"] = r
+						break
+					}
+				}
+			}
 			return m
 		}
 	}
 	return nil
+}
+
+// waitingResources maps each agent that is in line for a resource (a waiting entry, not a hold) to that resource's name, for the queued task's hover (#30712); nil when the queue is off or nobody waits. One snapshot of the queue per list.
+func (h *SessionsHandler) waitingResources() map[string]string {
+	if h.resourceQueue == nil {
+		return nil
+	}
+	var out map[string]string
+	for _, st := range h.resourceQueue() {
+		for _, e := range st.Queue {
+			if e.Granted.IsZero() && e.Agent != "" {
+				if out == nil {
+					out = map[string]string{}
+				}
+				if _, seen := out[strings.ToLower(e.Agent)]; !seen {
+					out[strings.ToLower(e.Agent)] = st.Resource.Key
+				}
+			}
+		}
+	}
+	return out
 }
