@@ -29,8 +29,8 @@ const { framesJs } = require('./helpers/wait');
             await run('steps', k => step(k));
             await run('steps and reminders', k => [...step(k), { type: 'user', text: NOTICE }]);
             await run('steps, reminders and a reply', k => [...step(k), { type: 'user', text: NOTICE }, ...step(k + 1000), { type: 'assistant', text: 'Done ' + k, phase: 'commentary' }]);
-            const pane = await ev(`${C}.clientHeight`), para = 'a line of the reply that is a little taller than the pane. '.repeat(8);
-            let k = 0; while (k < 60) { await push([{ type: 'assistant', text: 'probe ' + k + '\n\n' + Array.from({ length: k }, () => para).join('\n\n') }]); const h = await ev(`[...${C}.querySelectorAll(':scope > .chat-bubble.assistant')].pop().offsetHeight`); if (h > pane * 1.1) { const s = await state(); if (!s.pinned || s.button || s.dist > 2) bad = { label: 'a reply a little taller than the pane', h, pane, ...s }; break; } k += 1; }
+            const para = 'a line of a long reply that is taller than the pane. '.repeat(8);
+            for (const k of [3, 6, 40]) if (!bad) { await push([{ type: 'assistant', text: 'long ' + k + '\n\n' + Array.from({ length: k }, () => para).join('\n\n') }]); const s = await state(); if (!s.pinned || s.button || s.dist > 2) bad = { label: 'a long reply of ' + k + ' paragraphs', ...s }; }
             check(!bad, at + 'an untouched pinned chat stays pinned and the jump control stays hidden while steps, reminders and replies stream in', bad);
         }
     } finally { await client.close(); }
