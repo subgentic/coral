@@ -123,7 +123,6 @@ async function run() {
     append({ timestamp: ts(`03:0${n}.000`), type: 'response_item', payload: { type: 'function_call', name: 'exec_command', arguments: JSON.stringify({ cmd: `step ${n}` }), call_id: `call_seq${n}` } },
            { timestamp: ts(`03:0${n}.500`), type: 'response_item', payload: { type: 'function_call_output', call_id: `call_seq${n}`, output: `out ${n}` } });
     await waitFor(`!!${C}.querySelector('[data-tool-use-id="call_seq${n}"]')`, `streamed step ${n}`);
-    await sleep(1200); // the next step comes in a poll of its own
   }
   t = await top();
   const seqTail = t.slice(t.map(x => x.text).lastIndexOf('Go for beta.') + 1);
