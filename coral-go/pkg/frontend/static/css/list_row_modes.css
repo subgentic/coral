@@ -12,7 +12,7 @@
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     .ir-list-modes { overflow-x: clip; }
     .ir-list-modes .ir-mode-row > .ir-side { position: static; }
-    .ir-list-modes .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: max(62px, 6ch); }
+    .ir-list-modes .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: max(92px, 10ch); }
     .ir-list-modes .ir-row.ir-mode-row > .ir-side > .ir-time { top: 0; right: 2px; margin-top: 0; }
     .ir-list-modes .ir-mode-row .ir-main > .ir-title > .ir-name .ir-id { display: inline; }
 }
