@@ -8,6 +8,7 @@ const { el } = await importOnce('./dom_el.js');
 const { agentOf } = await importOnce('./operator_activity_filters.js');
 const { partsOf } = await importOnce('./inbox_activity.js');
 const { inlinePerson, loadPeople, personOf } = await importOnce('./people.js');
+const { activityPerson, describeOperator } = await importOnce('./activity_person.js');
 await loadStyles('team_activity.css');
 
 const messages = new Set(['chat_send', 'message', 'task_reply']);
@@ -25,7 +26,9 @@ function button(label, click) {
 
 function entry(row, who, team) {
     const li = el('li'), meta = el('div', 'ta-meta');
-    meta.append(el('strong', '', visible(who)));
+    const operator = el('strong', '', visible(who.label));
+    describeOperator(operator, who, row);
+    meta.append(operator);
     const agent = target(row);
     if (agent) {
         const live = () => state.liveSessions.find(s => inTeam(s, team) && s.name === agent);
@@ -78,7 +81,7 @@ export function showTeamActivity(host, team) {
         const selected = Number(person.value);
         const matches = rows.filter(r => (all || messages.has(r.action)) &&
             (!selected || people.get(sender(r)).id === selected) && (!agent.value || target(r) === agent.value));
-        list.replaceChildren(...matches.map(r => entry(r, people.get(sender(r)).label, team)));
+        list.replaceChildren(...matches.map(r => entry(r, people.get(sender(r)), team)));
         if (!matches.length) list.append(el('li', 'ta-empty', all ? 'No matching activity.' : 'No matching user messages.'));
     }
 
@@ -106,7 +109,7 @@ export function showTeamActivity(host, team) {
         const previous = person.value, selected = agent.value;
         labels();
         person.replaceChildren(new Option('All people', ''));
-        for (const p of people.values()) person.add(new Option(visible(p.label), String(p.id)));
+        for (const p of people.values()) person.add(new Option(visible(p.anon && p.origin ? p.label + ' · ' + p.origin : p.label), String(p.id)));
         person.value = previous;
         person.hidden = people.size < 2;
         agent.replaceChildren(new Option('All agents', ''));
@@ -143,9 +146,10 @@ export function showTeamActivity(host, team) {
                 if (people.has(key)) continue;
                 const known = !isCloud() && personOf(row.person, server);
                 const inline = inlinePerson(row, server);
-                const who = (known && !known.anon && known.name) || (inline && !inline.anon && inline.name) || '';
+                // Cloud peers supply their own person_from. Use the source code there.
+                const who = activityPerson(isCloud() ? { ...row, person_from: '' } : row, known, inline);
                 const n = known?.numbered ? Number((/\d+$/.exec(known.name) || [])[0]) : inline?.numbered ? Number((/\d+$/.exec(inline.name) || [])[0]) : 0;
-                people.set(key, { id: people.size + 1, name: who, anon: !who, n: who ? 0 : n || 0 });
+                people.set(key, { id: people.size + 1, ...who, n: who.name ? 0 : n || 0 });
             }
             options();
             draw();
