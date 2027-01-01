@@ -1,5 +1,28 @@
 # Release Notes
 
+## v2.2.18 — Calmer Goals and Inbox rows, steadier chat scrolling
+
+Task numbers in brackets. Built on v2.2.17. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **Authorization requests in Needs you** (#30698, #30699): a request shows as a compact standard row in Inbox Needs you, and opening it shows the full Authorization Request card in a dialog. Built-in agent instructions now teach `coral-board auth request` for scoped actions and `--yes-no` / `--button` for plain approval asks. A scoped approval is the worker's own report, not enforcement: the provider's permission check remains the only enforcement.
+- **Chat scrolling stays put** (#30635): a chat you have not touched stays pinned to the bottom however tall a reply is, and a chat you scrolled up never jumps back down by itself.
+- **Goals open collapsed** (#30575, #30623): the Goals view defaults to every goal collapsed. On a phone, rows with a year in the date keep their margin.
+- **"User messages only" polish** (#30580, #30640): an icon-only header toggle, the shortcut Option+Shift+U (Alt+Shift+U on Windows and Linux), and an opaque, high-contrast "Back to user messages" / "Open in the full chat" bar.
+
+#### Smaller changes
+
+- **Team Activity People filter** (#30579): one label per person, display names first, no duplicates.
+- **Live Codex steps** (#30592): consecutive tool steps group into one work group while team messages wait, instead of separate "1 step" boxes.
+- **New Year layout and tests** (#30624): dates from the previous year fit in board and Saved rows, and the Chats test checks across the year rollover.
+
+### Know before you upgrade
+
+- No changes to `pkg/tunnel/` since v2.2.17.
+
 ## v2.2.17 — Scoped worker approvals, a user-messages-only chat view and comment catch-up
 
 Task numbers in brackets. Built on v2.2.16. A prerelease until the Operator promotes it.
