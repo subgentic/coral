@@ -243,15 +243,11 @@ export function needsLedger(cfg) {
         return box;
     }
     function rowNode(row, depth, ctx) {
-        if (requestHint(row.operatorAsk)) {
-            const host = el('div', 'auth-ask');
-            host.dataset.rowKey = keyOf(row);
-            importOnce('./auth_request_card.js').then(m => m.mountAsk(host, row.operatorAsk)).catch(() => {});
-            return host;
-        }
+        // Only the dialog loads scope and offers a decision. Keep this a normal question row.
+        const auth = requestHint(row.operatorAsk);
         const a = about(row), isQuestion = question(row), isPermission = permission(row), file = !!row.review, key = keyOf(row), fresh = !!unread(row), wait = cfg.agentWait?.(row) || null, ask = isQuestion && !wait && !!row.operatorAsk && !cfg.askInRow?.(row); // wait: a row on Waiting on an agent (task #23162); ask: a question to the Operator (a check's or an automation's approval keeps its row: its script and card are read before Approve), one row as tall as a file's: its options, reply box and words past the first line are in the question it opens (task #27128)
         const words = safe(cfg.words(row)).replace(/^\s*@Operator\s*:?\s*/i, ''), lines = words.split('\n').filter(Boolean);
-        const title = wait?.title ? safe(wait.title).replace(/^\s*@Operator\s*:?\s*/i, '') : file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
+        const title = auth ? `Authorization request #${auth}` : wait?.title ? safe(wait.title).replace(/^\s*@Operator\s*:?\s*/i, '') : file ? safe(/^plan-goal-\d+\.md$/i.test(row.review.name || '') ? a.goalTitle || 'Plan' : row.review.name) : isPermission ? `${safe(name(row))} asked for permission` : isQuestion ? lines[0] || 'Question' : safe(name(row));
         // a goal's plan card says the goal, not its file name, or 'Plan' when it serves none (#19273, kept from the table, #22206); a prompt says who asks and its command is L3 (mock v4)
         const context = [], extra = el('div', 'nl-body-extra');
         const command = words.replace(/^Wants to (?:run|edit a file outside its folder):\s*/i, '').trim();
@@ -264,12 +260,12 @@ export function needsLedger(cfg) {
         const contextNote = wait ? wait.note : cfg.contextNote(row); if (contextNote) context.push(safe(contextNote));
         const holds = cfg.blocks?.(row); if (holds) context.push({ node: el('span', /^Last task of goal/.test(holds) ? 'nl-blocks nl-blocks-closes' : 'nl-blocks', holds) }); // what waits on the row and the goal it closes, a plain item of its context line (Fable, task #23262; the card's line was #11442)
         if (file) { const draft = cfg.fileDraft?.(row); if (draft) extra.append(el('div', 'nl-meta nl-draft', draft)); const said = cfg.fileCommented?.(row); if (said) for (const n of said) { const line = el('div', 'nl-meta'); line.append(n); extra.append(line); } } // comments not sent, and a file you commented on that its agent has not answered (#20735, #22262)
-        const whole = file ? null : cfg.questionExtra?.(row); // a question's, or a terminal dialog's line the server cut (walk 5, task #23400): Show all reads it whole
+        const whole = file || auth ? null : cfg.questionExtra?.(row); // a question's, or a terminal dialog's line the server cut (walk 5, task #23400): Show all reads it whole
         if (!file && !isQuestion && !isPermission && words && words.trim() !== title.trim() && !whole?.querySelector?.('.inbox-ask-whole')) { extra.append(el('div', 'nl-other-text', words)); } /* a click on its words opens the row: the row library passes a body's empty clicks to the row (task #24162) */
 
         if (isQuestion && lines.length > 1 && !ask) { const box = el('div', 'nl-question-box'); cfg.questionBox(box, row, lines.slice(1).join('\n')); extra.append(box); }
         if (whole) extra.append(whole); // opened, the whole words take the cut line's place: said once
-        let actionNode = file ? null : actions(row), answerOnly = null;
+        let actionNode = file || auth ? null : actions(row), answerOnly = null;
         const extras = [{ label: file ? 'Open file' : isPermission ? 'Open terminal' : isQuestion ? 'Open question' : 'Open', run: c => isPermission ? cfg.openTerminal(row) : open(row, c?.closest?.('.nl-row')), ...(ask ? { ariaLabel: `Answer the question of ${safe(name(row))}` } : {}) }];
         if (actionNode instanceof Node) {
             actionNode.classList.add('nl-actions');
@@ -289,7 +285,10 @@ export function needsLedger(cfg) {
         const all = [...new Map(extras.map(entry => [entry.label, entry])).values()];
         const inBody = new Set(actionNode ? [actionNode.querySelector('.inbox-remove-wait') && 'Remove from Needs you', actionNode.querySelector('.inbox-open-agent') && (isPermission ? 'Open terminal' : 'Open')].filter(Boolean) : []); // a still-waiting card says each step once (#22175)
         let hover, more;
-        if (file) {
+        if (auth) {
+            hover = isPhoneLayout() ? [] : [{ label: 'Review', run: () => openRow(row) }];
+            more = [];
+        } else if (file) {
             const save = cfg.saveLater?.(row), able = l => { const x = bulkActions.find(b => b.label === l); return x && !x.hidden?.([row]) && !x.disabled?.([row]) ? x : null; }, read = fresh ? able('Mark read') : able('Mark unread');
             hover = [...(save ? [{ label: 'Save for later', icon: 'bookmark', run: () => saveFile(row, save) }] : []), ...(read ? [{ label: fresh ? 'Mark read' : 'Mark unread', icon: fresh ? 'mailread' : 'mailunread', run: () => read.run([row]) }] : []), ...all.filter(x => x.label === 'Dismiss').map(x => ({ ...x, icon: 'dismiss' }))]; // Gmail's marks: icons with the words in the name and tooltip (task #27668)
             more = [...(cfg.decideFile?.(row) || []), ...all.filter(x => x.label === 'Open file' || x.label === 'Dismiss')]; // and the file's decisions, Approve and Request changes, as its review view has them (task #26694)
@@ -307,7 +306,7 @@ export function needsLedger(cfg) {
             if (phone && wait.wake) { actionNode = { actions: [wait.wake] }; answerOnly = null; }
             else actionNode = null;
         }
-        if (file && !wait && !actionNode && isPhoneLayout() && !cfg.decidedFile(row)) { // a phone's file row says Review at the right of its strip, a 28 px pill (task #26221, proposal #3); a mouse opens the row as before
+        if (isPhoneLayout() && (auth || (file && !wait && !actionNode && !cfg.decidedFile(row)))) { // a phone's file row says Review at the right of its strip, a 28 px pill (task #26221, proposal #3); a mouse opens the row as before
             const review = el('button', 'btn btn-small nl-review-inline', 'Review'); review.type = 'button'; review.setAttribute('aria-label', `Review ${title}`); review.addEventListener('click', e => { e.stopPropagation(); openRow(row); });
             actionNode = el('div', 'nl-actions nl-review-only'); actionNode.append(review);
         }

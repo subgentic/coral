@@ -9,7 +9,8 @@ const { coralReady } = require('./helpers/wait');
         await Page.enable();
         await Page.addScriptToEvaluateOnNewDocument({ source: PRELOAD });
         for (const [width, decision, status, code] of [
-            [320, 'approve', 200], [390, 'deny', 200], [1280, 'approve', 409, 'scope_changed'],
+            ...[320, 390, 1280].flatMap(width => [[width, 'approve', 200], [width, 'deny', 200]]),
+            [1280, 'approve', 409, 'scope_changed'],
             [390, 'deny', 409, 'already_decided'], [320, 'approve', 409, 'expired'], [390, 'deny', 403],
         ]) {
             await Emulation.setDeviceMetricsOverride({ width, height: width === 320 ? 640 : 844, deviceScaleFactor: 1, mobile: width < 500 });
@@ -32,11 +33,12 @@ const { coralReady } = require('./helpers/wait');
                         remoteReads.push(u.pathname.split('/')[3]);
                         return Response.json({requests:[req]});
                     }
-                    if (u.pathname === '/api/operator-asks') return Response.json([{board:req.board,id:51,
+                    if (u.pathname === '/api/operator-asks') return Response.json(window.resolved ? [] : [{board:req.board,id:51,
                         asker:'Builder',kind:'ask',text:"Authorization request 7 from Builder is waiting for the Operator's decision on its card. This text is not the decision.",at:new Date().toISOString()}]);
                     if (u.pathname === '/api/board/qa30230/auth-requests') return window.viewer ? (window.refused=true, Response.json({}, {status:403})) : Response.json({requests:[req]});
                     if (u.pathname === '/api/board/qa30230/auth-requests/7/decide' && opts.method==='POST') {
                         if (${status}===403) window.viewer=true;
+                        window.resolved = ${status}===200;
                         sent.push(JSON.parse(opts.body));
                         return Response.json(${status}===200 ? {...req,state:'${decision === 'approve' ? 'approved' : 'denied'}'} : {code:'${code}'},{status:${status}});
                     }
@@ -59,7 +61,22 @@ const { coralReady } = require('./helpers/wait');
                 return true;
             })()`);
             const cards = 'document.querySelectorAll(".auth-card")';
-            await waitFor(`${cards}.length===2`, 'chat and Needs You show original request', 12000);
+            await waitFor(`document.querySelector('.auth-chat .auth-card')`, 'chat card', 12000);
+            await waitFor('document.querySelector("#group-table-view .auth-card, .nl-row[data-inbox-ask]")', 'Needs You');
+            assert(!await ev('!!document.querySelector("#group-table-view .auth-card")'), 'no inline authorization card');
+            const row = 'document.querySelector(".nl-row[data-inbox-ask]")';
+            const fit = await ev(`(() => {
+                const r = ${row}, box = r.getBoundingClientRect();
+                return [box.width, box.height, box.left, box.right, r.scrollWidth-r.clientWidth,
+                    r.querySelector('.ir-name').textContent, !!r.querySelector('input[type=checkbox]'),
+                    /xn--bcher|Approve|Deny|This text is not/.test(r.textContent)];
+            })()`);
+            assert(fit[0]>0 && fit[1]>0 && fit[1]<120 && fit[2]>=0 && fit[3]<=width+1 && fit[4]<=1 &&
+                fit[5]==='Authorization request #7' && fit[6] && !fit[7], JSON.stringify(fit));
+            await ev(`${row}.querySelector('.ir-name').click(); true`);
+            await waitFor('document.querySelector("dialog .auth-card")', 'row opens dialog');
+            await ev('document.querySelector("dialog.inbox-ask-dialog .inbox-ask-foot button").click(); true');
+            await waitFor(`${row} && !document.querySelector("dialog.inbox-ask-dialog") && !sent.length`, 'Close keeps pending row');
             const checkDock = async role => {
                 const dir = process.env.CORAL_SCREENSHOT_DIR;
                 if (dir) {
@@ -96,13 +113,7 @@ const { coralReady } = require('./helpers/wait');
             await ev('document.querySelectorAll(".nl-group-toggle[aria-expanded=false]").forEach(b=>b.click());chat("Builder"); true');
             await waitFor('document.querySelector(".auth-chat .auth-card")', 'worker card');
             await checkDock('worker');
-            const layout = await ev(`[...${cards}].map(c=>{
-                c.querySelector('details').open=true;
-                return [c.clientWidth,c.scrollWidth,c.parentElement.className,c.closest("[hidden]")?.className,c.innerText.slice(0,100), !c.querySelector('img') &&
-                    ['Builder','upload','xn--bcher-kva.example:8090','b'.repeat(64),'600','120','<img src=x>'].every(s=>c.textContent.includes(s))];
-            })`);
-            assert(layout.every(([w, sw,,,, ok]) => w && sw<=w+1 && ok), JSON.stringify(layout));
-            if (width === 1280) {
+            if (width === 1280 && code === 'scope_changed') {
                 await ev(`(async () => {
                     const {openAskDialog}=await import((window.__coralStatic || '/static/')+'operator_ask_dialog.js');
                     await openAskDialog({board:req.board,id:51,kind:'ask',asker:req.worker,text:"Authorization request 7 from Builder is waiting for the Operator's decision on its card. This text is not the decision.",at:new Date().toISOString()});
@@ -110,15 +121,35 @@ const { coralReady } = require('./helpers/wait');
                 })()`);
                 await waitFor('document.querySelector("dialog .auth-card")', 'deep-linked request');
                 assert(!await ev('!!document.querySelector("dialog.inbox-ask-dialog textarea")'));
-                await ev('document.querySelector("dialog.inbox-ask-dialog > button").click(); true');
+                await ev('document.querySelector("dialog.inbox-ask-dialog .inbox-ask-foot button").click(); true');
                 await waitFor('!document.querySelector("dialog.inbox-ask-dialog")', 'close deep link');
             }
-            const parent = decision === 'approve' ? '.auth-chat' : '#group-table-view';
-            if (decision === 'approve') await ev('chat("Lead"); true');
+            await ev(`[...${row}.querySelectorAll('button')].find(b=>b.textContent.trim()==='Review').click(); true`);
+            await waitFor('document.querySelector("dialog .auth-card")', 'Review opens dialog');
+            assert(!await ev('!!document.querySelector("dialog.inbox-ask-dialog textarea")'));
+            assert(await ev('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth+1'));
+            const layout = await ev(`[...${cards}].map(c=>{
+                c.querySelector('details').open=true;
+                return [c.clientWidth,c.scrollWidth,c.parentElement.className,c.closest("[hidden]")?.className,c.innerText.slice(0,100), !c.querySelector('img') &&
+                    ['Builder','upload','xn--bcher-kva.example:8090','b'.repeat(64),'600','120','<img src=x>'].every(s=>c.textContent.includes(s))];
+            })`);
+            assert(layout.every(([w, sw,,,, ok]) => w && sw<=w+1 && ok), JSON.stringify(layout));
+            const parent = status === 409 && decision === 'approve' ? '.auth-chat' : 'dialog';
+            if (parent === '.auth-chat') {
+                await ev('document.querySelector("dialog .inbox-ask-foot button").click(); chat("Lead"); true');
+            } else {
+                assert(await ev(`(() => {
+                    const b = [...document.querySelectorAll('dialog .auth-card button')].find(b=>b.textContent.toLowerCase()==='${decision}');
+                    b.scrollIntoView({block:'center'});
+                    const r = b.getBoundingClientRect();
+                    return b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                })()`), 'decision reachable after expanding details at '+width);
+            }
             await waitFor(`document.querySelector('${parent} .auth-card button')`, 'decision ready');
             await ev(`[...document.querySelectorAll('${parent} .auth-card button')].find(b=>b.textContent.toLowerCase()==='${decision}').click(); true`);
             await waitFor('sent.length && !document.querySelector(".auth-card button")', 'both copies retired');
             assert.deepEqual(await ev('sent'), [{decision, scope_digest:'a'.repeat(64)}]);
+            if (status === 200) await waitFor(`!${row}`, 'decided row removed');
             if (status === 200) assert.match(await ev('document.querySelector(".auth-chat").textContent'), decision === 'approve' ? /Approved/ : /Denied/);
             if (code) assert.match(await ev('document.querySelector(".auth-chat").textContent'), new RegExp(code.split('_').pop(),'i'));
             if (status === 403) {
