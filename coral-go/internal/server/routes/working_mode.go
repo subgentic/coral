@@ -44,13 +44,18 @@ func (h *BoardHandler) SetWorkingMode(w http.ResponseWriter, r *http.Request) {
 	}
 	// A server collaborator chooses among the team's ways of working, and nothing more (task #28999, Security's MUST): the custom instructions and their pictures are typed into every agent of the team
 	// as its standing instructions, with no author on them, so they stay the owner's, as at a collaborator's launch (collab_launch.go). The text must be the stored one and no picture may be named.
-	if _, collab := collabCaller(r); collab {
+	// The Orchestrator of the launching team is held to the same line (task #30721, Security's MUST): the custom instructions are typed into every agent with no author on them, so it chooses among the ways of working and leaves the text as stored.
+	if _, collab := collabCaller(r); collab || launcherLabel(r) != "" {
 		stored, err := h.bs.GetWorkingMode(r.Context(), urlParam(r, "project"))
 		if err != nil {
 			errInternalServer(w, err.Error())
 			return
 		}
 		if strings.TrimSpace(mode.CustomInstructions) != stored.CustomInstructions || len(images) > 0 || in.ImagesDraft != "" {
+			if launcherLabel(r) != "" {
+				orchRefusal(w, http.StatusForbidden, "beyond_launcher", "the custom instructions are typed into every agent of the team: only the Operator can change them; the launching team's Orchestrator may choose the mode")
+				return
+			}
 			writeError(w, http.StatusForbidden, "owner_only", "only the owner of this Coral can change a team's custom instructions")
 			return
 		}
