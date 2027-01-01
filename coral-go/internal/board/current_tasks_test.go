@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,7 +30,7 @@ func TestCurrentTasksIsTheInProgressTaskElseTheOldestQueued(t *testing.T) {
 	second, err := s.CreateTask(ctx, "alpha", "queued second", "", "medium", "Dev", "Dev")
 	require.NoError(t, err)
 	got := cur()[CurrentTaskKey("alpha", "dev")] // the assignee is matched without case
-	assert.Equal(t, CurrentTask{ID: first.ID, Title: "queued first", Status: "pending"}, got, "the oldest queued task")
+	assert.Equal(t, CurrentTask{ID: first.ID, Title: "queued first", Status: "pending", QueuedCount: 2}, got, "the oldest queued task (#30712: and that two are queued)")
 
 	_, err = s.ClaimTask(ctx, "alpha", "Dev", second.ID)
 	require.NoError(t, err)
@@ -108,4 +109,64 @@ func TestCurrentTaskNamesNoGoalWhenTwoTasksAreInProgress(t *testing.T) {
 	_, err = s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'completed' WHERE id = ? AND board_id = 'team'`, b.ID)
 	require.NoError(t, err)
 	assert.Equal(t, goalA.ID, cur().GoalID, "back to one claimed task: its goal is named again")
+}
+
+// #30712: a queued task says what it waits on, so the sidebar can show it on hover: the unfinished prerequisites (at most five), a start time still ahead, and how many tasks are queued. Each is absent when it does not apply.
+func TestCurrentTasksSaysWhatAQueuedTaskWaitsOn(t *testing.T) {
+	s := testStore(t)
+	ctx := context.Background()
+	_, err := s.Subscribe(ctx, "alpha", "Dev", "Dev", "", nil, "")
+	require.NoError(t, err)
+	cur := func() CurrentTask {
+		m, err := s.CurrentTasks(ctx)
+		require.NoError(t, err)
+		return m[CurrentTaskKey("alpha", "Dev")]
+	}
+	task, err := s.CreateTask(ctx, "alpha", "queued", "", "medium", "Dev", "Dev")
+	require.NoError(t, err)
+	got := cur()
+	assert.Zero(t, got.QueuedCount, "one queued task: no count")
+	assert.Empty(t, got.BlockedBy)
+	assert.Empty(t, got.StartAfter)
+
+	// start_after: shown while it is ahead, gone once it has passed.
+	future := time.Now().Add(2 * time.Hour)
+	require.NoError(t, s.SetTaskSchedule(ctx, "alpha", task.ID, future, time.Time{}))
+	assert.NotEmpty(t, cur().StartAfter, "a start time still ahead is told")
+	require.NoError(t, s.SetTaskSchedule(ctx, "alpha", task.ID, time.Now().Add(-time.Hour), time.Time{}))
+	assert.Empty(t, cur().StartAfter, "a start time that has passed is not told")
+
+	// blocked_by: the unfinished prerequisites only, capped, and a finished one is left out.
+	var ups []*Task
+	for i := 0; i < 7; i++ {
+		u, err := s.CreateTask(ctx, "alpha", "upstream", "", "medium", "Someone")
+		require.NoError(t, err)
+		ups = append(ups, u)
+		_, err = s.db.ExecContext(ctx, `INSERT INTO task_dependencies (task_id, blocked_by_task_id, blocked_by_board_id) VALUES (?, ?, ?)`, task.ID, u.ID, "alpha")
+		require.NoError(t, err)
+	}
+	_, err = s.db.ExecContext(ctx, `UPDATE board_tasks SET status = 'completed' WHERE id = ?`, ups[0].ID)
+	require.NoError(t, err)
+	got = cur()
+	require.Len(t, got.BlockedBy, CurrentBlockedByCap, "capped at five")
+	assert.Equal(t, TaskRef{ID: ups[1].ID, Title: "upstream"}, got.BlockedBy[0], "the finished prerequisite is not listed")
+
+	// queued_count: the second pending task makes it two.
+	_, err = s.CreateTask(ctx, "alpha", "queued too", "", "medium", "Dev", "Dev")
+	require.NoError(t, err)
+	assert.Equal(t, 2, cur().QueuedCount)
+	b, err := json.Marshal(cur())
+	require.NoError(t, err)
+	assert.Contains(t, string(b), `"queued_count":2`)
+	assert.Contains(t, string(b), `"blocked_by":[{"id":`)
+
+	// an in-progress task carries none of it (a claim is refused while prerequisites are open, so they are cleared first).
+	_, err = s.db.ExecContext(ctx, `DELETE FROM task_dependencies WHERE task_id = ?`, task.ID)
+	require.NoError(t, err)
+	_, err = s.ClaimTask(ctx, "alpha", "Dev", task.ID)
+	require.NoError(t, err)
+	got = cur()
+	assert.Equal(t, "in_progress", got.Status)
+	assert.Empty(t, got.BlockedBy)
+	assert.Zero(t, got.QueuedCount)
 }
