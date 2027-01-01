@@ -52,7 +52,7 @@ export function updateWorkGroupSummary(group) {
 // live chat but are not part of the transcript. Rendering reads and appends
 // transcript content as if they were not there, so a new tool call still
 // joins the turn's group while one is showing.
-export const TRAILING_CHROME = ".chat-needs-input, .chat-answer-receipt, .chat-empty, .pending-messages, .first-team-ideas";
+export const TRAILING_CHROME = ".chat-needs-input, .chat-answer-receipt, .chat-empty, .pending-messages, .first-team-ideas, .composer-waiting";
 
 export function lastContent(container) {
     let el = container.lastElementChild;
