@@ -325,7 +325,7 @@
     .ir-row.ir-mode-row .ir-mode-title { white-space: normal; overflow: visible; }
     .ir-row.ir-mode-row.ir-has-refs .ir-name:has(> .ir-mode-title) { display: flex; align-items: baseline; gap: 6px; }
     .ir-row.ir-mode-row.ir-has-refs .ir-mode-title { flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* inline references keep the title on one line */
-    .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: 62px; }
+    .ir-row.ir-mode-row .ir-main > .ir-title { margin-right: max(92px, 10ch); }
     .ir-row.ir-mode-row .ir-mode-details { margin-right: var(--ir-phone-target); }
     .ir-row.ir-mode-row .ir-side > .ir-time { position: absolute; top: 10px; right: 12px; min-width: 48px; justify-content: flex-end; }
     .ir-row.ir-mode-row :is(.ir-more, .ir-fold:not(:empty)) { top: auto; bottom: 0; right: 0; width: var(--ir-phone-target); height: var(--ir-phone-target); }
