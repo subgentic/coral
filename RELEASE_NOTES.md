@@ -1,5 +1,21 @@
 # Release Notes
 
+## v2.2.19 — A launching team's Orchestrator can manage the teams it started, and hover hints for queued and Activity names
+
+Task numbers in brackets. Built on v2.2.18. A prerelease until the Operator promotes it.
+
+### Changes
+
+#### What you will notice first
+
+- **A launching team's Orchestrator manages the teams it launched** (#30721, #30732): the Orchestrator seat of a team may read and change the Orchestrator grant, guide roster, settings and working mode of a team that team started, and never give it more than the launching team has (refused with 403 `beyond_launcher`). The Operator links an older team with `PUT /api/teams/detail/{name}/owner`. The audit trail and the notice name the launching Orchestrator. `coral-board` gains `team-grant` and `team-owner`.
+- **Queued pills say what they wait on** (#30712, #30713): hover or focus a queued pill in the sidebar to see the reason the task is queued.
+- **Activity shows who an Operator is** (#30714): hover or focus an Operator name on the Team and Inbox Activity pages for where that person's name came from.
+
+### Know before you upgrade
+
+- No changes to `pkg/tunnel/` since v2.2.18.
+
 ## v2.2.18 — Calmer Goals and Inbox rows, steadier chat scrolling
 
 Task numbers in brackets. Built on v2.2.17. A prerelease until the Operator promotes it.
