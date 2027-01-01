@@ -82,15 +82,31 @@ export function showTeamActivity(host, team) {
         if (!matches.length) list.append(el('li', 'ta-empty', all ? 'No matching activity.' : 'No matching user messages.'));
     }
 
+    // One label per person, never two alike (task #30579). A person with a display name shows it; two who share a name are told apart as "Name (2)". A person without one is "Operator N": the number Coral
+    // gave them when it is known, else the next free one, counted among the unnamed alone, so the list never skips a number or says "Operator 1" twice.
+    function labels() {
+        const used = new Set(), all = [...people.values()];
+        const take = base => {
+            let label = base, k = 1;
+            while (used.has(label.toLowerCase())) label = base + ' (' + (++k) + ')';
+            used.add(label.toLowerCase());
+            return label;
+        };
+        for (const p of all) if (!p.anon) { p.label = take(p.name); }
+        for (const p of all) if (p.anon && p.n) { p.label = 'Operator ' + p.n; used.add(p.label.toLowerCase()); }
+        let next = 0;
+        for (const p of all) if (p.anon && !p.n) {
+            do { next++; } while (used.has(('Operator ' + next).toLowerCase()));
+            p.label = 'Operator ' + next;
+            used.add(p.label.toLowerCase());
+        }
+    }
+
     function options() {
         const previous = person.value, selected = agent.value;
-        const counts = new Map();
-        for (const p of people.values()) counts.set(p.name, (counts.get(p.name) || 0) + 1);
+        labels();
         person.replaceChildren(new Option('All people', ''));
-        for (const p of people.values()) {
-            p.label = counts.get(p.name) > 1 ? p.name + ' ' + p.id : p.name;
-            person.add(new Option(visible(p.label), String(p.id)));
-        }
+        for (const p of people.values()) person.add(new Option(visible(p.label), String(p.id)));
         person.value = previous;
         person.hidden = people.size < 2;
         agent.replaceChildren(new Option('All agents', ''));
@@ -125,8 +141,11 @@ export function showTeamActivity(host, team) {
                 rows.push(row);
                 const key = sender(row);
                 if (people.has(key)) continue;
-                const label = (!isCloud() && personOf(row.person, server)?.name) || inlinePerson(row, server)?.name || 'Operator';
-                people.set(key, { id: people.size + 1, name: label });
+                const known = !isCloud() && personOf(row.person, server);
+                const inline = inlinePerson(row, server);
+                const who = (known && !known.anon && known.name) || (inline && !inline.anon && inline.name) || '';
+                const n = known?.numbered ? Number((/\d+$/.exec(known.name) || [])[0]) : inline?.numbered ? Number((/\d+$/.exec(inline.name) || [])[0]) : 0;
+                people.set(key, { id: people.size + 1, name: who, anon: !who, n: who ? 0 : n || 0 });
             }
             options();
             draw();

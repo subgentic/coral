@@ -27,11 +27,11 @@ const team = 'activity-' + Date.now();
                 window.__reads = [];
                 window.fetch = (u,o) => {
                     const url = new URL(u, location.href);
-                    if (url.pathname === '/api/people') return Promise.resolve(Response.json({me:'local',people:[{key:'local',kind:'local',name:'Chris'},{key:'p-two',kind:'self-hosted',name:'Joe'}]}));
+                    if (url.pathname === '/api/people') return Promise.resolve(Response.json({me:'local',people:[{key:'local',kind:'local',name:'Chris'},{key:'p-two',kind:'self-hosted',name:'Joe'},{key:'p-j1',kind:'self-hosted',name:'Joe'},{key:'p-j2',kind:'self-hosted',name:'Joe'}]}));
                     if (url.pathname !== '/api/activity') return real(u,o);
                     window.__reads.push(url.search);
                     if (url.searchParams.get('before') === '1') {
-                        const older = ['opaque-a','opaque-b'].map((actor,i) => ({...actions[1], person:null, actor, id:10+i}));
+                        const older = ['opaque-a','opaque-b'].map((actor,i) => ({...actions[1], person:null, actor, id:10+i})).concat(['p-j1','p-j2'].map((person,i) => ({...actions[1], person, id:20+i})));
                         return Promise.resolve(Response.json({actions:older, more:true, next_before:10}));
                     }
                     if (url.searchParams.has('before')) return Promise.resolve(new Response(null,{status:403}));
@@ -70,8 +70,10 @@ const team = 'activity-' + Date.now();
             assert.ok(actions.includes('message') && !actions.includes('chat_send'), JSON.stringify(actions));
             const more = () => ev(`[...document.querySelectorAll('${panel} button')].find(b=>b.textContent==='Load more').click();true`);
             await more();
-            await waitFor(`document.querySelectorAll('${panel} li').length===6`, 'older rows');
-            assert.match(await text(), /Operator 3[\s\S]*Operator 4/);
+            await waitFor(`document.querySelectorAll('${panel} li').length===8`, 'older rows');
+            assert.match(await text(), /Operator 1[\s\S]*Operator 2/);
+            // #30579: one label per person, no duplicate or skipped "Operator N"; a shared name is told apart by "(2)"
+            assert.deepEqual(await ev(`[...document.querySelectorAll('${panel} select[aria-label="Person"] option')].map(o=>o.textContent)`), ['All people','Chris','Joe','Operator 1','Operator 2','Joe (2)','Joe (3)']);
             assert.ok(!(await ev(`document.querySelector('${panel}').outerHTML`)).includes('opaque-'));
             await more();
             await waitFor(`document.querySelector('${panel}').innerText.includes('have access')`, 'denied access');
