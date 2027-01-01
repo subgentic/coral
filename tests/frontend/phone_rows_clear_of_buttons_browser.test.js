@@ -59,6 +59,8 @@ const OVERLAPS = (rowSel, obstacles) => `(() => {
             if (needs.length) problems.push(`${at}Needs you: words under a button: ${JSON.stringify(needs)}`);
             // Goals: the goal head's "1 to review" chip against the words of its lines
             await ev(`import(${S} + 'inbox_tab.js').then(m => m.selectInboxTab('goals')).then(() => true)`);
+            await waitFor(`document.querySelectorAll('.goal-decision-head').length >= 2`, `${at}the two goal heads`, 15000);
+            await ev(`[...document.querySelectorAll('.goal-decision-head[aria-expanded="false"]')].forEach(h => h.click()); true`); // #30575: goals default collapsed on open; expand to load the review chip
             await waitFor(`[...document.querySelectorAll('.goal-decision-head [data-col=review] .chip')].some(c => c.getClientRects().length)`, `${at}a goal head with its "to review" chip`, 15000);
             await ev(framesJs(6));
             await shot(`phone-rows-goals-${w}`);
