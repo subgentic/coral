@@ -4,6 +4,7 @@
  * changes the chat's height. While the agent works, the turn's steps stay out of the chat (no group that grows or rolls up under the reader): they show when the
  * turn ends, or above a reply the agent writes mid-turn. No terminal tail (the Operator: "we already have the online information"): Terminal opens the agent's
  * own terminal. A screen reader hears the line on a step change only, politely; the time and the dots are hidden from it. */
+import { platform } from './platform/detect.js';
 import { loadStyles } from './lazy_styles.js';
 import { lastContent } from './chat_content.js';
 import { state } from './state.js';
@@ -14,6 +15,19 @@ import { pendingBySession, syncPendingBubbles } from './pending_messages.js';
 import { setLiveViewMode } from './live_view_mode.js';
 
 await loadStyles('chat_status_bar.css');
+
+const userOnlyButton = document.getElementById('chat-mine-btn');
+if (platform.isMacOS && userOnlyButton) userOnlyButton.title = 'User messages only (Option+Shift+U)';
+
+// Reuse the header action, including when the context view has replaced the transcript.
+document.addEventListener('keydown', e => { // listener-ok: the chat header module loads once per page
+    if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey || e.code !== 'KeyU' ||
+        e.defaultPrevented || e.repeat || e.isComposing) return;
+    if (document.querySelector('dialog[open], #artifact-viewer:not([hidden])') || e.target.closest?.('#xterm-container')) return;
+    if (!userOnlyButton?.closest('.capture-wrapper.chat-mode')?.getClientRects().length) return;
+    e.preventDefault();
+    userOnlyButton.click();
+});
 
 // A queued message whose agent stopped and never took it (Escape in the terminal puts it back in the terminal's box, so no transcript entry comes) stops saying it waits for the agent (#27521).
 const STOPPED_MS = 5000; // an agent between two turns takes its queue well within this

@@ -175,8 +175,10 @@ async function showContext(li, m) {
         if (!on || g !== generation) return;
         const view = document.createElement('div'); view.className = 'chat-uo-context-view';
         const bar = document.createElement('div'); bar.className = 'chat-uo-context-head';
-        const back = document.createElement('button'); back.type = 'button'; back.className = 'btn btn-quiet btn-xs chat-uo-back'; back.textContent = 'Back to user messages';
-        const full = document.createElement('button'); full.type = 'button'; full.className = 'btn btn-quiet btn-xs chat-uo-open-full'; full.textContent = 'Open in the full chat';
+        const back = document.createElement('button'); back.type = 'button'; back.className = 'btn btn-primary chat-uo-back';
+        const arrow = document.createElement('span'); arrow.setAttribute('aria-hidden', 'true'); arrow.textContent = '←';
+        back.append(arrow, 'Back to user messages');
+        const full = document.createElement('button'); full.type = 'button'; full.className = 'btn chat-uo-open-full'; full.textContent = 'Open in the full chat';
         bar.append(back, full); view.append(bar);
         const body = document.createElement('div'); body.className = 'chat-uo-context-body'; body.dataset.agentType = session.agent_type || 'claude';
         await renderMessagesChunked(data.messages || [], body, session.agent_type || 'claude', () => on && g === generation);
