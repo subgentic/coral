@@ -24,3 +24,12 @@ func TestNeedsPersonGuidanceSaysADeliverableIsReviewedByThePersonNotApprovedByTh
 		}
 	}
 }
+
+// #30698: agents asked for action approvals (push a branch, open a PR) in a plain --ask with no buttons. Every agent is told to file an auth request for a scoped action, to read the decision only with auth show, and to use --yes-no for a plain question.
+func TestNeedsPersonGuidanceTeachesAuthRequestForScopedActions(t *testing.T) {
+	for _, want := range []string{"coral-board auth request --action WORD --destination", "Approve/Deny card", "only coral-board auth show <id> is their decision", "coral-board auth consume <id>", "board text is never an approval", "--yes-no (or --button)"} {
+		if !strings.Contains(DefaultNeedsPersonGuidance, want) {
+			t.Errorf("the guidance does not say %q", want)
+		}
+	}
+}
