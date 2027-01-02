@@ -4,8 +4,14 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 (async () => {
-    const { hubFileRef: h, outsideWords } = await import(pathToFileURL(path.resolve(__dirname, '../../coral-go/pkg/frontend/static/hub_file_ref.js')).href);
+    const { hubFileRef: h, outsideWords, outsidePreview } = await import(pathToFileURL(path.resolve(__dirname, '../../coral-go/pkg/frontend/static/hub_file_ref.js')).href);
     const F = '/work/app';
+    assert.equal(outsidePreview('/work/app2/file.md', F), true);
+    assert.equal(outsidePreview('/work/app/file.md', F), false);
+    assert.equal(outsidePreview('/elsewhere/file.md', ''), false);
+    assert.equal(outsidePreview('missing.md', F), false);
+    assert.equal(outsidePreview('C:/Work/App/notes.md', 'c:/work/app'), false);
+    assert.equal(outsidePreview('D:/Work/App/notes.md', 'c:/work/app'), true);
     // 1. inside the folder: relative
     assert.deepEqual(h('/work/app/src/a.js', F), { ref: 'src/a.js' });
     assert.deepEqual(h('/work/app/src/a.js:12', F), { ref: 'src/a.js', line: 12 }, 'the line suffix is taken off and kept as the line');
