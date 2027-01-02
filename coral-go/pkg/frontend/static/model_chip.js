@@ -134,6 +134,7 @@ export function updateModelChip(session, server) {
     setData(p.note, 'state', st);
     if (_open) _renderMenu(_open);
     if (_optionsOpen()) _renderOptions();
+    importOnce('./composer_compact.js').then(m => m.syncComposerCompact(p.bar, _closeOptions));
 }
 
 /** The Operator turned "keep Full access on restart" on or off (agent_actions.js): the chip on screen and the phone's Options row follow, from the same list row, without waiting for the next list read (#14061). */
@@ -277,11 +278,12 @@ function _renderOptions() {
     menu.innerHTML = html;
 }
 
-function _closeOptions() {
-    const { chip, menu } = parts().options;
-    if (menu) { menu.hidden = true; delete menu.dataset.sig; }
-    if (chip) chip.setAttribute('aria-expanded', 'false');
+function _hidePair(x) {
+    if (x.menu) { x.menu.hidden = true; delete x.menu.dataset.sig; }
+    if (x.chip) x.chip.setAttribute('aria-expanded', 'false');
 }
+
+function _closeOptions() { _hidePair(parts().options); }
 
 function _openOptions() {
     const { chip, menu } = parts().options;
@@ -327,10 +329,7 @@ function _closeMenu() {
     const p = parts();
     _closeOptions();
     _open = ''; _loading = false; _add = null; _addingFlag(false);
-    for (const k of KINDS) {
-        if (p[k].menu) { p[k].menu.hidden = true; delete p[k].menu.dataset.sig; }
-        if (p[k].chip) p[k].chip.setAttribute('aria-expanded', 'false');
-    }
+    for (const k of KINDS) _hidePair(p[k]);
 }
 
 // ── Applying a choice ────────────────────────────────────────────────────
@@ -384,9 +383,9 @@ async function _viaRestart(change) {
 
 // ── Add a model… ─────────────────────────────────────────────────────────
 
-function _focusInMenu(sel) { const el = parts().model.menu && parts().model.menu.querySelector(sel); if (el) el.focus(); }
+function _focusInMenu(sel) { parts().model.menu?.querySelector(sel)?.focus(); }
 
-const _addingFlag = on => { const b = $('model-chip-bar'); if (b) b.classList.toggle('adding', on); }; // the bar stays on screen on a short phone while the form is open (css)
+const _addingFlag = on => { $('model-chip-bar')?.classList.toggle('adding', on); }; // the bar stays on screen on a short phone while the form is open (css)
 function _openAdd() { _add = { id: '', name: '', error: '', busy: false }; _addingFlag(true); _renderMenu('model'); _focusInMenu('.model-chip-add-id'); }
 function _closeAdd() { _add = null; _addingFlag(false); _renderMenu('model'); _focusInMenu('.model-chip-add'); }
 function _addError(text) { if (_add) { _add.error = text; _add.busy = false; _renderMenu('model'); _focusInMenu('.model-chip-add-id'); } }
@@ -416,7 +415,7 @@ function wireModelChip() {
     for (const k of KINDS) {
         const { chip, menu } = p[k];
         chip.addEventListener('click', () => { if (_open === k) { _closeMenu(); } else { _openMenu(k); } });
-        menu.addEventListener('input', e => { if (_add && e.target.name === 'id') _add.id = e.target.value; else if (_add && e.target.name === 'name') _add.name = e.target.value; });
+        menu.addEventListener('input', e => { if (_add && (e.target.name === 'id' || e.target.name === 'name')) _add[e.target.name] = e.target.value; });
         menu.addEventListener('submit', e => { e.preventDefault(); _submitAdd(); });
         menu.addEventListener('click', e => {
             if (e.target.closest('[data-add-cancel]')) { _closeAdd(); return; }
@@ -434,16 +433,18 @@ function wireModelChip() {
     }
     // The path as it was when the click started: a menu item that redraws the menu (Add a model…, Cancel) is no longer inside the bar by the time this runs, and that is not a click outside it
     document.addEventListener('click', e => { if ((_open || _optionsOpen()) && !e.composedPath().some(n => n && n.id === 'model-chip-bar')) _closeMenu(); });
+    const moveMenuKey = (e, menu) => {
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+        const items = [...menu.querySelectorAll('.model-chip-item')];
+        if (!items.length) return;
+        items[menuMove(e.key, items.length, items.indexOf(document.activeElement))].focus();
+        e.preventDefault();
+    };
     document.addEventListener('keydown', e => {
         if (_optionsOpen()) { // the Options sheet: Escape closes it back to its button, the arrows move between its two rows, Tab leaves it
-            const items = [...o.menu.querySelectorAll('.model-chip-item')];
             if (e.key === 'Escape') { _closeOptions(); _optionsFocus(); return; }
             if (e.key === 'Tab' && o.menu.contains(document.activeElement)) { _closeOptions(); return; }
-            if (items.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End')) {
-                const i = items.indexOf(document.activeElement);
-                items[menuMove(e.key, items.length, i)].focus();
-                e.preventDefault();
-            }
+            moveMenuKey(e, o.menu);
             return;
         }
         if (!_open) return;
@@ -451,13 +452,6 @@ function wireModelChip() {
         if (e.key === 'Escape') { if (_add && !_add.busy) { _closeAdd(); return; } const was = _open; _closeMenu(); _chipFocus(was); return; } // inside the add form Escape first goes back to the list
         if (_add && menu.contains(document.activeElement)) return; // a form is a place to tab and type in: no menu keys while it is open
         if (e.key === 'Tab' && menu.contains(document.activeElement)) { _closeMenu(); return; } // the menu is not a place to tab through: it closes and focus goes on from where it was
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
-            const items = [...menu.querySelectorAll('.model-chip-item')];
-            if (!items.length) return;
-            const i = items.indexOf(document.activeElement);
-            const to = menuMove(e.key, items.length, i);
-            items[to].focus();
-            e.preventDefault();
-        }
+        moveMenuKey(e, menu);
     });
 }

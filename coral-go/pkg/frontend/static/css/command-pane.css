@@ -505,6 +505,16 @@ body.popout-mode.popout-terminal-blocked .attach-image-btn { pointer-events: non
 .model-chip-add-err { margin: 0; font-size: var(--fs-md); color: var(--error-text, var(--fx-red-hot)); }
 .model-chip-add-actions { display: flex; gap: 6px; }
 
+/* Narrow desktop chat pane (#30737): when the composer toolbar cannot keep full chips + Stop / + / Send on one row,
+   composer_compact.js toggles .composer-compact to reuse the Options button and sheet without changing phone media rules. */
+#command-pane.chat-mode .model-chip-bar.composer-compact { flex-wrap: nowrap; }
+#command-pane.chat-mode .model-chip-bar.composer-compact .options-chip-wrap { display: inline-flex; }
+#command-pane.chat-mode .model-chip-bar.composer-compact .options-chip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#command-pane.chat-mode .model-chip-bar.composer-compact .model-chip-wrap:not(.options-chip-wrap) { display: contents; }
+#command-pane.chat-mode .model-chip-bar.composer-compact .model-chip-wrap[hidden] { display: none; }
+#command-pane.chat-mode .model-chip-bar.composer-compact .model-chip-wrap:not(.options-chip-wrap) > .model-chip { display: none; }
+#command-pane.chat-mode .model-chip-bar.composer-compact .model-chip-menu { min-width: min(260px, calc(100cqi - 24px)); max-width: calc(100cqi - 24px); }
+
 @media (max-width: 767px), (pointer: coarse) and (max-height: 500px) and (max-width: 950px) {
     /* On a phone's layout the placeholder is scaled to its widest word (command_autosize.js sets --ph-scale on the box, never below 60 percent), so it wraps only at spaces: "Message" broke inside the word, "Messag / e dk-a", in a 320 px window at 200% text (#6943), and a fixed 0.9 em broke again for a longer word or a narrower box (#6971). */
     #command-input::placeholder { font-size: calc(1em * var(--ph-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line, cut with an ellipsis: a long name must not make the box tall (#8206) */

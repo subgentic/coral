@@ -67,8 +67,11 @@ const { coralReady } = require('./helpers/wait');
             let g = await geometry();
             for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 30)); const g2 = await geometry(); if (JSON.stringify(g2) === JSON.stringify(g)) break; g = g2; } // sleep-ok: poll until the layout has settled
             const at = `${label} ${what}: ${JSON.stringify(g)}`; const phone = label !== 'Desktop';
-            // A phone draws no chip (#7623, #9021): the two are the chevron's "Model and thinking" item, so the chevron beside Send is what shows
-            const shown = phone ? [['Send options chevron', g.chevron.h ? g.chevron : null]].filter(x => x[1]) : [['model chip', g.chip], ['thinking chip', g.thinking.h ? g.thinking : null]].filter(x => x[1]);
+            // A phone draws no chip (#7623, #9021): the two are the chevron's "Model and thinking" item, so the chevron beside Send is what shows.
+            // A narrow desktop chat pane (e.g. 200% text or split-pane preview, #30737) collapses the two chips into the compact Options chip.
+            const compact = !phone && g.options.h > 0;
+            const shown = phone ? [['Send options chevron', g.chevron.h ? g.chevron : null]].filter(x => x[1])
+                : compact ? [['Options chip', g.options]] : [['model chip', g.chip], ['thinking chip', g.thinking.h ? g.thinking : null]].filter(x => x[1]);
             assert.ok(shown.length >= 1, 'the model chip (a phone: the chevron that holds it) is showing: ' + at);
             for (const [name, c] of shown) {
                 assert.ok(c.l >= g.pane.l + 8 && c.r <= g.pane.r - 8 && c.t >= g.pane.t && c.b <= g.pane.b, `the ${name} is inside the composer with room to the border: ` + at);
