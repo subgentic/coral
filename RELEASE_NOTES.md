@@ -1,5 +1,20 @@
 # Release Notes
 
+## v2.2.20 — File preview paths read left to right, and a tidier narrow chat composer
+
+Task numbers in brackets. Built on v2.2.19.
+
+### Changes
+
+#### What you will notice first
+
+- **File previews keep the leading slash** (#30736): the path bar in a file preview always reads left to right, so the leading `/` stays where it belongs in right-to-left text. A file outside the team's folder now says so, instead of showing a bare error.
+- **A narrow chat composer collapses to Options** (#30737): when the chat pane is narrow, the Model and Thinking chips fold into one compact Options control.
+
+### Know before you upgrade
+
+- No changes to `pkg/tunnel/` since v2.2.19.
+
 ## v2.2.19 — A launching team's Orchestrator can manage the teams it started, and hover hints for queued and Activity names
 
 Task numbers in brackets. Built on v2.2.18. A prerelease until the Operator promotes it.
