@@ -30,3 +30,8 @@ function hubFilePath(ref, folder) {
 }
 
 export const outsideWords = agent => `This file is outside ${agent}'s folder; it opens on that computer only.`;
+
+// Explain a failed preview from the path alone. Never change the path sent to the server.
+export function outsidePreview(path, folder) {
+    return !!folder && !!hubFileRef(path, folder).outside;
+}

@@ -13,7 +13,6 @@ import { resolveArtifactSource, manifestDownload } from './artifact_address.js';
 import { serverUrl, currentServer, isCloud } from './server_base.js';
 import { fetchImageSrc } from './image_source.js';
 import { wireDownloads } from './artifact_download.js';
-import { retryOnce } from './overload.js';
 import { agentName, apiQs } from './agent_file_api.js';
 import './dialog_focus.js';
 import './overlay_history.js';
@@ -156,9 +155,11 @@ function _renderToolbar(tab) {
         return;
     }
 
+    // Keep the RTL container's left ellipsis, but isolate the leading slash with its path.
+    const path = `<span class="preview-toolbar-path" title="${escapeAttr(tab.filepath)}"><bdi dir="ltr">${escapeHtml(tab.filepath)}</bdi></span>`;
     if (tab.kind === 'chat-image') { // an image the chat showed (#5028): its name, nothing to edit or star
         const unshare = tab.unshare ? `<div class="inline-preview-actions"><button type="button" class="inline-preview-mode-btn preview-unshare-btn" data-action="unshare" aria-label="Remove shared copy of ${escapeAttr(tab.filepath)}" title="Remove shared copy"><span class="material-icons" aria-hidden="true">delete</span></button></div>` : '';
-        bar.innerHTML = `<span class="preview-toolbar-path" title="${escapeAttr(tab.filepath)}">${escapeHtml(tab.filepath)}</span>${unshare}`;
+        bar.innerHTML = `${path}${unshare}`;
         return;
     }
 
@@ -175,7 +176,7 @@ function _renderToolbar(tab) {
         // Share (task #24297, the approved mock): Dropbox, the file manager, Copy path, Copy artifact URL (the link icon, #10269) and Download (#17632) are its menu, filled by preview_file_share.js
         `<button class="btn btn-quiet btn-icon btn-xs inline-preview-mode-btn" data-action="share-menu" title="Share" aria-haspopup="menu" aria-expanded="false" aria-controls="preview-file-share-menu"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V2.5M5.5 5 8 2.5 10.5 5M4 7.5V13h8V7.5"/></svg></button>`,
     ].join('');
-    bar.innerHTML = `<span class="preview-toolbar-path" title="${escapeAttr(tab.filepath)}">${escapeHtml(tab.filepath)}</span>
+    bar.innerHTML = `${path}
         <div class="inline-preview-actions">${buttons}</div>`;
 }
 
@@ -508,14 +509,9 @@ async function _render(tab) {
 
     if (tab.content === null) {
         _setBody('<div class="preview-pane-loading">Loading…</div>');
-        if (!agentName()) return;
         try {
-            const resp = await retryOnce(() => fetch(_fileUrl('file-content', tab.filepath)));
-            const data = await resp.json();
-            if (!current()) return;
-            if (data.error) { if (data.binary) { tab.binary = true; _renderToolbar(tab); } _setBody(`<div class="preview-pane-error">${escapeHtml(data.error)}</div>`); return; }
-            tab.content = data.content || '';
-            tab.savedContent = tab.content;
+            const { readPreview } = await importOnce('./preview_read.js');
+            if (!await readPreview(tab, _fileUrl, current, _setBody, _renderToolbar)) return;
         } catch {
             if (current()) _setBody('<div class="preview-pane-error">Failed to load file</div>');
             return;
